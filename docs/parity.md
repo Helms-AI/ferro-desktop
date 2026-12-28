@@ -210,6 +210,14 @@ Cua can identify Space membership. Ferro currently reports null for Space fields
 
 [Simulated displays](../ci/test_display_capture.py) replace capture symbols before linking a test executable. They exercise three display indices, escaped JSON routing, simulated denial and geometry change without reading desktop pixels. Physical display capture, real permission changes, complete pixel differences, hardware scaling and OS variations remain unverified. Ferro uses CoreGraphics. Cua backend, timing and identity details differ. Default tree capture, JPEG, policy and other window-state modes remain open.
 
+## Window accessibility in 0.7.0
+
+[The differential test](../ci/test_tree_live.py) compares legacy MCP responses for the same inactive WebKit fixture against Cua 0.87.0. It checks 16 indexed rows, 14 fields per row, snapshot-relative numbering, unindexed observations and Markdown. The Markdown comparison removes Cua’s password mask. Ferro omits the secure value and its action reference. Five filters exercise alternatives, case, empty results, duplicate link labels and role matching. Five budget cases compare returned roles and completeness at depth 1 and 2, native budgets of 1 and 3, and a 3000 ms timeout.
+
+[Browser tests](../tests/test_browser.py) submit a form via control references obtained from a tree without an image. The fixture confirms the URL and inactive state. A named CLI session resolves filtered and truncated references after recapture. Numeric walk limits are included in the cached locator. [Window tests](../tests/test_capture.py) decode the PNG and check the tree for the same target under default options.
+
+Remaining differences include Cua action-token dispatch, incremental snapshots, other native roles and browsers, timing and revision semantics, exact truncation diagnostics, policy, and windows with ambiguous titles. The native walker retains a 24-level safety limit. Deadlines are checked between nodes. This test does not establish hard cancellation, behavior without Screen Recording access, or atomicity between image capture and the accessibility walk.
+
 ## Reproduce the interface inventory
 
 On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
@@ -234,6 +242,7 @@ sh ci/build-plugin.sh
 python3 -B ci/test_embedded.py
 python3 -B ci/test_display_capture.py
 PYTHONPATH=tests python3 -B ci/test_capture_live.py
+PYTHONPATH=tests python3 -B ci/test_tree_live.py
 ~~~
 
 The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.

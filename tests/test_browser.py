@@ -76,6 +76,100 @@ class Browser(unittest.TestCase):
             time.sleep(0.05)
         self.fail("Expected accessible content: " + expected)
 
+    def test_cua_tree_navigation(self) -> None:
+        window = json.loads(self.observe("Search catalog"))["data"]["window"]
+        args: dict[str, str | int] = {"pid": self.browser.pid, "window_id": int(window["id"][2:]),
+                "include_screenshot": False, "tree_format": "both"}
+        assert self.server.stdin
+        self.sequence += 1
+        self.server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
+            "params": {"name": "get_window_state", "arguments": args}}) + "\n")
+        self.server.stdin.flush()
+        raw = read_event(self.server)
+        self.assertNotIn("fixture-only-sentinel", raw)
+        result = json.loads(raw)["result"]
+        self.assertFalse(result.get("isError"), result["content"][-1]["text"][:150])
+        self.assertEqual([item["type"] for item in result["content"]], ["text"])
+        data = result["structuredContent"]
+        self.assertNotIn("capture_id", data)
+        self.assertNotIn("screenshot_width", data)
+        self.assertIn(data["tree_markdown"], result["content"][0]["text"])
+        self.assertIn('AXGroup "Current"', data["tree_markdown"])
+        rows = data["elements"]
+        self.assertEqual(data["element_count"], len(rows))
+        self.assertTrue(data["elements_complete"])
+        for i, row in enumerate(rows):
+            self.assertEqual(row["element_token"], f'{data["snapshot_id"]}:{i}')
+            self.assertEqual(row["element_index"], i)
+            if i:
+                self.assertLess(row["parent_index"], i)
+        private = next(row for row in rows if row.get("label") == "Private field" and row["role"] == "AXTextField")
+        self.assertNotIn("value", private)
+        self.assertNotIn("ref_id", private)
+        field = next(row for row in rows if row.get("label") == "Search catalog" and row["role"] == "AXTextField")
+        self.assertTrue(field["in_web_content"])
+        self.assertEqual(rows[field["parent_index"]]["role"], "AXWebArea")
+        self.assertGreater(field["frame"]["w"], 0)
+        button = next(row for row in rows if row.get("label") == "Search" and row["role"] == "AXButton")
+        self.assertIn("AXPress", button["actions"])
+        self.call("desktop_focus", ref_id=field["ref_id"])
+        self.call("desktop_set_value", ref_id=field["ref_id"], value="Interop")
+        self.call("desktop_click", ref_id=button["ref_id"])
+        self.assertEqual(read_event(self.browser), "fixture://catalog/results?q=Interop active=false")
+
+    def test_cua_tree_limits(self) -> None:
+        window = json.loads(self.observe("Search catalog"))["data"]["window"]
+        args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
+                "max_elements": 1, "timeout_ms": 2000, "tree_format": "both"}
+        proc = subprocess.run([BINARY, "call", "get_window_state", json.dumps(args)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        result = json.loads(proc.stdout)
+        self.assertTrue(result["truncated"])
+        self.assertFalse(result["elements_complete"])
+        self.assertEqual(result["timeout_ms"], 2000)
+        self.assertEqual(result["element_count"], 1)
+        self.assertIn("max_elements=1", result["truncation_hint"])
+        self.assertNotIn("Search catalog", proc.stdout)
+        for invalid in ({"max_depth": False}, {"max_elements": -3}, {"timeout_ms": "1000"}):
+            proc = subprocess.run([BINARY, "call", "get_window_state", json.dumps({**args, **invalid})],
+                                  capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("invalid_arguments", proc.stderr)
+
+    def test_cua_tree_partial_reference(self) -> None:
+        window = json.loads(self.observe("Search catalog"))["data"]["window"]
+        args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
+                "max_elements": 15, "tree_format": "elements"}
+        cmd = ("--session", "bounded-browser")
+        data = json.loads(run_driver(*cmd, "call", "get_window_state", json.dumps(args)))
+        self.assertTrue(data["truncated"])
+        field = next(row for row in data["elements"] if row["role"] == "AXTextField")
+        ref = field["ref_id"]
+        result = subprocess.run([BINARY, *cmd, "get", ref, "--property", "role"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(json.loads(result.stdout)["data"]["value"], "textfield")
+        other = subprocess.run([BINARY, "--session", "unrelated-browser", "get", ref], capture_output=True, text=True)
+        self.assertEqual(json.loads(other.stdout)["error"]["code"], "SNAPSHOT_NOT_FOUND")
+
+    def test_cua_tree_cli(self) -> None:
+        window = json.loads(self.observe("Search catalog"))["data"]["window"]
+        args: dict[str, str | int] = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False}
+        proc = subprocess.run([BINARY, "call", "get_window_state", json.dumps(args)], text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["tree_format"], "markdown")
+        self.assertNotIn("elements", data)
+        self.assertIn('AXButton "Search"', data["tree_markdown"])
+        self.assertNotIn("screenshot_png_b64", data)
+        args.update({"include_accessibility_tree": True, "tree_format": "elements", "query": "Search"})
+        raw = run_driver("--session", "tree-interoperability", "call", "get_window_state", json.dumps(args))
+        data = json.loads(raw)
+        self.assertNotIn("tree_markdown", data)
+        self.assertEqual([row["element_index"] for row in data["elements"]], [0, 1, 4, 6, 8])
+        field = next(e for e in data["elements"] if e.get("label") == "Search catalog" and e["role"] == "AXTextField")
+        value = run_driver("--session", "tree-interoperability", "get", field["ref_id"], "--property", "role")
+        self.assertEqual(json.loads(value)["data"]["value"], "textfield")
+
     def test_search_and_navigate(self) -> None:
         tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
         field = reference(tree, "textfield", "Search catalog")

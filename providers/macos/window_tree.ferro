@@ -1,0 +1,220 @@
+namespace desktop;
+
+extern fn AXUIElementCopyActionNames(element: Ptr, output: Ptr) -> i32
+
+pub struct TreeOutput {
+    pub limits: TreeLimits,
+    pub deadline: u64,
+    pub reason: str,
+    pub query: str,
+    pub observations: str,
+    pub observed: u64,
+    pub hits: u64,
+    pub returned: u64,
+    pub format: str,
+    pub count: u64,
+    pub markdown: str,
+    pub rows: str,
+}
+
+pub struct Branch {
+    pub indexed_depth: u64,
+    pub parent: str,
+    pub role: str,
+    pub depth: u64,
+    pub web: bool,
+}
+
+extern fn CFURLGetTypeID() -> u64
+extern fn CFURLGetString(url: Ptr) -> Ptr
+
+pub fn tree_url(element: Ptr) -> str {
+    let url: Ptr = ax_copy(element, "AXURL", CFURLGetTypeID())
+    if url.is_null() { return "" }
+    let address: str = native_text(CFURLGetString(url))
+    CFRelease(url)
+    address
+}
+
+pub fn tree_actions(element: Ptr) -> str {
+    let slot: str = buffer_of(8u64)
+    if AXUIElementCopyActionNames(element, slot.as_cstr()) != 0i32 { return "[]" }
+    let array: Ptr = Ptr.from_u64(little_word(slot, 0u64))
+    if array.is_null() { return "[]" }
+    let names: str = "["
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(array) {
+        if i > 0i64 { names.push(",") }
+        names.push(quoted(native_text(CFArrayGetValueAtIndex(array, i))))
+        i = i + 1i64
+    }
+    CFRelease(array)
+    names.push("]")
+    names
+}
+
+pub fn tree_field(key: str, value: str) -> str {
+    if value == "" { return "" }
+    let text: str = quoted(value)
+    ",\"${key}\":${text}"
+}
+
+pub fn tree_flag(key: str, flag: i32) -> str {
+    if flag < 0i32 { return "" }
+    let value: str = if flag == 0i32 { "false" } else { "true" }
+    ",\"${key}\":${value}"
+}
+
+pub fn tree_frame(element: Ptr) -> str {
+    let origin: str = ax_pair(element, "AXPosition", 1u32)
+    let size: str = ax_pair(element, "AXSize", 2u32)
+    if origin == "" || size == "" { return "" }
+    let x: str = scalar_json(origin, 0u64)
+    let y: str = scalar_json(origin, 8u64)
+    let w: str = scalar_json(size, 0u64)
+    let h: str = scalar_json(size, 8u64)
+    ",\"frame\":{\"x\":${x},\"y\":${y},\"w\":${w},\"h\":${h}}"
+}
+
+pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: str, ref: str, subrole: str, name: str, value: str) -> Branch {
+    let role: str = ax_text(element, "AXRole")
+    let web: bool = branch.web || role == "AXWebArea"
+    let depth: u64 = branch.depth
+    if branch.role == "AXWindow" && role == "AXStaticText" {
+        let window: Ptr = ax_copy(element, "AXWindow", AXUIElementGetTypeID())
+        let heading: Ptr = ax_copy(window, "AXTitleUIElement", AXUIElementGetTypeID())
+        if !window.is_null() { CFRelease(window) }
+        if !heading.is_null() {
+            let chrome: bool = CFEqual(heading, element) != 0u8
+            CFRelease(heading)
+            if chrome { tree_observation(mut tree, branch, element, role, name, value); return branch }
+        }
+    }
+    let group: bool = role == "AXGroup"
+    if (group && name == "") || role == "AXScrollArea" || subrole == "AXCloseButton" || subrole == "AXZoomButton" || subrole == "AXMinimizeButton" || subrole == "AXFullScreenButton" {
+        return branch
+    }
+    if group { tree_observation(mut tree, branch, element, role, name, value) }
+    let index: u64 = tree.count
+    let parent: str = branch.parent
+    let actions: str = tree_actions(element)
+    let title: str = ax_text(element, "AXTitle")
+    let description: str = ax_text(element, "AXDescription")
+    if (tree.format != "elements" || tree.query != "") && !(role == "AXStaticText" && (branch.role == "AXStaticText" || branch.role == "AXHeading" || branch.role == "AXLink")) {
+        let i: u64 = 0u64
+        while i < depth { tree.markdown.push("  "); i = i + 1u64 }
+        tree.markdown.push("- ")
+        if !group { tree.markdown.push("[${index}] ") }
+        tree.markdown.push(role)
+        if role == "AXWebArea" && description != "" { tree.markdown.push(" (${description})") }
+        else if name != "" && role != "AXStaticText" { tree.markdown.push(" "); tree.markdown.push(quoted(name)) }
+        if value != "" && (role == "AXStaticText" || role == "AXTextField") { tree.markdown.push(" = "); tree.markdown.push(quoted(value)) }
+        if fragment(actions, 0u64, 10u64) == "[\"AXPress\"" { tree.markdown.push(" [actions=[press]]") }
+        if fragment(actions, 0u64, 10u64) == "[\"AXRaise\"" { tree.markdown.push(" [actions=[raise]]") }
+        tree.markdown.push("\n")
+    }
+    if !group {
+        if tree.format != "markdown" {
+            if tree.rows != "" { tree.rows.push(",") }
+            tree.rows.push("{\"element_index\":${index},\"element_token\":\"${id}:${index}\",\"depth\":${depth},\"actions\":${actions}")
+            if parent != "" { tree.rows.push(",\"parent_index\":${parent}") }
+            if web { tree.rows.push(",\"in_web_content\":true") }
+            tree.rows.push(tree_field("role", role))
+            tree.rows.push(tree_field("subrole", subrole))
+            tree.rows.push(tree_field("label", name))
+            tree.rows.push(tree_field("title", title))
+            tree.rows.push(tree_field("description", description))
+            tree.rows.push(tree_field("value", value))
+            if role == "AXLink" || role == "AXWebArea" { tree.rows.push(tree_field("url", tree_url(element))) }
+            tree.rows.push(tree_field("ref_id", ref))
+            tree.rows.push(tree_flag("enabled", ax_flag(element, "AXEnabled")))
+            tree.rows.push(tree_flag("selected", ax_flag(element, "AXSelected")))
+            tree.rows.push(tree_frame(element))
+            tree.rows.push("}")
+        }
+        parent = "${index}"
+        tree.count = index + 1u64
+    }
+    let indexed_depth: u64 = if group { branch.indexed_depth } else { branch.indexed_depth + 1u64 }
+    Branch { indexed_depth: indexed_depth, parent: parent, role: role, web: web, depth: depth + 1u64 }
+}
+
+pub fn projected_tree(tree: TreeOutput, id: str, complete: bool) -> str {
+    let format: str = tree.format
+    let n: u64 = tree.count
+    let returned: u64 = if tree.query == "" { n } else { tree.returned }
+    let done: str = if complete { "true" } else { "false" }
+    let truncated: str = if complete { "false" } else { "true" }
+    let revision: u64 = std.perf.now_ns() / 1000u64
+    let output: str = "\"snapshot_id\":\"${id}\",\"tree_format\":\"${format}\",\"element_count\":${n},\"returned_element_count\":${returned},\"total_element_count\":${n},\"elements_complete\":${done},\"truncated\":${truncated},\"ui_tree_revision\":${revision}"
+    let timeout: u64 = tree.limits.timeout
+    output.push(",\"timeout_ms\":${timeout}")
+    if tree.reason != "" { output.push(tree_field("truncation_hint", tree.reason)) }
+    if tree.query != "" { output.push(",\"filtered_element_count\":${returned}") }
+    if format != "markdown" {
+        output.push(",\"observations\":[")
+        output.push(tree.observations)
+        output.push("]")
+        if tree.observed > 500u64 { output.push(",\"observations_truncated\":true") }
+    }
+    if format != "elements" { output.push(",\"tree_markdown\":"); output.push(quoted(tree.markdown)) }
+    if format != "markdown" { output.push(",\"elements\":["); output.push(tree.rows); output.push("]") }
+    output
+}
+
+pub fn tree_match(text: str, query: str) -> bool {
+    if query == "" { return true }
+    let pos: u64 = 0u64
+    let any_term: bool = false
+    while pos < query.len() {
+        let start: u64 = whitespace(query, pos)
+        let end: u64 = start
+        while end < query.len() && query.byte(end) != 124u8 { end = end + 1u64 }
+        pos = end + 1u64
+        while end > start && query.byte(end - 1u64) <= 32u8 { end = end - 1u64 }
+        if end > start {
+            any_term = true
+            if matches_text(text, fragment(query, start, end), false) { return true }
+        }
+    }
+    !any_term && matches_text(text, query, false)
+}
+
+pub fn tree_observation(mut tree: TreeOutput, branch: Branch, element: Ptr, role: str, name: str, value: str) {
+    if !tree_match(role, tree.query) && !tree_match(name, tree.query) && !tree_match(value, tree.query) { return }
+    tree.observed = tree.observed + 1u64
+    if tree.observed > 500u64 { return }
+    if tree.observed > 1u64 { tree.observations.push(",") }
+    let depth: u64 = branch.depth
+    let parent: str = branch.parent
+    tree.observations.push("{\"depth\":${depth}")
+    if parent != "" { tree.observations.push(",\"parent_index\":${parent}") }
+    if branch.web { tree.observations.push(",\"in_web_content\":true") }
+    tree.observations.push(tree_field("role", role))
+    tree.observations.push(tree_field("label", name))
+    tree.observations.push(tree_field("value", value))
+    tree.observations.push(tree_frame(element))
+    tree.observations.push("}")
+}
+
+// Each filtered branch owns its output until a matching row or descendant
+// retains it. Native reference numbering always follows the unfiltered walk.
+pub struct TreePrefix {
+    pub rows: str,
+    pub markdown: str,
+    pub count: u64,
+    pub hits: u64,
+}
+
+pub fn finish_branch(mut tree: TreeOutput, prefix: TreePrefix, indexed: bool) {
+    let rows: str = prefix.rows
+    let markdown: str = prefix.markdown
+    if tree.hits > prefix.hits {
+        markdown.push(tree.markdown)
+        if rows != "" && tree.rows != "" { rows.push(",") }
+        rows.push(tree.rows)
+        if indexed { tree.returned = tree.returned + 1u64 }
+    }
+    tree.rows = rows
+    tree.markdown = markdown
+}

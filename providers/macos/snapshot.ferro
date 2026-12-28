@@ -4,6 +4,7 @@ extern fn arc4random() -> u32
 extern fn AXUIElementGetTypeID() -> u64
 
 pub struct WalkState {
+    pub projection: TreeOutput,
     pub entries: Ptr,
     pub id: str,
     pub refs: u64,
@@ -66,7 +67,7 @@ pub fn node_name(element: Ptr, subrole: str) -> str {
     name
 }
 
-pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str) -> str {
+pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch) -> str {
     walk.remaining = walk.remaining - 1u64
     let subrole: str = ax_text(element, "AXSubrole")
     let role: str = accessible_role(element, subrole)
@@ -78,7 +79,25 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     }
     if choice_role(role) { value = choice_value(element) }
     let fields: str = control_fields(element, role, subrole, name, value, location, mut walk)
-    let render: bool = !matches.options.active
+    let projecting: bool = walk.projection.format != ""
+    let next: Branch = branch
+    let filtering: bool = walk.projection.query != ""
+    let prefix: TreePrefix = TreePrefix { rows: walk.projection.rows, markdown: walk.projection.markdown, count: walk.projection.count, hits: walk.projection.hits }
+    if filtering {
+        walk.projection.markdown = ""
+        walk.projection.rows = ""
+    }
+    if projecting {
+        let id: str = walk.id
+        let n: u64 = walk.refs
+        let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
+        next = project_element(mut walk.projection, branch, element, id, ref, subrole, name, value)
+    }
+    let indexed: bool = walk.projection.count > prefix.count
+    if filtering && tree_match(walk.projection.markdown, walk.projection.query) {
+        walk.projection.hits = walk.projection.hits + 1u64
+    }
+    let render: bool = !matches.options.active && !projecting
     let output: str = ""
     if render {
         output.push("{\"role\":")
@@ -103,18 +122,31 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             child_path.push(quoted(role))
         }
     }
-    let children: Ptr = ax_copy(element, "AXChildren", CFArrayGetTypeID())
+    let boundary: bool = projecting && indexed && branch.indexed_depth >= walk.projection.limits.depth
+    let children: Ptr = if boundary { Ptr.null() } else { ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && depth == 0u64 {
-            if matches.options.selection == "wait" { walk.complete = false }
+            if projecting || matches.options.selection == "wait" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
             if render { output.push(",\"children\":[") }
             let index: i64 = 0i64
             let comma: bool = false
             while index < total {
-                if walk.remaining == 0u64 { walk.complete = false; break }
+                if walk.remaining == 0u64 {
+                    walk.complete = false
+                    if projecting {
+                        let limit: u64 = walk.projection.limits.nodes
+                        walk.projection.reason = "Tree truncated at max_elements=${limit}"
+                    }
+                    break
+                }
+                if projecting && monotonic_ms() >= walk.projection.deadline {
+                    walk.complete = false
+                    walk.projection.reason = "Accessibility walk timed out"
+                    break
+                }
                 let next_location: str = "${location}/${index}"
                 let child: Ptr = CFArrayGetValueAtIndex(children, index)
                 index = index + 1i64
@@ -123,7 +155,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
                     continue
                 }
                 if render && comma { output.push(",") }
-                let subtree: str = walk_node(child, depth - 1u64, mut walk, mut matches, child_path, next_location)
+                let subtree: str = walk_node(child, depth - 1u64, mut walk, mut matches, child_path, next_location, next)
                 if render { output.push(subtree) }
                 comma = true
             }
@@ -131,6 +163,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
         CFRelease(children)
     }
+    if filtering { finish_branch(mut walk.projection, prefix, indexed) }
     if render { output.push("}") }
     output
 }
@@ -197,13 +230,23 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         return observation_error(filter.active, "STALE_REF", "The selected subtree changed")
     }
     refs.scope = scope
+    refs.limits = query.limits
     let id: str = snapshot_id()
     refs.root = CFRetain(root)
     refs.owner = owner
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
-    let walk: WalkState = WalkState { bounds: query.bounds == "true", entries: refs.entries, id: id, refs: 0u64, remaining: 2048u64, complete: true }
-    let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope)
+    let projection: TreeOutput = TreeOutput {
+        query: query.tree_query, limits: query.limits, deadline: monotonic_ms() + query.limits.timeout,
+        reason: "", observations: "", observed: 0u64, returned: 0u64, hits: 0u64,
+        format: query.tree_format, count: 0u64, rows: "", markdown: "",
+    }
+    let budget: u64 = if query.tree_format == "" { 2048u64 } else { query.limits.nodes }
+    let walk: WalkState = WalkState {
+        projection: projection, bounds: query.bounds == "true", entries: refs.entries,
+        id: id, refs: 0u64, remaining: budget, complete: true,
+    }
+    let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false })
     CFRelease(selected)
     CFRelease(elements)
     let current: WindowSelection = no_selection()
@@ -216,6 +259,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         matches.complete = walk.complete
         return ""
     }
+    if query.tree_format != "" { return projected_tree(walk.projection, id, walk.complete) }
     if filter.active { return find_envelope(matches, id, walk.complete) }
     let count: u64 = walk.refs
     let complete: str = if walk.complete { "true" } else { "false" }

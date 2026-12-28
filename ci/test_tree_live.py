@@ -1,0 +1,95 @@
+"""Compare Cua's structured tree and markdown on one inactive WebKit page."""
+import json
+from pathlib import Path
+import re
+import tempfile
+from typing import TypedDict
+import unittest
+from fixture_app import Fixture, build_fixture
+from inventory import BUILD, CUA, FERRO, Probe, pinned
+from test_browser import read_event
+from test_interop import run_driver
+
+
+class Tree(TypedDict):
+    truncated: bool
+    timeout_ms: int
+    elements_complete: bool
+    observations: list[dict[str, object]]
+    returned_element_count: int
+    element_count: int
+    elements: list[dict[str, object]]
+    tree_markdown: str
+    snapshot_id: str
+
+
+def tree(probe: Probe, pid: int, window: int, *flags: str, query: str = "", **bounds: int) -> Tree:
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                       "clientInfo": {"name": "fixture", "version": "1.0"}}}
+    args: dict[str, str | int] = {**bounds, "pid": pid, "window_id": window, "include_screenshot": False, "tree_format": "both"}
+    if query:
+        args["query"] = query
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "get_window_state", "arguments": args}}
+    frames = [json.dumps(init), '{"jsonrpc":"2.0","method":"notifications/initialized"}', json.dumps(call)]
+    lines = probe.run("mcp", *flags, "--legacy-mcp", stdin="\n".join(frames) + "\n")
+    for line in lines.splitlines():
+        reply = json.loads(line)
+        if reply.get("id") == 2:
+            data: Tree = reply["result"]["structuredContent"]
+            return data
+    raise AssertionError("Missing window state")
+
+
+class TreeContract(unittest.TestCase):
+    def test_browser(self) -> None:
+        pinned("deps/cuda-drivers")
+        app = "FerroBrowserFixture"
+        browser = Fixture(build_fixture(app, "tests/fixtures/Browser.swift"))
+        self.addCleanup(browser.close)
+        self.assertEqual(read_event(browser), "fixture://catalog/ active=false")
+        run_driver("wait", "--app", app, "--text", "Search catalog", "--timeout", "4000")
+        row = json.loads(run_driver("list-windows", "--app", app))["data"][0]
+        self.assertEqual(row["pid"], browser.pid)
+        key = int(row["id"][2:])
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            expected = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay")
+            actual = tree(Probe(FERRO, Path(directory)), browser.pid, key)
+            limits: list[dict[str, int]] = [{"max_depth": 1}, {"max_depth": 2}, {"max_elements": 1},
+                                             {"max_elements": 3}, {"timeout_ms": 3000}]
+            for bounds in limits:
+                with self.subTest(bounds=bounds):
+                    reference = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay", **bounds)
+                    tested = tree(Probe(FERRO, Path(directory)), browser.pid, key, **bounds)
+                    self.assertEqual(tested["timeout_ms"], reference["timeout_ms"])
+                    self.assertEqual(tested["truncated"], reference["truncated"])
+                    self.assertEqual(tested["elements_complete"], reference["elements_complete"])
+                    self.assertEqual([e["role"] for e in tested["elements"]], [e["role"] for e in reference["elements"]])
+            for q in ("search | CURRENT", "edition", "no such fixture", "AXButton", "|||"):
+                with self.subTest(query=q):
+                    left_tree = tree(Probe(FERRO, Path(directory)), browser.pid, key, query=q)
+                    right_tree = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay", query=q)
+                    for result in [left_tree, right_tree]:
+                        self.assertEqual(result["returned_element_count"], len(result["elements"]))
+                        self.assertEqual(result["element_count"], expected["element_count"])
+                    self.assertEqual([e["element_index"] for e in left_tree["elements"]],
+                                     [e["element_index"] for e in right_tree["elements"]])
+                    self.assertEqual(left_tree["observations"], right_tree["observations"])
+                    self.assertEqual(left_tree["tree_markdown"], right_tree["tree_markdown"])
+        self.assertEqual(actual["observations"], expected["observations"])
+        self.assertGreaterEqual(expected["element_count"], 16)
+        self.assertEqual(actual["element_count"], expected["element_count"])
+        self.assertEqual(len(actual["elements"]), len(expected["elements"]))
+        for i, (left, right) in enumerate(zip(actual["elements"], expected["elements"])):
+            for field in ("role", "label", "depth", "parent_index", "element_index", "frame", "actions",
+                          "enabled", "selected", "in_web_content", "url", "title", "description", "subrole"):
+                with self.subTest(index=i, field=field):
+                    self.assertEqual(left.get(field), right.get(field))
+            for result in [expected, actual]:
+                self.assertEqual(result["elements"][i]["element_token"], f'{result["snapshot_id"]}:{i}')
+        self.assertEqual(actual["tree_markdown"], re.sub(' = "•+"', '', expected["tree_markdown"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

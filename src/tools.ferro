@@ -39,10 +39,10 @@ pub fn tool_catalog(legacy: bool) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
-    if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows") }
-    if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps") }
-    if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state") }
-    if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state") }
+    if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows", mut refs) }
+    if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps", mut refs) }
+    if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state", mut refs) }
+    if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state", mut refs) }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
     if name == "\"desktop_screenshot\"" { return screenshot_mcp(request, member(params, "arguments")) }
     if name == "\"desktop_wait\"" {

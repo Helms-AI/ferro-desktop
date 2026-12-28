@@ -151,6 +151,18 @@ class Capture(unittest.TestCase):
             self.assertIn(meta["capture_id"], text["text"])
             self.assertNotEqual(meta["capture_id"], data["capture_id"])
 
+    def test_cua_tree_default(self) -> None:
+        args = {"pid": self.owner.pid, "window_id": int(self.red[2:])}
+        reply = json.loads(rpc("get_window_state", args, "--legacy-mcp"))["result"]
+        self.assertFalse(reply.get("isError"), reply["content"][-1]["text"][:130])
+        image, text = reply["content"]
+        self.assertEqual(sample(self.bundle, base64.b64decode(image["data"], validate=True))[2], "Red")
+        meta = reply["structuredContent"]
+        self.assertIn('AXWindow "Red"', meta["tree_markdown"])
+        self.assertNotIn("Blue", text["text"])
+        for key in ("snapshot_id", "capture_id"):
+            self.assertIn(meta[key], text["text"])
+
     def test_capture_cua_destination(self) -> None:
         args = {"pid": self.owner.pid, "window_id": int(self.red[2:]), "include_accessibility_tree": False}
         path = self.directory / "capture.png"
@@ -166,7 +178,7 @@ class Capture(unittest.TestCase):
     def test_capture_cua_rejects_wrong_process_and_options(self) -> None:
         args = {"pid": self.owner.pid, "window_id": int(self.red[2:]), "include_accessibility_tree": False}
         for overrides in ({"pid": 1}, {"pid": 0}, {"pid": True}, {"window_id": 0}, {"include_screenshot": False},
-                          {"include_accessibility_tree": True}, {"screenshot_format": "bad"}, {"extra": 1}):
+                          {"include_accessibility_tree": "true"}, {"tree_format": "bad"}, {"screenshot_format": "bad"}, {"extra": 1}):
             result = json.loads(rpc("get_window_state", {**args, **overrides}))["result"]
             self.assertTrue(result["isError"])
             self.assertNotIn("screenshot_width", result["structuredContent"])

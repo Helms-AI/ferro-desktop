@@ -2,7 +2,10 @@ namespace desktop;
 
 pub struct FrameQuery {
     pub capture: CaptureQuery,
-    pub tree_off: bool,
+    pub tree: str,
+    pub format: str,
+    pub filter: str,
+    pub limits: TreeLimits,
     pub screenshot: str,
     pub png: bool,
     pub limit_set: bool,
@@ -11,18 +14,24 @@ pub struct FrameQuery {
 
 pub fn frame_schema() -> str {
     let positive: str = "{\"type\":\"integer\",\"minimum\":1}"
-    let inputs: str = "{\"pid\":${positive},\"window_id\":${positive},\"include_accessibility_tree\":{\"type\":\"boolean\",\"const\":false},\"include_screenshot\":{\"type\":\"boolean\"},\"screenshot_format\":{\"type\":\"string\",\"enum\":[\"png\"]},\"screenshot_out_file\":{\"type\":\"string\"},\"max_image_dimension\":{\"type\":\"integer\",\"minimum\":0},\"session\":{\"type\":\"string\"}}"
-    let schema: str = "{\"type\":\"object\",\"properties\":${inputs},\"required\":[\"pid\",\"window_id\",\"include_accessibility_tree\"],\"additionalProperties\":false}"
+    let inputs: str = "{\"pid\":${positive},\"window_id\":${positive},\"include_accessibility_tree\":{\"type\":\"boolean\",\"default\":true},\"max_depth\":${positive},\"max_elements\":${positive},\"timeout_ms\":{\"type\":\"integer\",\"minimum\":100,\"maximum\":120000},\"query\":{\"type\":\"string\"},\"tree_format\":{\"type\":\"string\",\"enum\":[\"markdown\",\"elements\",\"both\"]},\"include_screenshot\":{\"type\":\"boolean\"},\"screenshot_format\":{\"type\":\"string\",\"enum\":[\"png\"]},\"screenshot_out_file\":{\"type\":\"string\"},\"max_image_dimension\":{\"type\":\"integer\",\"minimum\":0},\"session\":{\"type\":\"string\"}}"
+    let schema: str = "{\"type\":\"object\",\"properties\":${inputs},\"required\":[\"pid\",\"window_id\"],\"additionalProperties\":false}"
     let risk: str = "{\"class\":\"r3\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "{\"name\":\"get_window_state\",\"description\":\"Capture a window frame as PNG. Set include_accessibility_tree to false. Use desktop_snapshot for accessibility.\",\"inputSchema\":${schema},\"capabilities\":[\"screen.capture\",\"screen.capture.window\"],\"risk\":${risk}}"
+    "{\"name\":\"get_window_state\",\"description\":\"Observe a window with accessibility and optional PNG. Use elements or both for desktop action references.\",\"inputSchema\":${schema},\"capabilities\":[\"accessibility.window_state\",\"accessibility.tree\",\"accessibility.tree.structured\",\"screen.capture\",\"screen.capture.window\"],\"risk\":${risk}}"
 }
 
 pub fn frame_option(mut query: FrameQuery, key: str, raw: str) -> bool {
-    if key == "pid" || key == "window_id" || key == "max_image_dimension" {
+    if key == "pid" || key == "window_id" || key == "max_image_dimension" || key == "max_elements" || key == "max_depth" || key == "timeout_ms" {
         if raw.len() > 10u64 || digits_end(raw, 0u64) != raw.len() { return false }
         let number: u64 = decimal_digits(raw)
         if number > 4294967295u64 { return false }
-        if key == "pid" && query.capture.pid == 0i32 && number > 0u64 && number <= 2147483647u64 {
+        if key == "max_elements" && number > 0u64 && query.limits.nodes == 0u64 {
+            query.limits.nodes = number
+        } else if key == "max_depth" && number > 0u64 && query.limits.depth == 0u64 {
+            query.limits.depth = number
+        } else if key == "timeout_ms" && number >= 100u64 && number <= 120000u64 && query.limits.timeout == 0u64 {
+            query.limits.timeout = number
+        } else if key == "pid" && query.capture.pid == 0i32 && number > 0u64 && number <= 2147483647u64 {
             query.capture.pid = number.to_i32()
         } else if key == "window_id" && number != 0u64 && query.capture.window == "" {
             query.capture.window = "w-${number}"
@@ -32,13 +41,15 @@ pub fn frame_option(mut query: FrameQuery, key: str, raw: str) -> bool {
         } else { return false }
         return true
     }
-    if key == "include_accessibility_tree" && raw == "false" && !query.tree_off { query.tree_off = true; return true }
+    if key == "include_accessibility_tree" && (raw == "false" || raw == "true") && query.tree == "" { query.tree = raw; return true }
     if key == "include_screenshot" && query.screenshot == "" && (raw == "true" || raw == "false") {
         query.screenshot = raw
         return true
     }
     if raw.byte(0u64) != 34u8 { return false }
     let value: str = decode_target(raw)
+    if key == "query" && query.filter == "" && value != "" { query.filter = value; return true }
+    if key == "tree_format" && query.format == "" && (value == "both" || value == "elements" || value == "markdown") { query.format = value; return true }
     if key == "session" && !query.label { query.label = true; return true }
     if key == "screenshot_format" && !query.png && value == "png" { query.png = true; return true }
     if key == "screenshot_out_file" && value != "" && query.capture.path == "" {
@@ -64,10 +75,10 @@ pub fn parse_frame_query(raw: str, mut query: FrameQuery) -> bool {
         if pos == end - 1u64 { break }
         pos = whitespace(raw, pos + 1u64)
     }
-    query.tree_off && query.capture.pid > 0i32 && query.capture.window != "" && (query.screenshot != "false" || query.capture.path != "")
+    query.capture.pid > 0i32 && query.capture.window != "" && (query.tree != "false" || query.screenshot != "false" || query.capture.path != "")
 }
 
-pub fn frame_metadata(shot: Captured, path: str, extra: str, elapsed: u64) -> DiscoveryResult {
+pub fn frame_metadata(shot: Captured, path: str, extra: str, tree: str, elapsed: u64) -> DiscoveryResult {
     let id: str = snapshot_id()
     let capture: str = "capture_${id}"
     let pid: i32 = shot.owner.pid
@@ -86,31 +97,81 @@ pub fn frame_metadata(shot: Captured, path: str, extra: str, elapsed: u64) -> Di
     let location: str = "\"app_name\":${app},\"window_id\":${window},\"pid\":${pid},\"window_title\":${title},\"window_bounds\":${bounds}"
     let frame: str = "\"coordinate_frame\":\"window\",\"coordinate_space\":{\"width\":${w},\"height\":${h}},\"capture_id\":\"${capture}\""
     let image: str = "\"screenshot_scale\":${scale},\"screenshot_frame_valid\":true,\"screenshot_mime_type\":\"image/png\",\"screenshot_width\":${w},\"screenshot_height\":${h}"
-    let data: str = "{${location},${frame},${image},\"capture_backend\":\"coregraphics\",\"capture_timed_out\":false,\"timings_ms\":{\"total\":${elapsed}}${file}${extra}}"
-    DiscoveryResult { content: "window_id=${window} pid=${pid} size=${w}x${h} capture_id=${capture}", structured: data, failed: false }
+    let content: str = "window_id=${window} pid=${pid}"
+    let details: str = ""
+    if w > 0u64 {
+        details.push(",${frame},${image},\"capture_backend\":\"coregraphics\",\"capture_timed_out\":false")
+        content.push(" size=${w}x${h} capture_id=${capture}")
+    } else { details.push(",\"coordinate_frame\":\"window\"") }
+    if tree != "" {
+        details.push(",")
+        details.push(tree)
+        let fields: str = "{${tree}}"
+        let token: str = decode_target(member(fields, "snapshot_id"))
+        let count: str = member(fields, "element_count")
+        let revision: str = member(fields, "ui_tree_revision")
+        content.push(" elements=${count} snapshot_id=${token} ui_tree_revision=${revision}")
+        let markdown: str = member(fields, "tree_markdown")
+        if markdown != "" { content.push("\n\n"); content.push(decode_target(markdown)) }
+    }
+    let data: str = "{${location}${details},\"timings_ms\":{\"total\":${elapsed}}${file}${extra}}"
+    DiscoveryResult { content: content, structured: data, failed: false }
 }
 
-pub fn discover_frame(raw: str, output: str, mut image: Ptr) -> DiscoveryResult {
+pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut refs: References, mut image: Ptr) -> DiscoveryResult {
     let start: u64 = monotonic_ms()
-    let query: FrameQuery = FrameQuery { capture: new_capture(), tree_off: false, screenshot: "", png: false, limit_set: false, label: false }
+    let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: false }
     query.capture.frame_only = true
     query.capture.maximum = 1366u64
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
-        return discovery_failure("get_window_state", "invalid_arguments", "Specify pid, window_id and include_accessibility_tree false for PNG capture")
+        return discovery_failure("get_window_state", "invalid_arguments", "Specify a positive pid and window_id and request accessibility or an image")
     }
     let shot: Captured = empty_capture()
-    let status: i32 = capture_native(query.capture, mut shot)
+    let path: str = if output == "" { query.capture.path } else { output }
+    let pixels: bool = query.screenshot != "false" || path != ""
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let status: i32 = 0i32
+    if pixels { status = capture_native(query.capture, mut shot) }
+    else {
+        let key: str = query.capture.window
+        let number: u32 = decimal_digits(fragment(key, 2u64, key.len())).to_u32()
+        if !inspect_window(number, mut shot) || shot.owner.pid != query.capture.pid { status = -7i32 }
+    }
+    objc_autoreleasePoolPop(pool)
     if status != 0i32 {
         let detail: str = if status == -1i32 { "Screen Recording permission required" } else { "Cannot capture the requested window for this process" }
         return discovery_failure("get_window_state", "tool_invocation_failed", detail)
     }
-    let pool: Ptr = objc_autoreleasePoolPush()
-    let path: str = if output == "" { query.capture.path } else { output }
-    if path == "" {
+    let tree: str = ""
+    let live: References = empty_refs()
+    let request: SnapshotQuery = default_query()
+    request.depth = 24u64
+    if query.tree != "false" {
+        if AXIsProcessTrusted() == 0u8 {
+            if pixels { CFRelease(shot.data) }
+            return discovery_failure("get_window_state", "tool_invocation_failed", "Accessibility permission required")
+        }
+        request.limits = query.limits
+        if request.limits.nodes == 0u64 { request.limits.nodes = 2000u64 }
+        if request.limits.depth == 0u64 { request.limits.depth = 25u64 }
+        if request.limits.timeout == 0u64 { request.limits.timeout = 1000u64 }
+        request.tree_query = query.filter
+        request.tree_format = if query.format == "" { "markdown" } else { query.format }
+        let matches: Matches = new_matches(request.filter)
+        let scope: Ptr = objc_autoreleasePoolPush()
+        tree = capture_tree(shot.owner, request, "", Ptr.null(), mut matches, mut live)
+        objc_autoreleasePoolPop(scope)
+        if live.entries.is_null() {
+            if pixels { CFRelease(shot.data) }
+            return discovery_failure("get_window_state", "tool_invocation_failed", "Cannot resolve this accessibility window")
+        }
+    }
+    let delivery: Ptr = objc_autoreleasePoolPush()
+    if pixels && path == "" {
         image = encoded_bytes(shot.data)
         if image.is_null() { status = -12i32 }
-    } else if !save_capture(shot.data, path) { status = -10i32 }
-    CFRelease(shot.data)
+    } else if pixels && !save_capture(shot.data, path) { status = -10i32 }
+    if pixels { CFRelease(shot.data) }
     let extra: str = ""
     let w: u64 = shot.original_width
     let h: u64 = shot.original_height
@@ -118,8 +179,13 @@ pub fn discover_frame(raw: str, output: str, mut image: Ptr) -> DiscoveryResult 
         let ratio: str = screen_number(if w >= h { shot.width.to_f64() / w.to_f64() } else { shot.height.to_f64() / h.to_f64() })
         extra = ",\"screenshot_original_width\":${w},\"screenshot_original_height\":${h},\"frame_scale\":${ratio}"
     }
-    let result: DiscoveryResult = frame_metadata(shot, query.capture.path, extra, monotonic_ms() - start)
-    objc_autoreleasePoolPop(pool)
-    if status != 0i32 { return discovery_failure("get_window_state", "tool_invocation_failed", "Could not deliver the PNG") }
+    let result: DiscoveryResult = frame_metadata(shot, query.capture.path, extra, tree, monotonic_ms() - start)
+    objc_autoreleasePoolPop(delivery)
+    if status != 0i32 || (!live.entries.is_null() && persist && !remember(live, session, request.depth)) {
+        if !image.is_null() { CFRelease(image); image = Ptr.null() }
+        discard(mut live)
+        return discovery_failure("get_window_state", "tool_invocation_failed", "Could not deliver the window state")
+    }
+    if !live.entries.is_null() { replace_refs(mut refs, live) }
     result
 }

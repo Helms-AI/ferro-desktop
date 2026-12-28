@@ -154,6 +154,12 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
 // Keep cached locators independent of UI content. A path is a sequence of child indices.
 pub fn locator(refs: References) -> str {
     let window: str = refs.owner.window
+    if refs.limits.nodes != 0u64 {
+        let nodes: u64 = refs.limits.nodes
+        let depth: u64 = refs.limits.depth
+        let timeout: u64 = refs.limits.timeout
+        return "${window}#${nodes}:${depth}:${timeout}"
+    }
     let scope: str = refs.scope
     "${window}${scope}"
 }
@@ -180,7 +186,19 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     let window: str = record.window
     let split: u64 = digits_end(window, 2u64)
     query.window = fragment(window, 0u64, split)
-    query.scope = fragment(window, split, window.len())
+    if split < window.len() && window.byte(split) == 35u8 {
+        let a: u64 = digits_end(window, split + 1u64)
+        if a >= window.len() || window.byte(a) != 58u8 || a - split > 11u64 { return false }
+        let b: u64 = digits_end(window, a + 1u64)
+        if b >= window.len() || window.byte(b) != 58u8 || b - a > 11u64 { return false }
+        if window.len() - b > 7u64 || digits_end(window, b + 1u64) != window.len() { return false }
+        let nodes: u64 = decimal_digits(fragment(window, split + 1u64, a))
+        let depth: u64 = decimal_digits(fragment(window, a + 1u64, b))
+        let timeout: u64 = decimal_digits(fragment(window, b + 1u64, window.len()))
+        if nodes == 0u64 || depth == 0u64 || timeout < 100u64 || timeout > 120000u64 { return false }
+        query.limits = TreeLimits { nodes: nodes, depth: depth, timeout: timeout }
+        query.tree_format = "markdown"
+    } else { query.scope = fragment(window, split, window.len()) }
     query.depth = record.depth
     if query.app == "" || query.window == "" { return false }
     let _ = snapshot_result(query, mut refs)

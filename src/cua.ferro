@@ -130,10 +130,10 @@ pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
     native_app_inventory()
 }
 
-pub fn cua_mcp(request: RequestContext, params: str, tool: str) -> str {
+pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: References) -> str {
     let raw: str = member(params, "arguments")
     let image: Ptr = Ptr.null()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", request.session, request.session != "", mut refs, mut image) }
         else { discover_inventory(tool, if raw == "" { "{}" } else { raw }) }
     let data: str = result.structured
     let text: str = quoted(result.content)
@@ -147,7 +147,7 @@ pub fn cua_mcp(request: RequestContext, params: str, tool: str) -> str {
 
 extern fn isatty(fd: i32) -> i32
 
-pub fn cua_cli(start: u64, limit: u64, command: str) -> u8 {
+pub fn cua_cli(start: u64, limit: u64, command: str, session: str) -> u8 {
     let destination: str = ""
     let text: bool = false
     let tool: str = if command == "call" { "" } else { command }
@@ -178,8 +178,10 @@ pub fn cua_cli(start: u64, limit: u64, command: str) -> u8 {
         supplied = whitespace(raw, 0u64) < raw.len()
     }
     let image: Ptr = Ptr.null()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, destination, mut image) }
+    let refs: References = empty_refs()
+    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, destination, session, true, mut refs, mut image) }
         else { discover_inventory(tool, if supplied { raw } else { "{}" }) }
+    discard(mut refs)
     let output: str = if text { result.content } else { result.structured }
     if result.failed { std.sys.Stdio.write_err("${output}\n"); return 1u8 }
     if !image.is_null() {

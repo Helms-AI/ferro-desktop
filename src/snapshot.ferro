@@ -1,7 +1,20 @@
 namespace desktop;
 
+pub struct TreeLimits {
+    pub nodes: u64,
+    pub depth: u64,
+    pub timeout: u64,
+}
+
+pub fn no_limits() -> TreeLimits {
+    TreeLimits { nodes: 0u64, depth: 0u64, timeout: 0u64 }
+}
+
 pub struct SnapshotQuery {
+    pub limits: TreeLimits,
     pub filter: FindOptions,
+    pub tree_query: str,
+    pub tree_format: str,
     pub root: str,
     pub scope: str,
     pub bounds: str,
@@ -12,7 +25,7 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { filter: no_filter(), root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {

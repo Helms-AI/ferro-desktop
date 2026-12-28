@@ -11,6 +11,7 @@ extern fn sleep_for(thread: Ptr, selector: Ptr, seconds: f64)
 
 // One live snapshot per connection. A native element never crosses into another client.
 pub struct References {
+    pub limits: TreeLimits,
     pub owner: WindowSelection,
     pub root: Ptr,
     pub entries: Ptr,
@@ -19,7 +20,7 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -36,6 +37,7 @@ pub fn discard(mut refs: References) {
     refs.root = Ptr.null()
     refs.id = ""
     refs.scope = ""
+    refs.limits = no_limits()
 }
 
 pub fn replace_refs(mut refs: References, candidate: References) {
@@ -45,6 +47,7 @@ pub fn replace_refs(mut refs: References, candidate: References) {
     refs.id = candidate.id
     refs.root = candidate.root
     refs.scope = candidate.scope
+    refs.limits = candidate.limits
 }
 
 pub fn reference_error(command: str, code: str, message: str) -> str {
