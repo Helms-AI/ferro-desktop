@@ -1,0 +1,107 @@
+namespace desktop;
+
+pub fn window_in_scope(info: Ptr, query: WindowQuery) -> bool {
+    let pid: i32 = send_pid(dictionary_value(info, "kCGWindowOwnerPID"), selector("intValue"))
+    if pid <= 0i32 || (query.pid != 0u64 && pid.to_u64() != query.pid) { return false }
+    if query.pid == 0u64 {
+        let level: i64 = send_integer(dictionary_value(info, "kCGWindowLayer"), selector("integerValue"))
+        if level != 0i64 {
+            if level != 8i64 || send_flag(dictionary_value(info, "kCGWindowAlpha"), selector("boolValue")) == 0u8 { return false }
+            let rect: Ptr = dictionary_value(info, "kCGWindowBounds")
+            if send_integer(dictionary_value(rect, "Width"), selector("integerValue")) < 40i64 || send_integer(dictionary_value(rect, "Height"), selector("integerValue")) < 40i64 { return false }
+        }
+    }
+    if query.app == "" { return true }
+    if matches_text(native_text(dictionary_value(info, "kCGWindowOwnerName")), query.app, false) { return true }
+    let app: Ptr = application_for_pid(objc_getClass("NSRunningApplication".as_cstr()), selector("runningApplicationWithProcessIdentifier:"), pid)
+    if app.is_null() { return false }
+    matches_text(native_text(send_object(app, selector("localizedName"))), query.app, false)
+        || matches_text(native_text(send_object(app, selector("bundleIdentifier"))), query.app, true)
+}
+
+pub fn window_number(info: Ptr) -> i64 {
+    send_integer(dictionary_value(info, "kCGWindowNumber"), selector("integerValue"))
+}
+
+// WindowServer's all-window list may be in a different order than the visible stack.
+pub fn visible_stack(visible: Ptr, query: WindowQuery) -> Ptr {
+    let stack: Ptr = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
+    if visible.is_null() || stack.is_null() { return stack }
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(visible) {
+        let info: Ptr = CFArrayGetValueAtIndex(visible, i)
+        if window_in_scope(info, query) { CFArrayAppendValue(stack, info) }
+        i = i + 1i64
+    }
+    stack
+}
+
+pub fn window_rank(stack: Ptr, id: i64) -> str {
+    if stack.is_null() { return "null" }
+    let i: i64 = CFArrayGetCount(stack)
+    while i > 0i64 {
+        i = i - 1i64
+        if window_number(CFArrayGetValueAtIndex(stack, i)) == id {
+            let rank: i64 = CFArrayGetCount(stack) - i - 1i64
+            return "${rank}"
+        }
+    }
+    "null"
+}
+
+pub struct WindowListing {
+    pub count: u64,
+    pub rows: str,
+    pub lines: str,
+}
+
+pub fn append_window(mut listing: WindowListing, info: Ptr, stack: Ptr) {
+    let pid: i32 = send_pid(dictionary_value(info, "kCGWindowOwnerPID"), selector("intValue"))
+    let level: i64 = send_integer(dictionary_value(info, "kCGWindowLayer"), selector("integerValue"))
+    let id: i64 = window_number(info)
+    let title: str = native_text(dictionary_value(info, "kCGWindowName"))
+    let app: str = native_text(dictionary_value(info, "kCGWindowOwnerName"))
+    let name: str = quoted(app)
+    let label: str = quoted(title)
+    let visible: bool = send_flag(dictionary_value(info, "kCGWindowIsOnscreen"), selector("boolValue")) != 0u8
+    let shown: str = if visible { "true" } else { "false" }
+    let rank: str = if visible { window_rank(stack, id) } else { "null" }
+    let bounds: str = window_bounds(info)
+    if listing.count > 0u64 { listing.rows.push(",") }
+    listing.count = listing.count + 1u64
+    listing.rows.push("{\"window_id\":${id},\"pid\":${pid},\"app_name\":${name},\"title\":${label},\"bounds\":${bounds},\"layer\":${level},\"is_on_screen\":${shown},\"z_index\":${rank},\"space_ids\":null,\"current_space_id\":null,\"on_current_space\":null}")
+    let rect: Ptr = dictionary_value(info, "kCGWindowBounds")
+    let x: i64 = send_integer(dictionary_value(rect, "X"), selector("integerValue"))
+    let y: i64 = send_integer(dictionary_value(rect, "Y"), selector("integerValue"))
+    let w: i64 = send_integer(dictionary_value(rect, "Width"), selector("integerValue"))
+    let h: i64 = send_integer(dictionary_value(rect, "Height"), selector("integerValue"))
+    let heading: str = if title == "" { "(no title)" } else { "\"${title}\"" }
+    let suffix: str = if visible { "" } else { " [off-screen]" }
+    listing.lines.push("\n- ${app} (pid ${pid}) ${heading} [window_id: ${id}] ${w}x${h}+${x}+${y}${suffix}")
+}
+
+pub fn native_window_inventory(query: WindowQuery) -> DiscoveryResult {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let all: Ptr = CGWindowListCopyWindowInfo(if query.visible_only { 17u32 } else { 16u32 }, 0u32)
+    if all.is_null() {
+        objc_autoreleasePoolPop(pool)
+        return discovery_failure("unavailable", "WindowServer did not return a window list")
+    }
+    let visible: Ptr = if query.visible_only { all } else { CGWindowListCopyWindowInfo(17u32, 0u32) }
+    let stack: Ptr = visible_stack(visible, query)
+    let listing: WindowListing = WindowListing { count: 0u64, rows: "", lines: "" }
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(all) {
+        let info: Ptr = CFArrayGetValueAtIndex(all, i)
+        if window_in_scope(info, query) { append_window(mut listing, info, stack) }
+        i = i + 1i64
+    }
+    if !stack.is_null() { CFRelease(stack) }
+    if !query.visible_only && !visible.is_null() { CFRelease(visible) }
+    CFRelease(all)
+    objc_autoreleasePoolPop(pool)
+    let count: u64 = listing.count
+    let rows: str = listing.rows
+    let lines: str = listing.lines
+    DiscoveryResult { content: "Found ${count} window(s).${lines}", structured: "{\"windows\":[${rows}],\"current_space_id\":null}", failed: false }
+}

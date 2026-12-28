@@ -95,12 +95,7 @@ pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance
         if active && CFBooleanGetValue(focus) != 0u8 { focused = "true" }
         CFRelease(focus)
     }
-    let bounds: Ptr = dictionary_value(info, "kCGWindowBounds")
-    let x: str = coordinate(bounds, "X")
-    let y: str = coordinate(bounds, "Y")
-    let w: str = coordinate(bounds, "Width")
-    let h: str = coordinate(bounds, "Height")
-    let rect: str = "{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}}"
+    let rect: str = window_bounds(info)
     let label: str = quoted(title)
     "{\"id\":\"w-${number}\",\"pid\":${pid},\"process_instance\":\"${instance}\",\"app_name\":${app_name},\"title\":${label},\"bounds\":${rect},\"accessible\":${accessible},\"is_focused\":${focused},\"visible\":true,\"minimized\":false}"
 }
@@ -184,4 +179,13 @@ pub fn title_contains(title: str, query: str) -> bool {
     let found: bool = send_contains(ns_string(title), selector("containsString:"), ns_string(query)) != 0u8
     objc_autoreleasePoolPop(pool)
     found
+}
+
+pub fn window_bounds(info: Ptr) -> str {
+    let bounds: Ptr = dictionary_value(info, "kCGWindowBounds")
+    let x: str = coordinate(bounds, "X")
+    let y: str = coordinate(bounds, "Y")
+    let w: str = coordinate(bounds, "Width")
+    let h: str = coordinate(bounds, "Height")
+    "{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}}"
 }

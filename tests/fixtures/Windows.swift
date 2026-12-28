@@ -51,6 +51,15 @@ struct Windows {
                 FileHandle.standardOutput.write(Data("replaced\n".utf8))
             }
         }
+        let hide = CommandLine.arguments[2] + ".hide"
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+            guard FileManager.default.fileExists(atPath: hide) else { return }
+            timer.invalidate()
+            MainActor.assumeIsolated {
+                windows[0].orderOut(nil)
+                FileHandle.standardOutput.write(Data("hidden\n".utf8))
+            }
+        }
         let expected = Set(windows.map(\.windowNumber))
         withExtendedLifetime((windows, counter)) {
             Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { timer in

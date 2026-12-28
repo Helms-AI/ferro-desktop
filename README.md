@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 16 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 17 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -59,6 +59,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `permissions` | `desktop_permissions` | Accessibility, screen recording and System Events automation preflight without prompting |
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
+| `call list_windows JSON` | `list_windows` | Cua-style numeric window IDs, bounds and visible stacking order |
 | `snapshot --app NAME [--window-id ID] [--max-depth N]` | `desktop_snapshot` | One visible window, up to 2,048 accessibility nodes and depth 24 (default 10) |
 | `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
 | `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause, wait for a window title or wait for accessible text |
@@ -72,7 +73,20 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `toggle REF` | `desktop_toggle` | Invert a checkbox or switch and verify |
 | `click REF` | `desktop_click` | Send one accessibility press to an enabled button, checkbox, switch or link |
 
-Both inventory tools accept the MCP argument `app`. The window provider matches Core Graphics titles against accessibility titles within the same process. Duplicate or unavailable titles can prevent a match. Minimized windows, unscoped window enumeration, deadlines, permission requests and cross-platform support remain open. Avoid logging responses containing application or window data.
+The `desktop_list_apps` and `desktop_list_windows` tools accept the MCP argument `app`. The window provider matches Core Graphics titles against accessibility titles within the same process. Duplicate or unavailable titles can prevent a match. Minimized windows, unscoped window enumeration, deadlines, permission requests and cross-platform support remain open. Avoid logging responses containing application or window data.
+
+## Cua window queries
+
+Use `call list_windows` with a JSON argument, piped JSON or the shorter `list_windows` command. Supply a PID or app filter to avoid exposing unrelated titles. Without filters this lists windows across the desktop, including off-screen windows by default.
+
+~~~sh
+.build/ferro-desktop call list_windows '{"app":"FerroWindowFixture","on_screen_only":true}'
+.build/ferro-desktop list_windows --text '{"app":"FerroWindowFixture"}'
+~~~
+
+The MCP tool `list_windows` returns the native records under `structuredContent.windows` and a readable text summary. A larger numeric `z_index` means closer to the front of the filtered visible stack. Null means unknown. This interface uses numeric IDs. For `desktop_snapshot`, use the qualified `w-` ID returned by `desktop_list_windows`.
+
+`mcp --legacy-mcp` exposes only the Cua-compatible subset, currently `list_windows`. Space membership is unavailable, session arguments are rejected and Cua policy enforcement is not implemented. The default mixed server exposes the same operation alongside the existing `desktop_*` tools.
 
 ## Search and use a reference
 

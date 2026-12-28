@@ -1,6 +1,8 @@
-# Initial parity inventory
+# Parity inventory
 
 Unchecked entries are incomplete. These are discovery lists from the pinned sources. Expand each entry into test cases per platform, transport, option and failure mode before claiming support. Count shared behavior once while retaining each interface mapping.
+
+The [generated interface inventory](surfaces.md) records command usage, flags, top-level MCP fields, schema fingerprints and risk metadata for macOS arm64. It separates Cua’s packed, legacy and text-only discovery results from its portable contract. Matching a schema does not establish runtime equivalence.
 
 ## agent-desktop CLI
 
@@ -120,7 +122,7 @@ Unchecked entries are incomplete. These are discovery lists from the pinned sour
 - [ ] `invoke_menu`
 - [ ] `list_apps`
 - [ ] `list_sessions`
-- [ ] `list_windows`
+- [ ] `list_windows` — partial macOS CLI and MCP evidence below.
 - [ ] `parse_visual_regions`
 - [ ] `press_key`
 - [ ] `scroll`
@@ -177,3 +179,31 @@ On the same logged-in Mac, the JSON from agent-desktop 1.3.1 and this build matc
 - [Native choice tests](../tests/test_choices.py) verify AppKit values 0, 1 and mixed 2, state flags, enabled and disabled actions, redundant delivery suppression, reversion, switch handling and a two-client race. Two MCP processes checking a delayed control produced two presses before serialization. They now produce one press and one verified skip. A busy lease permits reads and refuses writes before delivery. This is local coordination between Ferro clients only.
 - On this fixture agent-desktop 1.3.1 reported the same checkbox action, state, step and disposition for check, repeated check, toggle and redundant uncheck. Its switch snapshot advertised Toggle but the action rejected the underlying button role. Ferro uses the switch subrole and the native fixture confirmed a state change. Disabled controls currently fail immediately in Ferro. Upstream actionability waits, lease metrics, radio buttons and other toolkit behavior need further work.
 - The [WebKit test](../tests/test_browser.py) reads each checked state over MCP and independently verifies the submitted URL includes the selected field. The [package tests](../ci/test_plugin.py) verify an isolated copy of each launch configuration against the packaged executable. Manifest presence alone does not establish end-to-end client or platform parity.
+
+## Window inventory comparison
+
+[The differential test](../ci/test_cua_live.py) uses a dedicated two-window AppKit app and always supplies its PID. The pinned Cua 0.87.0 direct legacy server and Ferro 0.2.0 returned the same text, numeric window IDs, PIDs, application names, Unicode titles, frames, layer numbers, on-screen flags and stack indices. Cases include the whole fixture, on-screen windows only, a case-insensitive matching substring and a conflicting app filter. A separate [native test](../tests/test_macos.py) orders one window out and checks visibility and unknown rank.
+
+Cua can identify Space membership. Ferro currently reports null for Space fields. App aliases, helper exclusion, overlay and popup classification, multiple displays, fractional frames, session binding, lock-screen policy, daemon routing and exact error responses need more work. Ferro rejects malformed field types rather than broadening a query. Cua 0.87.0 treated a string in the boolean filter as the default in the observed fixture. The Cua risk class is recorded as metadata only. No Cua authorization or policy implementation is implied.
+
+## Reproduce the interface inventory
+
+On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
+
+~~~sh
+set -eo pipefail
+mkdir -p .build/agent-pin .build/cua-pin
+git -C deps/agent-desktop archive HEAD | tar -xf - -C .build/agent-pin
+git -C deps/cuda-drivers archive HEAD libs/cua-driver/rust libs/cua/Cargo.toml \
+  libs/cua/crates/cua-telemetry libs/images/sandbox-images.json \
+  libs/cua/crates/cua-teleport/src/ux/targets.json | tar -xf - -C .build/cua-pin
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
+(cd .build/agent-pin && cargo build --locked --bin agent-desktop)
+export CUA_DRIVER_GIT_SHA=$(git -C deps/cuda-drivers rev-parse HEAD)
+(cd .build/cua-pin/libs/cua-driver/rust && cargo build --locked --bin cua-driver)
+python3 -B ci/test_inventory.py
+python3 -B ci/test_inventory_live.py
+PYTHONPATH=tests python3 -B ci/test_cua_live.py
+~~~
+
+The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential test calls the two window tools on a disposable app. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.

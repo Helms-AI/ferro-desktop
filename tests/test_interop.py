@@ -30,7 +30,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.1.0",
+                "version": "0.2.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -114,7 +114,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.1.0"})
+                             {"name": "ferro-desktop", "version": "0.2.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -183,3 +183,31 @@ class Interop(unittest.TestCase):
             self.assertIn(name, catalog)
             self.assertEqual(catalog[name]["required"], ["ref_id"])
             self.assertFalse(catalog[name]["additionalProperties"])
+
+    def test_cua_window_discovery(self) -> None:
+        frames = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+        catalog = json.loads(run_driver("mcp", "--legacy-mcp", stdin=frames))["result"]
+        self.assertEqual(catalog["schema_version"], "1")
+        self.assertEqual(catalog["capability_version"], "1")
+        self.assertEqual([t["name"] for t in catalog["tools"]], ["list_windows"])
+        tool = catalog["tools"][0]
+        self.assertTrue(tool["annotations"]["readOnlyHint"])
+        self.assertEqual(tool["capabilities"], ["window.list"])
+        self.assertEqual(set(tool["inputSchema"]["properties"]), {"pid", "app", "on_screen_only"})
+        self.assertEqual(tool["risk"]["class"], "r2")
+        forbidden = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_click","arguments":{}}}\n'
+        self.assertIn("Unknown tool", run_driver("mcp", "--legacy-mcp", stdin=forbidden))
+
+    def test_cua_window_invalid_filters(self) -> None:
+        for raw in ('{"pid":0}', '{"pid":-1}', '{"pid":4294967296}', '{"pid":"26"}', '{"pid":false}',
+                    '{"pid":77,"pid":88}', '{"app":null}', '{"on_screen_only":"false"}', '{"extra":1}',
+                    '{"session":"unsupported"}', '[]'):
+            frame = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_windows","arguments":' + raw + '}}\n'
+            result = json.loads(run_driver("mcp", stdin=frame))["result"]
+            self.assertTrue(result["isError"])
+            self.assertEqual(result["structuredContent"]["code"], "invalid_arguments")
+            self.assertNotIn("windows", result["structuredContent"])
+        for raw in ('{"pid":-1}', '{"pid":42} trailing', 'null', '{"pid":'):
+            result = subprocess.run([BINARY, "call", "list_windows", raw], capture_output=True, text=True, timeout=5)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("window_id", result.stdout)

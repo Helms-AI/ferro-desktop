@@ -440,3 +440,61 @@ class Windows(unittest.TestCase):
         self.assertEqual(observation["count"], 2)
         self.assertFalse(observation["truncated"])
         self.assertEqual(sorted(observation["titles"]), ['Ferro "One" • café', 'Ferro "Two" • café'])
+
+    def test_cua_windows(self) -> None:
+        pid = self.app.pid
+        expected = json.loads(run_driver("list-windows", "--app", "FerroWindowFixture"))["data"]
+        query = json.dumps({"pid": pid, "on_screen_only": True})
+        actual = json.loads(run_driver("call", "list_windows", query))
+        self.assertEqual(len(actual["windows"]), 2)
+        self.assertIn("current_space_id", actual)
+        for idx, (window, prior) in enumerate(zip(actual["windows"], expected, strict=True)):
+            self.assertEqual(window["pid"], pid)
+            self.assertEqual(window["app_name"], "FerroWindowFixture")
+            self.assertEqual(window["window_id"], int(prior["id"][2:]))
+            self.assertEqual(window["title"], prior["title"])
+            self.assertEqual(window["bounds"], prior["bounds"])
+            self.assertEqual(window["is_on_screen"], True)
+            self.assertEqual(window["layer"], 0)
+            self.assertEqual(window["z_index"], 1 - idx)
+        self.assertEqual(json.loads(run_driver("list_windows", query)), actual)
+        self.assertEqual(json.loads(run_driver("call", "list_windows", stdin=query + "\n")), actual)
+        text = run_driver("call", "--text", "list_windows", query)
+        self.assertTrue(text.startswith("Found 2 window(s).\n"))
+        self.assertIn(f'- FerroWindowFixture (pid {pid}) "Ferro "Two" • café"', text)
+        self.assertIn("340x172+460+", text)
+        for prefix in (["mcp"], ["mcp", "--legacy-mcp"]):
+            frame = {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                     "params": {"name": "list_windows", "arguments": json.loads(query)}}
+            reply = json.loads(run_driver(*prefix, stdin=json.dumps(frame) + "\n"))["result"]
+            self.assertFalse(reply.get("isError", False))
+            self.assertEqual(reply["structuredContent"], actual)
+            self.assertEqual(reply["content"], [{"type": "text", "text": text.rstrip()}])
+
+    def test_cua_window_filter_intersection(self) -> None:
+        params = {"pid": self.app.pid}
+        full = json.loads(run_driver("call", "list_windows", json.dumps(params)))["windows"]
+        self.assertEqual(len(full), 2)
+        for name in ("WINDOWfixture", "dev.ferro.tests.ferrowindowfixture", " FerroWindowFixture "):
+            filtered = json.loads(run_driver("call", "list_windows", json.dumps({**params, "app": name})))
+            self.assertEqual(filtered["windows"], full)
+        excluded = json.loads(run_driver("call", "list_windows", json.dumps({**params, "app": "OtherFerroApp"})))
+        self.assertEqual(excluded["windows"], [])
+
+    def test_cua_off_screen_windows(self) -> None:
+        hidden = int(self.fixture_window("One")[2:])
+        self.app.lease.with_suffix(".hide").touch()
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout, selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(), "hidden\n")
+        args = {"pid": self.app.pid}
+        visible = json.loads(run_driver("list_windows", json.dumps({**args, "on_screen_only": True})))
+        self.assertEqual(len(visible["windows"]), 1)
+        self.assertEqual(visible["windows"][0]["z_index"], 0)
+        self.assertNotEqual(visible["windows"][0]["window_id"], hidden)
+        all_windows = json.loads(run_driver("list_windows", json.dumps(args)))["windows"]
+        row = next(window for window in all_windows if window["window_id"] == hidden)
+        self.assertFalse(row["is_on_screen"])
+        self.assertIsNone(row["z_index"])
+        self.assertIn(" [off-screen]", run_driver("list_windows", "--text", json.dumps(args)))

@@ -19,6 +19,7 @@ pub struct RequestContext {
     pub session: str,
     pub id: str,
     pub modern: bool,
+    pub legacy: bool,
 }
 
 pub fn rpc_result(request: RequestContext, result: str) -> str {
