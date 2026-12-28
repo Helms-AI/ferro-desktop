@@ -38,6 +38,19 @@ struct Windows {
             window.orderBack(nil)
             return window
         }
+        let replacement = CommandLine.arguments[2] + ".replace"
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+            guard FileManager.default.fileExists(atPath: replacement) else { return }
+            timer.invalidate()
+            MainActor.assumeIsolated {
+                guard let content = windows.first?.contentView,
+                      let old = content.subviews.first as? NSButton else { return }
+                let copy = NSButton(title: old.title, target: counter, action: #selector(Counter.selectButton(_:)))
+                copy.frame = old.frame
+                content.replaceSubview(old, with: copy)
+                FileHandle.standardOutput.write(Data("replaced\n".utf8))
+            }
+        }
         let expected = Set(windows.map(\.windowNumber))
         withExtendedLifetime((windows, counter)) {
             Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { timer in

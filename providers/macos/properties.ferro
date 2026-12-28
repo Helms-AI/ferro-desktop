@@ -1,0 +1,86 @@
+namespace desktop;
+
+extern fn AXValueGetTypeID() -> u64
+extern fn AXValueGetValue(value: Ptr, kind: u32, destination: Ptr) -> u8
+extern fn CFNumberCreate(allocator: Ptr, kind: i64, value: Ptr) -> Ptr
+
+pub fn ax_flag(element: Ptr, key: str) -> i32 {
+    let flag: Ptr = ax_copy(element, key, CFBooleanGetTypeID())
+    if flag.is_null() { return -1i32 }
+    let result: i32 = CFBooleanGetValue(flag).to_i32()
+    CFRelease(flag)
+    result
+}
+
+pub fn ax_pair(element: Ptr, key: str, kind: u32) -> str {
+    let value: Ptr = ax_copy(element, key, AXValueGetTypeID())
+    if value.is_null() { return "" }
+    let pair: str = buffer_of(16u64)
+    let copied: u8 = AXValueGetValue(value, kind, pair.as_cstr())
+    CFRelease(value)
+    if copied == 0u8 { return "" }
+    pair
+}
+
+// CGPoint and CGSize each hold two consecutive 64-bit CGFloat values on arm64.
+pub fn scalar_json(pair: str, offset: u64) -> str {
+    let addr: Ptr = Ptr.from_u64(pair.as_cstr().to_u64() + offset)
+    let number: Ptr = CFNumberCreate(Ptr.null(), 6i64, addr)
+    if number.is_null() { return "null" }
+    let text: str = native_text(send_object(number, selector("stringValue")))
+    CFRelease(number)
+    float_json(text)
+}
+
+pub fn bounds_json(element: Ptr) -> str {
+    let origin: str = ax_pair(element, "AXPosition", 1u32)
+    let size: str = ax_pair(element, "AXSize", 2u32)
+    if origin == "" || size == "" { return "null" }
+    let x: str = scalar_json(origin, 0u64)
+    let y: str = scalar_json(origin, 8u64)
+    let width: str = scalar_json(size, 0u64)
+    let height: str = scalar_json(size, 8u64)
+    "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
+}
+
+pub fn control_states(element: Ptr) -> str {
+    let disabled: bool = ax_flag(element, "AXEnabled") == 0i32
+    let focused: bool = ax_flag(element, "AXFocused") == 1i32
+    if disabled && focused { return "[\"disabled\",\"focused\"]" }
+    if disabled { return "[\"disabled\"]" }
+    if focused { return "[\"focused\"]" }
+    "[]"
+}
+
+pub fn read_property(element: Ptr, role: str, label: str, token: str, property: str) -> str {
+    let key: str = if property == "" { "text" } else { property }
+    let value: str = "null"
+    let extra: str = ""
+    if key == "role" { value = quoted(role) }
+    else if key == "title" { value = quoted(label) }
+    else if key == "text" || key == "value" {
+        if role == "textfield" { value = quoted(ax_text(element, "AXValue")) }
+        else if key == "text" { value = quoted(label) }
+    } else if key == "states" { value = control_states(element) }
+    else if key == "bounds" {
+        value = bounds_json(element)
+        extra = ",\"live\":true"
+    } else { return reference_error("get", "INVALID_ARGS", "Unknown property") }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}${extra}}}"
+}
+
+pub fn check_state(element: Ptr, token: str, property: str) -> str {
+    let key: str = if property == "" { "visible" } else { property }
+    let state: i32 = -1i32
+    if key == "enabled" { state = ax_flag(element, "AXEnabled") }
+    else if key == "focused" { state = ax_flag(element, "AXFocused") }
+    else if key == "visible" {
+        let hidden: bool = ax_flag(element, "AXHidden") == 1i32 || ax_flag(element, "AXOffscreen") == 1i32
+        state = if hidden || bounds_json(element) == "null" { 0i32 } else { 1i32 }
+    } else if key == "expanded" { state = ax_flag(element, "AXExpanded") }
+    else if key == "selected" { state = ax_flag(element, "AXSelected") }
+    else if key != "checked" { return reference_error("is", "INVALID_ARGS", "Unknown state") }
+    let applicable: str = if state < 0i32 { "false" } else { "true" }
+    let result: str = if state == 1i32 { "true" } else { "false" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"result\":${result},\"applicable\":${applicable}}}"
+}

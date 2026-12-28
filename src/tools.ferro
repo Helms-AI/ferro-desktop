@@ -10,27 +10,31 @@ pub fn tool_catalog() -> str {
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
+    let find: str = find_schema()
     let snapshot: str = tool_schema("desktop_snapshot", "Read one window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":24}}", true)
-    let get: str = control_schema("desktop_get", "Read a control from this connection’s latest snapshot")
+    let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
+    let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
+    let clear: str = control_schema("desktop_clear", "Clear and verify a text field")
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${get},${click},${focus},${set_value}]}"
+    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${find},${get},${state},${clear},${click},${focus},${set_value}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
-    if name == "\"desktop_set_value\"" { return set_field_tool(request, refs, member(params, "arguments")) }
-    if name == "\"desktop_get\"" || name == "\"desktop_click\"" || name == "\"desktop_focus\"" {
-        let command: str = if name == "\"desktop_get\"" { "get" } else if name == "\"desktop_focus\"" { "focus" } else { "click" }
-        let token: str = control_token(member(params, "arguments"))
-        if token == "" { return rpc_error(request.id, 32602u32, "Expected ref_id only") }
-        return tool_result(request, control_result(refs, command, token, ""))
+    let command: str = control_command(name)
+    if command != "" {
+        let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
+        if !parse_control(command, member(params, "arguments"), mut args) { return rpc_error(request.id, 32602u32, "Invalid control arguments") }
+        return tool_result(request, dispatch_ref(request.session, refs, command, args.token, args.value))
     }
-    if name == "\"desktop_snapshot\"" {
+    if name == "\"desktop_snapshot\"" || name == "\"desktop_find\"" {
         let target: SnapshotQuery = default_query()
-        if !parse_snapshot(member(params, "arguments"), mut target) { return rpc_error(request.id, 32602u32, "Invalid snapshot arguments") }
-        return tool_result(request, snapshot_result(target, mut refs))
+        target.filter.active = name == "\"desktop_find\""
+        if !parse_snapshot(member(params, "arguments"), mut target) { return rpc_error(request.id, 32602u32, "Invalid observation arguments") }
+        let snapshot: str = observe(target, mut refs, request.session, request.session != "")
+        return tool_result(request, snapshot)
     }
     let operation: Operation = Operation.Version
     if name == "\"desktop_permissions\"" { operation = Operation.Permissions }
@@ -66,28 +70,59 @@ pub fn control_schema(name: str, description: str) -> str {
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
 }
 
-pub fn control_token(args: str) -> str {
-    let raw: str = member(args, "ref_id")
-    if raw.len() < 3u64 || raw.byte(0u64) != 34u8 { return "" }
-    let end: u64 = string_end(args, whitespace(args, 1u64))
-    let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
-    if whitespace(args, value_end(args, start, 0u64)) != args.len() - 1u64 { return "" }
-    decode_target(raw)
+pub fn dispatch_ref(session: str, refs: References, command: str, token: str, value: str) -> str {
+    let id: str = refs.id
+    let prefix: str = "@${id}:e"
+    if session != "" && fragment(token, 0u64, prefix.len()) != prefix {
+        return cached_action(command, token, value, session)
+    }
+    control_result(refs, command, token, value)
 }
 
-pub fn set_field_tool(request: RequestContext, refs: References, args: str) -> str {
-    let ref: str = member(args, "ref_id")
-    let raw: str = member(args, "value")
-    if ref.len() < 3u64 || ref.byte(0u64) != 34u8 || raw.len() < 2u64 || raw.byte(0u64) != 34u8 {
-        return rpc_error(request.id, 32602u32, "Expected ref_id and value")
+pub fn property_schema(name: str, description: str) -> str {
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"property\":{\"type\":\"string\"}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
+}
+
+pub fn control_command(name: str) -> str {
+    if name == "\"desktop_click\"" { return "click" }
+    if name == "\"desktop_focus\"" { return "focus" }
+    if name == "\"desktop_get\"" { return "get" }
+    if name == "\"desktop_is\"" { return "is" }
+    if name == "\"desktop_set_value\"" { return "set-value" }
+    if name == "\"desktop_clear\"" { return "clear" }
+    ""
+}
+
+pub struct ControlArgs {
+    pub token: str,
+    pub value: str,
+    pub has_value: bool,
+}
+
+pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(args, 1u64)
+    while pos < args.len() && args.byte(pos) == 34u8 {
+        let end: u64 = string_end(args, pos)
+        let key: str = decode_target(fragment(args, pos, end))
+        let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
+        if args.byte(start) != 34u8 { return false }
+        let stop: u64 = string_end(args, start)
+        let raw: str = fragment(args, start, stop)
+        let value: str = decode_target(raw)
+        if value == "" && raw != "\"\"" { return false }
+        if key == "ref_id" && parsed.token == "" && value != "" {
+            parsed.token = value
+        } else if key == "property" && (command == "get" || command == "is") && !parsed.has_value && value != "" {
+            parsed.value = value
+            parsed.has_value = true
+        } else if key == "value" && command == "set-value" && !parsed.has_value {
+            parsed.value = value
+            parsed.has_value = true
+        } else { return false }
+        pos = whitespace(args, stop)
+        if pos == args.len() - 1u64 { break }
+        pos = whitespace(args, pos + 1u64)
     }
-    let first: u64 = whitespace(args, 1u64)
-    let start: u64 = whitespace(args, whitespace(args, string_end(args, first)) + 1u64)
-    let next: u64 = whitespace(args, whitespace(args, value_end(args, start, 0u64)) + 1u64)
-    let second: u64 = whitespace(args, whitespace(args, string_end(args, next)) + 1u64)
-    let value: str = decode_target(raw)
-    if whitespace(args, value_end(args, second, 0u64)) != args.len() - 1u64 || (value == "" && raw != "\"\"") {
-        return rpc_error(request.id, 32602u32, "Invalid field arguments")
-    }
-    tool_result(request, control_result(refs, "set-value", decode_target(ref), value))
+    parsed.token != "" && (command != "set-value" || parsed.has_value)
 }

@@ -1,0 +1,80 @@
+namespace desktop;
+
+pub struct FindOptions {
+    pub active: bool,
+    pub role: str,
+    pub name: str,
+    pub text: str,
+    pub value: str,
+    pub description: str,
+    pub native_id: str,
+    pub exact: bool,
+    pub selection: str,
+    pub nth: u64,
+    pub limit: u64,
+    pub limited: bool,
+}
+
+pub fn no_filter() -> FindOptions {
+    FindOptions { active: false, role: "", name: "", text: "", value: "", description: "", native_id: "", exact: false, selection: "", nth: 0u64, limit: 50u64, limited: false }
+}
+
+pub fn find_flag(key: str) -> bool {
+    key == "exact" || key == "count" || key == "first" || key == "last"
+}
+
+pub fn find_option(mut filter: FindOptions, key: str, value: str) -> bool {
+    if value == "" { return false }
+    if key == "role" && filter.role == "" { filter.role = value }
+    else if key == "name" && filter.name == "" { filter.name = value }
+    else if key == "text" && filter.text == "" { filter.text = value }
+    else if key == "value" && filter.value == "" { filter.value = value }
+    else if key == "description" && filter.description == "" { filter.description = value }
+    else if key == "native_id" && filter.native_id == "" { filter.native_id = value }
+    else if find_flag(key) {
+        if value == "false" { return true }
+        if value != "true" { return false }
+        if key == "exact" { filter.exact = true }
+        else if filter.selection == "" && !filter.limited { filter.selection = key }
+        else { return false }
+    } else if (key == "nth" || key == "limit") && filter.selection == "" && !filter.limited {
+        if value.len() > 9u64 || digits_end(value, 0u64) != value.len() { return false }
+        let n: u64 = 0u64
+        for i in 0..value.len() { n = n * 10u64 + value.byte(i).to_u64() - 48u64 }
+        if key == "nth" { filter.selection = key; filter.nth = n }
+        else { filter.limit = n; filter.limited = true }
+    } else { return false }
+    true
+}
+
+pub struct Matches {
+    pub options: FindOptions,
+    pub total: u64,
+    pub rows: str,
+}
+
+pub fn find_envelope(matches: Matches, id: str, complete: bool) -> str {
+    let total: u64 = matches.total
+    let rows: str = matches.rows
+    let selection: str = matches.options.selection
+    let limit: u64 = matches.options.limit
+    let data: str = ""
+    if selection == "count" {
+        data = "{\"count\":${total}}"
+    } else if selection != "" {
+        let row: str = if rows == "" { "null" } else { rows }
+        data = "{\"match\":${row},\"snapshot_id\":\"${id}\"}"
+    } else {
+        let truncated: str = if !complete || (limit > 0u64 && total > limit) { "true" } else { "false" }
+        data = "{\"matches\":[${rows}],\"snapshot_id\":\"${id}\",\"total_matches\":${total},\"truncated\":${truncated}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"find\",\"data\":${data}}"
+}
+
+pub fn find_schema() -> str {
+    let text: str = "{\"type\":\"string\"}"
+    let flag: str = "{\"type\":\"boolean\"}"
+    let number: str = "{\"type\":\"integer\",\"minimum\":0}"
+    let props: str = "{\"app\":${text},\"window_id\":${text},\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
+    tool_schema("desktop_find", "Find controls and text in one application window", props, true)
+}

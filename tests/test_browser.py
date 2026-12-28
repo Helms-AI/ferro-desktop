@@ -5,7 +5,7 @@ import selectors
 import subprocess
 import time
 import unittest
-from test_interop import BINARY
+from test_interop import BINARY, run_driver
 from fixture_app import Fixture, build_fixture
 
 
@@ -106,3 +106,27 @@ class Browser(unittest.TestCase):
         self.assertNotIn("fixture-only-sentinel", raw)
         tree = json.loads(raw)["data"]["tree"]
         self.assertEqual(reference(tree, "textfield", "Private field"), "")
+
+    def test_cli_search(self) -> None:
+        deadline = time.monotonic() + 5
+        field = ""
+        while not field and time.monotonic() < deadline:
+            snap = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture"))
+            field = reference(snap["data"]["tree"], "textfield", "Search catalog")
+        self.assertTrue(field)
+        submit = reference(snap["data"]["tree"], "button", "Search")
+        run_driver("focus", field)
+        run_driver("set-value", field, "Ferro")
+        self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], "Ferro")
+        run_driver("click", submit)
+        self.assertEqual(read_event(self.browser), "fixture://catalog/results?q=Ferro active=false")
+
+    def test_clear_and_verify_field(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        field = reference(tree, "textfield", "Search catalog")
+        self.call("desktop_focus", ref_id=field)
+        self.call("desktop_set_value", ref_id=field, value="café")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "café")
+        self.assertTrue(json.loads(self.call("desktop_is", ref_id=field, property="focused"))["data"]["result"])
+        self.call("desktop_clear", ref_id=field)
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")

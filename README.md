@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share five read-only operations. The MCP server also supports reading, focusing, editing and pressing selected controls through macOS accessibility. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 12 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
 
 ## Browser demonstration
 
@@ -47,15 +47,32 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
 | `snapshot --app NAME [--window-id ID] [--max-depth N]` | `desktop_snapshot` | One visible window, up to 2,048 accessibility nodes and depth 24 (default 10) |
-| MCP only | `desktop_get` | Read the label or text of a referenced control |
-| MCP only | `desktop_focus` | Set accessibility focus and verify the focused flag |
-| MCP only | `desktop_set_value` | Set and verify a nonsecure text field |
-| MCP only | `desktop_click` | Send one accessibility press to an enabled button or link |
+| `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
+| `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
+| `is REF [--property KEY]` | `desktop_is` | Check visible (default), enabled, focused, selected, expanded or checked when applicable |
+| `focus REF` | `desktop_focus` | Set accessibility focus and verify the focused flag |
+| `set-value REF VALUE` | `desktop_set_value` | Set and verify a nonsecure text field |
+| `clear REF` | `desktop_clear` | Empty a field and verify its value |
+| `click REF` | `desktop_click` | Send one accessibility press to an enabled button or link |
 
 Both inventory tools accept the MCP argument `app`. The window provider matches Core Graphics titles against accessibility titles within the same process. Duplicate or unavailable titles can prevent a match. Minimized windows, unscoped window enumeration, deadlines, permission requests and cross-platform support remain open. Avoid logging responses containing application or window data.
 
+## Search and use a reference
+
+Start with `list-windows` to choose a window if an app has several. For example, substitute the app name and returned window ID below.
+
+```sh
+.build/ferro-desktop --session demo find --app "$app" --window-id "$window" --role button --name Search --first
+```
+
+Pass the returned `data.match.ref_id` to `get` using the same session, or start `ferro-desktop --session demo mcp` and call `desktop_get` with that `ref_id`. Static text can match without an actionable reference. MCP uses snake_case argument names such as `window_id` and `native_id`.
+
+Combine `--role`, `--name`, `--text`, `--description`, `--value` and `--native-id`. Use `--exact` for case-insensitive whole name, description and value matching. Choose one of `--first`, `--last`, zero-based `--nth N`, `--count` or `--limit N`. Lists default to 50 matches. Zero removes the list limit. Searches still observe at most 2,048 nodes to depth 10. Counts apply only to the observed tree. Visibility estimates use geometry and accessibility flags and cannot establish that pixels are unobscured.
+
+Focus a WebKit field before setting its value. Read it back before submitting. A successful press reports unverified delivery. Observe the resulting page before deciding whether to act again.
+
 ## Reference lifetime
 
-Call `desktop_snapshot` with `app` and, when more than one window matches, `window_id`. Select a returned `ref_id` by role and label. Use that reference on the same stdio connection. Focus the field explicitly before setting `value` in WebKit. Read the field back before submitting. A successful press reports unverified delivery. Observe the resulting page before deciding what to do next.
+Anonymous MCP references live on one connection until the next capture. Counting matches preserves them. CLI calls use a per-user cache. To share references between surfaces, supply the same `--session NAME` or set `FERRO_DESKTOP_SESSION` for both. Names allow 1–64 ASCII letters, digits, underscores and hyphens. Sessions separate workflows and do not authorize access. Connect only trusted clients and avoid passing secrets on the command line.
 
-Each new capture replaces the live reference set. Exiting the process releases it. Standalone CLI snapshots are for inspection only. No references are stored on disk yet. Treat the MCP server as capable of changing desktop state with the launching process’s permissions. Connect only trusted clients.
+The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, depth, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.

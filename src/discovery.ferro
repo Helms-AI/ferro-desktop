@@ -16,6 +16,7 @@ pub fn unsupported_protocol(id: str, requested: str) -> str {
 }
 
 pub struct RequestContext {
+    pub session: str,
     pub id: str,
     pub modern: bool,
 }

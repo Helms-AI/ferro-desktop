@@ -1,0 +1,41 @@
+namespace desktop;
+
+pub fn matches_text(actual: str, expected: str, exact: bool) -> bool {
+    if expected == "" { return true }
+    if actual == "" { return false }
+    let a: Ptr = ns_string(actual)
+    let b: Ptr = ns_string(expected)
+    if a.is_null() || b.is_null() { return false }
+    if exact { return send_compare(a, selector("caseInsensitiveCompare:"), b) == 0i64 }
+    send_contains(a, selector("localizedCaseInsensitiveContainsString:"), b) != 0u8
+}
+
+pub fn matches_node(options: FindOptions, element: Ptr, role: str, name: str, value: str) -> bool {
+    if !matches_text(role, options.role, true) || !matches_text(name, options.name, options.exact) || !matches_text(value, options.value, options.exact) { return false }
+    if options.native_id != "" && ax_text(element, "AXIdentifier") != options.native_id && ax_text(element, "AXDOMIdentifier") != options.native_id { return false }
+    if options.description == "" && options.text == "" { return true }
+    let description: str = ax_text(element, "AXDescription")
+    if !matches_text(description, options.description, options.exact) { return false }
+    matches_text(name, options.text, false) || matches_text(value, options.text, false) || matches_text(description, options.text, false)
+}
+
+pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, value: str, ref: str, path: str) {
+    let options: FindOptions = matches.options
+    if !matches_node(options, element, role, name, value) { return }
+    let index: u64 = matches.total
+    matches.total = index + 1u64
+    if options.selection == "count" { return }
+    if options.selection == "first" && index > 0u64 { return }
+    if options.selection == "nth" && index != options.nth { return }
+    if options.selection == "" && options.limit != 0u64 && index >= options.limit { return }
+    let token: str = if ref == "" { "null" } else { quoted(ref) }
+    let interactive: str = if ref == "" { "false" } else { "true" }
+    let label: str = if name == "" { "null" } else { quoted(name) }
+    let content: str = if value == "" { "null" } else { quoted(value) }
+    let kind: str = quoted(role)
+    let states: str = control_states(element)
+    let row: str = "{\"role\":${kind},\"name\":${label},\"value\":${content},\"ref_id\":${token},\"interactive\":${interactive},\"path\":[${path}],\"states\":${states}}"
+    if options.selection != "" { matches.rows = row; return }
+    if index > 0u64 { matches.rows.push(",") }
+    matches.rows.push(row)
+}

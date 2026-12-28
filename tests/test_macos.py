@@ -1,4 +1,8 @@
 """Independent checks for the macOS provider. Never request permission."""
+import contextlib
+import hashlib
+import sqlite3
+from pathlib import Path
 import ctypes
 import json
 import platform
@@ -186,7 +190,7 @@ class Windows(unittest.TestCase):
             assert server.stdin and server.stdout and self.app.stdout
             with selectors.DefaultSelector() as selector:
                 selector.register(server.stdout, selectors.EVENT_READ)
-                def call(n: int, name: str, args: dict[str, str]) -> str:
+                def call(n: int, name: str, args: dict[str, str] | dict[str, str | bool]) -> str:
                     assert server.stdin and server.stdout
                     request = {"jsonrpc": "2.0", "id": n, "method": "tools/call",
                                "params": {"name": name, "arguments": args}}
@@ -201,6 +205,8 @@ class Windows(unittest.TestCase):
                 snap = json.loads(call(1, "desktop_snapshot", args))["result"]["structuredContent"]["data"]
                 button = snap["tree"]["children"][0]
                 ref = {"ref_id": button["ref_id"]}
+                count = json.loads(call(100, "desktop_find", {**args, "role": "button", "count": True}))
+                self.assertEqual(count["result"]["structuredContent"]["data"], {"count": 4})
                 read = json.loads(call(2, "desktop_get", ref))
                 self.assertIn("result", read)
                 self.assertEqual(read["result"]["structuredContent"]["data"],
@@ -224,3 +230,201 @@ class Windows(unittest.TestCase):
                     self.assertFalse(events.select(0.1))
                 server.stdin.close()
                 server.wait(timeout=3)
+
+    def test_cli_reference_across_processes(self) -> None:
+        window = self.fixture_window("One")
+        snap = json.loads(run_driver("snapshot", "--app", "FerroWindowFixture", "--window-id", window))
+        button = snap["data"]["tree"]["children"][0]
+        ref = button["ref_id"]
+        self.assertEqual(json.loads(run_driver("get", ref))["data"]["value"], "Select One")
+        click = json.loads(run_driver("click", ref))
+        self.assertEqual(click["data"]["disposition"]["retry"], "unsafe")
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout, selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(), "1 Select One active=false\n")
+            stale = subprocess.run([".build/ferro-desktop", "click", ref],
+                                   capture_output=True, text=True, timeout=5)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("STALE_REF", stale.stdout)
+            self.assertFalse(events.select(0.1))
+
+    def test_cli_session_isolation(self) -> None:
+        window = self.fixture_window("Two")
+        snap = json.loads(run_driver("--session", "observer", "snapshot", "--app",
+                                     "FerroWindowFixture", "--window-id", window))
+        ref = snap["data"]["tree"]["children"][0]["ref_id"]
+        for prefix in ([], ["--session", "other"]):
+            call = subprocess.run([".build/ferro-desktop", *prefix, "click", ref],
+                                  capture_output=True, text=True, timeout=5)
+            self.assertIn("SNAPSHOT_NOT_FOUND", call.stdout)
+        self.assertEqual(json.loads(run_driver("--session", "observer", "get", ref))["data"]["value"], "Select Two")
+        self.assertEqual(json.loads(run_driver("get", ref, "--session", "observer"))["data"]["value"], "Select Two")
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout, selectors.EVENT_READ)
+            self.assertFalse(events.select(0.1))
+
+    def test_cli_cache_is_private_and_expires(self) -> None:
+        window = self.fixture_window("One")
+        snap = json.loads(run_driver("snapshot", "--app", "FerroWindowFixture", "--window-id", window))
+        ref = snap["data"]["tree"]["children"][0]["ref_id"]
+        cache = Path(subprocess.check_output(["getconf", "DARWIN_USER_CACHE_DIR"], text=True).strip())
+        database = cache / "ferro-desktop-refs-v1.sqlite3"
+        self.assertTrue(database.exists())
+        self.assertEqual(database.stat().st_mode & 0o077, 0)
+        for content in (b"Select One", b"FerroWindowFixture", 'Ferro "One" • café'.encode(), ref.encode()):
+            self.assertFalse(content in database.read_bytes(), "Unexpected plaintext in reference cache")
+        lookup = hashlib.sha256((":" + snap["data"]["snapshot_id"]).encode()).hexdigest()
+        with contextlib.closing(sqlite3.connect(database)) as db:
+            columns = [row[1] for row in db.execute("PRAGMA table_info(snapshots)")]
+            self.assertEqual(columns, ["lookup", "pid", "window", "depth", "fingerprint", "expires"])
+            row = db.execute("SELECT fingerprint FROM snapshots WHERE lookup = ?", (lookup,)).fetchone()
+            self.assertRegex(row[0], r"^[a-f0-9]{64}$")
+            with db:
+                updated = db.execute("UPDATE snapshots SET expires = 0 WHERE lookup = ?", (lookup,))
+                self.assertEqual(updated.rowcount, 1)
+        result = subprocess.run([".build/ferro-desktop", "click", ref],
+                                capture_output=True, text=True, timeout=5)
+        self.assertIn("SNAPSHOT_NOT_FOUND", result.stdout)
+
+    def test_cli_rejects_replaced_identical_button(self) -> None:
+        window = self.fixture_window("One")
+        snap = json.loads(run_driver("snapshot", "--app", "FerroWindowFixture", "--window-id", window))
+        ref = snap["data"]["tree"]["children"][0]["ref_id"]
+        self.app.lease.with_suffix(".replace").touch()
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout, selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(), "replaced\n")
+            result = subprocess.run([".build/ferro-desktop", "click", ref],
+                                    capture_output=True, text=True, timeout=5)
+            self.assertIn("STALE_REF", result.stdout)
+            self.assertFalse(events.select(0.1))
+
+    def test_cli_rejects_dead_process(self) -> None:
+        window = self.fixture_window("One")
+        snap = json.loads(run_driver("snapshot", "--app", "FerroWindowFixture", "--window-id", window))
+        ref = snap["data"]["tree"]["children"][0]["ref_id"]
+        self.app.lease.unlink()
+        self.app.launch.wait(timeout=5)
+        result = subprocess.run([".build/ferro-desktop", "get", ref],
+                                capture_output=True, text=True, timeout=5)
+        self.assertIn("STALE_REF", result.stdout)
+
+    def test_cli_to_mcp_named_session(self) -> None:
+        window = self.fixture_window("Two")
+        snapshot = json.loads(run_driver("--session", "shared", "snapshot", "--app",
+                                         "FerroWindowFixture", "--window-id", window))
+        ref = snapshot["data"]["tree"]["children"][0]["ref_id"]
+        request = {"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+                   "params": {"name": "desktop_get", "arguments": {"ref_id": ref}}}
+        message = json.dumps(request) + "\n"
+        self.assertIn("SNAPSHOT_NOT_FOUND", run_driver("mcp", stdin=message))
+        self.assertIn("SNAPSHOT_NOT_FOUND", run_driver("mcp", "--session", "other", stdin=message))
+        response = json.loads(run_driver("mcp", "--session", "shared", stdin=message))
+        self.assertEqual(response["result"]["structuredContent"]["data"]["value"], "Select Two")
+
+    def test_mcp_to_cli_named_session(self) -> None:
+        window = self.fixture_window("One")
+        request = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                   "params": {"name": "desktop_snapshot",
+                              "arguments": {"app": "FerroWindowFixture", "window_id": window}}}
+        reply = json.loads(run_driver("--session", "bridge", "mcp", stdin=json.dumps(request) + "\n"))
+        ref = reply["result"]["structuredContent"]["data"]["tree"]["children"][0]["ref_id"]
+        self.assertEqual(json.loads(run_driver("get", ref, "--session", "bridge"))["data"]["value"], "Select One")
+
+    def test_cli_and_mcp_properties(self) -> None:
+        window = self.fixture_window("One")
+        snap = json.loads(run_driver("--session", "props", "snapshot", "--app",
+                                     "FerroWindowFixture", "--window-id", window))
+        children = snap["data"]["tree"]["children"]
+        button = children[0]["ref_id"]
+        zoom = next(row["ref_id"] for row in children if row.get("name") == "Zoom")
+        cases = [("get", button, "title", "Select One"), ("get", button, "role", "button"),
+                 ("get", button, "value", None), ("get", button, "states", []),
+                 ("get", zoom, "states", ["disabled"]), ("is", button, "enabled", True),
+                 ("is", zoom, "enabled", False), ("is", button, "checked", False),
+                 ("is", button, "focused", False), ("is", button, "visible", True)]
+        frames = []
+        for n, (command, ref, prop, expected) in enumerate(cases):
+            request = {"jsonrpc": "2.0", "method": "tools/call", "id": n,
+                       "params": {"name": "desktop_" + command, "arguments": {"property": prop, "ref_id": ref}}}
+            frames.append(json.dumps(request))
+        responses = run_driver("mcp", "--session", "props", stdin="\n".join(frames) + "\n").splitlines()
+        for (command, ref, prop, expected), line in zip(cases, responses, strict=True):
+            result = json.loads(run_driver("--session", "props", command, ref, "--property", prop))
+            self.assertEqual(json.loads(line)["result"]["structuredContent"], result)
+            data = result["data"]
+            self.assertEqual(data["property"], prop)
+            self.assertEqual(data["ref"], ref)
+            self.assertEqual(data["result" if command == "is" else "value"], expected)
+            if command == "is":
+                self.assertIs(data["applicable"], prop != "checked")
+
+    def test_live_element_bounds(self) -> None:
+        window = self.fixture_window("Two")
+        snap = json.loads(run_driver("snapshot", "--app", "FerroWindowFixture", "--window-id", window))
+        ref = snap["data"]["tree"]["children"][0]["ref_id"]
+        data = json.loads(run_driver("get", ref, "--property", "bounds"))["data"]
+        self.assertTrue(data["live"])
+        bounds = data["value"]
+        self.assertAlmostEqual(bounds["width"], 180.0, delta=4)
+        self.assertAlmostEqual(bounds["height"], 40.0, delta=4)
+        self.assertAlmostEqual(bounds["x"], 500.0, delta=4)
+        self.assertIsInstance(bounds["y"], float)
+
+    def test_find_scoped_match_and_ref(self) -> None:
+        window = self.fixture_window("Two")
+        args = ["find", "--app", "FerroWindowFixture", "--window-id", window]
+        result = json.loads(run_driver(*args, "--role", "button", "--name", "select"))["data"]
+        self.assertEqual(result["total_matches"], 1)
+        self.assertFalse(result["truncated"])
+        match = result["matches"][0]
+        self.assertEqual(match["name"], "Select Two")
+        self.assertEqual(match["role"], "button")
+        self.assertEqual(match["states"], [])
+        self.assertTrue(match["interactive"])
+        self.assertIsNone(match["value"])
+        self.assertEqual(match["ref_id"], "@" + result["snapshot_id"] + ":e1")
+        self.assertEqual(json.loads(run_driver("get", match["ref_id"]))["data"]["value"], "Select Two")
+        self.assertEqual(json.loads(run_driver(*args, "--role", "button", "--count"))["data"], {"count": 4})
+        self.assertEqual(json.loads(run_driver(*args, "--name", "select", "--exact"))["data"]["matches"], [])
+        self.assertEqual(json.loads(run_driver(*args, "--text", "SELECT TWO", "--first"))["data"]["match"]["name"], "Select Two")
+        self.assertEqual(json.loads(run_driver(*args, "--value", "café"))["data"]["matches"][0]["role"], "statictext")
+
+    def test_mcp_find_and_use_reference(self) -> None:
+        args = {"app": "FerroWindowFixture", "window_id": self.fixture_window("One"),
+                "role": "button", "name": "select one", "exact": True}
+        message = {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                   "params": {"name": "desktop_find", "arguments": args}}
+        reply = json.loads(run_driver("--session", "finder", "mcp", stdin=json.dumps(message) + "\n"))
+        self.assertIn("result", reply)
+        result = reply["result"]["structuredContent"]
+        self.assertEqual(result["command"], "find")
+        match = result["data"]["matches"][0]
+        self.assertEqual(match["name"], "Select One")
+        self.assertEqual(json.loads(run_driver("--session", "finder", "get", match["ref_id"]))["data"]["value"], "Select One")
+
+    def test_find_result_selection(self) -> None:
+        args = ["find", "--app", "FerroWindowFixture", "--window-id", self.fixture_window("Two"), "--role", "button"]
+        limited = json.loads(run_driver(*args, "--limit", "2"))["data"]
+        self.assertEqual(limited["total_matches"], 4)
+        self.assertTrue(limited["truncated"])
+        self.assertEqual(len(limited["matches"]), 2)
+        self.assertEqual(json.loads(run_driver(*args, "--nth", "1"))["data"]["match"]["name"], "Close")
+        self.assertEqual(json.loads(run_driver(*args, "--last"))["data"]["match"]["name"], "Minimize")
+        self.assertIsNone(json.loads(run_driver(*args, "--nth", "15"))["data"]["match"])
+        bad = subprocess.run([".build/ferro-desktop", *args, "--first", "--last"],
+                             capture_output=True, text=True, timeout=5)
+        self.assertIn("INVALID_ARGS", bad.stdout)
+        self.assertEqual(json.loads(bad.stdout)["command"], "find")
+
+    def test_find_error_identity(self) -> None:
+        for app, code in [("FerroWindowFixture", "AMBIGUOUS_TARGET"), ("MissingFerroFixture", "APP_NOT_FOUND")]:
+            with self.subTest(app=app):
+                response = subprocess.run([".build/ferro-desktop", "find", "--app", app],
+                                          capture_output=True, text=True, timeout=5)
+                self.assertNotEqual(response.returncode, 0)
+                failure = json.loads(response.stdout)
+                self.assertEqual(failure["error"]["code"], code)
+                self.assertEqual(failure["command"], "find")

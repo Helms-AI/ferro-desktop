@@ -70,6 +70,11 @@ pub fn unique_window(elements: Ptr, title: str) -> Ptr {
 
 pub fn coordinate(bounds: Ptr, key: str) -> str {
     let text: str = native_text(send_object(dictionary_value(bounds, key), selector("stringValue")))
+    float_json(text)
+}
+
+pub fn float_json(text: str) -> str {
+    if text.len() == 0u64 || number_end(text, 0u64) != text.len() { return "null" }
     let i: u64 = 0u64
     while i < text.len() {
         let b: u8 = text.byte(i)

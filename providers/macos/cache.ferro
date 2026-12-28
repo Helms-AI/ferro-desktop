@@ -1,0 +1,201 @@
+namespace desktop;
+pub fn hexhash(bytes: [u8]) -> str {
+    let h: [u8; 32] = std.hash.sha256(bytes)
+    let table: str = "0123456789abcdef"
+    let result: str = ""
+    for i in 0..32u64 {
+        let b: u64 = h[i].to_u64()
+        result.push_byte(table.byte(b / 16u64))
+        result.push_byte(table.byte(b % 16u64))
+    }
+    result
+}
+
+// Only the CLI uses this cache. No AX object, field value, title or permission is serialized.
+extern fn confstr(key: i32, buffer: Ptr, length: u64) -> u64
+extern fn umask(mask: u16) -> u16
+extern fn sqlite3_open_v2(path: Ptr, result: Ptr, flags: i32, vfs: Ptr) -> i32
+extern fn sqlite3_close(db: Ptr) -> i32
+extern fn sqlite3_busy_timeout(db: Ptr, millis: i32) -> i32
+extern fn sqlite3_exec(db: Ptr, sql: Ptr, callback: Ptr, arg: Ptr, err: Ptr) -> i32
+extern fn sqlite3_prepare_v2(db: Ptr, sql: Ptr, count: i32, statement: Ptr, tail: Ptr) -> i32
+extern fn sqlite3_bind_text(statement: Ptr, index: i32, text: Ptr, length: i32, destructor: Ptr) -> i32
+extern fn sqlite3_bind_int(statement: Ptr, index: i32, value: i32) -> i32
+extern fn sqlite3_step(statement: Ptr) -> i32
+extern fn sqlite3_column_text(statement: Ptr, column: i32) -> Ptr
+extern fn sqlite3_column_int(statement: Ptr, column: i32) -> i32
+extern fn sqlite3_finalize(statement: Ptr) -> i32
+
+pub struct SnapshotRecord {
+    pub pid: i32,
+    pub window: str,
+    pub depth: u64,
+    pub fingerprint: str,
+}
+
+pub fn buffer_of(size: u64) -> str {
+    let bytes: str = ""
+    while bytes.len() < size { bytes.push_byte(0u8) }
+    bytes
+}
+
+pub fn open_cache(create: bool) -> Ptr {
+    let directory: str = buffer_of(1024u64)
+    let size: u64 = confstr(65538i32, directory.as_cstr(), directory.len())
+    if size < 2u64 || size > directory.len() { return Ptr.null() }
+    let root: str = Ptr.to_str(directory.as_cstr())
+    if fragment(root, 0u64, 5u64) == "/var/" { root = "/private${root}" }
+    let path: str = "${root}ferro-desktop-refs-v1.sqlite3"
+    let handle: str = buffer_of(8u64)
+    // SQLITE_OPEN_NOFOLLOW with read-only access for consumers.
+    let flags: i32 = if create { 16777222i32 } else { 16777217i32 }
+    let prior: u16 = umask(63u16)
+    let status: i32 = sqlite3_open_v2(path.as_cstr(), handle.as_cstr(), flags, Ptr.null())
+    let _ = umask(prior)
+    let db: Ptr = Ptr.from_u64(little_word(handle, 0u64))
+    if status != 0i32 {
+        if !db.is_null() { let _ = sqlite3_close(db) }
+        return Ptr.null()
+    }
+    let _ = sqlite3_busy_timeout(db, 500i32)
+    db
+}
+
+pub fn prepare(db: Ptr, sql: str) -> Ptr {
+    let slot: str = buffer_of(8u64)
+    if sqlite3_prepare_v2(db, sql.as_cstr(), -1i32, slot.as_cstr(), Ptr.null()) != 0i32 { return Ptr.null() }
+    Ptr.from_u64(little_word(slot, 0u64))
+}
+
+pub fn bind_string(stmt: Ptr, index: i32, value: str) -> bool {
+    let transient: Ptr = Ptr.from_u64(18446744073709551615u64)
+    sqlite3_bind_text(stmt, index, value.as_cstr(), value.len().to_i32(), transient) == 0i32
+}
+
+pub fn write_record(db: Ptr, lookup: str, record: SnapshotRecord) -> bool {
+    let setup: str = "PRAGMA trusted_schema=OFF; CREATE TABLE IF NOT EXISTS snapshots(lookup TEXT PRIMARY KEY,pid INTEGER,window TEXT,depth INTEGER,fingerprint TEXT,expires INTEGER); DELETE FROM snapshots WHERE expires<=unixepoch(); DELETE FROM snapshots WHERE rowid IN (SELECT rowid FROM snapshots ORDER BY rowid DESC LIMIT -1 OFFSET 255);"
+    if sqlite3_exec(db, setup.as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) != 0i32 { return false }
+    let stmt: Ptr = prepare(db, "INSERT INTO snapshots VALUES(?,?,?,?,?,unixepoch()+900)")
+    if stmt.is_null() { return false }
+    let ok: bool = bind_string(stmt, 1i32, lookup)
+        && sqlite3_bind_int(stmt, 2i32, record.pid) == 0i32
+        && bind_string(stmt, 3i32, record.window)
+        && sqlite3_bind_int(stmt, 4i32, record.depth.to_i32()) == 0i32
+        && bind_string(stmt, 5i32, record.fingerprint)
+        && sqlite3_step(stmt) == 101i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}
+
+pub fn saved_record(lookup: str) -> SnapshotRecord {
+    let record: SnapshotRecord = SnapshotRecord { pid: 0i32, window: "", depth: 0u64, fingerprint: "" }
+    let db: Ptr = open_cache(false)
+    if db.is_null() { return record }
+    let stmt: Ptr = prepare(db, "SELECT pid,window,depth,fingerprint FROM snapshots WHERE lookup=? AND expires>unixepoch()")
+    if !stmt.is_null() {
+        if bind_string(stmt, 1i32, lookup) && sqlite3_step(stmt) == 100i32 {
+            let window: Ptr = sqlite3_column_text(stmt, 1i32)
+            let fingerprint: Ptr = sqlite3_column_text(stmt, 3i32)
+            let depth: i32 = sqlite3_column_int(stmt, 2i32)
+            if !window.is_null() && !fingerprint.is_null() && depth >= 0i32 && depth <= 24i32 {
+                record.pid = sqlite3_column_int(stmt, 0i32)
+                record.window = Ptr.to_str(window)
+                record.depth = depth.to_u64()
+                record.fingerprint = Ptr.to_str(fingerprint)
+            }
+        }
+        let _ = sqlite3_finalize(stmt)
+    }
+    let _ = sqlite3_close(db)
+    record
+}
+
+@link_name("objc_msgSend")
+extern fn application_for_pid(cls: Ptr, sel: Ptr, pid: i32) -> Ptr
+extern fn CFHash(value: Ptr) -> u64
+
+pub fn lookup_for(session: str, id: str) -> str {
+    let key: str = "${session}:${id}"
+    hexhash(key)
+}
+
+pub fn identity_material(element: Ptr, label: str, role: str) -> str {
+    let native: str = quoted(ax_text(element, "AXIdentifier"))
+    let dom: str = quoted(ax_text(element, "AXDOMIdentifier"))
+    let subrole: str = quoted(ax_text(element, "AXSubrole"))
+    let name: str = quoted(label)
+    let hash: u64 = CFHash(element)
+    "[${hash},${native},${dom},${subrole},${name},${role}]"
+}
+
+pub fn tree_fingerprint(refs: References, lookup: str) -> str {
+    let owner: WindowSelection = refs.owner
+    let pid: i32 = owner.pid
+    let instance: str = owner.instance
+    let window: str = owner.window
+    let title: str = quoted(owner.title)
+    let material: str = "${lookup}:${pid}:${instance}:${window}:${title}"
+    let count: i64 = CFArrayGetCount(refs.entries)
+    let i: i64 = 0i64
+    while i < count {
+        let element: Ptr = CFArrayGetValueAtIndex(refs.entries, i)
+        let label: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 1i64))
+        let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 2i64))
+        material.push(identity_material(element, label, role))
+        i = i + 3i64
+    }
+    hexhash(material)
+}
+
+pub fn remember(refs: References, session: str, depth: u64) -> bool {
+    if refs.entries.is_null() || CFArrayGetCount(refs.entries) == 0i64 { return true }
+    let lookup: str = lookup_for(session, refs.id)
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let digest: str = tree_fingerprint(refs, lookup)
+    objc_autoreleasePoolPop(pool)
+    let db: Ptr = open_cache(true)
+    if db.is_null() { return false }
+    let record: SnapshotRecord = SnapshotRecord { pid: refs.owner.pid, window: refs.owner.window, depth: depth, fingerprint: digest }
+    let ok: bool = write_record(db, lookup, record)
+    let _ = sqlite3_close(db)
+    ok
+}
+
+pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: References) -> bool {
+    let app: Ptr = application_for_pid(objc_getClass("NSRunningApplication".as_cstr()), selector("runningApplicationWithProcessIdentifier:"), record.pid)
+    if app.is_null() { return false }
+    let query: SnapshotQuery = default_query()
+    query.app = native_text(send_object(app, selector("localizedName")))
+    query.window = record.window
+    query.depth = record.depth
+    if query.app == "" || query.window == "" { return false }
+    let _ = snapshot_result(query, mut refs)
+    if refs.entries.is_null() || refs.owner.pid != record.pid { return false }
+    if tree_fingerprint(refs, lookup) != record.fingerprint { return false }
+    refs.id = id
+    true
+}
+
+pub fn cached_action(command: str, token: str, value: str, session: str) -> str {
+    let pos: u64 = 2u64
+    while pos < token.len() && pos < 15u64 && token.byte(pos) != 58u8 { pos = pos + 1u64 }
+    if pos < 6u64 || pos + 2u64 >= token.len() || fragment(token, 0u64, 2u64) != "@s" || fragment(token, pos, pos + 2u64) != ":e" || digits_end(token, pos + 2u64) != token.len() {
+        return reference_error(command, "INVALID_ARGS", "Use a qualified snapshot reference")
+    }
+    let id: str = fragment(token, 1u64, pos)
+    let lookup: str = lookup_for(session, id)
+    let record: SnapshotRecord = saved_record(lookup)
+    if record.pid <= 0i32 { return reference_error(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session") }
+    if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
+    let refs: References = empty_refs()
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let ok: bool = restore(record, lookup, id, mut refs)
+    objc_autoreleasePoolPop(pool)
+    if !ok {
+        discard(mut refs)
+        return reference_error(command, "STALE_REF", "The window or control tree changed")
+    }
+    let result: str = control_result(refs, command, token, value)
+    discard(mut refs)
+    result
+}

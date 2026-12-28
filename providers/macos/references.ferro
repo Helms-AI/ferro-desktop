@@ -83,18 +83,19 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
     }
     let label: str = node_name(element, ax_text(element, "AXSubrole"))
     if label != native_text(original) { return reference_error(command, "STALE_REF", "The control label changed") }
-    if command == "get" {
-        let value: str = if role == "textfield" { quoted(ax_text(element, "AXValue")) } else { quoted(label) }
-        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"text\",\"ref\":\"${token}\",\"value\":${value}}}"
+    if command == "get" { return read_property(element, role, label, token, input) }
+    if command == "is" { return check_state(element, token, input) }
+    let editing: bool = command == "set-value" || command == "clear"
+    if command != "focus" && ((command != "click" && !editing) || editing != (role == "textfield")) {
+        return reference_error(command, "INVALID_ARGS", "Unsupported operation")
     }
-    if command != "focus" && ((command != "click" && command != "set-value") || (command == "set-value") != (role == "textfield")) { return reference_error(command, "INVALID_ARGS", "Unsupported operation") }
     let enabled: Ptr = ax_copy(element, "AXEnabled", CFBooleanGetTypeID())
     if enabled.is_null() { return reference_error(command, "STALE_REF", "Cannot confirm control state") }
     let ready: bool = CFBooleanGetValue(enabled) != 0u8
     CFRelease(enabled)
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
     if command == "focus" { return focus_control(element) }
-    if command == "set-value" { return write_field(element, input) }
+    if editing { return write_field(element, input, command) }
     let status: i32 = AXUIElementPerformAction(element, ns_string("AXPress"))
     if status != 0i32 {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm AXPress delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
@@ -109,7 +110,7 @@ pub fn control_result(refs: References, command: str, token: str, input: str) ->
     result
 }
 
-pub fn write_field(element: Ptr, input: str) -> str {
+pub fn write_field(element: Ptr, input: str, command: str) -> str {
     let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXValue"), ns_string(input))
     let verified: bool = false
     let attempt: u64 = 0u64
@@ -119,9 +120,9 @@ pub fn write_field(element: Ptr, input: str) -> str {
         attempt = attempt + 1u64
     }
     if !verified {
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"set-value\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
     }
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"set-value\",\"data\":{\"action\":\"set-value\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
 }
 
 @link_name("objc_msgSend")

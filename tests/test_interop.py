@@ -128,3 +128,11 @@ class Interop(unittest.TestCase):
         self.assertEqual(len(packets), 4)
         for packet in packets:
             self.assertIn("error", packet)
+
+    def test_invalid_session_never_uses_default_namespace(self) -> None:
+        for name in ("", "x" * 65, "two words", "../escape", "é"):
+            with self.subTest(name=name):
+                result = subprocess.run([BINARY, "--session", name, "version"], capture_output=True,
+                                        text=True, timeout=3)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("INVALID_ARGS", result.stdout)

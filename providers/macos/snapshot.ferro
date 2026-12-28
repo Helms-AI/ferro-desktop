@@ -63,7 +63,7 @@ pub fn node_name(element: Ptr, subrole: str) -> str {
     name
 }
 
-pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState) -> str {
+pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str) -> str {
     walk.remaining = walk.remaining - 1u64
     let role: str = role_name(ax_text(element, "AXRole"))
     let subrole: str = ax_text(element, "AXSubrole")
@@ -73,18 +73,32 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState) -> str {
         value = ax_text(element, "AXValue")
         if name == "" && role == "statictext" { name = value }
     }
-    let output: str = "{\"role\":"
-    output.push(quoted(role))
-    if name != "" { output.push(",\"name\":"); output.push(quoted(name)) }
-    if value != "" { output.push(",\"value\":"); output.push(quoted(value)) }
-    output.push(control_fields(element, role, subrole, name, mut walk))
+    let fields: str = control_fields(element, role, subrole, name, mut walk)
+    let render: bool = !matches.options.active
+    let output: str = ""
+    if render {
+        output.push("{\"role\":")
+        output.push(quoted(role))
+        if name != "" { output.push(",\"name\":"); output.push(quoted(name)) }
+        if value != "" { output.push(",\"value\":"); output.push(quoted(value)) }
+        output.push(fields)
+    }
+    let child_path: str = path
+    if matches.options.active {
+        let id: str = walk.id
+        let n: u64 = walk.refs
+        let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
+        visit_match(mut matches, element, role, name, value, ref, path)
+        if path != "" { child_path.push(",") }
+        child_path.push(quoted(role))
+    }
     let children: Ptr = ax_copy(element, "AXChildren", CFArrayGetTypeID())
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && depth == 0u64 {
-            output.push(",\"children_count\":${total}")
+            if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
-            output.push(",\"children\":[")
+            if render { output.push(",\"children\":[") }
             let index: i64 = 0i64
             let comma: bool = false
             while index < total {
@@ -95,24 +109,25 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState) -> str {
                     walk.complete = false
                     continue
                 }
-                if comma { output.push(",") }
-                output.push(walk_node(child, depth - 1u64, mut walk))
+                if render && comma { output.push(",") }
+                let subtree: str = walk_node(child, depth - 1u64, mut walk, mut matches, child_path)
+                if render { output.push(subtree) }
                 comma = true
             }
-            output.push("]")
+            if render { output.push("]") }
         }
         CFRelease(children)
     }
-    output.push("}")
+    if render { output.push("}") }
     output
 }
 
-pub fn capture_tree(owner: WindowSelection, depth: u64, mut refs: References) -> str {
+pub fn capture_tree(owner: WindowSelection, depth: u64, filter: FindOptions, mut refs: References) -> str {
     let elements: Ptr = window_elements(owner.pid)
     let root: Ptr = unique_window(elements, owner.title)
     if root.is_null() {
         if !elements.is_null() { CFRelease(elements) }
-        return snapshot_error("WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window")
+        return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window")
     }
     let id: str = snapshot_id()
     refs.root = CFRetain(root)
@@ -120,14 +135,16 @@ pub fn capture_tree(owner: WindowSelection, depth: u64, mut refs: References) ->
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
     let walk: WalkState = WalkState { entries: refs.entries, id: id, refs: 0u64, remaining: 2048u64, complete: true }
-    let tree: str = walk_node(root, depth, mut walk)
+    let matches: Matches = Matches { options: filter, total: 0u64, rows: "" }
+    let tree: str = walk_node(root, depth, mut walk, mut matches, "")
     CFRelease(elements)
     let current: WindowSelection = no_selection()
     let _ = scan_windows(owner.app, true, owner.window, mut current)
     if current.matches != 1u64 || current.instance != owner.instance || current.pid != owner.pid || current.title != owner.title {
         discard(mut refs)
-        return snapshot_error("WINDOW_NOT_FOUND", "The target changed during capture")
+        return observation_error(filter.active, "WINDOW_NOT_FOUND", "The target changed during capture")
     }
+    if filter.active { return find_envelope(matches, id, walk.complete) }
     let count: u64 = walk.refs
     let complete: str = if walk.complete { "true" } else { "false" }
     let app: str = quoted(owner.app)
@@ -139,14 +156,14 @@ pub fn capture_tree(owner: WindowSelection, depth: u64, mut refs: References) ->
 
 pub fn snapshot_result(query: SnapshotQuery, mut refs: References) -> str {
     discard(mut refs)
-    if AXIsProcessTrusted() == 0u8 { return snapshot_error("PERM_DENIED", "Accessibility permission required") }
+    if AXIsProcessTrusted() == 0u8 { return observation_error(query.filter.active, "PERM_DENIED", "Accessibility permission required") }
     let owner: WindowSelection = no_selection()
     let inventory: str = scan_windows(query.app, true, query.window, mut owner)
-    if inventory == "" { return snapshot_error("APP_NOT_FOUND", "No matching application") }
-    if owner.matches == 0u64 { return snapshot_error("WINDOW_NOT_FOUND", "No matching window") }
-    if owner.matches > 1u64 { return snapshot_error("AMBIGUOUS_TARGET", "Specify a window ID") }
+    if inventory == "" { return observation_error(query.filter.active, "APP_NOT_FOUND", "No matching application") }
+    if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }
+    if owner.matches > 1u64 { return observation_error(query.filter.active, "AMBIGUOUS_TARGET", "Specify a window ID") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let result: str = capture_tree(owner, query.depth, mut refs)
+    let result: str = capture_tree(owner, query.depth, query.filter, mut refs)
     objc_autoreleasePoolPop(pool)
     result
 }

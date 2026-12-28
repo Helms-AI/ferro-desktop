@@ -37,20 +37,54 @@ pub fn print_result(result: str) -> u8 {
 }
 
 pub fn main() -> u8 {
-    if std.sys.Env.raw_argc() > 1u64 && std.sys.Env.raw_arg(1u64) == "snapshot" { return snapshot_cli() }
-    if std.sys.Env.raw_argc() == 2u64 {
-        let command: str = std.sys.Env.raw_arg(1u64)
-        if command == "mcp" { return serve() }
+    let first: u64 = 1u64
+    let limit: u64 = std.sys.Env.raw_argc()
+    let session: str = std.sys.Env.var("FERRO_DESKTOP_SESSION")
+    if limit >= 4u64 && std.sys.Env.raw_arg(1u64) == "--session" {
+        session = std.sys.Env.raw_arg(2u64)
+        first = 3u64
+    } else if limit >= 4u64 && std.sys.Env.raw_arg(limit - 2u64) == "--session" {
+        session = std.sys.Env.raw_arg(limit - 1u64)
+        limit = limit - 2u64
+    }
+    let count: u64 = limit - first
+    let command: str = if count > 0u64 { std.sys.Env.raw_arg(first) } else { "" }
+    let start: u64 = first + 1u64
+    if (first != 1u64 || limit != std.sys.Env.raw_argc() || session != "") && !valid_session(session) {
+        return print_result(reference_error("session", "INVALID_ARGS", "Session names require 1-64 ASCII letters, digits, underscores or hyphens"))
+    }
+    if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
+    if count == 2u64 && (command == "get" || command == "is" || command == "clear" || command == "click" || command == "focus") {
+        return print_result(cached_action(command, std.sys.Env.raw_arg(start), "", session))
+    }
+    if count == 4u64 && (command == "get" || command == "is") && std.sys.Env.raw_arg(start + 1u64) == "--property" {
+        return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 2u64), session))
+    }
+    if count == 3u64 && command == "set-value" {
+        return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 1u64), session))
+    }
+    if count == 1u64 {
+        if command == "mcp" { return serve(session) }
         if command == "list-apps" { return run_cli(Operation.ListApps, "") }
         if command == "version" { return run_cli(Operation.Version, "") }
         if command == "permissions" { return run_cli(Operation.Permissions, "") }
     }
-    if std.sys.Env.raw_argc() == 4u64 && std.sys.Env.raw_arg(1u64) == "list-apps" && std.sys.Env.raw_arg(2u64) == "--app" {
-        return run_cli(Operation.ListApps, std.sys.Env.raw_arg(3u64))
+    if count == 3u64 && std.sys.Env.raw_arg(start) == "--app" {
+        let app: str = std.sys.Env.raw_arg(start + 1u64)
+        if command == "list-apps" { return run_cli(Operation.ListApps, app) }
+        if command == "list-windows" { return run_cli(Operation.ListWindows, app) }
     }
-    if std.sys.Env.raw_argc() == 4u64 && std.sys.Env.raw_arg(1u64) == "list-windows" && std.sys.Env.raw_arg(2u64) == "--app" {
-        return run_cli(Operation.ListWindows, std.sys.Env.raw_arg(3u64))
-    }
-    std.sys.Stdio.write_err("Usage: ferro-desktop version | permissions | list-apps [--app NAME] | list-windows --app NAME | snapshot --app NAME [--window-id ID] [--max-depth N] | mcp\n")
+    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-apps [--app NAME] | list-windows --app NAME | snapshot --app NAME [--window-id ID] [--max-depth N] | find --app NAME [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | click REF | focus REF | set-value REF VALUE | mcp\n")
     2u8
+}
+
+pub fn valid_session(value: str) -> bool {
+    if value.len() == 0u64 || value.len() > 64u64 { return false }
+    let i: u64 = 0u64
+    while i < value.len() {
+        let b: u8 = value.byte(i)
+        if !digit(b) && b != 45u8 && b != 95u8 && !(b >= 65u8 && b <= 90u8) && !(b >= 97u8 && b <= 122u8) { return false }
+        i = i + 1u64
+    }
+    true
 }

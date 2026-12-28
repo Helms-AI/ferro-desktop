@@ -1,6 +1,7 @@
 namespace desktop;
 
 pub struct SnapshotQuery {
+    pub filter: FindOptions,
     pub app: str,
     pub window: str,
     pub depth: u64,
@@ -8,7 +9,7 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { filter: no_filter(), app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
@@ -22,6 +23,7 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         query.window = value
         return true
     }
+    if query.filter.active { return find_option(mut query.filter, key, value) }
     if key == "max_depth" && !query.explicit_depth {
         let depth: u64 = 0u64
         let i: u64 = 0u64
@@ -48,7 +50,9 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if key != "max_depth" {
+        if query.filter.active && (find_flag(key) || key == "limit" || key == "nth") {
+            if raw.byte(0u64) == 34u8 { return false }
+        } else if key != "max_depth" {
             if raw.byte(0u64) != 34u8 { return false }
             value = decode_target(raw)
         }
@@ -60,28 +64,54 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
     query.app != ""
 }
 
-pub fn snapshot_error(code: str, message: str) -> str {
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+pub fn observation_error(finding: bool, code: str, message: str) -> str {
+    let command: str = if finding { "find" } else { "snapshot" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
-pub fn snapshot_cli() -> u8 {
+pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
     let query: SnapshotQuery = default_query()
-    let i: u64 = 2u64
-    let count: u64 = std.sys.Env.raw_argc()
-    while i + 1u64 < count {
+    query.filter.active = finding
+    let i: u64 = start
+    while i < count {
         let flag: str = std.sys.Env.raw_arg(i)
         let key: str = ""
         if flag == "--app" { key = "app" }
         if flag == "--window-id" { key = "window_id" }
         if flag == "--max-depth" { key = "max_depth" }
+        if finding && key == "" && fragment(flag, 0u64, 2u64) == "--" {
+            key = fragment(flag, 2u64, flag.len())
+            if key == "native-id" { key = "native_id" }
+            if find_flag(key) {
+                if !apply_option(mut query, key, "true") { break }
+                i = i + 1u64
+                continue
+            }
+        }
+        if i + 1u64 >= count { break }
         if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
         i = i + 2u64
     }
     if i != count || query.app == "" {
-        return print_result(snapshot_error("INVALID_ARGS", "Supply an app and valid window or depth options"))
+        return print_result(observation_error(finding, "INVALID_ARGS", "Supply an app and valid observation options"))
     }
     let refs: References = empty_refs()
-    let result: str = snapshot_result(query, mut refs)
+    let result: str = observe(query, mut refs, session, true)
     discard(mut refs)
     print_result(result)
+}
+
+pub fn observe(query: SnapshotQuery, mut refs: References, session: str, persist: bool) -> str {
+    if query.filter.selection == "count" {
+        let temporary: References = empty_refs()
+        let count: str = snapshot_result(query, mut temporary)
+        discard(mut temporary)
+        return count
+    }
+    let result: str = snapshot_result(query, mut refs)
+    if persist && !remember(refs, session, query.depth) {
+        discard(mut refs)
+        return observation_error(query.filter.active, "INTERNAL", "Could not save private references")
+    }
+    result
 }
