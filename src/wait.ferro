@@ -88,12 +88,6 @@ pub fn wait_cli(start: u64, limit: u64, session: str) -> u8 {
     print_result(result)
 }
 
-pub fn wait_number(value: str) -> u64 {
-    let n: u64 = 0u64
-    for i in 0..value.len() { n = n * 10u64 + value.byte(i).to_u64() - 48u64 }
-    n
-}
-
 pub fn wait_success(data: str) -> str {
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"wait\",\"data\":${data}}"
 }
@@ -112,7 +106,7 @@ pub fn wait_timeout(q: WaitQuery, timeout: u64, last: str, observed: str) -> str
     let message: str = "Text (${length} chars) did not match within ${timeout}ms"
     let expected: str = "null"
     if q.count != "" {
-        let n: u64 = wait_number(q.count)
+        let n: u64 = decimal_digits(q.count)
         expected = "${n}"
     }
     let fields: str = "\"predicate\":\"text\",\"text_chars\":${length},\"expected_count\":${expected}"
@@ -152,11 +146,11 @@ pub fn wait_text_success(q: WaitQuery, matches: Matches, id: str, elapsed: u64) 
 
 pub fn wait_result(q: WaitQuery, mut refs: References, session: str, persist: bool) -> str {
     if q.duration != "" {
-        let duration: u64 = wait_number(q.duration)
+        let duration: u64 = decimal_digits(q.duration)
         pause_ms(duration)
         return wait_success("{\"waited_ms\":${duration}}")
     }
-    let timeout: u64 = if q.timeout == "" { 30000u64 } else { wait_number(q.timeout) }
+    let timeout: u64 = if q.timeout == "" { 30000u64 } else { decimal_digits(q.timeout) }
     let start: u64 = monotonic_ms()
     let last: str = ""
     let observed: str = ""
@@ -188,17 +182,13 @@ pub fn wait_result(q: WaitQuery, mut refs: References, session: str, persist: bo
                     return reference_error("wait", code, decode_target(member(last, "message")))
                 }
             } else {
-                let found: bool = if q.count == "" { matches.total > 0u64 } else { matches.complete && matches.total == wait_number(q.count) }
+                let found: bool = if q.count == "" { matches.total > 0u64 } else { matches.complete && matches.total == decimal_digits(q.count) }
                 if found {
                     if persist && !remember(candidate, session, query.depth) {
                         discard(mut candidate)
                         return reference_error("wait", "INTERNAL", "Could not save private references")
                     }
-                    discard(mut refs)
-                    refs.root = candidate.root
-                    refs.entries = candidate.entries
-                    refs.owner = candidate.owner
-                    refs.id = candidate.id
+                    replace_refs(mut refs, candidate)
                     return wait_text_success(q, matches, refs.id, monotonic_ms() - start)
                 }
                 discard(mut candidate)

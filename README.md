@@ -60,7 +60,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
 | `call list_windows JSON` | `list_windows` | Cua-style numeric window IDs, bounds and visible stacking order |
-| `snapshot --app NAME [--window-id ID] [--max-depth N]` | `desktop_snapshot` | One visible window, up to 2,048 accessibility nodes and depth 24 (default 10) |
+| `snapshot --app NAME [--window-id ID] [--max-depth N] [--include-bounds]` | `desktop_snapshot` | One visible window, up to 2,048 accessibility nodes and depth 24 (default 10) |
 | `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
 | `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause, wait for a window title or wait for accessible text |
 | `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
@@ -102,6 +102,19 @@ Combine `--role`, `--name`, `--text`, `--description`, `--value` and `--native-i
 
 Focus a WebKit field before setting its value. Read it back before submitting. A successful press reports unverified delivery. Observe the resulting page before deciding whether to act again.
 
+## Search inside a section
+
+When two sections have the same link text, first find the named group. Use its qualified reference as the root for the next observation.
+
+~~~sh
+.build/ferro-desktop --session demo find --app "$app" --role group --name Current --exact
+# Set section to the unique matching ref_id.
+.build/ferro-desktop --session demo find --root "$section" --role link --name "Open edition" --exact
+.build/ferro-desktop --session demo snapshot --root "$section" --include-bounds
+~~~
+
+Both commands accept either an app with an optional window ID or a root reference. Depth starts at the selected element. MCP uses `root` and the optional snapshot flag `include_bounds`. Bounds are screen coordinates when available. Named groups are read-only. After a successful observation on an anonymous MCP connection, use references from the latest result. A count preserves the previous references.
+
 ## Wait for an observable result
 
 After submitting a form, wait for text on the destination page. For example, the WebKit test waits for a link and passes the returned `data.ref` directly to `desktop_click`.
@@ -121,7 +134,7 @@ A successful text wait replaces the connection's active snapshot. A failed wait 
 
 Anonymous MCP references live on one connection until the next capture. Counting matches preserves them. CLI calls use a per-user cache. To share references between surfaces, supply the same `--session NAME` or set `FERRO_DESKTOP_SESSION` for both. Names allow 1–64 ASCII letters, digits, underscores and hyphens. Sessions separate workflows and do not authorize access. Connect only trusted clients and avoid passing secrets on the command line.
 
-The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, depth, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
+The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, child indices for scoped captures, depth, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
 
 ## Concurrent actions
 

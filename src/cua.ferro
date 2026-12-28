@@ -34,7 +34,7 @@ pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
         let value: str = fragment(raw, first, stop)
         if key == "pid" && query.pid == 0u64 {
             if value.len() > 10u64 || digits_end(value, 0u64) != value.len() { return false }
-            query.pid = wait_number(value)
+            query.pid = decimal_digits(value)
             if query.pid == 0u64 || query.pid > 4294967295u64 { return false }
         } else if key == "app" && query.app == "" && raw.byte(first) == 34u8 {
             let app: str = decode_target(value)

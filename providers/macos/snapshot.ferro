@@ -7,6 +7,7 @@ pub struct WalkState {
     pub entries: Ptr,
     pub id: str,
     pub refs: u64,
+    pub bounds: bool,
     pub remaining: u64,
     pub complete: bool,
 }
@@ -32,15 +33,17 @@ pub fn role_name(role: str) -> str {
     out
 }
 
-pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, mut walk: WalkState) -> str {
-    if role != "button" && role != "link" && role != "textfield" && !choice_role(role) { return "" }
+pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
+    if role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     CFArrayAppendValue(walk.entries, CFRetain(element))
     CFArrayAppendValue(walk.entries, CFRetain(ns_string(name)))
     CFArrayAppendValue(walk.entries, CFRetain(ns_string(role)))
+    CFArrayAppendValue(walk.entries, CFRetain(ns_string(location)))
     walk.refs = walk.refs + 1u64
     let id: str = walk.id
     let n: u64 = walk.refs
+    if role == "group" { return ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
     else if role == "link" { actions = "\"Click\"" }
@@ -63,7 +66,7 @@ pub fn node_name(element: Ptr, subrole: str) -> str {
     name
 }
 
-pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str) -> str {
+pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str) -> str {
     walk.remaining = walk.remaining - 1u64
     let subrole: str = ax_text(element, "AXSubrole")
     let role: str = accessible_role(element, subrole)
@@ -74,7 +77,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         if name == "" && role == "statictext" { name = value }
     }
     if choice_role(role) { value = choice_value(element) }
-    let fields: str = control_fields(element, role, subrole, name, value, mut walk)
+    let fields: str = control_fields(element, role, subrole, name, value, location, mut walk)
     let render: bool = !matches.options.active
     let output: str = ""
     if render {
@@ -82,6 +85,10 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         output.push(quoted(role))
         if name != "" { output.push(",\"name\":"); output.push(quoted(name)) }
         if value != "" { output.push(",\"value\":"); output.push(quoted(value)) }
+        if walk.bounds {
+            let rect: str = bounds_json(element)
+            if rect != "null" { output.push(",\"bounds\":${rect}") }
+        }
         output.push(fields)
     }
     let child_path: str = ""
@@ -108,6 +115,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             let comma: bool = false
             while index < total {
                 if walk.remaining == 0u64 { walk.complete = false; break }
+                let next_location: str = "${location}/${index}"
                 let child: Ptr = CFArrayGetValueAtIndex(children, index)
                 index = index + 1i64
                 if child.is_null() || CFGetTypeID(child) != AXUIElementGetTypeID() {
@@ -115,7 +123,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
                     continue
                 }
                 if render && comma { output.push(",") }
-                let subtree: str = walk_node(child, depth - 1u64, mut walk, mut matches, child_path)
+                let subtree: str = walk_node(child, depth - 1u64, mut walk, mut matches, child_path, next_location)
                 if render { output.push(subtree) }
                 comma = true
             }
@@ -127,7 +135,54 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     output
 }
 
-pub fn capture_tree(owner: WindowSelection, depth: u64, mut matches: Matches, mut refs: References) -> str {
+pub fn scoped_element(root: Ptr, path: str) -> Ptr {
+    let node: Ptr = CFRetain(root)
+    let i: u64 = 0u64
+    while i < path.len() {
+        let end: u64 = digits_end(path, i + 1u64)
+        if path.byte(i) != 47u8 || end > path.len() || end - i > 5u64 {
+            CFRelease(node)
+            return Ptr.null()
+        }
+        let index: i64 = decimal_digits(fragment(path, i + 1u64, end)).to_i64()
+        let children: Ptr = ax_copy(node, "AXChildren", CFArrayGetTypeID())
+        CFRelease(node)
+        if children.is_null() { return Ptr.null() }
+        node = Ptr.null()
+        if index < CFArrayGetCount(children) {
+            let child: Ptr = CFArrayGetValueAtIndex(children, index)
+            if !child.is_null() && CFGetTypeID(child) == AXUIElementGetTypeID() { node = CFRetain(child) }
+        }
+        CFRelease(children)
+        if node.is_null() { return node }
+        i = end
+    }
+    node
+}
+
+pub fn rooted_result(query: SnapshotQuery, live: References, session: str, persist: bool, mut candidate: References) -> str {
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
+    let saved: References = empty_refs()
+    let source: References = live
+    let id: str = live.id
+    if persist && (id == "" || fragment(query.root, 0u64, id.len() + 3u64) != "@${id}:e") {
+        let failure: str = load_refs(command, query.root, session, mut saved)
+        if failure != "" { return failure }
+        source = saved
+    }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let target: Target = empty_target()
+    let result: str = resolve_target(source, command, query.root, mut target)
+    if result == "" {
+        let matches: Matches = new_matches(query.filter)
+        result = capture_tree(source.owner, query, target.path, target.element, mut matches, mut candidate)
+    }
+    objc_autoreleasePoolPop(pool)
+    discard(mut saved)
+    result
+}
+
+pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, expected: Ptr, mut matches: Matches, mut refs: References) -> str {
     let filter: FindOptions = matches.options
     let elements: Ptr = window_elements(owner.pid)
     let root: Ptr = unique_window(elements, owner.title)
@@ -135,13 +190,21 @@ pub fn capture_tree(owner: WindowSelection, depth: u64, mut matches: Matches, mu
         if !elements.is_null() { CFRelease(elements) }
         return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window")
     }
+    let selected: Ptr = scoped_element(root, scope)
+    if selected.is_null() || (!expected.is_null() && CFEqual(selected, expected) == 0u8) {
+        if !selected.is_null() { CFRelease(selected) }
+        CFRelease(elements)
+        return observation_error(filter.active, "STALE_REF", "The selected subtree changed")
+    }
+    refs.scope = scope
     let id: str = snapshot_id()
     refs.root = CFRetain(root)
     refs.owner = owner
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
-    let walk: WalkState = WalkState { entries: refs.entries, id: id, refs: 0u64, remaining: 2048u64, complete: true }
-    let tree: str = walk_node(root, depth, mut walk, mut matches, "")
+    let walk: WalkState = WalkState { bounds: query.bounds == "true", entries: refs.entries, id: id, refs: 0u64, remaining: 2048u64, complete: true }
+    let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope)
+    CFRelease(selected)
     CFRelease(elements)
     let current: WindowSelection = no_selection()
     let _ = scan_windows(owner.app, true, owner.window, mut current)
@@ -177,7 +240,7 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
     if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }
     if owner.matches > 1u64 { return observation_error(query.filter.active, "AMBIGUOUS_TARGET", "Specify a window ID") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let result: str = capture_tree(owner, query.depth, mut matches, mut refs)
+    let result: str = capture_tree(owner, query, query.scope, Ptr.null(), mut matches, mut refs)
     objc_autoreleasePoolPop(pool)
     result
 }

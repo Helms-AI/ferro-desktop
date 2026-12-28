@@ -136,7 +136,7 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
     let owner: WindowSelection = refs.owner
     let pid: i32 = owner.pid
     let instance: str = owner.instance
-    let window: str = owner.window
+    let window: str = locator(refs)
     let title: str = quoted(owner.title)
     let material: str = "${lookup}:${pid}:${instance}:${window}:${title}"
     let count: i64 = CFArrayGetCount(refs.entries)
@@ -146,9 +146,16 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
         let label: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 1i64))
         let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 2i64))
         material.push(identity_material(element, label, role))
-        i = i + 3i64
+        i = i + 4i64
     }
     hexhash(material)
+}
+
+// Keep cached locators independent of UI content. A path is a sequence of child indices.
+pub fn locator(refs: References) -> str {
+    let window: str = refs.owner.window
+    let scope: str = refs.scope
+    "${window}${scope}"
 }
 
 pub fn remember(refs: References, session: str, depth: u64) -> bool {
@@ -159,7 +166,7 @@ pub fn remember(refs: References, session: str, depth: u64) -> bool {
     objc_autoreleasePoolPop(pool)
     let db: Ptr = open_cache(true)
     if db.is_null() { return false }
-    let record: SnapshotRecord = SnapshotRecord { pid: refs.owner.pid, window: refs.owner.window, depth: depth, fingerprint: digest }
+    let record: SnapshotRecord = SnapshotRecord { pid: refs.owner.pid, window: locator(refs), depth: depth, fingerprint: digest }
     let ok: bool = write_record(db, lookup, record)
     let _ = sqlite3_close(db)
     ok
@@ -170,7 +177,10 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     if app.is_null() { return false }
     let query: SnapshotQuery = default_query()
     query.app = native_text(send_object(app, selector("localizedName")))
-    query.window = record.window
+    let window: str = record.window
+    let split: u64 = digits_end(window, 2u64)
+    query.window = fragment(window, 0u64, split)
+    query.scope = fragment(window, split, window.len())
     query.depth = record.depth
     if query.app == "" || query.window == "" { return false }
     let _ = snapshot_result(query, mut refs)
@@ -180,7 +190,7 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     true
 }
 
-pub fn cached_action(command: str, token: str, value: str, session: str) -> str {
+pub fn load_refs(command: str, token: str, session: str, mut refs: References) -> str {
     let pos: u64 = 2u64
     while pos < token.len() && pos < 15u64 && token.byte(pos) != 58u8 { pos = pos + 1u64 }
     if pos < 6u64 || pos + 2u64 >= token.len() || fragment(token, 0u64, 2u64) != "@s" || fragment(token, pos, pos + 2u64) != ":e" || digits_end(token, pos + 2u64) != token.len() {
@@ -191,7 +201,6 @@ pub fn cached_action(command: str, token: str, value: str, session: str) -> str 
     let record: SnapshotRecord = saved_record(lookup)
     if record.pid <= 0i32 { return reference_error(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session") }
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
-    let refs: References = empty_refs()
     let pool: Ptr = objc_autoreleasePoolPush()
     let ok: bool = restore(record, lookup, id, mut refs)
     objc_autoreleasePoolPop(pool)
@@ -199,6 +208,13 @@ pub fn cached_action(command: str, token: str, value: str, session: str) -> str 
         discard(mut refs)
         return reference_error(command, "STALE_REF", "The window or control tree changed")
     }
+    ""
+}
+
+pub fn cached_action(command: str, token: str, value: str, session: str) -> str {
+    let refs: References = empty_refs()
+    let error: str = load_refs(command, token, session, mut refs)
+    if error != "" { return error }
     let result: str = control_result(refs, command, token, value)
     discard(mut refs)
     result

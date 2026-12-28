@@ -38,7 +38,7 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
     if options.selection == "nth" && index != options.nth { return }
     if options.selection == "" && options.limit != 0u64 && index >= options.limit { return }
     let token: str = if ref == "" { "null" } else { quoted(ref) }
-    let interactive: str = if ref == "" { "false" } else { "true" }
+    let interactive: str = if ref == "" || role == "group" { "false" } else { "true" }
     let label: str = if name == "" { "null" } else { quoted(name) }
     let content: str = if value == "" { "null" } else { quoted(value) }
     let kind: str = quoted(role)

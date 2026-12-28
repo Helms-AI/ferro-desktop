@@ -54,11 +54,11 @@ class Browser(unittest.TestCase):
         if process.stdout:
             process.stdout.close()
 
-    def call(self, name: str, **args: str | int) -> str:
+    def call(self, tool: str, **args: str | int) -> str:
         self.sequence += 1
         assert self.server.stdin
         req = {"jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
-               "params": {"name": name, "arguments": args}}
+               "params": {"name": tool, "arguments": args}}
         self.server.stdin.write(json.dumps(req) + "\n")
         self.server.stdin.flush()
         reply = json.loads(read_event(self.server))
@@ -228,3 +228,83 @@ class Browser(unittest.TestCase):
             self.assertEqual(state["data"]["result"], expected)
         self.call("desktop_click", ref_id=reference(tree, "button", "Search"))
         self.assertEqual(read_event(self.browser), "fixture://catalog/results?q=&archive=yes active=false")
+
+    def test_root_group_actions(self) -> None:
+        self.observe("Current")
+        group = json.loads(self.call("desktop_find", app="FerroBrowserFixture", role="group",
+                                     name="Current", first=True))["data"]["match"]
+        self.assertFalse(group["interactive"])
+        self.assertTrue(group["ref_id"])
+        assert self.server.stdin
+        for command in ("click", "focus"):
+            frame = {"jsonrpc": "2.0", "id": 40, "method": "tools/call",
+                     "params": {"name": "desktop_" + command, "arguments": {"ref_id": group["ref_id"]}}}
+            self.server.stdin.write(json.dumps(frame) + "\n")
+            self.server.stdin.flush()
+            error = json.loads(read_event(self.server))["result"]["structuredContent"]["error"]
+            self.assertEqual(error["code"], "ACTION_NOT_SUPPORTED")
+
+    def test_root_find_and_count(self) -> None:
+        tree = json.loads(self.observe("Current"))["data"]["tree"]
+        token = reference(tree, "group", "Current")
+        count = json.loads(self.call("desktop_find", root=token, role="link", count=True))
+        self.assertEqual(count["data"], {"count": 1})
+        matches = json.loads(self.call("desktop_find", root=token, role="link", name="Open edition"))["data"]
+        self.assertEqual(matches["total_matches"], 1)
+        link = matches["matches"][0]
+        self.assertEqual(link["path"], ["group"])
+        self.call("desktop_click", ref_id=link["ref_id"])
+        self.assertEqual(read_event(self.browser), "fixture://catalog/new active=false")
+
+    def test_root_cli_session(self) -> None:
+        self.observe("Open edition")
+        session = ("--session", "sections")
+        groups = json.loads(run_driver(*session, "find", "--app", "FerroBrowserFixture",
+                                       "--role", "group", "--name", "Previous"))
+        token = groups["data"]["matches"][0]["ref_id"]
+        self.assertTrue(token)
+        for args, code in [(("snapshot", "--root", token), "SNAPSHOT_NOT_FOUND"),
+                           ((*session, "snapshot", "--root", token, "--app", "FerroBrowserFixture"), "INVALID_ARGS"),
+                           ((*session, "find", "--root", token, "--window-id", "w-1"), "INVALID_ARGS")]:
+            failed = subprocess.run([BINARY, *args], capture_output=True, text=True, timeout=5)
+            self.assertEqual(json.loads(failed.stdout)["error"]["code"], code)
+        scoped = json.loads(run_driver(*session, "snapshot", "--root", token, "--max-depth", "0"))["data"]
+        self.assertEqual(scoped["ref_count"], 1)
+        self.assertEqual(scoped["tree"]["children_count"], 1)
+        self.assertEqual(scoped["tree"]["available_actions"], [])
+        self.assertEqual(scoped["tree"]["name"], "Previous")
+        found = json.loads(run_driver(*session, "find", "--root", scoped["tree"]["ref_id"], "--role", "link"))
+        self.assertEqual(found["data"]["total_matches"], 1)
+        link = found["data"]["matches"][0]["ref_id"]
+        run_driver(*session, "click", link)
+        self.assertEqual(read_event(self.browser), "fixture://catalog/old active=false")
+        failed = subprocess.run([BINARY, *session, "snapshot", "--root", link], capture_output=True, text=True)
+        self.assertEqual(json.loads(failed.stdout)["error"]["code"], "STALE_REF")
+
+    def test_root_leaf(self) -> None:
+        token = reference(json.loads(self.observe("Search catalog"))["data"]["tree"], "button", "Search")
+        scoped = json.loads(self.call("desktop_snapshot", root=token, max_depth=0))["data"]
+        self.assertEqual(scoped["tree"]["name"], "Search")
+        self.assertEqual(scoped["ref_count"], 1)
+        self.assertNotIn("Private field", str(scoped))
+        self.call("desktop_click", ref_id=scoped["tree"]["ref_id"])
+        self.assertEqual(read_event(self.browser), "fixture://catalog/results?q= active=false")
+
+    def test_root_bounds_cli(self) -> None:
+        self.observe("Current")
+        data = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture", "--include-bounds"))["data"]
+        self.assertGreater(data["tree"]["bounds"]["width"], 0)
+        token = reference(data["tree"], "button", "Search")
+        scoped = json.loads(run_driver("snapshot", "--root", token, "--include-bounds"))["data"]
+        actual = json.loads(run_driver("get", token, "--property", "bounds"))["data"]["value"]
+        self.assertEqual(scoped["tree"]["bounds"], actual)
+        self.assertGreater(actual["height"], 0)
+
+    def test_root_bounds_mcp(self) -> None:
+        plain = json.loads(self.observe("Current"))["data"]["tree"]
+        self.assertNotIn("bounds", plain)
+        group = reference(plain, "group", "Current")
+        node = json.loads(self.call("desktop_snapshot", root=group, include_bounds=True))["data"]["tree"]
+        self.assertGreater(node["children"][0]["bounds"]["width"], 0)
+        raw = self.call("desktop_snapshot", root=node["ref_id"], include_bounds=False)
+        self.assertNotIn('"bounds"', raw)

@@ -186,6 +186,12 @@ On the same logged-in Mac, the JSON from agent-desktop 1.3.1 and this build matc
 
 Cua can identify Space membership. Ferro currently reports null for Space fields. App aliases, helper exclusion, overlay and popup classification, multiple displays, fractional frames, session binding, lock-screen policy, daemon routing and exact error responses need more work. Ferro rejects malformed field types rather than broadening a query. Cua 0.87.0 treated a string in the boolean filter as the default in the observed fixture. The Cua risk class is recorded as metadata only. No Cua authorization or policy implementation is implied.
 
+## Scoped accessibility observations in 0.3.0
+
+[The agent-desktop comparison](../ci/test_agent_live.py) checks a WebKit Search button against the pinned executable on the same background page. Window ID, role, name, screen bounds, one matching button and its empty root-relative path agree. The pinned snapshot included previously assigned references in its count. Ferro numbers only references in the selected subtree. Action lists, reference numbering and complete envelope parity remain open.
+
+[The browser tests](../tests/test_browser.py) use two named sections with identically labelled links and different destinations. CLI and MCP navigate to the intended pages while the fixture reports inactivity. Ferro adds read-only references to named groups that the pinned default snapshot leaves unreferenced. Tests exercise scoped counts, depth zero, nested capture across processes, session isolation, conflicting selectors and stale references after navigation. These tests cover a local WebKit view on macOS arm64.
+
 ## Reproduce the interface inventory
 
 On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
@@ -204,6 +210,7 @@ export CUA_DRIVER_GIT_SHA=$(git -C deps/cuda-drivers rev-parse HEAD)
 python3 -B ci/test_inventory.py
 python3 -B ci/test_inventory_live.py
 PYTHONPATH=tests python3 -B ci/test_cua_live.py
+PYTHONPATH=tests python3 -B ci/test_agent_live.py
 ~~~
 
-The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential test calls the two window tools on a disposable app. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.
+The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.

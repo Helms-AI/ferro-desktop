@@ -18,6 +18,8 @@ final class LocalSite: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
             </form>
             <label for="protected">Private field</label>
             <input type="password" id="protected" value="fixture-only-sentinel">
+            <section aria-label="Previous"><a href="/old">Open edition</a></section>
+            <section aria-label="Current"><a href="/new">Open edition</a></section>
             """
         case "/results":
             page = "<h1>Matching pages</h1><a href='/detail'>Read guide</a>"

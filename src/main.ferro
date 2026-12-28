@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.2.0" }
+pub fn product_version() -> str { "0.3.0" }
 
 pub enum Operation { Version, Permissions, ListApps, ListWindows }
 
@@ -77,7 +77,7 @@ pub fn main() -> u8 {
         if command == "list-apps" { return run_cli(Operation.ListApps, app) }
         if command == "list-windows" { return run_cli(Operation.ListWindows, app) }
     }
-    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-apps [--app NAME] | list-windows --app NAME | wait MS | wait --app NAME (--text TEXT [--count N] | --window TITLE) [--timeout MS] | snapshot --app NAME [--window-id ID] [--max-depth N] | find --app NAME [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | check REF | uncheck REF | toggle REF | click REF | focus REF | set-value REF VALUE | call [--text] list_windows [JSON] | mcp [--legacy-mcp]\n")
+    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-apps [--app NAME] | list-windows --app NAME | wait MS | wait --app NAME (--text TEXT [--count N] | --window TITLE) [--timeout MS] | snapshot (--app NAME [--window-id ID] | --root REF) [--max-depth N] | find (--app NAME | --root REF) [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | check REF | uncheck REF | toggle REF | click REF | focus REF | set-value REF VALUE | call [--text] list_windows [JSON] | mcp [--legacy-mcp]\n")
     2u8
 }
 

@@ -82,6 +82,6 @@ pub fn find_schema() -> str {
     let text: str = "{\"type\":\"string\"}"
     let flag: str = "{\"type\":\"boolean\"}"
     let number: str = "{\"type\":\"integer\",\"minimum\":0}"
-    let props: str = "{\"app\":${text},\"window_id\":${text},\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
-    tool_schema("desktop_find", "Find controls and text in one application window", props, true)
+    let props: str = "{\"app\":${text},\"window_id\":${text},\"root\":${text},\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
+    observation_schema("desktop_find", "Find controls and text in one application window", props)
 }

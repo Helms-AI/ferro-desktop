@@ -381,7 +381,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_check` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_click` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
-| `desktop_find` | `app*`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `text`, `value`, `window_id` | — | `9247240eb897` | same schema |
+| `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `text`, `value`, `window_id` | — | `98dea3d6e1bd` | same schema |
 | `desktop_focus` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
@@ -389,7 +389,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_windows` | `app*` | — | `83c66b39593c` | same schema |
 | `desktop_permissions` | — | — | `99334726611c` | same schema |
 | `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
-| `desktop_snapshot` | `app*`, `max_depth`, `window_id` | — | `86defb0d1903` | same schema |
+| `desktop_snapshot` | `app`, `include_bounds`, `max_depth`, `root`, `window_id` | — | `fff7d62b3e11` | same schema |
 | `desktop_toggle` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_uncheck` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_version` | — | — | `99334726611c` | same schema |

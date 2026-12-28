@@ -2,6 +2,9 @@ namespace desktop;
 
 pub struct SnapshotQuery {
     pub filter: FindOptions,
+    pub root: str,
+    pub scope: str,
+    pub bounds: str,
     pub app: str,
     pub window: str,
     pub depth: u64,
@@ -9,11 +12,15 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { filter: no_filter(), app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { filter: no_filter(), root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
     if value == "" { return false }
+    if key == "root" && query.root == "" {
+        query.root = value
+        return true
+    }
     if key == "app" && query.app == "" {
         query.app = value
         return true
@@ -24,6 +31,10 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         return true
     }
     if query.filter.active { return find_option(mut query.filter, key, value) }
+    if key == "include_bounds" && query.bounds == "" && (value == "true" || value == "false") {
+        query.bounds = value
+        return true
+    }
     if key == "max_depth" && !query.explicit_depth {
         let depth: u64 = 0u64
         let i: u64 = 0u64
@@ -50,7 +61,7 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if query.filter.active && (find_flag(key) || key == "limit" || key == "nth") {
+        if key == "include_bounds" || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
             if raw.byte(0u64) == 34u8 { return false }
         } else if key != "max_depth" {
             if raw.byte(0u64) != 34u8 { return false }
@@ -61,6 +72,11 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
         if pos == args.len() - 1u64 { break }
         pos = whitespace(args, pos + 1u64)
     }
+    valid_target(query)
+}
+
+pub fn valid_target(query: SnapshotQuery) -> bool {
+    if query.root != "" { return query.app == "" && query.window == "" }
     query.app != ""
 }
 
@@ -76,8 +92,14 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
     while i < count {
         let flag: str = std.sys.Env.raw_arg(i)
         let key: str = ""
+        if flag == "--root" { key = "root" }
         if flag == "--app" { key = "app" }
         if flag == "--window-id" { key = "window_id" }
+        if !finding && flag == "--include-bounds" {
+            if !apply_option(mut query, "include_bounds", "true") { break }
+            i = i + 1u64
+            continue
+        }
         if flag == "--max-depth" { key = "max_depth" }
         if finding && key == "" && fragment(flag, 0u64, 2u64) == "--" {
             key = fragment(flag, 2u64, flag.len())
@@ -92,8 +114,8 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
         if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
         i = i + 2u64
     }
-    if i != count || query.app == "" {
-        return print_result(observation_error(finding, "INVALID_ARGS", "Supply an app and valid observation options"))
+    if i != count || !valid_target(query) {
+        return print_result(observation_error(finding, "INVALID_ARGS", "Supply an app or root and valid observation options"))
     }
     let refs: References = empty_refs()
     let result: str = observe(query, mut refs, session, true)
@@ -102,16 +124,21 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
 }
 
 pub fn observe(query: SnapshotQuery, mut refs: References, session: str, persist: bool) -> str {
-    if query.filter.selection == "count" {
-        let temporary: References = empty_refs()
-        let count: str = snapshot_result(query, mut temporary)
-        discard(mut temporary)
-        return count
+    let candidate: References = empty_refs()
+    let result: str = ""
+    if query.root != "" {
+        result = rooted_result(query, refs, session, persist, mut candidate)
+    } else {
+        result = snapshot_result(query, mut candidate)
     }
-    let result: str = snapshot_result(query, mut refs)
-    if persist && !remember(refs, session, query.depth) {
-        discard(mut refs)
+    if candidate.entries.is_null() || query.filter.selection == "count" {
+        discard(mut candidate)
+        return result
+    }
+    if persist && !remember(candidate, session, query.depth) {
+        discard(mut candidate)
         return observation_error(query.filter.active, "INTERNAL", "Could not save private references")
     }
+    replace_refs(mut refs, candidate)
     result
 }

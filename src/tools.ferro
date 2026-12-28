@@ -5,6 +5,10 @@ pub fn tool_schema(name: str, description: str, properties: str, require_app: bo
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false${required}}}"
 }
 
+pub fn observation_schema(name: str, description: str, properties: str) -> str {
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false,\"oneOf\":[{\"required\":[\"app\"]},{\"required\":[\"root\"]}],\"dependencies\":{\"window_id\":[\"app\"]}}}"
+}
+
 pub fn tool_catalog(legacy: bool) -> str {
     let cua: str = cua_window_schema()
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
@@ -14,7 +18,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
     let wait: str = wait_schema()
     let find: str = find_schema()
-    let snapshot: str = tool_schema("desktop_snapshot", "Read one window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":24}}", true)
+    let snapshot: str = observation_schema("desktop_snapshot", "Read one window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":24}}")
     let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
     let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
     let clear: str = control_schema("desktop_clear", "Clear and verify a text field")

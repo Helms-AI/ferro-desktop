@@ -24,13 +24,22 @@ def decode(line: str) -> object:
 
 
 class Interop(unittest.TestCase):
+    def test_root_discovery(self) -> None:
+        catalog = json.loads(run_driver("mcp", stdin='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'))
+        schemas = {t["name"]: t["inputSchema"] for t in catalog["result"]["tools"]}
+        for key in ("desktop_snapshot", "desktop_find"):
+            self.assertIn("root", schemas[key]["properties"])
+            self.assertEqual(schemas[key]["oneOf"], [{"required": ["app"]}, {"required": ["root"]}])
+
+        self.assertEqual(schemas["desktop_snapshot"]["properties"]["include_bounds"], {"type": "boolean"})
+
     def test_version(self) -> None:
         expected = {
             "version": "2.6", "ok": True, "command": "version",
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.2.0",
+                "version": "0.3.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -114,7 +123,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.2.0"})
+                             {"name": "ferro-desktop", "version": "0.3.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 

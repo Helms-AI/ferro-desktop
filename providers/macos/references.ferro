@@ -15,10 +15,11 @@ pub struct References {
     pub root: Ptr,
     pub entries: Ptr,
     pub id: str,
+    pub scope: str,
 }
 
 pub fn empty_refs() -> References {
-    References { owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "" }
+    References { owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -34,6 +35,16 @@ pub fn discard(mut refs: References) {
     refs.entries = Ptr.null()
     refs.root = Ptr.null()
     refs.id = ""
+    refs.scope = ""
+}
+
+pub fn replace_refs(mut refs: References, candidate: References) {
+    discard(mut refs)
+    refs.entries = candidate.entries
+    refs.owner = candidate.owner
+    refs.id = candidate.id
+    refs.root = candidate.root
+    refs.scope = candidate.scope
 }
 
 pub fn reference_error(command: str, code: str, message: str) -> str {
@@ -58,7 +69,18 @@ pub fn same_window(refs: References, element: Ptr) -> bool {
     bound
 }
 
-pub fn resolve_control(refs: References, command: str, token: str, input: str) -> str {
+pub struct Target {
+    pub element: Ptr,
+    pub role: str,
+    pub label: str,
+    pub path: str,
+}
+
+pub fn empty_target() -> Target {
+    Target { element: Ptr.null(), role: "", label: "", path: "" }
+}
+
+pub fn resolve_target(refs: References, command: str, token: str, mut target: Target) -> str {
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if refs.entries.is_null() || fragment(token, 0u64, prefix.len()) != prefix {
@@ -72,19 +94,34 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
         n = n * 10u64 + token.byte(i).to_u64() - 48u64
         i = i + 1u64
     }
-    let end: i64 = n.to_i64() * 3i64
+    let end: i64 = n.to_i64() * 4i64
     if end > CFArrayGetCount(refs.entries) { return reference_error(command, "STALE_REF", "No matching element") }
-    let element: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
-    let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 2i64)
-    let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 1i64))
+    let element: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 4i64)
+    let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
+    let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 2i64))
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
     if !same_window(refs, element) || accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
         return reference_error(command, "STALE_REF", "The target or window changed")
     }
     let label: str = node_name(element, ax_text(element, "AXSubrole"))
     if label != native_text(original) { return reference_error(command, "STALE_REF", "The control label changed") }
+    target.element = element
+    target.label = label
+    target.role = role
+    target.path = native_text(CFArrayGetValueAtIndex(refs.entries, end - 1i64))
+    ""
+}
+
+pub fn resolve_control(refs: References, command: str, token: str, input: str) -> str {
+    let target: Target = empty_target()
+    let error: str = resolve_target(refs, command, token, mut target)
+    if error != "" { return error }
+    let element: Ptr = target.element
+    let label: str = target.label
+    let role: str = target.role
     if command == "get" { return read_property(element, role, label, token, input) }
     if command == "is" { return check_state(element, role, token, input) }
+    if role == "group" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Groups are read-only") }
     let editing: bool = command == "set-value" || command == "clear"
     if choice_command(command) && !choice_role(role) {
         return reference_error(command, "ACTION_NOT_SUPPORTED", "This control has no checked state")
