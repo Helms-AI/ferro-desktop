@@ -1,0 +1,149 @@
+namespace desktop;
+
+pub struct CaptureQuery {
+    pub app: str,
+    pub window: str,
+    pub screen: str,
+    pub path: str,
+    pub pid: i32,
+    pub instance: str,
+    pub maximum: u64,
+    pub frame_only: bool,
+}
+
+pub struct Captured {
+    pub data: Ptr,
+    pub original_width: u64,
+    pub original_height: u64,
+    pub width: u64,
+    pub height: u64,
+    pub scale: f64,
+    pub owner: WindowSelection,
+    pub bounds: ScreenRect,
+}
+
+pub fn new_capture() -> CaptureQuery {
+    CaptureQuery { app: "", window: "", screen: "", path: "", pid: 0i32, instance: "", maximum: 0u64, frame_only: false }
+}
+
+pub fn empty_capture() -> Captured {
+    Captured { original_width: 0u64, original_height: 0u64, data: Ptr.null(), width: 0u64, height: 0u64, scale: 1.0, owner: no_selection(),
+               bounds: ScreenRect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 } }
+}
+
+pub fn capture_option(mut q: CaptureQuery, key: str, value: str) -> bool {
+    if value == "" { return false }
+    if key == "output_path" && q.path == "" { q.path = value; return true }
+    if key == "screen" && q.screen == "" && q.app == "" && q.window == "" {
+        if value.len() > 10u64 || digits_end(value, 0u64) != value.len() { return false }
+        q.screen = value
+        return true
+    }
+    if q.screen != "" { return false }
+    if key == "app" && q.app == "" { q.app = value; return true }
+    if key == "window_id" && q.window == "" {
+        if value.len() < 3u64 || value.len() > 12u64 || fragment(value, 0u64, 2u64) != "w-" || digits_end(value, 2u64) != value.len() { return false }
+        q.window = value
+        return true
+    }
+    false
+}
+
+pub fn parse_capture(raw: str, mut q: CaptureQuery) -> bool {
+    if raw == "" { return true }
+    if raw.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(raw, 1u64)
+    while pos < raw.len() - 1u64 {
+        let end: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, end))
+        let first: u64 = whitespace(raw, whitespace(raw, end) + 1u64)
+        let stop: u64 = value_end(raw, first, 0u64)
+        let token: str = fragment(raw, first, stop)
+        if key != "screen" && token.byte(0u64) != 34u8 { return false }
+        let value: str = if key == "screen" { token } else { decode_target(token) }
+        if !capture_option(mut q, key, value) { return false }
+        pos = whitespace(raw, stop)
+        if pos == raw.len() - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    true
+}
+
+pub fn capture_failure(status: i32) -> str {
+    if status == -1i32 { return reference_error("screenshot", "PERM_DENIED", "Screen Recording permission required") }
+    if status == -3i32 { return reference_error("screenshot", "APP_NOT_FOUND", "No matching application") }
+    if status == -7i32 { return reference_error("screenshot", "WINDOW_NOT_FOUND", "Window unavailable or changed") }
+    if status == -10i32 { return reference_error("screenshot", "INVALID_ARGS", "Invalid screenshot target or output path") }
+    if status == -15i32 { return reference_error("screenshot", "AMBIGUOUS_TARGET", "Select a window by ID") }
+    if status == -16i32 { return reference_error("screenshot", "APP_UNRESPONSIVE", "Display changed during capture") }
+    reference_error("screenshot", "INTERNAL", "Capture unavailable")
+}
+
+pub fn capture_result(q: CaptureQuery, mut image: Ptr, inline: bool) -> str {
+    let shot: Captured = empty_capture()
+    let status: i32 = capture_native(q, mut shot)
+    if status != 0i32 { return capture_failure(status) }
+    let w: u64 = shot.width
+    let h: u64 = shot.height
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let factor: str = screen_number(shot.scale)
+    let fields: str = ""
+    if q.path != "" {
+        if !save_capture(shot.data, q.path) { status = -10i32 }
+        let path: str = quoted(q.path)
+        fields = ",\"path\":${path}"
+    } else {
+        if inline {
+            let encoded: str = encode_capture(shot.data)
+            if encoded == "" { status = -12i32 }
+            fields = ",\"data\":\"${encoded}\""
+        } else {
+            image = encoded_bytes(shot.data)
+            if image.is_null() { status = -12i32 }
+        }
+    }
+    CFRelease(shot.data)
+    objc_autoreleasePoolPop(pool)
+    if status != 0i32 { return capture_failure(status) }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"screenshot\",\"data\":{\"format\":\"png\",\"width\":${w},\"height\":${h},\"scale_factor\":${factor}${fields}}}"
+}
+
+pub fn screenshot_cli(start: u64, limit: u64) -> u8 {
+    let q: CaptureQuery = new_capture()
+    let i: u64 = start
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        let key: str = "output_path"
+        if arg == "--app" { key = "app" }
+        else if arg == "--screen" { key = "screen" }
+        else if arg == "--window-id" { key = "window_id" }
+        else if fragment(arg, 0u64, 1u64) == "-" { return print_result(capture_failure(-10i32)) }
+        if key != "output_path" { i = i + 1u64 }
+        if i >= limit || !capture_option(mut q, key, std.sys.Env.raw_arg(i)) { return print_result(capture_failure(-10i32)) }
+        i = i + 1u64
+    }
+    let image: Ptr = Ptr.null()
+    print_result(capture_result(q, mut image, true))
+}
+
+pub fn screenshot_mcp(request: RequestContext, raw: str) -> str {
+    let q: CaptureQuery = new_capture()
+    if !parse_capture(raw, mut q) { return rpc_error(request.id, 32602u32, "Invalid screenshot arguments") }
+    let image: Ptr = Ptr.null()
+    let result: str = capture_result(q, mut image, false)
+    if image.is_null() { return tool_result(request, result) }
+    let text: str = quoted(result)
+    let prefix: str = "{\"type\":\"text\",\"text\":${text}},"
+    let tail: str = "],\"structuredContent\":${result},\"isError\":false}"
+    image_response(request, image, prefix, tail)
+}
+
+// Stdio is serialized. Write the large, already base64-safe payload once,
+// then let the regular frame writer finish this same JSON-RPC line.
+pub fn image_response(request: RequestContext, encoded: Ptr, before: str, tail: str) -> str {
+    let start: str = rpc_open(request)
+    std.sys.Stdio.write_out("${start}\"content\":[${before}{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"")
+    stream_image(encoded)
+    CFRelease(encoded)
+    "\"}${tail}}"
+}

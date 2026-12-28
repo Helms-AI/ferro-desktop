@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.5.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.6.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -61,6 +61,7 @@ pub fn main() -> u8 {
     }
     if command == "call" || is_inventory(command) { return cua_cli(start, limit, command) }
     if command == "mcp" && count == 2u64 && std.sys.Env.raw_arg(start) == "--legacy-mcp" { return serve(session, true) }
+    if command == "screenshot" { return screenshot_cli(start, limit) }
     if command == "wait" { return wait_cli(start, limit, session) }
     if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
     if count == 2u64 && (choice_command(command) || command == "get" || command == "is" || command == "clear" || command == "click" || command == "focus") {
@@ -84,7 +85,7 @@ pub fn main() -> u8 {
         if command == "list-apps" { return run_cli(Operation.ListApps, app) }
         if command == "list-windows" { return run_cli(Operation.ListWindows, app) }
     }
-    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-displays | list-apps [--app NAME] | list-windows --app NAME | wait MS | wait --app NAME (--text TEXT [--count N] | --window TITLE) [--timeout MS] | snapshot (--app NAME [--window-id ID] | --root REF) [--max-depth N] | find (--app NAME | --root REF) [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | check REF | uncheck REF | toggle REF | click REF | focus REF | set-value REF VALUE | call [--text] (list_windows | list_apps | get_desktop_state) [JSON] | mcp [--legacy-mcp]\n")
+    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-displays | screenshot [--app NAME] [--window-id ID] [--screen N] [PATH] | list-apps [--app NAME] | list-windows --app NAME | wait MS | wait --app NAME (--text TEXT [--count N] | --window TITLE) [--timeout MS] | snapshot (--app NAME [--window-id ID] | --root REF) [--max-depth N] | find (--app NAME | --root REF) [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | check REF | uncheck REF | toggle REF | click REF | focus REF | set-value REF VALUE | call [--text] (list_windows | list_apps | get_desktop_state | get_window_state) [JSON] | mcp [--legacy-mcp]\n")
     2u8
 }
 

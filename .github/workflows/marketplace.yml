@@ -19,6 +19,7 @@ jobs:
       - run: sh ci/build-plugin.sh
       - run: python3 -B ci/test_plugin.py
       - run: python3 -B ci/test_inventory.py
+      - run: python3 -B ci/test_display_capture.py
       - name: Verify transport without desktop permissions
         run: |
           cp plugin/runtime/ferro-desktop .build/ferro-desktop

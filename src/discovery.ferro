@@ -22,6 +22,17 @@ pub struct RequestContext {
     pub legacy: bool,
 }
 
+pub fn rpc_open(request: RequestContext) -> str {
+    let id: str = request.id
+    let start: str = "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":{"
+    if request.modern {
+        let version: str = product_version()
+        let info: str = "{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}"
+        start.push("\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":${info}},")
+    }
+    start
+}
+
 pub fn rpc_result(request: RequestContext, result: str) -> str {
     let id: str = request.id
     let payload: str = result

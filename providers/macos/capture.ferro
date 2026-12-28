@@ -1,0 +1,260 @@
+namespace desktop;
+
+extern fn CGWindowListCreateImage(rect: ScreenRect, options: u32, window: u32, image_options: u32) -> Ptr
+extern fn CGDisplayCreateImage(display: u32) -> Ptr
+extern fn CGRectMakeWithDictionaryRepresentation(dictionary: Ptr, mut bounds: ScreenRect) -> u8
+extern fn CGImageGetWidth(image: Ptr) -> u64
+extern fn CGImageGetHeight(image: Ptr) -> u64
+extern fn CGImageDestinationCreateWithData(data: Ptr, kind: Ptr, count: u64, options: Ptr) -> Ptr
+extern fn CGImageDestinationAddImage(destination: Ptr, image: Ptr, options: Ptr)
+extern fn CGImageDestinationFinalize(destination: Ptr) -> u8
+extern fn strtod(bytes: Ptr, end: Ptr) -> f64
+@link_name("objc_msgSend")
+extern fn base64_data(data: Ptr, operation: Ptr, options: u64) -> Ptr
+
+pub fn encode_capture(data: Ptr) -> str {
+    native_text(base64_data(data, selector("base64EncodedStringWithOptions:"), 0u64))
+}
+
+pub fn encode_png(image: Ptr, mut shot: Captured) -> i32 {
+    if image.is_null() { return -12i32 }
+    let width: u64 = CGImageGetWidth(image)
+    let height: u64 = CGImageGetHeight(image)
+    if height == 0u64 || width == 0u64 || width > 100000000u64 / height { return -12i32 }
+    let data: Ptr = CFDataCreateMutable(Ptr.null(), 0i64)
+    if data.is_null() { return -12i32 }
+    let dest: Ptr = CGImageDestinationCreateWithData(data, ns_string("public.png"), 1u64, Ptr.null())
+    if dest.is_null() { CFRelease(data); return -12i32 }
+    CGImageDestinationAddImage(dest, image, Ptr.null())
+    let ok: u8 = CGImageDestinationFinalize(dest)
+    CFRelease(dest)
+    if ok == 0u8 || CFDataGetLength(data) > 67108864i64 || CFDataGetLength(data) < 24i64 {
+        CFRelease(data)
+        return -12i32
+    }
+    shot.width = width
+    shot.height = height
+    shot.data = data
+    0i32
+}
+
+pub fn same_frame(a: ScreenRect, b: ScreenRect) -> bool {
+    a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height
+}
+
+pub fn display_capture(index: u64, mut shot: Captured) -> i32 {
+    let order: DisplayOrder = display_order()
+    if order.storage.is_null() { return -16i32 }
+    if index >= order.count.to_u64() { CFRelease(order.storage); return -10i32 }
+    let id: u32 = display_id(order, index.to_u32())
+    CFRelease(order.storage)
+    let before: DisplayMode = display_mode(id)
+    if before.scale <= 0.0 { return -16i32 }
+    if CGPreflightScreenCaptureAccess() == 0u8 { return -1i32 }
+    let image: Ptr = CGDisplayCreateImage(id)
+    if image.is_null() { return -12i32 }
+    let after: DisplayMode = display_mode(id)
+    let status: i32 = -16i32
+    if before.scale == after.scale && same_frame(before.bounds, after.bounds) {
+        shot.scale = before.scale
+        shot.bounds = before.bounds
+        status = encode_png(image, mut shot)
+    }
+    CFRelease(image)
+    status
+}
+
+pub fn overlap(a: ScreenRect, b: ScreenRect) -> f64 {
+    let left: f64 = if a.x > b.x { a.x } else { b.x }
+    let top: f64 = if a.y > b.y { a.y } else { b.y }
+    let right: f64 = if a.x + a.width < b.x + b.width { a.x + a.width } else { b.x + b.width }
+    let bottom: f64 = if a.y + a.height < b.y + b.height { a.y + a.height } else { b.y + b.height }
+    if right <= left || bottom <= top { return 0.0 }
+    (right - left) * (bottom - top)
+}
+
+pub fn frame_scale(frame: ScreenRect) -> f64 {
+    let order: DisplayOrder = display_order()
+    if order.storage.is_null() { return 0.0 }
+    let best: f64 = 0.0
+    let chosen: u32 = order.primary
+    let i: u32 = 0u32
+    while i < order.count {
+        let id: u32 = display_id(order, i)
+        let area: f64 = overlap(frame, CGDisplayBounds(id))
+        if area > 0.0 && area >= best { chosen = id; best = area }
+        i = i + 1u32
+    }
+    CFRelease(order.storage)
+    display_mode(chosen).scale
+}
+
+// Query one WindowServer ID directly. A vanished window never becomes a display capture.
+pub fn inspect_window(id: u32, mut shot: Captured) -> bool {
+    if id == 0u32 { return false }
+    let list: Ptr = CGWindowListCopyWindowInfo(8u32, id)
+    if list.is_null() { return false }
+    let found: bool = false
+    if CFArrayGetCount(list) == 1i64 {
+        let info: Ptr = CFArrayGetValueAtIndex(list, 0i64)
+        let pid: i32 = send_pid(dictionary_value(info, "kCGWindowOwnerPID"), selector("intValue"))
+        let level: i64 = send_integer(dictionary_value(info, "kCGWindowLayer"), selector("integerValue"))
+        let frame: Ptr = dictionary_value(info, "kCGWindowBounds")
+        if pid > 0i32 && level == 0i64 && window_number(info) == id.to_i64() && !frame.is_null() {
+            shot.owner.pid = pid
+            shot.owner.instance = process_instance(pid)
+            shot.owner.window = "w-${id}"
+            shot.owner.title = native_text(dictionary_value(info, "kCGWindowName"))
+            shot.owner.app = native_text(dictionary_value(info, "kCGWindowOwnerName"))
+            found = shot.owner.instance != "" && CGRectMakeWithDictionaryRepresentation(frame, mut shot.bounds) != 0u8
+        }
+    }
+    CFRelease(list)
+    found
+}
+
+pub fn window_capture(q: CaptureQuery, mut shot: Captured) -> i32 {
+    let requested: str = q.window
+    let expected: WindowSelection = no_selection()
+    if q.app != "" {
+        let inventory: str = scan_windows(q.app, true, requested, mut expected)
+        if inventory == "" { return -3i32 }
+        if expected.matches == 0u64 { return -7i32 }
+        if expected.matches > 1u64 { return -15i32 }
+        requested = expected.window
+    }
+    let number: u64 = decimal_digits(fragment(requested, 2u64, requested.len()))
+    if number == 0u64 || number > 4294967295u64 { return -7i32 }
+    let id: u32 = number.to_u32()
+    if !inspect_window(id, mut shot) { return -7i32 }
+    if q.app != "" && (expected.pid != shot.owner.pid || expected.instance != shot.owner.instance || expected.title != shot.owner.title) { return -7i32 }
+    if q.pid != 0i32 && q.pid != shot.owner.pid { return -7i32 }
+    if q.instance != "" && q.instance != shot.owner.instance { return -7i32 }
+    if CGPreflightScreenCaptureAccess() == 0u8 { return -1i32 }
+    shot.scale = frame_scale(shot.bounds)
+    if shot.scale <= 0.0 { return -16i32 }
+    let infinity: f64 = strtod("inf".as_cstr(), Ptr.null())
+    let automatic: ScreenRect = ScreenRect { x: infinity, y: infinity, width: 0.0, height: 0.0 }
+    let flags: u32 = if q.frame_only { 9u32 } else { 8u32 }
+    let image: Ptr = CGWindowListCreateImage(automatic, 8u32, id, flags)
+    if image.is_null() { return -12i32 }
+    let after: Captured = empty_capture()
+    let status: i32 = -7i32
+    if inspect_window(id, mut after) && after.owner.pid == shot.owner.pid && after.owner.instance == shot.owner.instance && after.owner.title == shot.owner.title && same_frame(shot.bounds, after.bounds) {
+        status = encode_window(image, q.maximum, mut shot)
+    }
+    CFRelease(image)
+    status
+}
+
+pub fn capture_native(q: CaptureQuery, mut shot: Captured) -> i32 {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let status: i32 = if q.app != "" || q.window != "" { window_capture(q, mut shot) } else { display_capture(decimal_digits(q.screen), mut shot) }
+    objc_autoreleasePoolPop(pool)
+    status
+}
+
+extern fn mkstemp(template: Ptr) -> i32
+extern fn pwrite(fd: i32, bytes: Ptr, length: u64, offset: i64) -> i64
+extern fn fsync(fd: i32) -> i32
+extern fn remove(path: Ptr) -> i32
+extern fn rename(source: Ptr, destination: Ptr) -> i32
+@link_name("objc_msgSend")
+extern fn ensure_parent(manager: Ptr, operation: Ptr, path: Ptr, recursive: u8, attributes: Ptr, error: Ptr) -> u8
+@link_name("objc_msgSend")
+extern fn file_handle(obj: Ptr, operation: Ptr, fd: i32, close_on_release: u8) -> Ptr
+@link_name("objc_msgSend")
+extern fn close_handle(obj: Ptr, operation: Ptr, error: Ptr) -> u8
+
+pub fn regular_destination(manager: Ptr, path: Ptr) -> bool {
+    let attributes: Ptr = file_query(manager, selector("attributesOfItemAtPath:error:"), path, Ptr.null())
+    attributes.is_null() || native_text(dictionary_value(attributes, "NSFileType")) == "NSFileTypeRegular"
+}
+
+pub fn save_capture(data: Ptr, path: str) -> bool {
+    let manager: Ptr = send_object(objc_getClass("NSFileManager".as_cstr()), selector("defaultManager"))
+    let target: Ptr = ns_string(path)
+    if target.is_null() || !regular_destination(manager, target) { return false }
+    let parent: str = native_text(send_object(target, selector("stringByDeletingLastPathComponent")))
+    if parent == "" { parent = "." }
+    let attributes: Ptr = new_map()
+    put(attributes, "NSFilePosixPermissions", pid_number(448i32))
+    if ensure_parent(manager, selector("createDirectoryAtPath:withIntermediateDirectories:attributes:error:"), ns_string(parent), 1u8, attributes, Ptr.null()) == 0u8 { return false }
+    let temp: str = "${parent}/.ferro-desktop-XXXXXX"
+    let fd: i32 = mkstemp(temp.as_cstr())
+    if fd < 0i32 { return false }
+    let alloc: Ptr = send_object(objc_getClass("NSFileHandle".as_cstr()), selector("alloc"))
+    let handle: Ptr = file_handle(alloc, selector("initWithFileDescriptor:closeOnDealloc:"), fd, 1u8)
+    let total: i64 = CFDataGetLength(data)
+    let offset: i64 = 0i64
+    while offset < total {
+        let count: i64 = pwrite(fd, address_at(CFDataGetBytePtr(data), offset.to_u64()), (total - offset).to_u64(), offset)
+        if count <= 0i64 { break }
+        offset = offset + count
+    }
+    let written: bool = offset == total && fsync(fd) == 0i32
+    let closed: bool = close_handle(handle, selector("closeAndReturnError:"), Ptr.null()) != 0u8
+    if !handle.is_null() { CFRelease(handle) }
+    if written && closed && regular_destination(manager, target) && rename(temp.as_cstr(), path.as_cstr()) == 0i32 { return true }
+    let _ = remove(temp.as_cstr())
+    false
+}
+
+pub struct ImageChunk { pub bytes: Ptr, pub count: u64 }
+extern fn writev(fd: i32, mut chunk: ImageChunk, count: i32) -> i64
+
+pub fn encoded_bytes(data: Ptr) -> Ptr {
+    let bytes: Ptr = base64_data(data, selector("base64EncodedDataWithOptions:"), 0u64)
+    if bytes.is_null() { return Ptr.null() }
+    CFRetain(bytes)
+}
+
+pub fn stream_image(data: Ptr) {
+    let chunk: ImageChunk = ImageChunk { bytes: CFDataGetBytePtr(data), count: CFDataGetLength(data).to_u64() }
+    while chunk.count > 0u64 {
+        let wrote: i64 = writev(1i32, mut chunk, 1i32)
+        if wrote <= 0i64 { break }
+        chunk.bytes = address_at(chunk.bytes, wrote.to_u64())
+        chunk.count = chunk.count - wrote.to_u64()
+    }
+}
+
+extern fn CGColorSpaceCreateDeviceRGB() -> Ptr
+extern fn CGBitmapContextCreate(data: Ptr, w: u64, h: u64, bits: u64, stride: u64, space: Ptr, flags: u32) -> Ptr
+extern fn CGContextDrawImage(context: Ptr, rect: ScreenRect, image: Ptr)
+extern fn CGBitmapContextCreateImage(context: Ptr) -> Ptr
+
+pub fn rect_json(rect: ScreenRect) -> str {
+    let x: str = screen_number(rect.x)
+    let y: str = screen_number(rect.y)
+    let w: str = screen_number(rect.width)
+    let h: str = screen_number(rect.height)
+    "{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}}"
+}
+
+pub fn encode_window(image: Ptr, limit: u64, mut shot: Captured) -> i32 {
+    let width: u64 = CGImageGetWidth(image)
+    let height: u64 = CGImageGetHeight(image)
+    shot.original_width = width
+    shot.original_height = height
+    let edge: u64 = if width > height { width } else { height }
+    if limit == 0u64 || edge <= limit { return encode_png(image, mut shot) }
+    if height == 0u64 || width == 0u64 || width > 100000000u64 / height { return -12i32 }
+    let w: u64 = (width * limit + edge / 2u64) / edge
+    let h: u64 = (height * limit + edge / 2u64) / edge
+    if w == 0u64 { w = 1u64 }
+    if h == 0u64 { h = 1u64 }
+    let space: Ptr = CGColorSpaceCreateDeviceRGB()
+    if space.is_null() { return -12i32 }
+    let ctx: Ptr = CGBitmapContextCreate(Ptr.null(), w, h, 8u64, 0u64, space, 1u32)
+    CFRelease(space)
+    if ctx.is_null() { return -12i32 }
+    let rect: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: w.to_f64(), height: h.to_f64() }
+    CGContextDrawImage(ctx, rect, image)
+    let scaled: Ptr = CGBitmapContextCreateImage(ctx)
+    CFRelease(ctx)
+    if scaled.is_null() { return -12i32 }
+    let status: i32 = encode_png(scaled, mut shot)
+    CFRelease(scaled)
+    status
+}

@@ -204,6 +204,12 @@ Cua can identify Space membership. Ferro currently reports null for Space fields
 
 [The library build](../ci/build_library.py) checks the signatures of eleven Ferro functions before adding C symbol aliases to compiler-emitted LLVM. The linker exports only those symbols. [The C test](../ci/test_embedded.py) compiles one client with the bundled header and again with the pinned public header when present. It checks the 64-byte display record, independent list ownership, invalid sessions, adapter revocation, per-thread errors, version output and 4,096 allocation cycles. This checks a subset of the ABI against a real caller. It does not compare every error string, lifecycle race, SDK, or exported function with upstream.
 
+## PNG capture in 0.6.0
+
+[Window comparisons](../ci/test_capture_live.py) use overlapping red and blue background windows. The agent CLI comparison checks the envelope, dimensions and decoded center color. Cua direct legacy MCP checks 15 metadata fields, image order, color and capture ID references at native size and a 160-pixel limit. The embedded client builds against both headers. [Capture tests](../tests/test_capture.py) exercise private file output, selector and owner failures, and repeated MCP requests.
+
+[Simulated displays](../ci/test_display_capture.py) replace capture symbols before linking a test executable. They exercise three display indices, escaped JSON routing, simulated denial and geometry change without reading desktop pixels. Physical display capture, real permission changes, complete pixel differences, hardware scaling and OS variations remain unverified. Ferro uses CoreGraphics. Cua backend, timing and identity details differ. Default tree capture, JPEG, policy and other window-state modes remain open.
+
 ## Reproduce the interface inventory
 
 On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
@@ -226,6 +232,8 @@ PYTHONPATH=tests python3 -B ci/test_agent_live.py
 python3 -B ci/test_geometry_live.py
 sh ci/build-plugin.sh
 python3 -B ci/test_embedded.py
+python3 -B ci/test_display_capture.py
+PYTHONPATH=tests python3 -B ci/test_capture_live.py
 ~~~
 
 The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.

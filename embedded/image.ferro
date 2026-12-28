@@ -1,0 +1,116 @@
+namespace desktop;
+
+pub struct ImageHeader {
+    pub png: Ptr,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+}
+
+@link_name("memmove")
+extern fn save_header(destination: Ptr, mut source: ImageHeader, size: u64) -> Ptr
+@link_name("memmove")
+extern fn read_header(mut destination: ImageHeader, source: Ptr, size: u64) -> Ptr
+@link_name("memmove")
+extern fn read_word(mut value: u64, source: Ptr, size: u64) -> Ptr
+extern fn CFStringCreateWithBytes(allocator: Ptr, bytes: Ptr, length: i64, encoding: u32, external: u8) -> Ptr
+
+pub fn image_header(handle: Ptr) -> ImageHeader {
+    let header: ImageHeader = ImageHeader { png: Ptr.null(), width: 0u32, height: 0u32, scale: 1.0 }
+    if !handle.is_null() { let _ = read_header(mut header, handle, 24u64) }
+    header
+}
+
+pub fn ad_image_buffer_data(handle: Ptr) -> Ptr {
+    if handle.is_null() { return Ptr.null() }
+    CFDataGetBytePtr(image_header(handle).png)
+}
+
+pub fn ad_image_buffer_size(handle: Ptr) -> u64 {
+    if handle.is_null() { return 0u64 }
+    CFDataGetLength(image_header(handle).png).to_u64()
+}
+
+pub fn ad_image_buffer_width(handle: Ptr) -> u32 { image_header(handle).width }
+pub fn ad_image_buffer_height(handle: Ptr) -> u32 { image_header(handle).height }
+pub fn ad_image_buffer_scale_factor(handle: Ptr) -> f64 { image_header(handle).scale }
+pub fn ad_image_buffer_format(handle: Ptr) -> i32 { 0i32 }
+
+pub fn ad_image_buffer_free(handle: Ptr) {
+    if !handle.is_null() {
+        CFRelease(image_header(handle).png)
+        CFAllocatorDeallocate(Ptr.null(), handle)
+    }
+}
+
+pub fn capture_handle(q: CaptureQuery, out: Ptr) -> i32 {
+    let shot: Captured = empty_capture()
+    let status: i32 = capture_native(q, mut shot)
+    if status != 0i32 { return abi_error(status, "Could not capture the requested target") }
+    let handle: Ptr = CFAllocatorAllocate(Ptr.null(), 24i64, 0u64)
+    if handle.is_null() {
+        CFRelease(shot.data)
+        return abi_error(-12i32, "Could not allocate image handle")
+    }
+    let record: ImageHeader = ImageHeader { png: shot.data, width: shot.width.to_u32(), height: shot.height.to_u32(), scale: shot.scale }
+    let _ = save_header(handle, mut record, 24u64)
+    output_pointer(out, handle)
+    0i32
+}
+
+pub fn abi_field(record: Ptr, offset: u64, size: u64) -> u64 {
+    let value: u64 = 0u64
+    let _ = read_word(mut value, address_at(record, offset), size)
+    value
+}
+
+pub fn valid_capture_args(adapter: Ptr, target: Ptr, out: Ptr) -> bool {
+    if out.is_null() { return false }
+    output_pointer(out, Ptr.null())
+    !target.is_null() && !adapter.is_null() && !access_adapter(HandleAction.Check, adapter, Ptr.null()).is_null()
+}
+
+pub fn ad_screenshot(adapter: Ptr, target: Ptr, out: Ptr) -> i32 {
+    if !valid_capture_args(adapter, target, out) { return abi_error(-10i32, "Invalid capture arguments") }
+    let kind: u64 = abi_field(target, 0u64, 4u64)
+    let q: CaptureQuery = new_capture()
+    if kind == 0u64 {
+        let index: u64 = abi_field(target, 8u64, 8u64)
+        if index > 10000u64 { return abi_error(-10i32, "Invalid display index") }
+        q.screen = "${index}"
+    } else if kind != 2u64 { return abi_error(-10i32, "Invalid screenshot kind") }
+    capture_handle(q, out)
+}
+
+pub fn valid_capture_text(value: Ptr) -> bool {
+    if value.is_null() { return false }
+    let length: u64 = strnlen(value, 1048577u64)
+    if length > 1048576u64 { return false }
+    let text: Ptr = CFStringCreateWithBytes(Ptr.null(), value, length.to_i64(), 134217984u32, 0u8)
+    if text.is_null() { return false }
+    CFRelease(text)
+    true
+}
+
+// AdExactWindowInfo v2 embeds AdWindowInfo at byte 8 on macOS arm64.
+// Check the descriptor before touching any of its borrowed string pointers.
+pub fn ad_screenshot_window_exact(adapter: Ptr, target: Ptr, out: Ptr) -> i32 {
+    if !valid_capture_args(adapter, target, out) { return abi_error(-10i32, "Invalid window capture arguments") }
+    if abi_field(target, 0u64, 4u64) != 2u64 || abi_field(target, 4u64, 4u64) != 96u64 {
+        return abi_error(-10i32, "Invalid exact window descriptor")
+    }
+    let id: Ptr = Ptr.from_u64(abi_field(target, 8u64, 8u64))
+    let title: Ptr = Ptr.from_u64(abi_field(target, 16u64, 8u64))
+    let app: Ptr = Ptr.from_u64(abi_field(target, 24u64, 8u64))
+    let pid: i32 = abi_field(target, 32u64, 4u64).to_i32()
+    let instance: Ptr = Ptr.from_u64(abi_field(target, 80u64, 8u64))
+    if pid <= 0i32 || !valid_capture_text(id) || !valid_capture_text(title) || !valid_capture_text(instance) || (!app.is_null() && !valid_capture_text(app)) {
+        return abi_error(-10i32, "Invalid window identity")
+    }
+    let q: CaptureQuery = new_capture()
+    q.pid = pid
+    q.instance = Ptr.to_str(instance)
+    if !app.is_null() { q.app = Ptr.to_str(app) }
+    if q.instance == "" || !capture_option(mut q, "window_id", Ptr.to_str(id)) { return abi_error(-10i32, "Missing window identity") }
+    capture_handle(q, out)
+}

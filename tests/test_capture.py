@@ -1,0 +1,191 @@
+"""Only capture the explicitly identified, overlapping background test windows."""
+import base64
+import json
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+from typing import TypedDict
+import unittest
+
+from fixture_app import Fixture, build_fixture
+from test_interop import BINARY, run_driver
+
+
+class Window(TypedDict):
+    id: str
+    pid: int
+    title: str
+    app_name: str
+    process_instance: str
+    bounds: dict[str, float]
+
+
+APP = "FerroCaptureFixture"
+
+
+def sample(bundle: Path, image: bytes) -> tuple[int, int, str]:
+    values = subprocess.check_output([bundle / "Contents/MacOS" / APP, "--sample"],
+                                     input=image, timeout=6).decode().split()
+    red, green, blue = map(float, values[2:])
+    color = "Red" if red > 0.8 and blue < 0.25 else "Blue" if blue > 0.8 and red < 0.25 else "Other"
+    return int(values[0]), int(values[1]), color if green < 0.35 else "Other"
+
+
+def windows(owner: Fixture) -> dict[str, Window]:
+    rows: list[Window] = json.loads(run_driver("list-windows", "--app", APP))["data"]
+    if len(rows) != 2 or any(row["pid"] != owner.pid for row in rows):
+        raise AssertionError("Fixture process did not uniquely own both windows")
+    return {row["title"]: row for row in rows}
+
+
+def rpc(tool: str, args: dict[str, str | int], *flags: str) -> str:
+    frame = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}
+    return run_driver("mcp", *flags, stdin=json.dumps(frame) + "\n")
+
+
+class Capture(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.bundle = build_fixture(APP, "tests/fixtures/Capture.swift")
+
+    def setUp(self) -> None:
+        self.owner = Fixture(self.bundle)
+        self.addCleanup(self.owner.close)
+        self.assertEqual(self.owner.stdout.readline(), "ready active=false\n")
+        self.rows = windows(self.owner)
+        self.red = self.rows["Red"]["id"]
+        temp = tempfile.TemporaryDirectory(dir=".build")
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name).resolve()
+
+    def test_capture_inline(self) -> None:
+        for title, row in self.rows.items():
+            result = json.loads(run_driver("screenshot", "--app", APP, "--window-id", row["id"]))
+            self.assertEqual(result["command"], "screenshot")
+            data = result["data"]
+            self.assertEqual(data["format"], "png")
+            content = base64.b64decode(data["data"], validate=True)
+            self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertEqual(sample(self.bundle, content), (data["width"], data["height"], title))
+            self.assertGreater(data["width"], row["bounds"]["width"] * data["scale_factor"])
+
+    def test_capture_mcp(self) -> None:
+        response = json.loads(rpc("desktop_screenshot", {"window_id": self.red}))
+        self.assertIn("result", response)
+        result = response["result"]
+        self.assertFalse(result["isError"])
+        text, image = result["content"]
+        self.assertEqual(image["type"], "image")
+        self.assertEqual(image["mimeType"], "image/png")
+        meta = result["structuredContent"]
+        self.assertEqual(json.loads(text["text"]), meta)
+        self.assertNotIn("data", meta["data"])
+        self.assertEqual(sample(self.bundle, base64.b64decode(image["data"], validate=True)),
+                         (meta["data"]["width"], meta["data"]["height"], "Red"))
+
+    def test_capture_files(self) -> None:
+        path = self.directory / "new" / "test Ω.png"
+        output = json.loads(run_driver("screenshot", str(path), "--window-id", self.red))["data"]
+        self.assertEqual(output["path"], str(path))
+        self.assertNotIn("data", output)
+        self.assertEqual(sample(self.bundle, path.read_bytes())[2], "Red")
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        before = path.stat().st_ino
+        reply = json.loads(rpc("desktop_screenshot", {"app": APP, "window_id": self.rows["Blue"]["id"],
+                                                      "output_path": str(path)}))["result"]
+        self.assertEqual(len(reply["content"]), 1)
+        self.assertEqual(reply["structuredContent"]["data"]["path"], str(path))
+        self.assertNotEqual(path.stat().st_ino, before)
+        self.assertEqual(sample(self.bundle, path.read_bytes())[2], "Blue")
+        self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_capture_errors(self) -> None:
+        dest = self.directory / "test.png"
+        preserved = self.directory / "unchanged"
+        preserved.write_bytes(b"keep")
+        dest.symlink_to(preserved)
+        for args, expected in [(("--window-id", self.red, str(dest)), "INVALID_ARGS"),
+                               (("--app", APP), "AMBIGUOUS_TARGET"),
+                               (("--app", APP, "--window-id", "w-0"), "WINDOW_NOT_FOUND"),
+                               (("--app", "MissingFerroFixture", "--window-id", self.red), "APP_NOT_FOUND"),
+                               (("--screen", "0", "--window-id", self.red), "INVALID_ARGS"),
+                               (("--screen", "4294967295"), "INVALID_ARGS"),
+                               (("--screen", "-1"), "INVALID_ARGS"),
+                               (("--window-id", "invalid"), "INVALID_ARGS")]:
+            proc = subprocess.run([BINARY, "screenshot", *args], capture_output=True, text=True, timeout=5)
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(json.loads(proc.stdout)["error"]["code"], expected)
+            self.assertNotIn("iVBOR", proc.stdout)
+        self.assertTrue(dest.is_symlink())
+        self.assertEqual(preserved.read_bytes(), b"keep")
+        for bad in ({"window_id": self.red, "screen": 0}, {"screen": "0"}, {"app": ""}, {"extra": "test"}):
+            self.assertIn("error", json.loads(rpc("desktop_screenshot", bad)))
+
+    def test_capture_cua_window(self) -> None:
+        key = int(self.red[2:])
+        args = {"pid": self.owner.pid, "window_id": key, "include_accessibility_tree": False,
+                "include_screenshot": True, "screenshot_format": "png"}
+        data = json.loads(run_driver("call", "get_window_state", json.dumps(args)))
+        self.assertEqual((data["window_id"], data["pid"], data["window_title"]), (key, self.owner.pid, "Red"))
+        self.assertEqual(data["coordinate_frame"], "window")
+        self.assertEqual(data["window_bounds"], self.rows["Red"]["bounds"])
+        self.assertTrue(data["screenshot_frame_valid"])
+        w, h, color = sample(self.bundle, base64.b64decode(data["screenshot_png_b64"], validate=True))
+        self.assertEqual(color, "Red")
+        self.assertEqual(data["coordinate_space"], {"width": w, "height": h})
+        self.assertEqual(w, data["window_bounds"]["width"] * data["screenshot_scale"])
+        self.assertEqual(h, data["window_bounds"]["height"] * data["screenshot_scale"])
+        for flags in ((), ("--legacy-mcp",)):
+            result = json.loads(rpc("get_window_state", {**args, "max_image_dimension": 160}, *flags))["result"]
+            image, text = result["content"]
+            self.assertEqual(image["mimeType"], "image/png")
+            meta = result["structuredContent"]
+            self.assertNotIn("screenshot_png_b64", meta)
+            self.assertEqual(meta["screenshot_original_width"], w)
+            self.assertEqual(meta["screenshot_original_height"], h)
+            self.assertAlmostEqual(meta["frame_scale"], 160 / w)
+            self.assertEqual(meta["screenshot_width"], 160)
+            self.assertEqual(sample(self.bundle, base64.b64decode(image["data"], validate=True)),
+                             (160, round(160 * h / w), "Red"))
+            self.assertIn(meta["capture_id"], text["text"])
+            self.assertNotEqual(meta["capture_id"], data["capture_id"])
+
+    def test_capture_cua_destination(self) -> None:
+        args = {"pid": self.owner.pid, "window_id": int(self.red[2:]), "include_accessibility_tree": False}
+        path = self.directory / "capture.png"
+        result = json.loads(run_driver("call", "get_window_state", json.dumps(args), "--screenshot-out-file", str(path)))
+        self.assertNotIn("screenshot_png_b64", result)
+        self.assertEqual(sample(self.bundle, path.read_bytes())[2], "Red")
+        reply = json.loads(rpc("get_window_state", {**args, "screenshot_out_file": str(path),
+                                                    "include_screenshot": False}))["result"]
+        self.assertEqual(reply["structuredContent"]["screenshot_file_path"], str(path))
+        self.assertEqual([item["type"] for item in reply["content"]], ["text"])
+        self.assertEqual(sample(self.bundle, path.read_bytes())[2], "Red")
+
+    def test_capture_cua_rejects_wrong_process_and_options(self) -> None:
+        args = {"pid": self.owner.pid, "window_id": int(self.red[2:]), "include_accessibility_tree": False}
+        for overrides in ({"pid": 1}, {"pid": 0}, {"pid": True}, {"window_id": 0}, {"include_screenshot": False},
+                          {"include_accessibility_tree": True}, {"screenshot_format": "bad"}, {"extra": 1}):
+            result = json.loads(rpc("get_window_state", {**args, **overrides}))["result"]
+            self.assertTrue(result["isError"])
+            self.assertNotIn("screenshot_width", result["structuredContent"])
+            self.assertFalse(any(block["type"] == "image" for block in result["content"]))
+
+    def test_capture_repeat_mcp(self) -> None:
+        with subprocess.Popen([BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+            assert server.stdin and server.stdout
+            def rss() -> int:
+                return int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(server.pid)]))
+
+            baseline = 0
+            for i in range(44):
+                server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {
+                    "name": "desktop_screenshot", "arguments": {"window_id": self.red}}}) + "\n")
+                server.stdin.flush()
+                response = json.loads(server.stdout.readline())
+                self.assertEqual(response["id"], i)
+                self.assertEqual(response["result"]["content"][1]["mimeType"], "image/png")
+                if i == 3:
+                    baseline = rss()
+            self.assertLess(rss() - baseline, 8192, "Repeated PNG frames retained too much memory")

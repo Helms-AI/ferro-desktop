@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 20 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 22 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -58,6 +58,8 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `version` | `desktop_version` | Product version and build target |
 | `permissions` | `desktop_permissions` | Accessibility, screen recording and System Events automation preflight without prompting |
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
+| `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
+| `call get_window_state JSON` | `get_window_state` | Cua-style window PNG by PID and numeric window ID with tree disabled |
 | `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
@@ -90,11 +92,23 @@ Use the same macOS global point coordinates as accessibility bounds. The primary
 
 These operations read metadata without capturing pixels or moving the pointer. A missing mode or screenshot options produce an argument error.
 
+## Window and display capture
+
+Use accessibility first. With Screen Recording permission and authorization for the specific window, pass both the application and window ID from `list-windows`. Omitting all selectors captures the **entire primary display**. Display indices start at zero in `list-displays` order.
+
+~~~sh
+.build/ferro-desktop screenshot --app "$app" --window-id "$window" "$destination"
+~~~
+
+Without a destination, the CLI returns base64 PNG in JSON and MCP returns an image content block. For MCP file output set `output_path`. Existing regular files can be replaced. Choose a private destination.
+
+For Cua-style capture, use `get_window_state` with numeric `pid` and `window_id` from `list_windows`, and explicitly set `include_accessibility_tree` to false. Set `max_image_dimension` to zero for native resolution or omit it for a 1366-pixel limit. Use `screenshot_out_file` to save the PNG. Inline CLI JSON uses `screenshot_png_b64`.
+
 ## Embedded C interface
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public header. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library currently exports eleven functions for version, adapters, errors and displays. The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports twenty functions. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 ## Cua application and window queries
 

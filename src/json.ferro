@@ -112,7 +112,7 @@ pub fn member(s: str, key: str) -> str {
     i = whitespace(s, i + 1u64)
     while i < s.len() && s.byte(i) == 34u8 {
         let end: u64 = string_end(s, i)
-        let name: str = fragment(s, i + 1u64, end - 1u64)
+        let name: str = decode_target(fragment(s, i, end))
         let start: u64 = whitespace(s, whitespace(s, end) + 1u64)
         let stop: u64 = value_end(s, start, 0u64)
         if name == key { return fragment(s, start, stop) }

@@ -11,6 +11,15 @@ EXPORTS: dict[str, str] = {
     "ad_adapter_create": "ptr ()",
     "ad_adapter_create_with_session": "ptr (ptr)",
     "ad_adapter_destroy": "void (ptr)",
+    "ad_screenshot": "i32 (ptr, ptr, ptr)",
+    "ad_screenshot_window_exact": "i32 (ptr, ptr, ptr)",
+    "ad_image_buffer_data": "ptr (ptr)",
+    "ad_image_buffer_size": "i64 (ptr)",
+    "ad_image_buffer_width": "i32 (ptr)",
+    "ad_image_buffer_height": "i32 (ptr)",
+    "ad_image_buffer_format": "i32 (ptr)",
+    "ad_image_buffer_scale_factor": "double (ptr)",
+    "ad_image_buffer_free": "void (ptr)",
     "ad_version": "i32 (ptr)",
     "ad_free_string": "void (ptr)",
     "ad_list_displays": "i32 (ptr, ptr)",
@@ -52,7 +61,7 @@ def build() -> None:
                         "-Wl,-dead_strip", "-Wl,-exported_symbols_list," + str(exports),
                         "-install_name", "@rpath/" + name, module, "-framework", "CoreGraphics",
                         "-framework", "CoreFoundation", "-framework", "AppKit", "-framework",
-                        "ApplicationServices", "-lsqlite3", "-o", stage / name], check=True)
+                        "ApplicationServices", "-framework", "ImageIO", "-lsqlite3", "-o", stage / name], check=True)
         (stage / name).replace(BUILD / name)
 
 

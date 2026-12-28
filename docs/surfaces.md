@@ -223,7 +223,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_sandbox_start` | `name*`, `set`, `window` | — | `c5e0dce9ba32` | absent |
 | `desktop_sandbox_status` | `name*` | — | `7699707ec284` | absent |
 | `desktop_sandbox_stop` | `name*` | — | `7699707ec284` | absent |
-| `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `8ce15991904b` | absent |
+| `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `8ce15991904b` | different schema |
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | absent |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
 | `desktop_select` | `ref_id*`, `timeout_ms`, `value*` | — | `498a80a93a31` | absent |
@@ -260,7 +260,7 @@ Options shared across these pages include `-h, --help`.
 | `get_agent_cursor_state` | `session*` | — | `81439f4f84be` | absent |
 | `get_desktop_state` | `display_only`, `max_image_dimension`, `metadata_only`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | — | `85ed2ed3517a` | different schema |
 | `get_session` | `session` | — | `9ffd21b72071` | absent |
-| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_out_file`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | — | `e56c027c9b24` | absent |
+| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_out_file`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | — | `e56c027c9b24` | different schema |
 | `hover` | `delivery_mode`, `session`, `target`, `x*`, `y*` | — | `c32b3f41bf1b` | absent |
 | `invoke_menu` | `delivery_mode`, `path*`, `pid*`, `session`, `window_id*` | — | `6e63f22ebe2c` | absent |
 | `list_apps` | — | — | `d746974fa9af` | different schema |
@@ -306,7 +306,7 @@ Options shared across these pages include `-h, --help`.
 | `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
 | `get_session` | `session` | r0 | `9ffd21b72071` | absent |
-| `get_window_state` | `capture_id`, `capture_timeout_ms`, `coordinate_space`, `display_only`, `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `501e72c5df69` | absent |
+| `get_window_state` | `capture_id`, `capture_timeout_ms`, `coordinate_space`, `display_only`, `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `501e72c5df69` | different schema |
 | `health_report` | `include`, `session`, `skip` | r0 | `b16cd094b19e` | absent |
 | `hover` | `capture_id`, `coordinate_space`, `delivery_mode`, `pid`, `scope`, `session`, `target`, `window_id`, `x*`, `y*` | r1 | `19b4d2578f8c` | absent |
 | `invoke_menu` | `delivery_mode`, `path*`, `pid*`, `session`, `window_id*` | r1 | `6e63f22ebe2c` | absent |
@@ -350,7 +350,7 @@ Options shared across these pages include `-h, --help`.
 | `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
 | `get_session` | `session` | r0 | `9ffd21b72071` | absent |
-| `get_window_state` | `capture_id`, `capture_timeout_ms`, `coordinate_space`, `display_only`, `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `501e72c5df69` | absent |
+| `get_window_state` | `capture_id`, `capture_timeout_ms`, `coordinate_space`, `display_only`, `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `501e72c5df69` | different schema |
 | `health_report` | `include`, `session`, `skip` | r0 | `b16cd094b19e` | absent |
 | `hover` | `capture_id`, `coordinate_space`, `delivery_mode`, `pid`, `scope`, `session`, `target`, `window_id`, `x*`, `y*` | r1 | `19b4d2578f8c` | absent |
 | `invoke_menu` | `delivery_mode`, `path*`, `pid*`, `session`, `window_id*` | r1 | `6e63f22ebe2c` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-20 advertised tools.
+22 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -389,6 +389,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_windows` | `app*` | — | `83c66b39593c` | same schema |
 | `desktop_permissions` | — | — | `99334726611c` | same schema |
+| `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `de38341c2c92` | same schema |
 | `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
 | `desktop_snapshot` | `app`, `include_bounds`, `max_depth`, `root`, `window_id` | — | `fff7d62b3e11` | same schema |
 | `desktop_toggle` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
@@ -396,5 +397,6 @@ Options shared across these pages include `-h, --help`.
 | `desktop_version` | — | — | `99334726611c` | same schema |
 | `desktop_wait` | `app`, `count`, `ms`, `text`, `timeout`, `window` | — | `220487ec5ac0` | same schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | same schema |
+| `get_window_state` | `include_accessibility_tree*`, `include_screenshot`, `max_image_dimension`, `pid*`, `screenshot_format`, `screenshot_out_file`, `session`, `window_id*` | r3 | `5804a19b3412` | same schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | same schema |
 | `list_windows` | `app`, `on_screen_only`, `pid` | r2 | `c315b56e3139` | same schema |
