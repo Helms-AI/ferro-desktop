@@ -1,0 +1,6 @@
+[submodule "deps/agent-desktop"]
+	path = deps/agent-desktop
+	url = https://github.com/vercel-labs/agent-desktop.git
+[submodule "deps/cuda-drivers"]
+	path = deps/cuda-drivers
+	url = https://github.com/trycua/cua.git

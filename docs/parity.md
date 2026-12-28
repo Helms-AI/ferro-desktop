@@ -1,0 +1,145 @@
+# Initial parity inventory
+
+All entries are **unimplemented**. These are discovery lists from the pinned sources. Expand each entry into test cases per platform, transport, option and failure mode before claiming support. Count shared behavior once while retaining each interface mapping.
+
+## agent-desktop CLI
+
+[Command index at v1.3.1](https://github.com/vercel-labs/agent-desktop/blob/v1.3.1/apps/docs/content/docs/commands/index.mdx). Also compare global flags, MCP exposure and the C library separately.
+
+### App and window
+
+- [ ] `launch`
+- [ ] `close-app`
+- [ ] `list-apps`
+- [ ] `list-windows`
+- [ ] `focus-window`
+- [ ] `resize-window`
+- [ ] `move-window`
+- [ ] `minimize`
+- [ ] `maximize`
+- [ ] `restore`
+
+### Observation
+
+- [ ] `snapshot`
+- [ ] `find`
+- [ ] `get`
+- [ ] `is`
+- [ ] `screenshot`
+- [ ] `list-displays`
+- [ ] `list-surfaces`
+- [ ] `open-system-surface`
+
+### Interaction
+
+- [ ] `click`
+- [ ] `double-click`
+- [ ] `triple-click`
+- [ ] `right-click`
+- [ ] `type`
+- [ ] `set-value`
+- [ ] `clear`
+- [ ] `focus`
+- [ ] `select`
+- [ ] `toggle`
+- [ ] `check`
+- [ ] `uncheck`
+- [ ] `expand`
+- [ ] `collapse`
+
+### Scroll
+
+- [ ] `scroll`
+- [ ] `scroll-to`
+
+### Keyboard
+
+- [ ] `press`
+- [ ] `key-down`
+- [ ] `key-up`
+
+### Mouse
+
+- [ ] `hover`
+- [ ] `drag`
+- [ ] `mouse-move`
+- [ ] `mouse-click`
+- [ ] `mouse-down`
+- [ ] `mouse-up`
+- [ ] `mouse-wheel`
+
+### Notifications
+
+- [ ] `list-notifications`
+- [ ] `dismiss-notification`
+- [ ] `dismiss-all-notifications`
+- [ ] `notification-action`
+
+### Clipboard
+
+- [ ] `clipboard-get`
+- [ ] `clipboard-set`
+- [ ] `clipboard-clear`
+
+### Wait
+
+- [ ] `wait`
+
+### System
+
+- [ ] `status`
+- [ ] `permissions`
+- [ ] `version`
+- [ ] `skills`
+- [ ] `session`
+- [ ] `cursor-overlay`
+- [ ] `trace`
+
+### Sandboxes
+
+- [ ] `sandbox`
+
+### Batch
+
+- [ ] `batch`
+
+## Cua Driver portable SDK
+
+[Experimental contract manifest](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/contract/manifest.json). Check the Rust contract and live tools on each platform for drift.
+
+- [ ] `click`
+- [ ] `clipboard_read`
+- [ ] `clipboard_write`
+- [ ] `drag`
+- [ ] `end_session`
+- [ ] `get_agent_cursor_state`
+- [ ] `get_desktop_state`
+- [ ] `get_session`
+- [ ] `get_window_state`
+- [ ] `hover`
+- [ ] `invoke_menu`
+- [ ] `list_apps`
+- [ ] `list_sessions`
+- [ ] `list_windows`
+- [ ] `parse_visual_regions`
+- [ ] `press_key`
+- [ ] `scroll`
+- [ ] `set_agent_cursor`
+- [ ] `set_window_frame`
+- [ ] `start_session`
+- [ ] `type_text`
+
+## Additional Cua surfaces to qualify
+
+Reconcile the [MCP catalog](https://cua.ai/docs/cua-driver/reference/mcp-tools) with a runtime tools listing at the pin. Track availability by OS and permission mode. The following groups are provisional.
+
+- [ ] Browser state, browser preparation and tab-bound CDP
+- [ ] Virtual displays and off-screen window placement
+- [ ] Application launch, termination, foreground activation and window diagnostics
+- [ ] Direct value assignment and multi-step execution
+- [ ] Linux parallel pointer operations
+- [ ] Daemon lifecycle, embedded host, permission manifests and session recovery
+
+## Evidence required per case
+
+Record the upstream revision, OS, toolkit, test ID, requested operation, input mode, expected effect, observed effect, side effects, refusal code and retry safety. Use the [upstream action matrix](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/docs/action-support.md) to seed cases. A refusal test passes only if the expected refusal is observed and no input leaks to another target. Keep refusal counts separate from successful deliveries.
