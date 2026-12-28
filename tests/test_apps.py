@@ -162,15 +162,17 @@ class AppInventory(unittest.TestCase):
                                           "LSUIElement": True, "CFBundleExecutable": "Main"}))
         sleeper = contents / "MacOS" / "Other"
         sleeper.parent.mkdir()
-        shutil.copyfile("/bin/sleep", sleeper)
-        sleeper.chmod(0o700)
-        with subprocess.Popen([sleeper, "10"]) as helper:
-            try:
-                data: Inventory = json.loads(self.invoke("call", "list_apps", "{}"))
-                self.assertIsNone(helper.poll())
-                self.assertEqual([r["pid"] for r in data["apps"] if r["launch_path"] == str(bundle)], [0])
-            finally:
-                helper.terminate()
+        # A copied platform executable may be killed before it starts. Build an
+        # independent helper and hold its stdin open for the full observation.
+        subprocess.run(["swiftc", "-strict-concurrency=complete", "-warnings-as-errors",
+                        "-", "-o", sleeper], input="import Darwin\n_ = write(1, \"!\", 1)\n_ = readLine()\n",
+                       text=True, check=True)
+        with subprocess.Popen([sleeper], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as helper:
+            assert helper.stdout
+            self.assertEqual(helper.stdout.read(1), b"!")
+            data: Inventory = json.loads(self.invoke("call", "list_apps", "{}"))
+            self.assertIsNone(helper.poll())
+            self.assertEqual([r["pid"] for r in data["apps"] if r["launch_path"] == str(bundle)], [0])
 
     def test_agent_mcp_refresh(self) -> None:
         with subprocess.Popen([BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
