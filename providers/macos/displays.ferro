@@ -1,0 +1,150 @@
+namespace desktop;
+
+// Both CoreGraphics aggregates travel in floating-point registers on arm64.
+pub struct ScreenRect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+pub struct ScreenPoint { pub x: f64, pub y: f64 }
+pub struct DisplayMode { pub id: u32, pub bounds: ScreenRect, pub scale: f64 }
+pub struct DisplayOrder { pub storage: Ptr, pub ids: Ptr, pub count: u32, pub primary: u32 }
+
+extern fn CGMainDisplayID() -> u32
+extern fn CGGetActiveDisplayList(capacity: u32, ids: Ptr, mut count: u32) -> i32
+extern fn CGDisplayBounds(id: u32) -> ScreenRect
+extern fn CGDisplayCopyDisplayMode(id: u32) -> Ptr
+extern fn CGDisplayModeGetWidth(mode: Ptr) -> u64
+extern fn CGDisplayModeGetPixelWidth(mode: Ptr) -> u64
+extern fn CGDisplayModeRelease(mode: Ptr)
+extern fn CGEventSourceCreate(state: i32) -> Ptr
+extern fn CGEventCreate(source: Ptr) -> Ptr
+extern fn CGEventGetLocation(event: Ptr) -> ScreenPoint
+extern fn CFDataCreateMutable(allocator: Ptr, capacity: i64) -> Ptr
+extern fn CFDataSetLength(data: Ptr, length: i64)
+extern fn CFDataGetMutableBytePtr(data: Ptr) -> Ptr
+@link_name("memmove")
+extern fn read_id(mut result: u32, address: Ptr, size: u64) -> Ptr
+@link_name("memmove")
+extern fn write_id(address: Ptr, mut value: u32, size: u64) -> Ptr
+@link_name("objc_msgSend")
+extern fn boxed_double(cls: Ptr, operation: Ptr, value: f64) -> Ptr
+
+pub fn address_at(base: Ptr, offset: u64) -> Ptr {
+    Ptr.from_u64(base.to_u64() + offset)
+}
+
+pub fn display_id(order: DisplayOrder, index: u32) -> u32 {
+    let id: u32 = 0u32
+    let _ = read_id(mut id, address_at(order.ids, index.to_u64() * 4u64), 4u64)
+    id
+}
+
+pub fn put_id(order: DisplayOrder, index: u32, id: u32) {
+    let copy: u32 = id
+    let _ = write_id(address_at(order.ids, index.to_u64() * 4u64), mut copy, 4u64)
+}
+
+pub fn display_order() -> DisplayOrder {
+    let primary: u32 = CGMainDisplayID()
+    let empty: DisplayOrder = DisplayOrder { storage: Ptr.null(), ids: Ptr.null(), count: 0u32, primary: primary }
+    let capacity: u32 = 0u32
+    if CGGetActiveDisplayList(0u32, Ptr.null(), mut capacity) != 0i32 || capacity == 0u32 || primary == 0u32 { return empty }
+    let size: i64 = capacity.to_i64() * 4i64
+    let data: Ptr = CFDataCreateMutable(Ptr.null(), size)
+    if data.is_null() { return empty }
+    CFDataSetLength(data, size)
+    let ids: Ptr = CFDataGetMutableBytePtr(data)
+    let count: u32 = 0u32
+    if CGGetActiveDisplayList(capacity, ids, mut count) != 0i32 || count == 0u32 || count > capacity {
+        CFRelease(data)
+        return empty
+    }
+    let order: DisplayOrder = DisplayOrder { storage: data, ids: ids, count: count, primary: primary }
+    let i: u32 = 1u32
+    while i < count {
+        let id: u32 = display_id(order, i)
+        let at: u32 = i
+        while at > 0u32 {
+            let prev: u32 = display_id(order, at - 1u32)
+            if prev == primary || (id != primary && prev < id) { break }
+            put_id(order, at, prev)
+            at = at - 1u32
+        }
+        put_id(order, at, id)
+        i = i + 1u32
+    }
+    order
+}
+
+pub fn display_mode(id: u32) -> DisplayMode {
+    let bounds: ScreenRect = CGDisplayBounds(id)
+    let mode: Ptr = CGDisplayCopyDisplayMode(id)
+    let scale: f64 = 0.0
+    if !mode.is_null() {
+        let width: u64 = CGDisplayModeGetWidth(mode)
+        let pixels: u64 = CGDisplayModeGetPixelWidth(mode)
+        if width > 0u64 { scale = pixels.to_f64() / width.to_f64() }
+        CGDisplayModeRelease(mode)
+    }
+    DisplayMode { id: id, bounds: bounds, scale: scale }
+}
+
+pub fn screen_number(value: f64) -> str {
+    let number: Ptr = boxed_double(objc_getClass("NSNumber".as_cstr()), selector("numberWithDouble:"), value)
+    float_json(native_text(send_object(number, selector("stringValue"))))
+}
+
+pub fn display_rows(order: DisplayOrder) -> str {
+    let rows: str = "["
+    let i: u32 = 0u32
+    while i < order.count {
+        let id: u32 = display_id(order, i)
+        let mode: DisplayMode = display_mode(id)
+        if mode.scale <= 0.0 || mode.bounds.width <= 0.0 || mode.bounds.height <= 0.0 { return "" }
+        let x: str = screen_number(mode.bounds.x)
+        let y: str = screen_number(mode.bounds.y)
+        let w: str = screen_number(mode.bounds.width)
+        let h: str = screen_number(mode.bounds.height)
+        let scale: str = screen_number(mode.scale)
+        let primary: str = if id == order.primary { "true" } else { "false" }
+        if i > 0u32 { rows.push(",") }
+        rows.push("{\"id\":\"${id}\",\"bounds\":{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}},\"is_primary\":${primary},\"scale\":${scale}}")
+        i = i + 1u32
+    }
+    rows.push("]")
+    rows
+}
+
+pub fn displays_data() -> str {
+    let order: DisplayOrder = display_order()
+    if order.storage.is_null() { return "" }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = display_rows(order)
+    objc_autoreleasePoolPop(pool)
+    CFRelease(order.storage)
+    result
+}
+
+pub fn pointer_metadata() -> DiscoveryResult {
+    let source: Ptr = CGEventSourceCreate(1i32)
+    let event: Ptr = Ptr.null()
+    if !source.is_null() {
+        event = CGEventCreate(source)
+        CFRelease(source)
+    }
+    if event.is_null() { return discovery_failure("get_desktop_state", "failed", "The pointer position could not be read") }
+    let point: ScreenPoint = CGEventGetLocation(event)
+    CFRelease(event)
+    let x: i64 = point.x.to_i64()
+    let y: i64 = point.y.to_i64()
+    DiscoveryResult { content: "✅ Cursor at (${x}, ${y})", structured: "{\"x\":${x},\"y\":${y}}", failed: false }
+}
+
+pub fn display_metadata() -> DiscoveryResult {
+    let screen: DisplayMode = display_mode(CGMainDisplayID())
+    let w: i64 = screen.bounds.width.to_i64()
+    let h: i64 = screen.bounds.height.to_i64()
+    if screen.id == 0u32 || w <= 0i64 || h <= 0i64 { return discovery_failure("get_desktop_state", "failed", "No main display detected") }
+    let halves: i64 = if screen.scale > 0.0 { floor(screen.scale * 2.0 + 0.5).to_i64() } else { 2i64 }
+    let whole: i64 = halves / 2i64
+    let scale: str = if halves % 2i64 == 0i64 { "${whole}" } else { "${whole}.5" }
+    let number: str = float_json(scale)
+    DiscoveryResult { content: "✅ Main display: ${w}x${h} points @ ${scale}x", structured: "{\"width\":${w},\"height\":${h},\"scale_factor\":${number}}", failed: false }
+}

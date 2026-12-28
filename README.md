@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 18 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 20 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -57,6 +57,8 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | --- | --- | --- |
 | `version` | `desktop_version` | Product version and build target |
 | `permissions` | `desktop_permissions` | Accessibility, screen recording and System Events automation preflight without prompting |
+| `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
+| `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
 | `call list_apps JSON` | `list_apps` | Cua-style running processes and installed applications, including launch paths |
@@ -76,6 +78,24 @@ For MCP clients, set the executable to the absolute path of the built binary and
 
 The `desktop_list_apps` and `desktop_list_windows` tools accept the MCP argument `app`. The window provider matches Core Graphics titles against accessibility titles within the same process. Duplicate or unavailable titles can prevent a match. Minimized windows, unscoped window enumeration, deadlines, permission requests and cross-platform support remain open. Avoid logging responses containing application or window data.
 
+## Display coordinates
+
+Use the same macOS global point coordinates as accessibility bounds. The primary screen starts at (0, 0). Displays to the left can have negative x values. To get the pixel width of a display, multiply its point width by its scale. The Cua summary rounds scale to the nearest half.
+
+~~~sh
+.build/ferro-desktop list-displays
+.build/ferro-desktop call get_desktop_state '{"metadata_only":"display"}'
+.build/ferro-desktop get_desktop_state --text '{"metadata_only":"pointer"}'
+~~~
+
+These operations read metadata without capturing pixels or moving the pointer. A missing mode or screenshot options produce an argument error.
+
+## Embedded C interface
+
+Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public header. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
+
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library currently exports eleven functions for version, adapters, errors and displays. The complete agent-desktop ABI and the Cua SDK remain open.
+
 ## Cua application and window queries
 
 Use `ferro-desktop call list_apps '{}'` for both installed and running apps, or `ferro-desktop list_apps --text` for a summary with running processes. The MCP tool `list_apps` returns `structuredContent.apps` and `structuredContent.processes`. The optional string `session` is a public label and does not select another desktop.
@@ -91,7 +111,7 @@ Use `call list_windows` with a JSON argument, piped JSON or the shorter `list_wi
 
 The MCP tool `list_windows` returns the native records under `structuredContent.windows` and a readable text summary. A larger numeric `z_index` means closer to the front of the filtered visible stack. Null means unknown. This interface uses numeric IDs. For `desktop_snapshot`, use the qualified `w-` ID returned by `desktop_list_windows`.
 
-`mcp --legacy-mcp` exposes only the Cua-compatible subset, currently `list_apps` and `list_windows`. Space membership is unavailable, window session arguments are rejected and Cua policy enforcement is not implemented. The default mixed server exposes the same operations alongside the existing `desktop_*` tools.
+`mcp --legacy-mcp` exposes only the Cua-compatible subset, currently `list_apps`, `list_windows` and the metadata modes of `get_desktop_state`. Space membership is unavailable, window session arguments are rejected and Cua policy enforcement is not implemented. The default mixed server exposes the same operations alongside the existing `desktop_*` tools.
 
 ## Search and use a reference
 

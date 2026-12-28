@@ -16,3 +16,7 @@ printf '%s  %s\n' "$digest" ".build/release/$archive" | shasum -a 256 -c -
 tar xzf ".build/release/$archive" -C .build/release ferro
 .build/release/ferro check --plugger plugger.lock src
 .build/release/ferro build --plugger plugger.lock src -o plugin/runtime/ferro-desktop
+python3 -B ci/build_library.py
+mkdir -p plugin/include
+cp embedded/agent_desktop.h plugin/include/
+cp .build/libferro_desktop.dylib plugin/runtime/

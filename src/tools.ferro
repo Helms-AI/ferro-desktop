@@ -12,10 +12,12 @@ pub fn observation_schema(name: str, description: str, properties: str) -> str {
 pub fn tool_catalog(legacy: bool) -> str {
     let windows_tool: str = cua_window_schema()
     let apps_tool: str = cua_app_schema()
-    let cua: str = "${windows_tool},${apps_tool}"
+    let metadata: str = metadata_schema()
+    let cua: str = "${windows_tool},${apps_tool},${metadata}"
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
+    let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
     let wait: str = wait_schema()
@@ -30,13 +32,14 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${find},${wait},${get},${state},${clear},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
+    "{\"tools\":[${version},${permissions},${apps},${windows},${displays},${snapshot},${find},${wait},${get},${state},${clear},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
     if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows") }
     if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps") }
+    if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state") }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
     if name == "\"desktop_wait\"" {
         let q: WaitQuery = new_wait()
@@ -58,6 +61,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     let operation: Operation = Operation.Version
     if name == "\"desktop_permissions\"" { operation = Operation.Permissions }
+    else if name == "\"desktop_list_displays\"" { operation = Operation.ListDisplays }
     else if name == "\"desktop_list_apps\"" { operation = Operation.ListApps }
     else if name == "\"desktop_list_windows\"" { operation = Operation.ListWindows }
     else if name != "\"desktop_version\"" { return rpc_error(request.id, 32602u32, "Unknown tool") }

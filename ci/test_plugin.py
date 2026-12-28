@@ -41,9 +41,17 @@ class Package(unittest.TestCase):
                     shutil.copy2(source, dest)
             binary = root / "runtime/ferro-desktop"
             self.assertTrue(os.access(binary, os.X_OK))
+            self.assertTrue((root / "runtime/libferro_desktop.dylib").is_file())
+            self.assertTrue((root / "include/agent_desktop.h").is_file())
             self.assertFalse((root / "deps").exists())
             self.assertFalse((root / "src").exists())
             version = json.loads(subprocess.check_output([binary, "version"], cwd=root))["data"]["version"]
+            probe = root / "embedded-probe"
+            subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", root / "include",
+                            ROOT / "tests/fixtures/displays.c", root / "runtime/libferro_desktop.dylib",
+                            "-Xlinker", "-rpath", "-Xlinker", root / "runtime", "-o", probe], check=True)
+            output = subprocess.check_output([probe, "--version"], text=True, timeout=5)
+            self.assertEqual(json.loads(output)["data"]["version"], version)
             self.assertIn("desktop_snapshot", (root / "skills/ferro-desktop/SKILL.md").read_text())
             for client in ("", ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin"):
                 manifest = json.loads((root / client / "plugin.json").read_text())
@@ -70,7 +78,7 @@ class Package(unittest.TestCase):
                 stdout = subprocess.check_output(argv, input=frames, text=True,
                                                  cwd=root.parent, timeout=8, env={"PATH": "/usr/bin:/bin"})
                 tools, result = [json.loads(line)["result"] for line in stdout.splitlines()]
-                self.assertEqual(len(tools["tools"]), 18)
+                self.assertEqual(len(tools["tools"]), 20)
                 self.assertEqual(result["structuredContent"]["data"]["version"], version)
 
     def test_ci_publication(self) -> None:

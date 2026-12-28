@@ -196,7 +196,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_key_up` | `combo*`, `force` | — | `b92bbca24e25` | absent |
 | `desktop_launch` | `activate`, `app*`, `args`, `cdp`, `cwd`, `env`, `no_attach`, `timeout` | — | `088a0292cff3` | absent |
 | `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | different schema |
-| `desktop_list_displays` | — | — | `99334726611c` | absent |
+| `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | absent |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | absent |
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | different schema |
@@ -258,7 +258,7 @@ Options shared across these pages include `-h, --help`.
 | `drag` | `button`, `duration_ms`, `from_x*`, `from_y*`, `modifier`, `session`, `steps`, `target`, `to_x*`, `to_y*` | — | `58c82cc99ca1` | absent |
 | `end_session` | `session` | — | `0135c892456c` | absent |
 | `get_agent_cursor_state` | `session*` | — | `81439f4f84be` | absent |
-| `get_desktop_state` | `display_only`, `max_image_dimension`, `metadata_only`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | — | `85ed2ed3517a` | absent |
+| `get_desktop_state` | `display_only`, `max_image_dimension`, `metadata_only`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | — | `85ed2ed3517a` | different schema |
 | `get_session` | `session` | — | `9ffd21b72071` | absent |
 | `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_out_file`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | — | `e56c027c9b24` | absent |
 | `hover` | `delivery_mode`, `session`, `target`, `x*`, `y*` | — | `c32b3f41bf1b` | absent |
@@ -303,7 +303,7 @@ Options shared across these pages include `-h, --help`.
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
 | `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | absent |
 | `get_config` | `session` | r0 | `168d07c54cd4` | absent |
-| `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | absent |
+| `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
 | `get_session` | `session` | r0 | `9ffd21b72071` | absent |
 | `get_window_state` | `capture_id`, `capture_timeout_ms`, `coordinate_space`, `display_only`, `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `501e72c5df69` | absent |
@@ -347,7 +347,7 @@ Options shared across these pages include `-h, --help`.
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
 | `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | absent |
 | `get_config` | `session` | r0 | `168d07c54cd4` | absent |
-| `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | absent |
+| `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
 | `get_session` | `session` | r0 | `9ffd21b72071` | absent |
 | `get_window_state` | `capture_id`, `capture_timeout_ms`, `coordinate_space`, `display_only`, `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `501e72c5df69` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-18 advertised tools.
+20 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -386,6 +386,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_list_apps` | `app` | — | `3b5023abf9aa` | same schema |
+| `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_windows` | `app*` | — | `83c66b39593c` | same schema |
 | `desktop_permissions` | — | — | `99334726611c` | same schema |
 | `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
@@ -394,5 +395,6 @@ Options shared across these pages include `-h, --help`.
 | `desktop_uncheck` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_version` | — | — | `99334726611c` | same schema |
 | `desktop_wait` | `app`, `count`, `ms`, `text`, `timeout`, `window` | — | `220487ec5ac0` | same schema |
+| `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | same schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | same schema |
 | `list_windows` | `app`, `on_screen_only`, `pid` | r2 | `c315b56e3139` | same schema |

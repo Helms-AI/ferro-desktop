@@ -9,3 +9,4 @@ profiles/
 
 __pycache__/
 /plugin/runtime/
+/plugin/include/agent_desktop.h

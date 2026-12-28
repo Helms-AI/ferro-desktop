@@ -28,7 +28,7 @@ The [generated interface inventory](surfaces.md) records command usage, flags, t
 - [ ] `get`
 - [ ] `is`
 - [ ] `screenshot`
-- [ ] `list-displays`
+- [ ] `list-displays` — single-display macOS CLI, MCP and C evidence below.
 - [ ] `list-surfaces`
 - [ ] `open-system-surface`
 
@@ -115,7 +115,7 @@ The [generated interface inventory](surfaces.md) records command usage, flags, t
 - [ ] `drag`
 - [ ] `end_session`
 - [ ] `get_agent_cursor_state`
-- [ ] `get_desktop_state`
+- [ ] `get_desktop_state` — display and pointer metadata on macOS.
 - [ ] `get_session`
 - [ ] `get_window_state`
 - [ ] `hover`
@@ -198,6 +198,12 @@ Cua can identify Space membership. Ferro currently reports null for Space fields
 
 [The browser tests](../tests/test_browser.py) use two named sections with identically labelled links and different destinations. CLI and MCP navigate to the intended pages while the fixture reports inactivity. Ferro adds read-only references to named groups that the pinned default snapshot leaves unreferenced. Tests exercise scoped counts, depth zero, nested capture across processes, session isolation, conflicting selectors and stale references after navigation. These tests cover a local WebKit view on macOS arm64.
 
+## Displays and embedded clients in 0.5.0
+
+[Geometry comparisons](../ci/test_geometry_live.py) match the complete agent-desktop display envelope and the Cua text and structured results for display and stationary pointer metadata. [Native tests](../tests/test_displays.py) separately compare CoreGraphics bounds, scale, ordering and cursor samples. The observed configuration had a single active display. Multiple monitors, hot plugging, unavailable displays, fractional backing scales and other platforms still need independent verification. Metadata requests reject image options. Screenshot delivery and Cua policy enforcement remain open.
+
+[The library build](../ci/build_library.py) checks the signatures of eleven Ferro functions before adding C symbol aliases to compiler-emitted LLVM. The linker exports only those symbols. [The C test](../ci/test_embedded.py) compiles one client with the bundled header and again with the pinned public header when present. It checks the 64-byte display record, independent list ownership, invalid sessions, adapter revocation, per-thread errors, version output and 4,096 allocation cycles. This checks a subset of the ABI against a real caller. It does not compare every error string, lifecycle race, SDK, or exported function with upstream.
+
 ## Reproduce the interface inventory
 
 On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
@@ -217,6 +223,9 @@ python3 -B ci/test_inventory.py
 python3 -B ci/test_inventory_live.py
 PYTHONPATH=tests python3 -B ci/test_cua_live.py
 PYTHONPATH=tests python3 -B ci/test_agent_live.py
+python3 -B ci/test_geometry_live.py
+sh ci/build-plugin.sh
+python3 -B ci/test_embedded.py
 ~~~
 
 The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.
