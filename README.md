@@ -2,7 +2,7 @@
 
 A desktop automation engine planned in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Design stage.** This repository contains the [implementation strategy](docs/strategy.md), [initial parity inventory](docs/parity.md) and pinned references. There is no executable yet.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share one version operation. Desktop actions and browsing remain planned. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
 
 ## First demonstration
 
@@ -25,3 +25,17 @@ git submodule status
 ```
 
 Keep references read-only. Implement behavior independently in Ferro. Do not link, shell out to or package either reference in the production engine. Upstream licenses and notices remain with their respective projects. Review optional components and model licenses separately before any redistribution.
+
+## Build and test the prototype
+
+Tested with Ferro 0.2.0 from [compiler source 9cdc28e](https://github.com/Helms-AI/ferro/tree/9cdc28ef1f5b1cbe0d292daa509bef8234837228/ferro) and Python 3.15 for the external protocol tests. Use an Apple Silicon Mac. The version response currently identifies this target statically.
+
+```sh
+mkdir -p .build
+ferro check src
+ferro build src -o .build/ferro-desktop
+python3 -B -m unittest discover -s tests -v
+.build/ferro-desktop version
+```
+
+For MCP clients, set the executable to the absolute path of the built binary and pass `["mcp"]` as its arguments. Send one JSON-RPC object per line on stdin. Only `desktop_version` is currently advertised. It returns the CLI envelope as structured content and JSON text. The server has initial legacy initialization and modern discovery support. Full protocol conformance, input limits and long-running resource use are still under test.

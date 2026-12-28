@@ -1,0 +1,23 @@
+namespace desktop;
+
+pub fn product_version() -> str { "0.1.0" }
+
+pub fn version_result() -> str {
+    let version: str = product_version()
+    let data: str = "{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"${version}\"}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":${data}}"
+}
+
+pub fn main() -> u8 {
+    if std.sys.Env.raw_argc() == 2u64 {
+        let command: str = std.sys.Env.raw_arg(1u64)
+        if command == "mcp" { return serve() }
+        if command == "version" {
+            let result: str = version_result()
+            std.sys.Stdio.write_out("${result}\n")
+            return 0u8
+        }
+    }
+    std.sys.Stdio.write_err("Usage: ferro-desktop version | mcp\n")
+    2u8
+}

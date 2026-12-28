@@ -6,3 +6,5 @@ target/
 artifacts/
 traces/
 profiles/
+
+__pycache__/

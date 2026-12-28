@@ -1,0 +1,35 @@
+namespace desktop;
+
+pub fn protocols() -> str {
+    "[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\",\"2024-11-05\"]"
+}
+
+pub fn discover(request: RequestContext) -> str {
+    let versions: str = protocols()
+    rpc_result(request, "{\"supportedVersions\":${versions},\"capabilities\":{\"tools\":{}},\"cacheScope\":\"public\",\"ttlMs\":86400000}")
+}
+
+pub fn unsupported_protocol(id: str, requested: str) -> str {
+    let versions: str = protocols()
+    let data: str = "{\"supported\":${versions},\"requested\":${requested}}"
+    "{\"jsonrpc\":\"2.0\",\"id\":${id},\"error\":{\"code\":-32022,\"message\":\"Unsupported protocol version\",\"data\":${data}}}"
+}
+
+pub struct RequestContext {
+    pub id: str,
+    pub modern: bool,
+}
+
+pub fn rpc_result(request: RequestContext, result: str) -> str {
+    let id: str = request.id
+    let payload: str = result
+    if request.modern {
+        let version: str = product_version()
+        let info: str = "{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}"
+        let meta: str = "{\"io.modelcontextprotocol/serverInfo\":${info}}"
+        let fields: str = fragment(result, 1u64, result.len() - 1u64)
+        let separator: str = if fields == "" { "" } else { "," }
+        payload = "{\"resultType\":\"complete\",\"_meta\":${meta}${separator}${fields}}"
+    }
+    "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":${payload}}"
+}

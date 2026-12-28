@@ -1,0 +1,79 @@
+namespace desktop;
+
+pub fn rpc_error(id: str, code: u32, message: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"id\":${id},\"error\":{\"code\":-${code},\"message\":\"${message}\"}}"
+}
+
+
+pub fn initialize(request: RequestContext, params: str) -> str {
+    let protocol: str = member(params, "protocolVersion")
+    if protocol != "\"2025-06-18\"" && protocol != "\"2025-03-26\"" && protocol != "\"2024-11-05\"" {
+        protocol = "\"2025-11-25\""
+    }
+    let version: str = product_version()
+    rpc_result(request, "{\"protocolVersion\":${protocol},\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}}")
+}
+
+pub fn call_tool(request: RequestContext, params: str) -> str {
+    if member(params, "name") != "\"desktop_version\"" {
+        return rpc_error(request.id, 32602u32, "Unknown tool")
+    }
+    let args: str = member(params, "arguments")
+    if args.len() > 0u64 && (args.byte(0u64) != 123u8 || whitespace(args, 1u64) != args.len() - 1u64) {
+        return rpc_error(request.id, 32602u32, "Expected empty arguments")
+    }
+    let data: str = version_result()
+    let escaped: str = ""
+    let i: u64 = 0u64
+    while i < data.len() {
+        let b: u8 = data.byte(i)
+        if b == 34u8 || b == 92u8 { escaped.push_byte(92u8) }
+        escaped.push_byte(b)
+        i = i + 1u64
+    }
+    rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":\"${escaped}\"}],\"structuredContent\":${data},\"isError\":false}")
+}
+
+pub fn handle_frame(line: str) -> str {
+    let start: u64 = whitespace(line, 0u64)
+    if whitespace(line, value_end(line, start, 0u64)) != line.len() {
+        return rpc_error("null", 32700u32, "Parse error")
+    }
+    let id: str = member(line, "id")
+    let method: str = member(line, "method")
+    if member(line, "jsonrpc") != "\"2.0\"" || method.len() == 0u64 || method.byte(0u64) != 34u8 {
+        return rpc_error("null", 32600u32, "Invalid request")
+    }
+    if id.len() == 0u64 { return "" }
+    let first: u8 = id.byte(0u64)
+    if first != 34u8 && first != 45u8 && !digit(first) {
+        return rpc_error("null", 32600u32, "Invalid request ID")
+    }
+    let params: str = member(line, "params")
+    let requested: str = member(member(params, "_meta"), "io.modelcontextprotocol/protocolVersion")
+    if requested != "" && requested != "\"2026-07-28\"" {
+        return unsupported_protocol(id, requested)
+    }
+    let request: RequestContext = RequestContext { id: id, modern: requested != "" || method == "\"server/discover\"" }
+    if method == "\"server/discover\"" { return discover(request) }
+    if method == "\"ping\"" { return rpc_result(request, "{}") }
+    if method == "\"initialize\"" { return initialize(request, params) }
+    if method == "\"tools/list\"" {
+        return rpc_result(request, "{\"tools\":[{\"name\":\"desktop_version\",\"description\":\"Show version, target architecture and OS\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}]}")
+    }
+    if method == "\"tools/call\"" { return call_tool(request, params) }
+    rpc_error(id, 32601u32, "Method not found")
+}
+
+pub fn serve() -> u8 {
+    while true {
+        match std.sys.Stdio.read_line() {
+            .Some(line) => {
+                let reply: str = handle_frame(line)
+                if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
+            },
+            .None => break,
+        }
+    }
+    0u8
+}

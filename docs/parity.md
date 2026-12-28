@@ -1,6 +1,6 @@
 # Initial parity inventory
 
-All entries are **unimplemented**. These are discovery lists from the pinned sources. Expand each entry into test cases per platform, transport, option and failure mode before claiming support. Count shared behavior once while retaining each interface mapping.
+Unchecked entries are incomplete. These are discovery lists from the pinned sources. Expand each entry into test cases per platform, transport, option and failure mode before claiming support. Count shared behavior once while retaining each interface mapping.
 
 ## agent-desktop CLI
 
@@ -89,7 +89,7 @@ All entries are **unimplemented**. These are discovery lists from the pinned sou
 
 - [ ] `status`
 - [ ] `permissions`
-- [ ] `version`
+- [ ] `version` — initial macOS arm64 CLI and MCP payloads tested in `tests/test_interop.py`. Cross-platform identity remains open.
 - [ ] `skills`
 - [ ] `session`
 - [ ] `cursor-overlay`
