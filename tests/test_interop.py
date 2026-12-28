@@ -136,3 +136,42 @@ class Interop(unittest.TestCase):
                                         text=True, timeout=3)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("INVALID_ARGS", result.stdout)
+
+    def test_wait_duration_and_schema(self) -> None:
+        import time
+        start = time.monotonic()
+        expected = {"version": "2.6", "ok": True, "command": "wait", "data": {"waited_ms": 60}}
+        self.assertEqual(decode(run_driver("wait", "60")), expected)
+        self.assertGreaterEqual(time.monotonic() - start, 0.058)
+        stream = """{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_wait","arguments":{"ms":60}}}
+"""
+        catalog, reply = [json.loads(line)["result"] for line in run_driver("mcp", stdin=stream).splitlines()]
+        tool = next(t for t in catalog["tools"] if t["name"] == "desktop_wait")
+        self.assertEqual(set(tool["inputSchema"]["properties"]), {"ms", "app", "window", "text", "count", "timeout"})
+        self.assertEqual(reply["structuredContent"], expected)
+
+    def test_wait_invalid_combinations(self) -> None:
+        for args in ([], ["-2"], ["--window", "a"], ["--app", "Test", "--text", "a", "--window", "b"],
+                     ["1", "--count", "0"], ["--app", "Test", "--text", "a", "--timeout", "-1"]):
+            invalid = subprocess.run([BINARY, "wait", *args], capture_output=True, text=True, timeout=2)
+            self.assertIn("INVALID_ARGS", invalid.stdout)
+        for args in ('{"ms":"5"}', '{"ms":1,"ms":2}', '{"ms":true}', '{"count":0}', '{"ms":2,"extra":1}'):
+            frame = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_wait","arguments":' + args + '}}'
+            error = json.loads(run_driver("mcp", stdin=frame+"\n"))["error"]
+            self.assertEqual(error["code"], -32602)
+            self.assertIn("wait", error["message"])
+
+    def test_wait_missing_app_never_counts_as_zero(self) -> None:
+        import time
+        start = time.monotonic()
+        result = subprocess.run([BINARY, "wait", "--app", "MissingFerroApp", "--text", "café", "--count", "0",
+                                 "--timeout", "140"], capture_output=True, text=True, timeout=3)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("café", result.stdout)
+        error = json.loads(result.stdout)["error"]
+        self.assertEqual(error["code"], "TIMEOUT")
+        self.assertEqual(error["details"]["last_error"]["code"], "APP_NOT_FOUND")
+        self.assertEqual(error["details"]["text_chars"], 4)
+        self.assertEqual(error["details"]["expected_count"], 0)
+        self.assertGreaterEqual(time.monotonic() - start, 0.135)

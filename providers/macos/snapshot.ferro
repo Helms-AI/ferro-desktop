@@ -83,19 +83,23 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         if value != "" { output.push(",\"value\":"); output.push(quoted(value)) }
         output.push(fields)
     }
-    let child_path: str = path
+    let child_path: str = ""
     if matches.options.active {
         let id: str = walk.id
         let n: u64 = walk.refs
         let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
         visit_match(mut matches, element, role, name, value, ref, path)
-        if path != "" { child_path.push(",") }
-        child_path.push(quoted(role))
+        if matches.options.selection != "wait" && matches.options.selection != "count" {
+            // Each branch owns its buffer, since growing a shared string can invalidate sibling paths.
+            if path != "" { child_path.push(path); child_path.push(",") }
+            child_path.push(quoted(role))
+        }
     }
     let children: Ptr = ax_copy(element, "AXChildren", CFArrayGetTypeID())
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && depth == 0u64 {
+            if matches.options.selection == "wait" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
             if render { output.push(",\"children\":[") }
@@ -122,7 +126,8 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     output
 }
 
-pub fn capture_tree(owner: WindowSelection, depth: u64, filter: FindOptions, mut refs: References) -> str {
+pub fn capture_tree(owner: WindowSelection, depth: u64, mut matches: Matches, mut refs: References) -> str {
+    let filter: FindOptions = matches.options
     let elements: Ptr = window_elements(owner.pid)
     let root: Ptr = unique_window(elements, owner.title)
     if root.is_null() {
@@ -135,7 +140,6 @@ pub fn capture_tree(owner: WindowSelection, depth: u64, filter: FindOptions, mut
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
     let walk: WalkState = WalkState { entries: refs.entries, id: id, refs: 0u64, remaining: 2048u64, complete: true }
-    let matches: Matches = Matches { options: filter, total: 0u64, rows: "" }
     let tree: str = walk_node(root, depth, mut walk, mut matches, "")
     CFRelease(elements)
     let current: WindowSelection = no_selection()
@@ -143,6 +147,10 @@ pub fn capture_tree(owner: WindowSelection, depth: u64, filter: FindOptions, mut
     if current.matches != 1u64 || current.instance != owner.instance || current.pid != owner.pid || current.title != owner.title {
         discard(mut refs)
         return observation_error(filter.active, "WINDOW_NOT_FOUND", "The target changed during capture")
+    }
+    if filter.selection == "wait" {
+        matches.complete = walk.complete
+        return ""
     }
     if filter.active { return find_envelope(matches, id, walk.complete) }
     let count: u64 = walk.refs
@@ -155,6 +163,11 @@ pub fn capture_tree(owner: WindowSelection, depth: u64, filter: FindOptions, mut
 }
 
 pub fn snapshot_result(query: SnapshotQuery, mut refs: References) -> str {
+    let matches: Matches = new_matches(query.filter)
+    poll_tree(query, mut matches, mut refs)
+}
+
+pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: References) -> str {
     discard(mut refs)
     if AXIsProcessTrusted() == 0u8 { return observation_error(query.filter.active, "PERM_DENIED", "Accessibility permission required") }
     let owner: WindowSelection = no_selection()
@@ -163,7 +176,7 @@ pub fn snapshot_result(query: SnapshotQuery, mut refs: References) -> str {
     if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }
     if owner.matches > 1u64 { return observation_error(query.filter.active, "AMBIGUOUS_TARGET", "Specify a window ID") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let result: str = capture_tree(owner, query.depth, query.filter, mut refs)
+    let result: str = capture_tree(owner, query.depth, mut matches, mut refs)
     objc_autoreleasePoolPop(pool)
     result
 }

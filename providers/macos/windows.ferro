@@ -178,3 +178,10 @@ pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: 
     rows.push("]")
     rows
 }
+
+pub fn title_contains(title: str, query: str) -> bool {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let found: bool = send_contains(ns_string(title), selector("containsString:"), ns_string(query)) != 0u8
+    objc_autoreleasePoolPop(pool)
+    found
+}

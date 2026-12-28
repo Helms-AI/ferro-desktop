@@ -51,6 +51,13 @@ pub struct Matches {
     pub options: FindOptions,
     pub total: u64,
     pub rows: str,
+    pub complete: bool,
+    pub first_role: str,
+    pub first_ref: str,
+}
+
+pub fn new_matches(options: FindOptions) -> Matches {
+    Matches { options: options, total: 0u64, rows: "", complete: false, first_role: "null", first_ref: "null" }
 }
 
 pub fn find_envelope(matches: Matches, id: str, complete: bool) -> str {

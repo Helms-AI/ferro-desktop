@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 12 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 13 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
 
 ## Browser demonstration
 
@@ -48,6 +48,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
 | `snapshot --app NAME [--window-id ID] [--max-depth N]` | `desktop_snapshot` | One visible window, up to 2,048 accessibility nodes and depth 24 (default 10) |
 | `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
+| `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause, wait for a window title or wait for accessible text |
 | `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
 | `is REF [--property KEY]` | `desktop_is` | Check visible (default), enabled, focused, selected, expanded or checked when applicable |
 | `focus REF` | `desktop_focus` | Set accessibility focus and verify the focused flag |
@@ -70,6 +71,21 @@ Pass the returned `data.match.ref_id` to `get` using the same session, or start 
 Combine `--role`, `--name`, `--text`, `--description`, `--value` and `--native-id`. Use `--exact` for case-insensitive whole name, description and value matching. Choose one of `--first`, `--last`, zero-based `--nth N`, `--count` or `--limit N`. Lists default to 50 matches. Zero removes the list limit. Searches still observe at most 2,048 nodes to depth 10. Counts apply only to the observed tree. Visibility estimates use geometry and accessibility flags and cannot establish that pixels are unobscured.
 
 Focus a WebKit field before setting its value. Read it back before submitting. A successful press reports unverified delivery. Observe the resulting page before deciding whether to act again.
+
+## Wait for an observable result
+
+After submitting a form, wait for text on the destination page. For example, the WebKit test waits for a link and passes the returned `data.ref` directly to `desktop_click`.
+
+```sh
+.build/ferro-desktop --session demo wait --app "$app" --text "Read guide" --timeout 3000
+.build/ferro-desktop wait --app "$app" --window "Catalog" --timeout 3000
+```
+
+MCP accepts `{"app":"FerroBrowserFixture","text":"Read guide","timeout":3000}` for the first condition. Supply only `ms` for a plain delay. Timeouts default to 30,000 ms. The current server processes one request at a time. A native accessibility call already in progress can exceed the polling deadline.
+
+Window titles use case-sensitive substring matching. Text search ignores case and normalizes whitespace and directional marks. It requires an unambiguous window. Use `--count N` for an exact node count, including zero. A link and its text child can both match. A missing app does not satisfy a zero count. An observed count describes the current accessibility tree and cannot guarantee that a page has finished loading.
+
+A successful text wait replaces the connection's active snapshot. A failed wait leaves it available. Timeout diagnostics omit the search text but may include scoped window titles.
 
 ## Reference lifetime
 

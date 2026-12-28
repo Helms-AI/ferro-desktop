@@ -1,0 +1,17 @@
+namespace desktop;
+
+
+pub fn monotonic_ms() -> u64 {
+    std.perf.now_ns() / 1000000u64
+}
+
+pub fn pause_ms(ms: u64) {
+    let end: u64 = monotonic_ms() + ms
+    let now: u64 = monotonic_ms()
+    while now < end {
+        let remaining: u64 = end - now
+        let chunk: u64 = if remaining > 500u64 { 500u64 } else { remaining }
+        sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), chunk.to_f64() / 1000.0)
+        now = monotonic_ms()
+    }
+}

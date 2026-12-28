@@ -21,6 +21,15 @@ pub fn matches_node(options: FindOptions, element: Ptr, role: str, name: str, va
 
 pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, value: str, ref: str, path: str) {
     let options: FindOptions = matches.options
+    if options.selection == "wait" {
+        if !wait_contains(name, options.text) && !wait_contains(value, options.text) && !wait_contains(ax_text(element, "AXDescription"), options.text) { return }
+        if matches.total == 0u64 {
+            matches.first_role = quoted(role)
+            if ref != "" { matches.first_ref = quoted(ref) }
+        }
+        matches.total = matches.total + 1u64
+        return
+    }
     if !matches_node(options, element, role, name, value) { return }
     let index: u64 = matches.total
     matches.total = index + 1u64
@@ -38,4 +47,9 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
     if options.selection != "" { matches.rows = row; return }
     if index > 0u64 { matches.rows.push(",") }
     matches.rows.push(row)
+}
+
+pub fn wait_contains(value: str, needle: str) -> bool {
+    if value == "" { return false }
+    matches_text(normalized_wait_text(value), needle, false)
 }

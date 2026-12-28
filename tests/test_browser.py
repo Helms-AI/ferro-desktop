@@ -54,7 +54,7 @@ class Browser(unittest.TestCase):
         if process.stdout:
             process.stdout.close()
 
-    def call(self, name: str, **args: str) -> str:
+    def call(self, name: str, **args: str | int) -> str:
         self.sequence += 1
         assert self.server.stdin
         req = {"jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
@@ -130,3 +130,89 @@ class Browser(unittest.TestCase):
         self.assertTrue(json.loads(self.call("desktop_is", ref_id=field, property="focused"))["data"]["result"])
         self.call("desktop_clear", ref_id=field)
         self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")
+
+    def test_wait_for_text_and_window(self) -> None:
+        app = "FerroBrowserFixture"
+        window = json.loads(run_driver("wait", "--app", app, "--window", "local browser", "--timeout", "2000"))["data"]
+        self.assertEqual(window["window"]["title"], "Ferro local browser")
+        self.assertTrue(window["found"])
+        self.assertEqual(window["window"]["pid"], self.browser.pid)
+        missing = subprocess.run([BINARY, "wait", "--app", app, "--window", "LOCAL browser", "--timeout", "180"],
+                                 capture_output=True, text=True, timeout=3)
+        self.assertEqual(json.loads(missing.stdout)["error"]["code"], "TIMEOUT")
+        text = json.loads(run_driver("wait", "--app", app, "--text", "search\u200e   CATALOG", "--timeout", "2000"))["data"]
+        self.assertEqual(text["role"], "statictext")
+        self.assertIsNone(text["ref"])
+        self.assertTrue(text["found"])
+        zero = json.loads(run_driver("wait", "--app", app, "--text", "fixture-only-sentinel",
+                                     "--count", "0", "--timeout", "2000"))["data"]
+        self.assertEqual(zero["count"], 0)
+        self.assertIsNone(zero["role"])
+
+    def test_wait_navigation_and_act(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        self.call("desktop_click", ref_id=reference(tree, "button", "Search"))
+        result = json.loads(self.call("desktop_wait", app="FerroBrowserFixture", text="Read guide", timeout=3000))
+        data = result["data"]
+        self.assertEqual(data["role"], "link")
+        self.assertTrue(data["ref"].startswith("@" + data["snapshot_id"] + ":e"))
+        self.assertLess(data["elapsed_ms"], 3000)
+        self.assertEqual(read_event(self.browser), "fixture://catalog/results?q= active=false")
+        self.call("desktop_click", ref_id=data["ref"])
+        self.assertEqual(read_event(self.browser), "fixture://catalog/detail active=false")
+        self.assertTrue(json.loads(self.call("desktop_wait", app="FerroBrowserFixture", text="Desktop guide",
+                                             timeout=3000))["data"]["found"])
+
+    def test_wait_delayed_link_cross_process(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        with subprocess.Popen([BINARY, "--session", "delay", "wait", "--app", "FerroBrowserFixture",
+                               "--text", "Read guide", "--count", "2", "--timeout", "3000"],
+                              stdout=subprocess.PIPE, text=True) as waiter:
+            time.sleep(0.25)
+            self.assertIsNone(waiter.poll())
+            self.call("desktop_click", ref_id=reference(tree, "button", "Search"))
+            self.assertEqual(read_event(self.browser), "fixture://catalog/results?q= active=false")
+            out, _ = waiter.communicate(timeout=4)
+        result = json.loads(out)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["data"]["count"], 2)
+        ref = result["data"]["ref"]
+        frame = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                 "params": {"name": "desktop_get", "arguments": {"ref_id": ref}}}
+        response = json.loads(run_driver("--session", "delay", "mcp", stdin=json.dumps(frame)+"\n"))
+        self.assertEqual(response["result"]["structuredContent"]["data"]["value"], "Read guide")
+
+    def test_wait_timeout_preserves_live_refs(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        field = reference(tree, "textfield", "Search catalog")
+        self.sequence += 1
+        frame = {"jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
+                 "params": {"name": "desktop_wait", "arguments": {
+                     "app": "FerroBrowserFixture", "text": "Search catalog", "count": 0, "timeout": 180}}}
+        assert self.server.stdin
+        self.server.stdin.write(json.dumps(frame) + "\n")
+        self.server.stdin.flush()
+        failed = json.loads(read_event(self.server))["result"]
+        self.assertTrue(failed["isError"])
+        self.assertEqual(failed["structuredContent"]["error"]["code"], "TIMEOUT")
+        self.assertNotIn("Search catalog", failed["content"][0]["text"])
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="role"))["data"]["value"], "textfield")
+
+    def test_find_preserves_sibling_paths(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        paths: dict[str, list[str]] = {}
+
+        def index(node: object, path: list[str]) -> None:
+            if isinstance(node, dict):
+                if node["role"] == "textfield":
+                    paths[node["name"]] = path
+                for child in node.get("children", []):
+                    index(child, [*path, str(node["role"])])
+
+        index(tree, [])
+        matches = json.loads(self.call("desktop_find", app="FerroBrowserFixture", role="textfield"))["data"]["matches"]
+        self.assertEqual([match["name"] for match in matches], ["Search catalog", "Private field"])
+        for match in matches:
+            self.assertEqual(match["path"], paths[match["name"]])
+        self.assertIsNone(matches[1]["ref_id"])
+        self.assertIsNone(matches[1]["value"])

@@ -10,6 +10,7 @@ pub fn tool_catalog() -> str {
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
+    let wait: str = wait_schema()
     let find: str = find_schema()
     let snapshot: str = tool_schema("desktop_snapshot", "Read one window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":24}}", true)
     let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
@@ -18,11 +19,16 @@ pub fn tool_catalog() -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${find},${get},${state},${clear},${click},${focus},${set_value}]}"
+    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${find},${wait},${get},${state},${clear},${click},${focus},${set_value}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
+    if name == "\"desktop_wait\"" {
+        let q: WaitQuery = new_wait()
+        if !parse_wait(member(params, "arguments"), mut q) { return rpc_error(request.id, 32602u32, "Invalid wait arguments") }
+        return tool_result(request, wait_result(q, mut refs, request.session, request.session != ""))
+    }
     let command: str = control_command(name)
     if command != "" {
         let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }

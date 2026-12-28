@@ -2,7 +2,7 @@
   "schema_version": 1,
   "targets": {
     "macos-arm64": {
-      "sources": ["providers/macos/permissions.ferro", "providers/macos/apps.ferro", "providers/macos/windows.ferro", "providers/macos/snapshot.ferro", "providers/macos/references.ferro", "providers/macos/cache.ferro", "providers/macos/properties.ferro", "providers/macos/find.ferro"],
+      "sources": ["providers/macos/permissions.ferro", "providers/macos/apps.ferro", "providers/macos/windows.ferro", "providers/macos/snapshot.ferro", "providers/macos/references.ferro", "providers/macos/cache.ferro", "providers/macos/properties.ferro", "providers/macos/find.ferro", "providers/macos/time.ferro"],
       "link_flags": ["-framework", "ApplicationServices", "-framework", "CoreFoundation", "-framework", "CoreGraphics", "-framework", "AppKit", "-lsqlite3"]
     }
   }

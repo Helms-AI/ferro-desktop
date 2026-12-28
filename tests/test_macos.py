@@ -428,3 +428,15 @@ class Windows(unittest.TestCase):
                 failure = json.loads(response.stdout)
                 self.assertEqual(failure["error"]["code"], code)
                 self.assertEqual(failure["command"], "find")
+
+    def test_wait_scoped_window_diagnostics(self) -> None:
+        args = [".build/ferro-desktop", "wait", "--app", "FerroWindowFixture", "--timeout", "500"]
+        ambiguity = subprocess.run([*args, "--text", "Select"], capture_output=True, text=True, timeout=3)
+        self.assertEqual(json.loads(ambiguity.stdout)["error"]["code"], "AMBIGUOUS_TARGET")
+        missing = subprocess.run([*args, "--window", "absent"], capture_output=True, text=True, timeout=3)
+        error = json.loads(missing.stdout)["error"]
+        self.assertEqual(error["code"], "TIMEOUT")
+        observation = error["details"]["last_observed"]
+        self.assertEqual(observation["count"], 2)
+        self.assertFalse(observation["truncated"])
+        self.assertEqual(sorted(observation["titles"]), ['Ferro "One" • café', 'Ferro "Two" • café'])
