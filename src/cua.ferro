@@ -14,9 +14,18 @@ pub struct DiscoveryResult {
 
 pub fn cua_window_schema() -> str {
     let fields: str = "{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}"
+    discovery_schema("list_windows", "List macOS windows with numeric IDs. Filter by PID or app to limit disclosure. Includes off-screen windows by default.", fields, "window.list")
+}
+
+pub fn cua_app_schema() -> str {
+    let fields: str = "{\"session\":{\"type\":\"string\",\"description\":\"Optional public label for related requests.\"}}"
+    discovery_schema("list_apps", "List running and installed Mac applications, including bundle paths and active state.", fields, "app.list")
+}
+
+pub fn discovery_schema(name: str, description: str, fields: str, capability: str) -> str {
     let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
     let risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "{\"name\":\"list_windows\",\"description\":\"List macOS windows with numeric IDs. Filter by PID or app to limit disclosure. Includes off-screen windows by default.\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"additionalProperties\":false},\"annotations\":${annotations},\"capabilities\":[\"window.list\"],\"risk\":${risk}}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"additionalProperties\":false},\"annotations\":${annotations},\"capabilities\":[\"${capability}\"],\"risk\":${risk}}"
 }
 
 pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
@@ -54,22 +63,43 @@ pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
     true
 }
 
-pub fn discovery_failure(code: str, detail: str) -> DiscoveryResult {
-    let data: str = "{\"code\":\"${code}\",\"detail\":\"${detail}\",\"tool\":\"list_windows\"}"
-    DiscoveryResult { content: "list_windows: ${detail}", structured: data, failed: true }
+pub fn discovery_failure(tool: str, code: str, detail: str) -> DiscoveryResult {
+    let data: str = "{\"code\":\"${code}\",\"detail\":\"${detail}\",\"tool\":\"${tool}\"}"
+    DiscoveryResult { content: "${tool}: ${detail}", structured: data, failed: true }
 }
 
 pub fn discover_windows(raw: str) -> DiscoveryResult {
     let query: WindowQuery = WindowQuery { pid: 0u64, app: "", visible_only: false }
     if !parse_window_query(raw, mut query) {
-        return discovery_failure("invalid_arguments", "Expected an object with optional positive pid, app name and boolean on_screen_only")
+        return discovery_failure("list_windows", "invalid_arguments", "Expected an object with optional positive pid, app name and boolean on_screen_only")
     }
     native_window_inventory(query)
 }
 
-pub fn cua_windows_mcp(request: RequestContext, params: str) -> str {
+pub fn valid_app_query(raw: str) -> bool {
+    let start: u64 = whitespace(raw, 0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw, start, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw, start + 1u64)
+    if pos == end - 1u64 { return true }
+    let key_end: u64 = string_end(raw, pos)
+    if decode_target(fragment(raw, pos, key_end)) != "session" { return false }
+    let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
+    raw.byte(first) == 34u8 && whitespace(raw, string_end(raw, first)) == end - 1u64
+}
+
+pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
+    if tool == "list_windows" { return discover_windows(raw) }
+    if tool != "list_apps" || !valid_app_query(raw) {
+        return discovery_failure("list_apps", "invalid_arguments", "Expected an object with an optional session label")
+    }
+    native_app_inventory()
+}
+
+pub fn cua_mcp(request: RequestContext, params: str, tool: str) -> str {
     let raw: str = member(params, "arguments")
-    let result: DiscoveryResult = discover_windows(if raw == "" { "{}" } else { raw })
+    let result: DiscoveryResult = discover_inventory(tool, if raw == "" { "{}" } else { raw })
     let data: str = result.structured
     let text: str = quoted(result.content)
     let extra: str = if result.failed { ",\"isError\":true" } else { "" }
@@ -78,21 +108,21 @@ pub fn cua_windows_mcp(request: RequestContext, params: str) -> str {
 
 extern fn isatty(fd: i32) -> i32
 
-pub fn cua_windows_cli(start: u64, limit: u64, alias: bool) -> u8 {
+pub fn cua_cli(start: u64, limit: u64, command: str) -> u8 {
     let text: bool = false
-    let named: bool = alias
+    let tool: str = if command == "call" { "" } else { command }
     let raw: str = ""
     let supplied: bool = false
     let i: u64 = start
     while i < limit {
         let arg: str = std.sys.Env.raw_arg(i)
         if arg == "--text" && !text { text = true }
-        else if !named && arg == "list_windows" { named = true }
-        else if named && !supplied { raw = arg; supplied = true }
+        else if tool == "" && (arg == "list_windows" || arg == "list_apps") { tool = arg }
+        else if tool != "" && !supplied { raw = arg; supplied = true }
         else { return 2u8 }
         i = i + 1u64
     }
-    if !named { return 2u8 }
+    if tool == "" { return 2u8 }
     if !supplied && isatty(0i32) == 0i32 {
         while true {
             match std.sys.Stdio.read_line() {
@@ -102,7 +132,7 @@ pub fn cua_windows_cli(start: u64, limit: u64, alias: bool) -> u8 {
         }
         supplied = whitespace(raw, 0u64) < raw.len()
     }
-    let result: DiscoveryResult = discover_windows(if supplied { raw } else { "{}" })
+    let result: DiscoveryResult = discover_inventory(tool, if supplied { raw } else { "{}" })
     let output: str = if text { result.content } else { result.structured }
     if result.failed { std.sys.Stdio.write_err("${output}\n"); return 1u8 }
     std.sys.Stdio.write_out("${output}\n")

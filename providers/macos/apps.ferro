@@ -73,7 +73,7 @@ pub fn app_record(app: Ptr, filter: Ptr) -> str {
 
 pub fn apps_data(query: str) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
-    let workspace: Ptr = send_object(objc_getClass("NSWorkspace".as_cstr()), selector("sharedWorkspace"))
+    let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
     let filter: Ptr = Ptr.null()
     if query != "" {
@@ -95,4 +95,14 @@ pub fn apps_data(query: str) -> str {
     output.push("]}")
     objc_autoreleasePoolPop(pool)
     output
+}
+
+extern fn CFRunLoopRunInMode(mode: Ptr, seconds: f64, return_after_source: u8) -> i32
+
+// Stdio blocks between requests. Let the current thread consume queued Launch
+// Services updates before inspecting AppKit's running or frontmost applications.
+pub fn refreshed_workspace() -> Ptr {
+    let workspace: Ptr = send_object(objc_getClass("NSWorkspace".as_cstr()), selector("sharedWorkspace"))
+    let _ = CFRunLoopRunInMode(ns_string("kCFRunLoopDefaultMode"), 0.001, 0u8)
+    workspace
 }

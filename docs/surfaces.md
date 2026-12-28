@@ -263,7 +263,7 @@ Options shared across these pages include `-h, --help`.
 | `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_out_file`, `session`, `since`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | — | `e56c027c9b24` | absent |
 | `hover` | `delivery_mode`, `session`, `target`, `x*`, `y*` | — | `c32b3f41bf1b` | absent |
 | `invoke_menu` | `delivery_mode`, `path*`, `pid*`, `session`, `window_id*` | — | `6e63f22ebe2c` | absent |
-| `list_apps` | — | — | `d746974fa9af` | absent |
+| `list_apps` | — | — | `d746974fa9af` | different schema |
 | `list_sessions` | `cursor`, `limit` | — | `ef0f5b6149d8` | absent |
 | `list_windows` | `on_screen_only`, `pid` | — | `9197ca5f37cb` | different schema |
 | `parse_visual_regions` | `capture_id*`, `options` | — | `0b16aefc291e` | absent |
@@ -312,7 +312,7 @@ Options shared across these pages include `-h, --help`.
 | `invoke_menu` | `delivery_mode`, `path*`, `pid*`, `session`, `window_id*` | r1 | `6e63f22ebe2c` | absent |
 | `kill_app` | `pid*`, `session` | r3 | `01f4dd3dc959` | absent |
 | `launch_app` | `additional_arguments`, `bundle_id`, `creates_new_application_instance`, `name`, `session`, `urls`, `webkit_inspector_port` | r1 | `29342e2c9b9e` | absent |
-| `list_apps` | `session` | r2 | `168d07c54cd4` | absent |
+| `list_apps` | `session` | r2 | `168d07c54cd4` | different schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | absent |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | different schema |
 | `parse_visual_regions` | `capture_id*`, `options`, `session` | r2 | `1cb57992d068` | absent |
@@ -356,7 +356,7 @@ Options shared across these pages include `-h, --help`.
 | `invoke_menu` | `delivery_mode`, `path*`, `pid*`, `session`, `window_id*` | r1 | `6e63f22ebe2c` | absent |
 | `kill_app` | `pid*`, `session` | r3 | `01f4dd3dc959` | absent |
 | `launch_app` | `additional_arguments`, `bundle_id`, `creates_new_application_instance`, `name`, `session`, `urls`, `webkit_inspector_port` | r1 | `29342e2c9b9e` | absent |
-| `list_apps` | `session` | r2 | `168d07c54cd4` | absent |
+| `list_apps` | `session` | r2 | `168d07c54cd4` | different schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | absent |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | different schema |
 | `parse_visual_regions` | `capture_id*`, `options`, `session` | r2 | `1cb57992d068` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-17 advertised tools.
+18 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -394,4 +394,5 @@ Options shared across these pages include `-h, --help`.
 | `desktop_uncheck` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_version` | — | — | `99334726611c` | same schema |
 | `desktop_wait` | `app`, `count`, `ms`, `text`, `timeout`, `window` | — | `220487ec5ac0` | same schema |
+| `list_apps` | `session` | r2 | `b2b5fb89018e` | same schema |
 | `list_windows` | `app`, `on_screen_only`, `pid` | r2 | `c315b56e3139` | same schema |

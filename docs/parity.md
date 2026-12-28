@@ -120,7 +120,7 @@ The [generated interface inventory](surfaces.md) records command usage, flags, t
 - [ ] `get_window_state`
 - [ ] `hover`
 - [ ] `invoke_menu`
-- [ ] `list_apps`
+- [ ] `list_apps` — macOS inventory and lifecycle examples below.
 - [ ] `list_sessions`
 - [ ] `list_windows` — partial macOS CLI and MCP evidence below.
 - [ ] `parse_visual_regions`
@@ -180,9 +180,15 @@ On the same logged-in Mac, the JSON from agent-desktop 1.3.1 and this build matc
 - On this fixture agent-desktop 1.3.1 reported the same checkbox action, state, step and disposition for check, repeated check, toggle and redundant uncheck. Its switch snapshot advertised Toggle but the action rejected the underlying button role. Ferro uses the switch subrole and the native fixture confirmed a state change. Disabled controls currently fail immediately in Ferro. Upstream actionability waits, lease metrics, radio buttons and other toolkit behavior need further work.
 - The [WebKit test](../tests/test_browser.py) reads each checked state over MCP and independently verifies the submitted URL includes the selected field. The [package tests](../ci/test_plugin.py) verify an isolated copy of each launch configuration against the packaged executable. Manifest presence alone does not establish end-to-end client or platform parity.
 
+## Application inventory comparison in 0.4.0
+
+The [Cua comparison](../ci/test_cua_live.py) uses a temporary home with duplicate installations, a live accessory process and an installed bundle with a Unicode display name. The paired legacy MCP calls compare all fixture app fields and check the live process and text entry. Both endpoints enumerate applications across the desktop. The comparison limits diagnostics to fixture data.
+
+[Application tests](../tests/test_apps.py) cover launch, exit and installation on a persistent connection, duplicate paths, same-bundle instances, non-app helper processes, symlinks, timestamp truncation and malformed metadata. Separate agent-desktop operations now refresh AppKit before app and window queries. The Cua adapter samples the process table and reads installed metadata once per request. The upstream 30-second installed cache, process-table failure fallback, policy enforcement, remote sessions, multi-user behavior, exact errors and other platforms remain open.
+
 ## Window inventory comparison
 
-[The differential test](../ci/test_cua_live.py) uses a dedicated two-window AppKit app and always supplies its PID. The pinned Cua 0.87.0 direct legacy server and Ferro 0.2.0 returned the same text, numeric window IDs, PIDs, application names, Unicode titles, frames, layer numbers, on-screen flags and stack indices. Cases include the whole fixture, on-screen windows only, a case-insensitive matching substring and a conflicting app filter. A separate [native test](../tests/test_macos.py) orders one window out and checks visibility and unknown rank.
+[The window comparison](../ci/test_cua_live.py) uses a dedicated two-window AppKit app and always supplies its PID. The pinned Cua 0.87.0 direct legacy server and Ferro 0.2.0 returned the same text, numeric window IDs, PIDs, application names, Unicode titles, frames, layer numbers, on-screen flags and stack indices. Cases include the whole fixture, on-screen windows only, a case-insensitive matching substring and a conflicting app filter. A separate [native test](../tests/test_macos.py) orders one window out and checks visibility and unknown rank.
 
 Cua can identify Space membership. Ferro currently reports null for Space fields. App aliases, helper exclusion, overlay and popup classification, multiple displays, fractional frames, session binding, lock-screen policy, daemon routing and exact error responses need more work. Ferro rejects malformed field types rather than broadening a query. Cua 0.87.0 treated a string in the boolean filter as the default in the observed fixture. The Cua risk class is recorded as metadata only. No Cua authorization or policy implementation is implied.
 

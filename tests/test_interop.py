@@ -39,7 +39,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.3.0",
+                "version": "0.4.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -123,7 +123,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.3.0"})
+                             {"name": "ferro-desktop", "version": "0.4.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -198,7 +198,7 @@ class Interop(unittest.TestCase):
         catalog = json.loads(run_driver("mcp", "--legacy-mcp", stdin=frames))["result"]
         self.assertEqual(catalog["schema_version"], "1")
         self.assertEqual(catalog["capability_version"], "1")
-        self.assertEqual([t["name"] for t in catalog["tools"]], ["list_windows"])
+        self.assertEqual([t["name"] for t in catalog["tools"]], ["list_windows", "list_apps"])
         tool = catalog["tools"][0]
         self.assertTrue(tool["annotations"]["readOnlyHint"])
         self.assertEqual(tool["capabilities"], ["window.list"])
@@ -220,3 +220,18 @@ class Interop(unittest.TestCase):
             result = subprocess.run([BINARY, "call", "list_windows", raw], capture_output=True, text=True, timeout=5)
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("window_id", result.stdout)
+
+    def test_cua_app_discovery(self) -> None:
+        frames = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+        tools = json.loads(run_driver("mcp", stdin=frames))["result"]["tools"]
+        desc = next((t for t in tools if t["name"] == "list_apps"), None)
+        self.assertIsNotNone(desc)
+        assert desc
+        self.assertEqual(desc["capabilities"], ["app.list"])
+        self.assertEqual(desc["risk"]["class"], "r2")
+        self.assertEqual(set(desc["inputSchema"]["properties"]), {"session"})
+        for raw in ('{"pid":1}', '{"session":1}', '{"session":"a","session":"b"}', '[]', 'null', '{} trailing'):
+            result = subprocess.run([BINARY, "call", "list_apps", raw], capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(json.loads(result.stderr)["code"], "invalid_arguments")

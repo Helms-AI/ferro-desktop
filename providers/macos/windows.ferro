@@ -120,7 +120,7 @@ pub fn windows_data(query: str) -> str {
 
 pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: WindowSelection) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
-    let workspace: Ptr = send_object(objc_getClass("NSWorkspace".as_cstr()), selector("sharedWorkspace"))
+    let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
     let rows: str = "["
     let matched: bool = false

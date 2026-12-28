@@ -1,0 +1,292 @@
+namespace desktop;
+
+extern fn proc_listallpids(buffer: Ptr, capacity: i32) -> i32
+extern fn proc_pidpath(pid: i32, buffer: Ptr, size: u32) -> i32
+extern fn CFNumberGetTypeID() -> u64
+extern fn CFNumberIsFloatType(value: Ptr) -> u8
+@link_name("objc_msgSend")
+extern fn file_query(manager: Ptr, operation: Ptr, path: Ptr, error: Ptr) -> Ptr
+@link_name("objc_msgSend")
+extern fn map_set(dictionary: Ptr, operation: Ptr, value: Ptr, key: Ptr)
+@link_name("objc_msgSend")
+extern fn append_object(array: Ptr, operation: Ptr, value: Ptr)
+@link_name("objc_msgSend")
+extern fn boxed_pid(cls: Ptr, operation: Ptr, value: i32) -> Ptr
+
+@link_name("objc_msgSend")
+extern fn epoch_time(date: Ptr, operation: Ptr) -> f64
+@link_name("objc_msgSend")
+extern fn from_epoch(cls: Ptr, operation: Ptr, seconds: f64) -> Ptr
+extern fn floor(value: f64) -> f64
+
+// Foundation collections are local to one request's autorelease pool. Paths identify
+// copies, bundle IDs group installations, and PIDs identify individual instances.
+pub struct LaunchIndex {
+    pub home_apps: str,
+    pub installed: Ptr,
+    pub metadata: Ptr,
+    pub copies: Ptr,
+    pub dates: Ptr,
+    pub formatter: Ptr,
+    pub visible: Ptr,
+    pub active: i32,
+    pub exact: Ptr,
+    pub fallback: Ptr,
+    pub regular: Ptr,
+    pub instances: Ptr,
+    pub standalone: Ptr,
+    pub selected: Ptr,
+    pub candidates: Ptr,
+}
+
+pub struct Launcher {
+    pub path: str,
+    pub bundle: str,
+    pub name: str,
+    pub background: bool,
+}
+
+pub struct AppRows {
+    pub rows: str,
+    pub processes: str,
+    pub lines: str,
+    pub total: u64,
+    pub live: u64,
+}
+
+pub fn new_map() -> Ptr {
+    send_object(objc_getClass("NSMutableDictionary".as_cstr()), selector("dictionary"))
+}
+
+pub fn put(map: Ptr, key: str, value: Ptr) {
+    map_set(map, selector("setObject:forKey:"), value, ns_string(key))
+}
+
+pub fn pid_number(pid: i32) -> Ptr {
+    boxed_pid(objc_getClass("NSNumber".as_cstr()), selector("numberWithInt:"), pid)
+}
+
+pub fn plist_label(plist: Ptr, key: str) -> str {
+    let value: Ptr = dictionary_value(plist, key)
+    if value.is_null() || CFGetTypeID(value) != CFStringGetTypeID() { return "" }
+    let spaces: Ptr = send_object(objc_getClass("NSCharacterSet".as_cstr()), selector("whitespaceAndNewlineCharacterSet"))
+    native_text(send_argument(value, selector("stringByTrimmingCharactersInSet:"), spaces))
+}
+
+pub fn background_flag(plist: Ptr, key: str) -> bool {
+    let flag: Ptr = dictionary_value(plist, key)
+    if flag.is_null() { return false }
+    if CFGetTypeID(flag) == CFBooleanGetTypeID() { return CFBooleanGetValue(flag) != 0u8 }
+    if CFGetTypeID(flag) == CFNumberGetTypeID() {
+        return CFNumberIsFloatType(flag) == 0u8 && send_integer(flag, selector("integerValue")) == 1i64
+    }
+    let text: str = plist_label(plist, key)
+    text == "1" || matches_text(text, "true", true)
+}
+
+pub fn launcher(index: LaunchIndex, path: str) -> Launcher {
+    let plist: Ptr = dictionary_value(index.metadata, path)
+    if plist.is_null() {
+        let file: str = "${path}/Contents/Info.plist"
+        plist = send_argument(objc_getClass("NSDictionary".as_cstr()), selector("dictionaryWithContentsOfFile:"), ns_string(file))
+        if !plist.is_null() { put(index.metadata, path, plist) }
+    }
+    let bundle: str = plist_label(plist, "CFBundleIdentifier")
+    let name: str = plist_label(plist, "CFBundleDisplayName")
+    if name == "" { name = plist_label(plist, "CFBundleName") }
+    if name == "" { name = native_text(send_object(send_object(ns_string(path), selector("lastPathComponent")), selector("stringByDeletingPathExtension"))) }
+    let background: bool = background_flag(plist, "LSUIElement") || background_flag(plist, "LSBackgroundOnly")
+    Launcher { path: path, bundle: bundle, name: name, background: background }
+}
+
+pub fn scan_launchers(index: LaunchIndex, root: str) {
+    if root == "" { return }
+    let manager: Ptr = send_object(objc_getClass("NSFileManager".as_cstr()), selector("defaultManager"))
+    let files: Ptr = file_query(manager, selector("contentsOfDirectoryAtPath:error:"), ns_string(root), Ptr.null())
+    if files.is_null() { return }
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(files) {
+        let entry: Ptr = CFArrayGetValueAtIndex(files, i)
+        i = i + 1i64
+        if native_text(send_object(entry, selector("pathExtension"))) != "app" { continue }
+        let location: Ptr = send_argument(ns_string(root), selector("stringByAppendingPathComponent:"), entry)
+        let path: str = native_text(location)
+        let app: Launcher = launcher(index, path)
+        if app.bundle == "" || app.name == "" { continue }
+        append_object(index.installed, selector("addObject:"), location)
+        let count: i32 = send_pid(dictionary_value(index.copies, app.bundle), selector("intValue"))
+        put(index.copies, app.bundle, pid_number(count + 1i32))
+        let target: Ptr = send_object(location, selector("stringByResolvingSymlinksInPath"))
+        let attributes: Ptr = file_query(manager, selector("attributesOfItemAtPath:error:"), target, Ptr.null())
+        let modified: Ptr = dictionary_value(attributes, "NSFileModificationDate")
+        if !modified.is_null() {
+            let seconds: f64 = floor(epoch_time(modified, selector("timeIntervalSince1970")))
+            if seconds < 0.0 { continue }
+            let whole: Ptr = from_epoch(objc_getClass("NSDate".as_cstr()), selector("dateWithTimeIntervalSince1970:"), seconds)
+            let date: Ptr = send_argument(index.formatter, selector("stringFromDate:"), whole)
+            if !date.is_null() { put(index.dates, path, date); put(index.dates, app.bundle, date) }
+        }
+    }
+}
+
+pub fn app_directory(index: LaunchIndex, path: Ptr) -> bool {
+    let prefix: Ptr = selector("hasPrefix:")
+    if send_contains(path, prefix, ns_string("/Applications/")) != 0u8 || send_contains(path, prefix, ns_string("/System/Applications/")) != 0u8 { return true }
+    if send_contains(path, prefix, ns_string("/Users/Shared/Applications/")) != 0u8 || send_contains(path, prefix, ns_string("/opt/homebrew-cask/Caskroom/")) != 0u8 { return true }
+    let home: str = index.home_apps
+    home != "" && send_contains(path, prefix, ns_string("${home}/")) != 0u8
+}
+
+pub fn register_process(index: LaunchIndex, pid: i32, path: str) {
+    let app: Launcher = launcher(index, path)
+    if app.bundle == "" || app.name == "" { return }
+    let number: Ptr = pid_number(pid)
+    let key: str = "${pid}"
+    let windowed: bool = !dictionary_value(index.visible, key).is_null()
+    if !dictionary_value(index.copies, app.bundle).is_null() {
+        let live: Ptr = application_for_pid(objc_getClass("NSRunningApplication".as_cstr()), selector("runningApplicationWithProcessIdentifier:"), pid)
+        if !live.is_null() && send_flag(live, selector("isTerminated")) == 0u8 && native_text(send_object(live, selector("bundleIdentifier"))) == app.bundle {
+            let location: str = native_text(send_object(send_object(live, selector("bundleURL")), selector("path")))
+            if location != "" { put(index.exact, location, number) }
+            put(index.fallback, app.bundle, number)
+        }
+    }
+    if app.background { return }
+    if !windowed && app.bundle != "com.apple.finder" && !app_directory(index, ns_string(path)) { return }
+    let old: i32 = send_pid(dictionary_value(index.candidates, path), selector("intValue"))
+    if old == 0i32 || pid < old { put(index.candidates, path, number) }
+    if windowed || index.active == pid {
+        put(index.selected, path, number)
+        register_regular(index, app, pid)
+    }
+}
+
+pub fn register_regular(index: LaunchIndex, app: Launcher, pid: i32) {
+    let name: str = app.name
+    let order: i64 = 10000000000i64 + pid.to_i64()
+    let key: str = "${name}\n${order}"
+    put(index.regular, key, ns_string(app.path))
+    put(index.instances, key, pid_number(pid))
+    put(index.standalone, app.bundle, pid_number(pid))
+}
+
+pub fn collect_processes(index: LaunchIndex) -> bool {
+    let count: i32 = proc_listallpids(Ptr.null(), 0i32)
+    if count <= 0i32 || count > 1000000i32 { return false }
+    let size: i32 = (count + 64i32) * 4i32
+    let buffer: str = buffer_of(size.to_u64() + 4u64)
+    let actual: i32 = proc_listallpids(buffer.as_cstr(), size)
+    if actual <= 0i32 || actual > size / 4i32 { return false }
+    let executable: str = buffer_of(4096u64)
+    for i in 0..actual.to_u64() {
+        let pid: i32 = (little_word(buffer, i * 4u64) % 4294967296u64).to_i32()
+        if pid <= 0i32 || proc_pidpath(pid, executable.as_cstr(), 4096u32) <= 0i32 { continue }
+        let location: Ptr = ns_string(Ptr.to_str(executable.as_cstr()))
+        let folder: Ptr = selector("stringByDeletingLastPathComponent")
+        let parent: Ptr = send_object(location, folder)
+        if send_contains(parent, selector("hasSuffix:"), ns_string(".app/Contents/MacOS")) == 0u8 { continue }
+        register_process(index, pid, native_text(send_object(send_object(parent, folder), folder)))
+    }
+    let paths: Ptr = send_object(index.candidates, selector("allKeys"))
+    let j: i64 = 0i64
+    while j < CFArrayGetCount(paths) {
+        let path: str = native_text(CFArrayGetValueAtIndex(paths, j))
+        j = j + 1i64
+        if dictionary_value(index.selected, path).is_null() {
+            register_regular(index, launcher(index, path), send_pid(dictionary_value(index.candidates, path), selector("intValue")))
+        }
+    }
+    true
+}
+
+pub fn append_launcher(mut output: AppRows, index: LaunchIndex, app: Launcher, pid: i32, installed: bool) {
+    let path: str = quoted(app.path)
+    let bundle: str = app.bundle
+    let identifier: str = quoted(bundle)
+    let title: str = app.name
+    let name: str = quoted(title)
+    let running: str = if pid > 0i32 { "true" } else { "false" }
+    let active: str = if pid > 0i32 && pid == index.active { "true" } else { "false" }
+    let modified: Ptr = dictionary_value(index.dates, if installed { app.path } else { bundle })
+    let timestamp: str = if modified.is_null() { "null" } else { quoted(native_text(modified)) }
+    if pid > 0i32 {
+        if output.live > 0u64 { output.processes.push(",") }
+        output.live = output.live + 1u64
+        output.processes.push("{\"pid\":${pid},\"name\":${name}}")
+        output.lines.push("\n- ${title} (pid ${pid}) [${bundle}]")
+    }
+    if output.total > 0u64 { output.rows.push(",") }
+    output.total = output.total + 1u64
+    output.rows.push("{\"name\":${name},\"pid\":${pid},\"active\":${active},\"running\":${running},\"launch_path\":${path},\"bundle_id\":${identifier},\"kind\":\"desktop\",\"last_used\":${timestamp}}")
+}
+
+pub fn merge_launchers(index: LaunchIndex) -> DiscoveryResult {
+    let output: AppRows = AppRows { rows: "", processes: "", lines: "", total: 0u64, live: 0u64 }
+    let keys: Ptr = send_argument(send_object(index.regular, selector("allKeys")), selector("sortedArrayUsingSelector:"), selector("compare:"))
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(keys) {
+        let key: str = native_text(CFArrayGetValueAtIndex(keys, i))
+        let path: str = native_text(dictionary_value(index.regular, key))
+        let pid: i32 = send_pid(dictionary_value(index.instances, key), selector("intValue"))
+        append_launcher(mut output, index, launcher(index, path), pid, false)
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < CFArrayGetCount(index.installed) {
+        let path: str = native_text(CFArrayGetValueAtIndex(index.installed, i))
+        i = i + 1i64
+        let app: Launcher = launcher(index, path)
+        if app.bundle == "" || !dictionary_value(index.standalone, app.bundle).is_null() { continue }
+        let pid: Ptr = dictionary_value(index.exact, path)
+        if pid.is_null() && send_pid(dictionary_value(index.copies, app.bundle), selector("intValue")) == 1i32 {
+            pid = dictionary_value(index.fallback, app.bundle)
+        }
+        append_launcher(mut output, index, app, send_pid(pid, selector("intValue")), true)
+    }
+    let total: u64 = output.total
+    let live: u64 = output.live
+    let offline: u64 = total - live
+    let rows: str = output.rows
+    let lines: str = output.lines
+    let processes: str = output.processes
+    let summary: str = "✅ Found ${total} app(s): ${live} running, ${offline} installed-not-running.${lines}"
+    DiscoveryResult { failed: false, content: summary, structured: "{\"apps\":[${rows}],\"processes\":[${processes}]}" }
+}
+
+pub fn native_app_inventory() -> DiscoveryResult {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let home: str = std.sys.Env.var("HOME")
+    let root: str = if home == "" { "" } else { "${home}/Applications" }
+    let workspace: Ptr = refreshed_workspace()
+    let front: Ptr = send_object(workspace, selector("frontmostApplication"))
+    let formatter: Ptr = send_object(objc_getClass("NSISO8601DateFormatter".as_cstr()), selector("new"))
+    let index: LaunchIndex = LaunchIndex {
+        home_apps: root, metadata: new_map(), installed: send_object(objc_getClass("NSMutableArray".as_cstr()), selector("array")),
+        copies: new_map(), dates: new_map(), formatter: formatter, visible: new_map(),
+        active: send_pid(front, selector("processIdentifier")), exact: new_map(), fallback: new_map(),
+        regular: new_map(), instances: new_map(), standalone: new_map(), selected: new_map(), candidates: new_map(),
+    }
+    scan_launchers(index, "/Applications")
+    scan_launchers(index, "/Applications/Utilities")
+    scan_launchers(index, "/System/Applications")
+    scan_launchers(index, "/System/Applications/Utilities")
+    scan_launchers(index, root)
+    let windows: Ptr = CGWindowListCopyWindowInfo(16u32, 0u32)
+    if !windows.is_null() {
+        let i: i64 = 0i64
+        while i < CFArrayGetCount(windows) {
+            let info: Ptr = CFArrayGetValueAtIndex(windows, i)
+            let number: Ptr = dictionary_value(info, "kCGWindowOwnerPID")
+            let pid: i32 = send_pid(number, selector("intValue"))
+            if pid > 0i32 && send_integer(dictionary_value(info, "kCGWindowLayer"), selector("integerValue")) == 0i64 {
+                put(index.visible, "${pid}", number)
+            }
+            i = i + 1i64
+        }
+        CFRelease(windows)
+    }
+    let result: DiscoveryResult = if collect_processes(index) { merge_launchers(index) } else { discovery_failure("list_apps", "unavailable", "Process inventory unavailable") }
+    CFRelease(formatter)
+    objc_autoreleasePoolPop(pool)
+    result
+}

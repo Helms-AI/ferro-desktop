@@ -10,7 +10,9 @@ pub fn observation_schema(name: str, description: str, properties: str) -> str {
 }
 
 pub fn tool_catalog(legacy: bool) -> str {
-    let cua: str = cua_window_schema()
+    let windows_tool: str = cua_window_schema()
+    let apps_tool: str = cua_app_schema()
+    let cua: str = "${windows_tool},${apps_tool}"
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
@@ -33,7 +35,8 @@ pub fn tool_catalog(legacy: bool) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
-    if name == "\"list_windows\"" { return cua_windows_mcp(request, params) }
+    if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows") }
+    if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps") }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
     if name == "\"desktop_wait\"" {
         let q: WaitQuery = new_wait()

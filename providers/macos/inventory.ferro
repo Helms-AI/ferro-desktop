@@ -85,7 +85,7 @@ pub fn native_window_inventory(query: WindowQuery) -> DiscoveryResult {
     let all: Ptr = CGWindowListCopyWindowInfo(if query.visible_only { 17u32 } else { 16u32 }, 0u32)
     if all.is_null() {
         objc_autoreleasePoolPop(pool)
-        return discovery_failure("unavailable", "WindowServer did not return a window list")
+        return discovery_failure("list_windows", "unavailable", "WindowServer did not return a window list")
     }
     let visible: Ptr = if query.visible_only { all } else { CGWindowListCopyWindowInfo(17u32, 0u32) }
     let stack: Ptr = visible_stack(visible, query)

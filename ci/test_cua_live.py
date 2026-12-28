@@ -2,11 +2,13 @@
 import json
 from pathlib import Path
 import selectors
+import shutil
 import tempfile
 import unittest
 from typing import TypedDict
 
 from fixture_app import Fixture, build_fixture
+from test_apps import Inventory, launcher
 from inventory import BUILD, CUA, FERRO, Probe, pinned
 
 
@@ -38,6 +40,57 @@ def observe(probe: Probe, owner: Fixture, *flags: str) -> list[WindowResult]:
     replies: list[WindowResponse] = [json.loads(line) for line in lines]
     results = {reply["id"]: reply["result"] for reply in replies if reply.get("id", 0) > 1}
     return [results[i] for i in range(2, 2 + len(filters))]
+
+
+class AppResult(TypedDict):
+    content: list[dict[str, str]]
+    structuredContent: Inventory
+
+
+def applications(probe: Probe, *flags: str) -> AppResult:
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                       "clientInfo": {"name": "ferro-fixture", "version": "1.0.0"}}}
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "list_apps", "arguments": {}}}
+    frames = [json.dumps(init), '{"jsonrpc":"2.0","method":"notifications/initialized"}', json.dumps(call)]
+    lines = probe.run("mcp", *flags, "--legacy-mcp", stdin="\n".join(frames) + "\n")
+    for line in lines.splitlines():
+        reply = json.loads(line)
+        if reply.get("id") == 2:
+            result: AppResult = reply["result"]
+            return result
+    raise AssertionError("Missing app inventory")
+
+
+class AppContract(unittest.TestCase):
+    def test_installed_and_running(self) -> None:
+        pinned("deps/cuda-drivers")
+        bundle = build_fixture("FerroAppFixture", "tests/fixtures/Windows.swift")
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            home = Path(directory)
+            destination = home / "Applications" / bundle.name
+            shutil.copytree(bundle, destination)
+            launcher(home, "FerroDuplicate", "dev.ferro.tests.ferroappfixture")
+            launcher(home, "FerroStandalone", "dev.ferro.fixture.standalone", '  Label "Ω"  ')
+            owner = Fixture(destination)
+            try:
+                self.assertEqual(owner.stdout.readline(), "ready\n")
+                reference = applications(Probe(CUA, home), "--direct", "--no-overlay")
+                actual = applications(Probe(FERRO, home))
+                for result in [reference, actual]:
+                    data = result["structuredContent"]
+                    own = [row for row in data["apps"] if row["launch_path"].startswith(directory + "/")]
+                    self.assertEqual(len(own), 3)
+                    self.assertEqual([row["pid"] for row in own if row["running"]], [owner.pid])
+                    self.assertTrue({"pid": owner.pid, "name": "FerroAppFixture"} in data["processes"])
+                    self.assertTrue(f"- FerroAppFixture (pid {owner.pid}) [dev.ferro.tests.ferroappfixture]"
+                                    in result["content"][0]["text"].splitlines())
+                # Keep unrelated application names and paths out of diagnostics.
+                self.assertEqual([r for r in reference["structuredContent"]["apps"] if r["launch_path"].startswith(directory + "/")],
+                                 [r for r in actual["structuredContent"]["apps"] if r["launch_path"].startswith(directory + "/")])
+            finally:
+                owner.close()
 
 
 class WindowContract(unittest.TestCase):
