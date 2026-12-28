@@ -1,0 +1,147 @@
+namespace desktop;
+
+extern fn CFRetain(value: Ptr) -> Ptr
+extern fn CFEqual(a: Ptr, b: Ptr) -> u8
+extern fn CFArrayCreateMutable(allocator: Ptr, capacity: i64, callbacks: Ptr) -> Ptr
+extern fn CFArrayAppendValue(array: Ptr, value: Ptr)
+extern fn AXUIElementPerformAction(element: Ptr, action: Ptr) -> i32
+extern fn AXUIElementSetAttributeValue(element: Ptr, attribute: Ptr, value: Ptr) -> i32
+@link_name("objc_msgSend")
+extern fn sleep_for(thread: Ptr, selector: Ptr, seconds: f64)
+
+// One live snapshot per connection. A native element never crosses into another client.
+pub struct References {
+    pub owner: WindowSelection,
+    pub root: Ptr,
+    pub entries: Ptr,
+    pub id: str,
+}
+
+pub fn empty_refs() -> References {
+    References { owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "" }
+}
+
+pub fn discard(mut refs: References) {
+    if !refs.entries.is_null() {
+        let i: i64 = 0i64
+        while i < CFArrayGetCount(refs.entries) {
+            CFRelease(CFArrayGetValueAtIndex(refs.entries, i))
+            i = i + 1i64
+        }
+        CFRelease(refs.entries)
+    }
+    if !refs.root.is_null() { CFRelease(refs.root) }
+    refs.entries = Ptr.null()
+    refs.root = Ptr.null()
+    refs.id = ""
+}
+
+pub fn reference_error(command: str, code: str, message: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn same_window(refs: References, element: Ptr) -> bool {
+    let owner: WindowSelection = refs.owner
+    let current: WindowSelection = no_selection()
+    let _ = scan_windows(owner.app, true, owner.window, mut current)
+    if current.matches != 1u64 || current.pid != owner.pid || current.instance != owner.instance || current.title != owner.title { return false }
+    let windows: Ptr = window_elements(owner.pid)
+    if windows.is_null() { return false }
+    let root: Ptr = unique_window(windows, owner.title)
+    let same: bool = !root.is_null() && CFEqual(root, refs.root) != 0u8
+    CFRelease(windows)
+    if !same { return false }
+    let parent: Ptr = ax_copy(element, "AXWindow", AXUIElementGetTypeID())
+    if parent.is_null() { return false }
+    let bound: bool = CFEqual(parent, refs.root) != 0u8
+    CFRelease(parent)
+    bound
+}
+
+pub fn resolve_control(refs: References, command: str, token: str, input: str) -> str {
+    let id: str = refs.id
+    let prefix: str = "@${id}:e"
+    if refs.entries.is_null() || fragment(token, 0u64, prefix.len()) != prefix {
+        return reference_error(command, "SNAPSHOT_NOT_FOUND", "Take a snapshot on this connection")
+    }
+    let i: u64 = prefix.len()
+    let n: u64 = 0u64
+    if i >= token.len() || token.byte(i) == 48u8 { return reference_error(command, "INVALID_ARGS", "Invalid reference") }
+    while i < token.len() {
+        if !digit(token.byte(i)) || n > 2048u64 { return reference_error(command, "INVALID_ARGS", "Invalid reference") }
+        n = n * 10u64 + token.byte(i).to_u64() - 48u64
+        i = i + 1u64
+    }
+    let end: i64 = n.to_i64() * 3i64
+    if end > CFArrayGetCount(refs.entries) { return reference_error(command, "STALE_REF", "No matching element") }
+    let element: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
+    let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 2i64)
+    let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 1i64))
+    if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
+    if !same_window(refs, element) || role_name(ax_text(element, "AXRole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
+        return reference_error(command, "STALE_REF", "The target or window changed")
+    }
+    let label: str = node_name(element, ax_text(element, "AXSubrole"))
+    if label != native_text(original) { return reference_error(command, "STALE_REF", "The control label changed") }
+    if command == "get" {
+        let value: str = if role == "textfield" { quoted(ax_text(element, "AXValue")) } else { quoted(label) }
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"text\",\"ref\":\"${token}\",\"value\":${value}}}"
+    }
+    if command != "focus" && ((command != "click" && command != "set-value") || (command == "set-value") != (role == "textfield")) { return reference_error(command, "INVALID_ARGS", "Unsupported operation") }
+    let enabled: Ptr = ax_copy(element, "AXEnabled", CFBooleanGetTypeID())
+    if enabled.is_null() { return reference_error(command, "STALE_REF", "Cannot confirm control state") }
+    let ready: bool = CFBooleanGetValue(enabled) != 0u8
+    CFRelease(enabled)
+    if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
+    if command == "focus" { return focus_control(element) }
+    if command == "set-value" { return write_field(element, input) }
+    let status: i32 = AXUIElementPerformAction(element, ns_string("AXPress"))
+    if status != 0i32 {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm AXPress delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"AXPress\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
+}
+
+pub fn control_result(refs: References, command: str, token: str, input: str) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = resolve_control(refs, command, token, input)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn write_field(element: Ptr, input: str) -> str {
+    let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXValue"), ns_string(input))
+    let verified: bool = false
+    let attempt: u64 = 0u64
+    while status == 0i32 && attempt < 25u64 {
+        if ax_text(element, "AXValue") == input { verified = true; break }
+        sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
+        attempt = attempt + 1u64
+    }
+    if !verified {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"set-value\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"set-value\",\"data\":{\"action\":\"set-value\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+}
+
+@link_name("objc_msgSend")
+extern fn flag_object(obj: Ptr, sel: Ptr, flag: u8) -> Ptr
+
+pub fn focus_control(element: Ptr) -> str {
+    let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()), selector("numberWithBool:"), 1u8)
+    let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXFocused"), flag)
+    let attempt: u64 = 0u64
+    while status == 0i32 && attempt < 25u64 {
+        let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
+        if !focus.is_null() {
+            let focused: bool = CFBooleanGetValue(focus) != 0u8
+            CFRelease(focus)
+            if focused {
+                return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+            }
+        }
+        sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
+        attempt = attempt + 1u64
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify focus\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+}

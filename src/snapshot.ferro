@@ -1,0 +1,87 @@
+namespace desktop;
+
+pub struct SnapshotQuery {
+    pub app: str,
+    pub window: str,
+    pub depth: u64,
+    pub explicit_depth: bool,
+}
+
+pub fn default_query() -> SnapshotQuery {
+    SnapshotQuery { app: "", window: "", depth: 10u64, explicit_depth: false }
+}
+
+pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
+    if value == "" { return false }
+    if key == "app" && query.app == "" {
+        query.app = value
+        return true
+    }
+    if key == "window_id" && query.window == "" {
+        if value.len() < 3u64 || fragment(value, 0u64, 2u64) != "w-" || digits_end(value, 2u64) != value.len() { return false }
+        query.window = value
+        return true
+    }
+    if key == "max_depth" && !query.explicit_depth {
+        let depth: u64 = 0u64
+        let i: u64 = 0u64
+        while i < value.len() {
+            if !digit(value.byte(i)) { return false }
+            depth = depth * 10u64 + value.byte(i).to_u64() - 48u64
+            if depth > 24u64 { return false }
+            i = i + 1u64
+        }
+        query.depth = depth
+        query.explicit_depth = true
+        return true
+    }
+    false
+}
+
+pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(args, 1u64)
+    while pos < args.len() && args.byte(pos) == 34u8 {
+        let end: u64 = string_end(args, pos)
+        let key: str = decode_target(fragment(args, pos, end))
+        let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
+        let stop: u64 = value_end(args, start, 0u64)
+        let raw: str = fragment(args, start, stop)
+        let value: str = raw
+        if key != "max_depth" {
+            if raw.byte(0u64) != 34u8 { return false }
+            value = decode_target(raw)
+        }
+        if !apply_option(mut query, key, value) { return false }
+        pos = whitespace(args, stop)
+        if pos == args.len() - 1u64 { break }
+        pos = whitespace(args, pos + 1u64)
+    }
+    query.app != ""
+}
+
+pub fn snapshot_error(code: str, message: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn snapshot_cli() -> u8 {
+    let query: SnapshotQuery = default_query()
+    let i: u64 = 2u64
+    let count: u64 = std.sys.Env.raw_argc()
+    while i + 1u64 < count {
+        let flag: str = std.sys.Env.raw_arg(i)
+        let key: str = ""
+        if flag == "--app" { key = "app" }
+        if flag == "--window-id" { key = "window_id" }
+        if flag == "--max-depth" { key = "max_depth" }
+        if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
+        i = i + 2u64
+    }
+    if i != count || query.app == "" {
+        return print_result(snapshot_error("INVALID_ARGS", "Supply an app and valid window or depth options"))
+    }
+    let refs: References = empty_refs()
+    let result: str = snapshot_result(query, mut refs)
+    discard(mut refs)
+    print_result(result)
+}

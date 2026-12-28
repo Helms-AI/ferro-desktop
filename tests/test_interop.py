@@ -117,3 +117,14 @@ class Interop(unittest.TestCase):
                              {"name": "ferro-desktop", "version": "0.1.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
+
+    def test_duplicate_routing_keys_are_rejected_before_dispatch(self) -> None:
+        frames = r'''{"jsonrpc":"2.0","id":1,"method":"tools/call","method":"ping","params":{"name":"desktop_version"}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_version","name":"desktop_click"}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"desktop_version","arguments":{},"arguments":{"ref_id":"@s0000:e1"}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"desktop_version","\u006eame":"desktop_click"}}
+'''
+        packets = [json.loads(line) for line in run_driver("mcp", stdin=frames).splitlines()]
+        self.assertEqual(len(packets), 4)
+        for packet in packets:
+            self.assertIn("error", packet)

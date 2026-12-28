@@ -100,7 +100,25 @@ pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance
     "{\"id\":\"w-${number}\",\"pid\":${pid},\"process_instance\":\"${instance}\",\"app_name\":${app_name},\"title\":${label},\"bounds\":${rect},\"accessible\":${accessible},\"is_focused\":${focused},\"visible\":true,\"minimized\":false}"
 }
 
+pub struct WindowSelection {
+    pub app: str,
+    pub title: str,
+    pub window: str,
+    pub pid: i32,
+    pub instance: str,
+    pub matches: u64,
+}
+
+pub fn no_selection() -> WindowSelection {
+    WindowSelection { app: "", title: "", window: "", pid: 0i32, instance: "", matches: 0u64 }
+}
+
 pub fn windows_data(query: str) -> str {
+    let selection: WindowSelection = no_selection()
+    scan_windows(query, false, "", mut selection)
+}
+
+pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: WindowSelection) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let workspace: Ptr = send_object(objc_getClass("NSWorkspace".as_cstr()), selector("sharedWorkspace"))
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
@@ -124,7 +142,7 @@ pub fn windows_data(query: str) -> str {
         matched = true
         if info.is_null() { info = CGWindowListCopyWindowInfo(17u32, 0u32) }
         if info.is_null() { break }
-        let elements: Ptr = window_elements(pid)
+        let elements: Ptr = if selecting { Ptr.null() } else { window_elements(pid) }
         let total: i64 = CFArrayGetCount(info)
         let pos: i64 = 0i64
         while pos < total {
@@ -132,6 +150,18 @@ pub fn windows_data(query: str) -> str {
             pos = pos + 1i64
             if send_pid(dictionary_value(entry, "kCGWindowOwnerPID"), selector("intValue")) != pid { continue }
             if send_integer(dictionary_value(entry, "kCGWindowLayer"), selector("integerValue")) != 0i64 { continue }
+            if selecting {
+                let number: i64 = send_integer(dictionary_value(entry, "kCGWindowNumber"), selector("integerValue"))
+                let id: str = "w-${number}"
+                if requested != "" && requested != id { continue }
+                selection.matches = selection.matches + 1u64
+                selection.app = native_text(name)
+                selection.pid = pid
+                selection.window = id
+                selection.instance = instance
+                selection.title = native_text(dictionary_value(entry, "kCGWindowName"))
+                continue
+            }
             if rows.len() > 1u64 { rows.push(",") }
             rows.push(window_record(entry, elements, pid, quoted(native_text(name)), instance, send_flag(app, selector("isActive")) != 0u8))
         }

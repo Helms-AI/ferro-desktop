@@ -15,11 +15,12 @@ pub fn initialize(request: RequestContext, params: str) -> str {
 }
 
 
-pub fn handle_frame(line: str) -> str {
+pub fn handle_frame(line: str, mut refs: References) -> str {
     let start: u64 = whitespace(line, 0u64)
     if whitespace(line, value_end(line, start, 0u64)) != line.len() {
         return rpc_error("null", 32700u32, "Parse error")
     }
+    if !unique_routing(line) { return rpc_error("null", 32600u32, "Ambiguous request") }
     let id: str = member(line, "id")
     let method: str = member(line, "method")
     if member(line, "jsonrpc") != "\"2.0\"" || method.len() == 0u64 || method.byte(0u64) != 34u8 {
@@ -31,6 +32,7 @@ pub fn handle_frame(line: str) -> str {
         return rpc_error("null", 32600u32, "Invalid request ID")
     }
     let params: str = member(line, "params")
+    if !unique_routing(params) || !unique_routing(member(params, "_meta")) { return rpc_error(id, 32602u32, "Ambiguous parameters") }
     let requested: str = member(member(params, "_meta"), "io.modelcontextprotocol/protocolVersion")
     if requested != "" && requested != "\"2026-07-28\"" {
         return unsupported_protocol(id, requested)
@@ -42,19 +44,21 @@ pub fn handle_frame(line: str) -> str {
     if method == "\"tools/list\"" {
         return rpc_result(request, tool_catalog())
     }
-    if method == "\"tools/call\"" { return call_tool(request, params) }
+    if method == "\"tools/call\"" { return call_tool(request, params, mut refs) }
     rpc_error(id, 32601u32, "Method not found")
 }
 
 pub fn serve() -> u8 {
+    let refs: References = empty_refs()
     while true {
         match std.sys.Stdio.read_line() {
             .Some(line) => {
-                let reply: str = handle_frame(line)
+                let reply: str = handle_frame(line, mut refs)
                 if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
             },
             .None => break,
         }
     }
+    discard(mut refs)
     0u8
 }

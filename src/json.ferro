@@ -195,3 +195,32 @@ pub fn decode_target(s: str) -> str {
     }
     out
 }
+
+// Validate direct routing keys after syntactic validation, before extracting a method.
+// Nested client metadata cannot supply a missing outer key.
+pub fn unique_routing(object: str) -> bool {
+    let first: u64 = whitespace(object, 0u64)
+    if first >= object.len() || object.byte(first) != 123u8 { return true }
+    let pos: u64 = whitespace(object, first + 1u64)
+    let seen: u64 = 0u64
+    while pos < object.len() && object.byte(pos) == 34u8 {
+        let end: u64 = string_end(object, pos)
+        let key: str = decode_target(fragment(object, pos, end))
+        let flag: u64 = 0u64
+        if key == "jsonrpc" { flag = 1u64 }
+        else if key == "id" { flag = 2u64 }
+        else if key == "method" { flag = 4u64 }
+        else if key == "params" { flag = 8u64 }
+        else if key == "name" { flag = 16u64 }
+        else if key == "arguments" { flag = 32u64 }
+        else if key == "_meta" { flag = 64u64 }
+        else if key == "io.modelcontextprotocol/protocolVersion" { flag = 128u64 }
+        if (seen & flag) != 0u64 { return false }
+        seen = seen | flag
+        let start: u64 = whitespace(object, whitespace(object, end) + 1u64)
+        let stop: u64 = whitespace(object, value_end(object, start, 0u64))
+        if stop >= object.len() || object.byte(stop) != 44u8 { break }
+        pos = whitespace(object, stop + 1u64)
+    }
+    true
+}
