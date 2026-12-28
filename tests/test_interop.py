@@ -175,3 +175,11 @@ class Interop(unittest.TestCase):
         self.assertEqual(error["details"]["text_chars"], 4)
         self.assertEqual(error["details"]["expected_count"], 0)
         self.assertGreaterEqual(time.monotonic() - start, 0.135)
+
+    def test_choice_tools(self) -> None:
+        stream = '{"jsonrpc":"2.0","method":"tools/list","id":1}\n'
+        catalog = {t["name"]: t["inputSchema"] for t in json.loads(run_driver("mcp", stdin=stream))["result"]["tools"]}
+        for name in ("desktop_check", "desktop_uncheck", "desktop_toggle"):
+            self.assertIn(name, catalog)
+            self.assertEqual(catalog[name]["required"], ["ref_id"])
+            self.assertFalse(catalog[name]["additionalProperties"])

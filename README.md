@@ -2,7 +2,20 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 13 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 16 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
+
+## Universal plugin
+
+Install `ferro-desktop@helms-ai` from [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The executable currently runs on Apple Silicon Macs.
+
+~~~sh
+codex plugin marketplace add Helms-AI/marketplace
+codex plugin add ferro-desktop@helms-ai
+~~~
+
+For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To build the plugin locally, run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. The build verifies the released compiler archive before extraction.
+
+Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
 
 ## Browser demonstration
 
@@ -54,7 +67,10 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `focus REF` | `desktop_focus` | Set accessibility focus and verify the focused flag |
 | `set-value REF VALUE` | `desktop_set_value` | Set and verify a nonsecure text field |
 | `clear REF` | `desktop_clear` | Empty a field and verify its value |
-| `click REF` | `desktop_click` | Send one accessibility press to an enabled button or link |
+| `check REF` | `desktop_check` | Check a checkbox or switch once if needed and verify |
+| `uncheck REF` | `desktop_uncheck` | Clear the checked state if needed and verify |
+| `toggle REF` | `desktop_toggle` | Invert a checkbox or switch and verify |
+| `click REF` | `desktop_click` | Send one accessibility press to an enabled button, checkbox, switch or link |
 
 Both inventory tools accept the MCP argument `app`. The window provider matches Core Graphics titles against accessibility titles within the same process. Duplicate or unavailable titles can prevent a match. Minimized windows, unscoped window enumeration, deadlines, permission requests and cross-platform support remain open. Avoid logging responses containing application or window data.
 
@@ -92,3 +108,7 @@ A successful text wait replaces the connection's active snapshot. A failed wait 
 Anonymous MCP references live on one connection until the next capture. Counting matches preserves them. CLI calls use a per-user cache. To share references between surfaces, supply the same `--session NAME` or set `FERRO_DESKTOP_SESSION` for both. Names allow 1–64 ASCII letters, digits, underscores and hyphens. Sessions separate workflows and do not authorize access. Connect only trusted clients and avoid passing secrets on the command line.
 
 The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, depth, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
+
+## Concurrent actions
+
+A per-user SQLite transaction in a separate empty database serializes Ferro mutations across CLI and MCP processes. Other clients can still read. After 1.5 seconds of lock contention a caller gets a timeout before dispatch. This does not lock out a human or another automation product. Use `check` and `uncheck` for desired states. They skip redundant presses and verify a change by polling for up to 500 ms. Inspect the control before retrying an unverified delivery.

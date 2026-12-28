@@ -43,13 +43,18 @@ pub fn bounds_json(element: Ptr) -> str {
     "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
 }
 
-pub fn control_states(element: Ptr) -> str {
-    let disabled: bool = ax_flag(element, "AXEnabled") == 0i32
-    let focused: bool = ax_flag(element, "AXFocused") == 1i32
-    if disabled && focused { return "[\"disabled\",\"focused\"]" }
-    if disabled { return "[\"disabled\"]" }
-    if focused { return "[\"focused\"]" }
-    "[]"
+pub fn element_states(element: Ptr, choice: str) -> str {
+    let flags: str = ""
+    if ax_flag(element, "AXEnabled") == 0i32 { flags.push("\"disabled\"") }
+    if ax_flag(element, "AXFocused") == 1i32 {
+        if flags != "" { flags.push(",") }
+        flags.push("\"focused\"")
+    }
+    if choice == "1" || choice == "2" {
+        if flags != "" { flags.push(",") }
+        flags.push(if choice == "1" { "\"checked\"" } else { "\"indeterminate\"" })
+    }
+    "[${flags}]"
 }
 
 pub fn read_property(element: Ptr, role: str, label: str, token: str, property: str) -> str {
@@ -61,7 +66,11 @@ pub fn read_property(element: Ptr, role: str, label: str, token: str, property: 
     else if key == "text" || key == "value" {
         if role == "textfield" { value = quoted(ax_text(element, "AXValue")) }
         else if key == "text" { value = quoted(label) }
-    } else if key == "states" { value = control_states(element) }
+        else if choice_role(role) {
+            let current: str = choice_value(element)
+            if current != "" { value = quoted(current) }
+        }
+    } else if key == "states" { value = element_states(element, if choice_role(role) { choice_value(element) } else { "" }) }
     else if key == "bounds" {
         value = bounds_json(element)
         extra = ",\"live\":true"
@@ -69,7 +78,7 @@ pub fn read_property(element: Ptr, role: str, label: str, token: str, property: 
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}${extra}}}"
 }
 
-pub fn check_state(element: Ptr, token: str, property: str) -> str {
+pub fn check_state(element: Ptr, role: str, token: str, property: str) -> str {
     let key: str = if property == "" { "visible" } else { property }
     let state: i32 = -1i32
     if key == "enabled" { state = ax_flag(element, "AXEnabled") }
@@ -79,6 +88,10 @@ pub fn check_state(element: Ptr, token: str, property: str) -> str {
         state = if hidden || bounds_json(element) == "null" { 0i32 } else { 1i32 }
     } else if key == "expanded" { state = ax_flag(element, "AXExpanded") }
     else if key == "selected" { state = ax_flag(element, "AXSelected") }
+    else if key == "checked" && choice_role(role) {
+        let value: str = choice_value(element)
+        if value != "" { state = if value == "1" { 1i32 } else { 0i32 } }
+    }
     else if key != "checked" { return reference_error("is", "INVALID_ARGS", "Unknown state") }
     let applicable: str = if state < 0i32 { "false" } else { "true" }
     let result: str = if state == 1i32 { "true" } else { "false" }

@@ -11,7 +11,7 @@ pub fn hexhash(bytes: [u8]) -> str {
     result
 }
 
-// Only the CLI uses this cache. No AX object, field value, title or permission is serialized.
+// CLI and named MCP sessions share this cache. No AX object, field value, title or permission is serialized.
 extern fn confstr(key: i32, buffer: Ptr, length: u64) -> u64
 extern fn umask(mask: u16) -> u16
 extern fn sqlite3_open_v2(path: Ptr, result: Ptr, flags: i32, vfs: Ptr) -> i32
@@ -40,12 +40,16 @@ pub fn buffer_of(size: u64) -> str {
 }
 
 pub fn open_cache(create: bool) -> Ptr {
+    open_private_db("ferro-desktop-refs-v1.sqlite3", create, 500i32)
+}
+
+pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
     let directory: str = buffer_of(1024u64)
     let size: u64 = confstr(65538i32, directory.as_cstr(), directory.len())
     if size < 2u64 || size > directory.len() { return Ptr.null() }
     let root: str = Ptr.to_str(directory.as_cstr())
     if fragment(root, 0u64, 5u64) == "/var/" { root = "/private${root}" }
-    let path: str = "${root}ferro-desktop-refs-v1.sqlite3"
+    let path: str = "${root}${filename}"
     let handle: str = buffer_of(8u64)
     // SQLITE_OPEN_NOFOLLOW with read-only access for consumers.
     let flags: i32 = if create { 16777222i32 } else { 16777217i32 }
@@ -57,7 +61,7 @@ pub fn open_cache(create: bool) -> Ptr {
         if !db.is_null() { let _ = sqlite3_close(db) }
         return Ptr.null()
     }
-    let _ = sqlite3_busy_timeout(db, 500i32)
+    let _ = sqlite3_busy_timeout(db, timeout)
     db
 }
 

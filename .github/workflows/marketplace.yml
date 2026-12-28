@@ -1,0 +1,36 @@
+name: Publish Ferro Desktop
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sh ci/build-plugin.sh
+      - run: python3 -B ci/test_plugin.py
+      - name: Verify transport without desktop permissions
+        run: |
+          cp plugin/runtime/ferro-desktop .build/ferro-desktop
+          python3 -B -m unittest discover -s tests -p test_interop.py -k version -k discovery -k requests -k routing -k choice_tools
+
+  vendor:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    concurrency: ferro-desktop-marketplace
+    uses: Helms-AI/marketplace/.github/workflows/vendor.yml@a503538d19e79e76c2b9bf229e796e29baba36c9
+    with:
+      plugin-path: plugin
+      marketplace: Helms-AI/marketplace
+      runs-on: '"macos-15"'
+    secrets:
+      app-private-key: ${{ secrets.HELMS_MARKETPLACE_APP_PRIVATE_KEY }}

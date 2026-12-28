@@ -16,10 +16,13 @@ pub fn tool_catalog() -> str {
     let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
     let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
     let clear: str = control_schema("desktop_clear", "Clear and verify a text field")
+    let check: str = control_schema("desktop_check", "Check a checkbox or switch if needed and verify its state")
+    let uncheck: str = control_schema("desktop_uncheck", "Uncheck a checkbox or switch if needed and verify its state")
+    let toggle: str = control_schema("desktop_toggle", "Press a checkbox or switch once and verify the change")
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${find},${wait},${get},${state},${clear},${click},${focus},${set_value}]}"
+    "{\"tools\":[${version},${permissions},${apps},${windows},${snapshot},${find},${wait},${get},${state},${clear},${check},${uncheck},${toggle},${click},${focus},${set_value}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -90,6 +93,9 @@ pub fn property_schema(name: str, description: str) -> str {
 }
 
 pub fn control_command(name: str) -> str {
+    if name == "\"desktop_check\"" { return "check" }
+    if name == "\"desktop_uncheck\"" { return "uncheck" }
+    if name == "\"desktop_toggle\"" { return "toggle" }
     if name == "\"desktop_click\"" { return "click" }
     if name == "\"desktop_focus\"" { return "focus" }
     if name == "\"desktop_get\"" { return "get" }

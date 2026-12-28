@@ -42,7 +42,7 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
     let label: str = if name == "" { "null" } else { quoted(name) }
     let content: str = if value == "" { "null" } else { quoted(value) }
     let kind: str = quoted(role)
-    let states: str = control_states(element)
+    let states: str = element_states(element, if choice_role(role) { value } else { "" })
     let row: str = "{\"role\":${kind},\"name\":${label},\"value\":${content},\"ref_id\":${token},\"interactive\":${interactive},\"path\":[${path}],\"states\":${states}}"
     if options.selection != "" { matches.rows = row; return }
     if index > 0u64 { matches.rows.push(",") }

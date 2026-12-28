@@ -8,3 +8,4 @@ traces/
 profiles/
 
 __pycache__/
+/plugin/runtime/

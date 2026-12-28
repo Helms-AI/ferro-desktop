@@ -32,8 +32,8 @@ pub fn role_name(role: str) -> str {
     out
 }
 
-pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, mut walk: WalkState) -> str {
-    if role != "button" && role != "link" && role != "textfield" { return "" }
+pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, mut walk: WalkState) -> str {
+    if role != "button" && role != "link" && role != "textfield" && !choice_role(role) { return "" }
     if subrole == "AXSecureTextField" { return "" }
     CFArrayAppendValue(walk.entries, CFRetain(element))
     CFArrayAppendValue(walk.entries, CFRetain(ns_string(name)))
@@ -45,12 +45,12 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, mut walk
     if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
     else if role == "link" { actions = "\"Click\"" }
     else if subrole == "" { actions.push(",\"SetFocus\"") }
-    let enabled: Ptr = ax_copy(element, "AXEnabled", CFBooleanGetTypeID())
-    let states: str = ""
-    if !enabled.is_null() {
-        if CFBooleanGetValue(enabled) == 0u8 { states = ",\"states\":[\"disabled\"]" }
-        CFRelease(enabled)
+    if choice_role(role) {
+        actions = "\"Click\",\"Toggle\""
+        if ax_flag(element, "AXEnabled") == 1i32 { actions.push(",\"SetFocus\"") }
     }
+    let flags: str = element_states(element, if choice_role(role) { value } else { "" })
+    let states: str = if flags == "[]" { "" } else { ",\"states\":${flags}" }
     ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[${actions}]${states}"
 }
 
@@ -65,15 +65,16 @@ pub fn node_name(element: Ptr, subrole: str) -> str {
 
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str) -> str {
     walk.remaining = walk.remaining - 1u64
-    let role: str = role_name(ax_text(element, "AXRole"))
     let subrole: str = ax_text(element, "AXSubrole")
+    let role: str = accessible_role(element, subrole)
     let name: str = node_name(element, subrole)
     let value: str = ""
     if role == "statictext" || (role == "textfield" && subrole != "AXSecureTextField") {
         value = ax_text(element, "AXValue")
         if name == "" && role == "statictext" { name = value }
     }
-    let fields: str = control_fields(element, role, subrole, name, mut walk)
+    if choice_role(role) { value = choice_value(element) }
+    let fields: str = control_fields(element, role, subrole, name, value, mut walk)
     let render: bool = !matches.options.active
     let output: str = ""
     if render {

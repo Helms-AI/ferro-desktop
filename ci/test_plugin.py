@@ -1,0 +1,87 @@
+"""Exercise the exact allowed payload from a path outside the repository."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from typing import TypedDict
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "plugin"
+
+
+class Vendor(TypedDict):
+    output: list[str]
+    build: str
+    test: str
+
+
+class Launch(TypedDict):
+    command: str
+    args: list[str]
+
+
+class Package(unittest.TestCase):
+    def test_vendored_plugin(self) -> None:
+        self.assertTrue((SOURCE / "vendor.json").is_file(), "Missing vendor contract")
+        spec: Vendor = json.loads((SOURCE / "vendor.json").read_text())
+        self.assertTrue(spec["build"] and spec["test"])
+        with tempfile.TemporaryDirectory(prefix="Ferro Desktop ") as directory:
+            root = Path(directory)
+            for item in spec["output"]:
+                self.assertFalse(Path(item).is_absolute() or ".." in Path(item).parts)
+                source = SOURCE / item
+                dest = root / item
+                if source.is_dir():
+                    shutil.copytree(source, dest)
+                else:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, dest)
+            binary = root / "runtime/ferro-desktop"
+            self.assertTrue(os.access(binary, os.X_OK))
+            self.assertFalse((root / "deps").exists())
+            self.assertFalse((root / "src").exists())
+            version = json.loads(subprocess.check_output([binary, "version"], cwd=root))["data"]["version"]
+            self.assertIn("desktop_snapshot", (root / "skills/ferro-desktop/SKILL.md").read_text())
+            for client in ("", ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin"):
+                manifest = json.loads((root / client / "plugin.json").read_text())
+                self.assertEqual((manifest["name"], manifest["version"]), ("ferro-desktop", version))
+                self.assertEqual(manifest["repository"], "https://github.com/Helms-AI/ferro-desktop")
+                if "mcpServers" in manifest:
+                    self.assertTrue((root / manifest["mcpServers"]).is_file())
+            self.assertEqual(json.loads((root / "mcp.json").read_text()).get("$schema"),
+                             "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json")
+            for config, variable in ((".mcp.json", "CLAUDE_PLUGIN_ROOT"), ("mcp.json", "PLUGIN_ROOT"),
+                                     ("mcp_config.json", "PLUGIN_ROOT"), (".cursor-plugin/mcp.json", "CURSOR_PLUGIN_ROOT")):
+                launch: Launch = json.loads((root / config).read_text())["mcpServers"]["ferro-desktop"]
+                if config == "mcp.json":
+                    self.assertEqual(launch["command"], "./runtime/ferro-desktop")
+                    self.assertEqual(launch["args"], ["mcp"])
+                    argv = [str(root / launch["command"]), *launch["args"]]
+                else:
+                    self.assertEqual(launch["command"], "/usr/bin/env")
+                    command = launch["args"][0].replace("$" + "{" + variable + "}", str(root))
+                    self.assertEqual(Path(command), binary)
+                    self.assertEqual(launch["args"][1:], ["mcp"])
+                    argv = [launch["command"], command, *launch["args"][1:]]
+                frames = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_version"}}\n'
+                stdout = subprocess.check_output(argv, input=frames, text=True,
+                                                 cwd=root.parent, timeout=8, env={"PATH": "/usr/bin:/bin"})
+                tools, result = [json.loads(line)["result"] for line in stdout.splitlines()]
+                self.assertEqual(len(tools["tools"]), 16)
+                self.assertEqual(result["structuredContent"]["data"]["version"], version)
+
+    def test_ci_publication(self) -> None:
+        path = ROOT / ".github/workflows/marketplace.yml"
+        self.assertTrue(path.is_file(), "Missing CI publication workflow")
+        workflow = path.read_text()
+        for fragment in ("push:", "branches: [main]", "Helms-AI/marketplace/.github/workflows/vendor.yml@",
+                         "plugin-path: plugin", "HELMS_MARKETPLACE_APP_PRIVATE_KEY", "macos-15", "needs: verify"):
+            self.assertIn(fragment, workflow)
+        self.assertNotIn("pull_request_target", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -216,3 +216,15 @@ class Browser(unittest.TestCase):
             self.assertEqual(match["path"], paths[match["name"]])
         self.assertIsNone(matches[1]["ref_id"])
         self.assertIsNone(matches[1]["value"])
+
+    def test_choice_web_form(self) -> None:
+        tree = json.loads(self.observe("Include archived"))["data"]["tree"]
+        option = reference(tree, "checkbox", "Include archived")
+        self.assertTrue(option)
+        for action, expected in (("check", True), ("toggle", False), ("uncheck", False), ("check", True)):
+            outcome = json.loads(self.call("desktop_" + action, ref_id=option))
+            self.assertEqual(outcome["command"], action)
+            state = json.loads(self.call("desktop_is", ref_id=option, property="checked"))
+            self.assertEqual(state["data"]["result"], expected)
+        self.call("desktop_click", ref_id=reference(tree, "button", "Search"))
+        self.assertEqual(read_event(self.browser), "fixture://catalog/results?q=&archive=yes active=false")

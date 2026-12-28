@@ -13,6 +13,7 @@ final class LocalSite: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
             <form action="/results" method="get">
               <label for="query">Search catalog</label>
               <input id="query" name="q">
+              <input id="archive" type="checkbox" name="archive" value="yes" aria-label="Include archived">
               <button type="submit">Search</button>
             </form>
             <label for="protected">Private field</label>

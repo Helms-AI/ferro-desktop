@@ -55,7 +55,7 @@ pub fn main() -> u8 {
     }
     if command == "wait" { return wait_cli(start, limit, session) }
     if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
-    if count == 2u64 && (command == "get" || command == "is" || command == "clear" || command == "click" || command == "focus") {
+    if count == 2u64 && (choice_command(command) || command == "get" || command == "is" || command == "clear" || command == "click" || command == "focus") {
         return print_result(cached_action(command, std.sys.Env.raw_arg(start), "", session))
     }
     if count == 4u64 && (command == "get" || command == "is") && std.sys.Env.raw_arg(start + 1u64) == "--property" {
@@ -75,7 +75,7 @@ pub fn main() -> u8 {
         if command == "list-apps" { return run_cli(Operation.ListApps, app) }
         if command == "list-windows" { return run_cli(Operation.ListWindows, app) }
     }
-    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-apps [--app NAME] | list-windows --app NAME | wait MS | wait --app NAME (--text TEXT [--count N] | --window TITLE) [--timeout MS] | snapshot --app NAME [--window-id ID] [--max-depth N] | find --app NAME [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | click REF | focus REF | set-value REF VALUE | mcp\n")
+    std.sys.Stdio.write_err("Usage: ferro-desktop [--session NAME] version | permissions | list-apps [--app NAME] | list-windows --app NAME | wait MS | wait --app NAME (--text TEXT [--count N] | --window TITLE) [--timeout MS] | snapshot --app NAME [--window-id ID] [--max-depth N] | find --app NAME [--role ROLE] [--name NAME] | get REF [--property NAME] | is REF [--property STATE] | clear REF | check REF | uncheck REF | toggle REF | click REF | focus REF | set-value REF VALUE | mcp\n")
     2u8
 }
 
@@ -88,4 +88,8 @@ pub fn valid_session(value: str) -> bool {
         i = i + 1u64
     }
     true
+}
+
+pub fn choice_command(command: str) -> bool {
+    command == "check" || command == "uncheck" || command == "toggle"
 }

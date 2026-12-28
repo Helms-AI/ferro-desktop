@@ -1,0 +1,9 @@
+{
+  "build": "sh ../ci/build-plugin.sh",
+  "test": "python3 -B ../ci/test_plugin.py",
+  "output": [
+    ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin",
+    "plugin.json", ".mcp.json", "mcp.json", "mcp_config.json",
+    "runtime/ferro-desktop", "skills", "README.md"
+  ]
+}

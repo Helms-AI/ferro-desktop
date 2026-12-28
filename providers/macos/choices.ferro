@@ -1,0 +1,68 @@
+namespace desktop;
+
+extern fn CFNumberGetTypeID() -> u64
+
+pub fn accessible_role(element: Ptr, subrole: str) -> str {
+    let raw: str = ax_text(element, "AXRole")
+    if raw == "AXToggle" || subrole == "AXSwitch" || subrole == "AXToggle" { return "switch" }
+    role_name(raw)
+}
+
+pub fn choice_role(role: str) -> bool {
+    role == "checkbox" || role == "switch"
+}
+
+pub fn choice_value(element: Ptr) -> str {
+    let number: Ptr = ax_copy(element, "AXValue", CFNumberGetTypeID())
+    if number.is_null() {
+        let flag: i32 = ax_flag(element, "AXValue")
+        if flag == 1i32 { return "1" }
+        if flag == 0i32 { return "0" }
+        return ""
+    }
+    let text: str = native_text(send_object(number, selector("stringValue")))
+    CFRelease(number)
+    if text == "1" || text == "0" || text == "2" { return text }
+    ""
+}
+
+pub fn choice_post_state(element: Ptr, role: str, value: str) -> str {
+    let enabled: str = if ax_flag(element, "AXEnabled") == 1i32 { "true" } else { "false" }
+    let hidden: str = if ax_flag(element, "AXHidden") == 1i32 { "true" } else { "false" }
+    let offscreen: str = if ax_flag(element, "AXOffscreen") == 1i32 { "true" } else { "false" }
+    let states: str = element_states(element, value)
+    let extra: str = if states == "[]" { "" } else { ",\"states\":${states}" }
+    "{\"enabled\":${enabled},\"hidden\":${hidden},\"offscreen\":${offscreen},\"role\":\"${role}\",\"value\":\"${value}\"${extra}}"
+}
+
+pub fn apply_choice(element: Ptr, role: str, command: str) -> str {
+    let before: str = choice_value(element)
+    if before == "" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Unable to read the current checked state") }
+    let desired: str = if command == "check" || (command == "toggle" && before != "1") { "1" } else { "0" }
+    let after: str = before
+    let disposition: str = "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}"
+    let step: str = "{\"label\":\"AlreadyInState\",\"outcome\":\"skipped\",\"verified\":true}"
+    if before != desired {
+        let status: i32 = AXUIElementPerformAction(element, ns_string("AXPress"))
+        if status != 0i32 {
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm AXPress delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+        }
+        // Only poll the state. A second press can undo the first one.
+        let deadline: u64 = monotonic_ms() + 500u64
+        after = choice_value(element)
+        while after != desired && monotonic_ms() < deadline {
+            pause_ms(10u64)
+            after = choice_value(element)
+        }
+        if after != desired {
+            let observed: str = if after == "" { "null" } else { choice_post_state(element, role, after) }
+            let details: str = "{\"post_state\":${observed},\"postcondition_satisfied\":false,\"verification\":\"requested_checked_state_not_observed\"}"
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Requested checked state was not observed\",\"details\":${details},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+        }
+        disposition = "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}"
+        step = "{\"label\":\"AXPress\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":true}"
+    }
+    let post: str = choice_post_state(element, role, after)
+    let data: str = "{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":${post},\"steps\":[${step}]}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":${data}}"
+}
