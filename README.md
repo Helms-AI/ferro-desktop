@@ -1,8 +1,8 @@
 # ferro-desktop
 
-A desktop automation engine planned in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
+A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share one version operation. Desktop actions and browsing remain planned. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share four read-only operations. Desktop actions and browsing remain planned. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md).
 
 ## First demonstration
 
@@ -28,14 +28,23 @@ Keep references read-only. Implement behavior independently in Ferro. Do not lin
 
 ## Build and test the prototype
 
-Tested with Ferro 0.2.0 from [compiler source 9cdc28e](https://github.com/Helms-AI/ferro/tree/9cdc28ef1f5b1cbe0d292daa509bef8234837228/ferro) and Python 3.15 for the external protocol tests. Use an Apple Silicon Mac. The version response currently identifies this target statically.
+Use the [Ferro v0.2.0 release](https://github.com/Helms-AI/ferro/releases/tag/v0.2.0) for macOS arm64. Tests use Python 3.11+ and Swift to launch an isolated two-window AppKit fixture in a logged-in desktop session. The full native checks require Accessibility and Screen Recording permissions for the launching application. Tests never request them. The version response currently identifies this target statically.
 
 ```sh
 mkdir -p .build
-ferro check src
-ferro build src -o .build/ferro-desktop
+ferro check --plugger plugger.lock src
+ferro build --plugger plugger.lock src -o .build/ferro-desktop
 python3 -B -m unittest discover -s tests -v
 .build/ferro-desktop version
 ```
 
-For MCP clients, set the executable to the absolute path of the built binary and pass `["mcp"]` as its arguments. Send one JSON-RPC object per line on stdin. Only `desktop_version` is currently advertised. It returns the CLI envelope as structured content and JSON text. The server has initial legacy initialization and modern discovery support. Full protocol conformance, input limits and long-running resource use are still under test.
+For MCP clients, set the executable to the absolute path of the built binary and pass `["mcp"]` as its arguments. Send one JSON-RPC object per line on stdin. The server handles legacy initialization and initial modern discovery. Tool responses carry the same CLI envelope in structured content and JSON text.
+
+| CLI | MCP | Scope |
+| --- | --- | --- |
+| `version` | `desktop_version` | Product version and build target |
+| `permissions` | `desktop_permissions` | Accessibility, screen recording and System Events automation preflight without prompting |
+| `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
+| `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
+
+Both inventory tools accept the MCP argument `app`. The window provider matches Core Graphics titles against accessibility titles within the same process. Duplicate or unavailable titles can prevent a match. Minimized windows, unscoped window enumeration, deadlines, permission requests and cross-platform support remain open. Avoid logging responses containing application or window data.

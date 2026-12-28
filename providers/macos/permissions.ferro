@@ -1,0 +1,51 @@
+namespace desktop;
+
+extern fn AXIsProcessTrusted() -> u8
+extern fn CGPreflightScreenCaptureAccess() -> u8
+extern fn CFAllocatorAllocate(allocator: Ptr, size: i64, hint: u64) -> Ptr
+extern fn CFAllocatorDeallocate(allocator: Ptr, block: Ptr)
+extern fn AECreateDesc(kind: u32, bytes: Ptr, size: i64, out: Ptr) -> i32
+extern fn AEDisposeDesc(descriptor: Ptr) -> i32
+extern fn AEDeterminePermissionToAutomateTarget(target: Ptr, event_class: u32, event_id: u32, ask: u8) -> i32
+
+pub enum PermissionState { Granted, Denied, Unknown }
+
+pub fn automation_state() -> PermissionState {
+    // AEDesc on macOS arm64 has a 32-bit FourCharCode and an aligned handle.
+    let target: Ptr = CFAllocatorAllocate(Ptr.null(), 16i64, 0u64)
+    if target.is_null() { return PermissionState.Unknown }
+    let bundle: str = "com.apple.systemevents"
+    let bundle_type: u32 = 1651863140u32
+    let wildcard: u32 = 707406378u32
+    let created: i32 = AECreateDesc(bundle_type, bundle.as_cstr(), bundle.len().to_i64(), target)
+    if created != 0i32 {
+        CFAllocatorDeallocate(Ptr.null(), target)
+        return PermissionState.Unknown
+    }
+    let status: i32 = AEDeterminePermissionToAutomateTarget(target, wildcard, wildcard, 0u8)
+    let _ = AEDisposeDesc(target)
+    CFAllocatorDeallocate(Ptr.null(), target)
+    if status == 0i32 { return PermissionState.Granted }
+    if status == -1743i32 { return PermissionState.Denied }
+    PermissionState.Unknown
+}
+
+pub fn permission_json(state: PermissionState, pane: str) -> str {
+    match state {
+        .Granted => "{\"state\":\"granted\"}",
+        .Denied => "{\"state\":\"denied\",\"suggestion\":\"Review the launching app in System Settings > Privacy & Security > ${pane}.\"}",
+        .Unknown => "{\"state\":\"unknown\"}",
+    }
+}
+
+pub fn preflight_state(flag: u8) -> PermissionState {
+    if flag == 0u8 { return PermissionState.Denied }
+    PermissionState.Granted
+}
+
+pub fn permission_data() -> str {
+    let access: str = permission_json(preflight_state(AXIsProcessTrusted()), "Accessibility")
+    let capture: str = permission_json(preflight_state(CGPreflightScreenCaptureAccess()), "Screen Recording")
+    let automation: str = permission_json(automation_state(), "Automation")
+    "{\"accessibility\":${access},\"screen_recording\":${capture},\"automation\":${automation}}"
+}

@@ -114,3 +114,84 @@ pub fn member(s: str, key: str) -> str {
     }
     ""
 }
+
+pub fn quoted(value: str) -> str {
+    let hex: str = "0123456789abcdef"
+    let result: str = "\""
+    let i: u64 = 0u64
+    while i < value.len() {
+        let b: u8 = value.byte(i)
+        if b < 32u8 {
+            result.push("\\u00")
+            result.push_byte(hex.byte(b.to_u64() / 16u64))
+            result.push_byte(hex.byte(b.to_u64() % 16u64))
+        } else {
+            if b == 34u8 || b == 92u8 { result.push_byte(92u8) }
+            result.push_byte(b)
+        }
+        i = i + 1u64
+    }
+    result.push_byte(34u8)
+    result
+}
+
+// The frame scanner already validated the four hexadecimal digits.
+pub fn hex_unit(s: str, start: u64) -> u64 {
+    let value: u64 = 0u64
+    let i: u64 = start
+    while i < start + 4u64 {
+        let b: u64 = s.byte(i).to_u64()
+        let base: u64 = if b <= 57u64 { 48u64 } else if b <= 70u64 { 55u64 } else { 87u64 }
+        value = value * 16u64 + (b - base)
+        i = i + 1u64
+    }
+    value
+}
+
+pub fn append_scalar(mut text: str, code: u64) {
+    if code < 128u64 { text.push_byte(code.to_u8()); return }
+    if code < 2048u64 {
+        text.push_byte((192u64 + code / 64u64).to_u8())
+    } else {
+        if code < 65536u64 {
+            text.push_byte((224u64 + code / 4096u64).to_u8())
+        } else {
+            text.push_byte((240u64 + code / 262144u64).to_u8())
+            text.push_byte((128u64 + code / 4096u64 % 64u64).to_u8())
+        }
+        text.push_byte((128u64 + code / 64u64 % 64u64).to_u8())
+    }
+    text.push_byte((128u64 + code % 64u64).to_u8())
+}
+
+// C-string targets cannot safely accept embedded NULs or unpaired surrogates.
+pub fn decode_target(s: str) -> str {
+    let out: str = ""
+    let i: u64 = 1u64
+    while i + 1u64 < s.len() {
+        let b: u8 = s.byte(i)
+        i = i + 1u64
+        if b != 92u8 { out.push_byte(b); continue }
+        let e: u8 = s.byte(i)
+        i = i + 1u64
+        if e == 117u8 {
+            let code: u64 = hex_unit(s, i)
+            i = i + 4u64
+            if code == 0u64 { return "" }
+            if code >= 55296u64 && code <= 57343u64 {
+                if code >= 56320u64 || i + 6u64 >= s.len() || s.byte(i) != 92u8 || s.byte(i + 1u64) != 117u8 { return "" }
+                let low: u64 = hex_unit(s, i + 2u64)
+                if low < 56320u64 || low > 57343u64 { return "" }
+                code = 65536u64 + (code - 55296u64) * 1024u64 + (low - 56320u64)
+                i = i + 6u64
+            }
+            append_scalar(mut out, code)
+        } else if e == 110u8 { out.push_byte(10u8) }
+        else if e == 114u8 { out.push_byte(13u8) }
+        else if e == 116u8 { out.push_byte(9u8) }
+        else if e == 98u8 { out.push_byte(8u8) }
+        else if e == 102u8 { out.push_byte(12u8) }
+        else { out.push_byte(e) }
+    }
+    out
+}

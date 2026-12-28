@@ -1,0 +1,145 @@
+namespace desktop;
+
+@link_name("objc_msgSend")
+extern fn send_compare(obj: Ptr, selector: Ptr, arg: Ptr) -> i64
+@link_name("objc_msgSend")
+extern fn send_flag(obj: Ptr, selector: Ptr) -> u8
+extern fn CGWindowListCopyWindowInfo(options: u32, relative: u32) -> Ptr
+extern fn CFGetTypeID(value: Ptr) -> u64
+extern fn CFStringGetTypeID() -> u64
+extern fn CFArrayGetTypeID() -> u64
+extern fn CFBooleanGetTypeID() -> u64
+extern fn CFBooleanGetValue(value: Ptr) -> u8
+extern fn CFRelease(value: Ptr)
+extern fn AXUIElementCreateApplication(pid: i32) -> Ptr
+extern fn AXUIElementCopyAttributeValue(element: Ptr, name: Ptr, output: Ptr) -> i32
+
+pub fn ns_string(text: str) -> Ptr {
+    send_argument(objc_getClass("NSString".as_cstr()), selector("stringWithUTF8String:"), text.as_cstr())
+}
+
+pub fn dictionary_value(dictionary: Ptr, key: str) -> Ptr {
+    send_argument(dictionary, selector("objectForKey:"), ns_string(key))
+}
+
+// Returns an owned CF object only when its type matches the requested attribute.
+pub fn ax_copy(element: Ptr, key: str, expected: u64) -> Ptr {
+    if element.is_null() { return Ptr.null() }
+    let slot: str = ""
+    while slot.len() < 8u64 { slot.push_byte(0u8) }
+    if AXUIElementCopyAttributeValue(element, ns_string(key), slot.as_cstr()) != 0i32 { return Ptr.null() }
+    let value: Ptr = Ptr.from_u64(little_word(slot, 0u64))
+    if value.is_null() { return Ptr.null() }
+    if CFGetTypeID(value) != expected {
+        CFRelease(value)
+        return Ptr.null()
+    }
+    value
+}
+
+pub fn window_elements(pid: i32) -> Ptr {
+    if AXIsProcessTrusted() == 0u8 { return Ptr.null() }
+    let app: Ptr = AXUIElementCreateApplication(pid)
+    if app.is_null() { return Ptr.null() }
+    let elements: Ptr = ax_copy(app, "AXWindows", CFArrayGetTypeID())
+    CFRelease(app)
+    elements
+}
+
+// A duplicate title is not sufficient evidence to bind a window.
+pub fn unique_window(elements: Ptr, title: str) -> Ptr {
+    if elements.is_null() || title == "" { return Ptr.null() }
+    let index: i64 = 0i64
+    let count: i64 = CFArrayGetCount(elements)
+    let match_ptr: Ptr = Ptr.null()
+    while index < count {
+        let item: Ptr = CFArrayGetValueAtIndex(elements, index)
+        let label: Ptr = ax_copy(item, "AXTitle", CFStringGetTypeID())
+        if !label.is_null() {
+            let name: str = native_text(label)
+            CFRelease(label)
+            if name == title {
+                if !match_ptr.is_null() { return Ptr.null() }
+                match_ptr = item
+            }
+        }
+        index = index + 1i64
+    }
+    match_ptr
+}
+
+pub fn coordinate(bounds: Ptr, key: str) -> str {
+    let text: str = native_text(send_object(dictionary_value(bounds, key), selector("stringValue")))
+    let i: u64 = 0u64
+    while i < text.len() {
+        let b: u8 = text.byte(i)
+        if b == 46u8 || b == 69u8 || b == 101u8 { return text }
+        i = i + 1u64
+    }
+    "${text}.0"
+}
+
+pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance: str, active: bool) -> str {
+    let number: i64 = send_integer(dictionary_value(info, "kCGWindowNumber"), selector("integerValue"))
+    let title: str = native_text(dictionary_value(info, "kCGWindowName"))
+    let element: Ptr = unique_window(elements, title)
+    let accessible: str = if element.is_null() { "false" } else { "true" }
+    let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
+    let focused: str = "false"
+    if !focus.is_null() {
+        if active && CFBooleanGetValue(focus) != 0u8 { focused = "true" }
+        CFRelease(focus)
+    }
+    let bounds: Ptr = dictionary_value(info, "kCGWindowBounds")
+    let x: str = coordinate(bounds, "X")
+    let y: str = coordinate(bounds, "Y")
+    let w: str = coordinate(bounds, "Width")
+    let h: str = coordinate(bounds, "Height")
+    let rect: str = "{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}}"
+    let label: str = quoted(title)
+    "{\"id\":\"w-${number}\",\"pid\":${pid},\"process_instance\":\"${instance}\",\"app_name\":${app_name},\"title\":${label},\"bounds\":${rect},\"accessible\":${accessible},\"is_focused\":${focused},\"visible\":true,\"minimized\":false}"
+}
+
+pub fn windows_data(query: str) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let workspace: Ptr = send_object(objc_getClass("NSWorkspace".as_cstr()), selector("sharedWorkspace"))
+    let apps: Ptr = send_object(workspace, selector("runningApplications"))
+    let rows: str = "["
+    let matched: bool = false
+    let index: i64 = 0i64
+    let count: i64 = CFArrayGetCount(apps)
+    let info: Ptr = Ptr.null()
+    while index < count {
+        let app: Ptr = CFArrayGetValueAtIndex(apps, index)
+        index = index + 1i64
+        let name: Ptr = send_object(app, selector("localizedName"))
+        let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
+        let equal: Ptr = selector("caseInsensitiveCompare:")
+        let filter: Ptr = ns_string(query)
+        if filter.is_null() || name.is_null() { continue }
+        if send_compare(name, equal, filter) != 0i64 && (bundle.is_null() || send_compare(bundle, equal, filter) != 0i64) { continue }
+        let pid: i32 = send_pid(app, selector("processIdentifier"))
+        let instance: str = process_instance(pid)
+        if instance == "" { continue }
+        matched = true
+        if info.is_null() { info = CGWindowListCopyWindowInfo(17u32, 0u32) }
+        if info.is_null() { break }
+        let elements: Ptr = window_elements(pid)
+        let total: i64 = CFArrayGetCount(info)
+        let pos: i64 = 0i64
+        while pos < total {
+            let entry: Ptr = CFArrayGetValueAtIndex(info, pos)
+            pos = pos + 1i64
+            if send_pid(dictionary_value(entry, "kCGWindowOwnerPID"), selector("intValue")) != pid { continue }
+            if send_integer(dictionary_value(entry, "kCGWindowLayer"), selector("integerValue")) != 0i64 { continue }
+            if rows.len() > 1u64 { rows.push(",") }
+            rows.push(window_record(entry, elements, pid, quoted(native_text(name)), instance, send_flag(app, selector("isActive")) != 0u8))
+        }
+        if !elements.is_null() { CFRelease(elements) }
+    }
+    if !info.is_null() { CFRelease(info) }
+    objc_autoreleasePoolPop(pool)
+    if !matched { return "" }
+    rows.push("]")
+    rows
+}

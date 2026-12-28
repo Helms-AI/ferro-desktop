@@ -14,25 +14,6 @@ pub fn initialize(request: RequestContext, params: str) -> str {
     rpc_result(request, "{\"protocolVersion\":${protocol},\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}}")
 }
 
-pub fn call_tool(request: RequestContext, params: str) -> str {
-    if member(params, "name") != "\"desktop_version\"" {
-        return rpc_error(request.id, 32602u32, "Unknown tool")
-    }
-    let args: str = member(params, "arguments")
-    if args.len() > 0u64 && (args.byte(0u64) != 123u8 || whitespace(args, 1u64) != args.len() - 1u64) {
-        return rpc_error(request.id, 32602u32, "Expected empty arguments")
-    }
-    let data: str = version_result()
-    let escaped: str = ""
-    let i: u64 = 0u64
-    while i < data.len() {
-        let b: u8 = data.byte(i)
-        if b == 34u8 || b == 92u8 { escaped.push_byte(92u8) }
-        escaped.push_byte(b)
-        i = i + 1u64
-    }
-    rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":\"${escaped}\"}],\"structuredContent\":${data},\"isError\":false}")
-}
 
 pub fn handle_frame(line: str) -> str {
     let start: u64 = whitespace(line, 0u64)
@@ -59,7 +40,7 @@ pub fn handle_frame(line: str) -> str {
     if method == "\"ping\"" { return rpc_result(request, "{}") }
     if method == "\"initialize\"" { return initialize(request, params) }
     if method == "\"tools/list\"" {
-        return rpc_result(request, "{\"tools\":[{\"name\":\"desktop_version\",\"description\":\"Show version, target architecture and OS\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}]}")
+        return rpc_result(request, tool_catalog())
     }
     if method == "\"tools/call\"" { return call_tool(request, params) }
     rpc_error(id, 32601u32, "Method not found")

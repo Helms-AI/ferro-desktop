@@ -2,22 +2,51 @@ namespace desktop;
 
 pub fn product_version() -> str { "0.1.0" }
 
-pub fn version_result() -> str {
-    let version: str = product_version()
-    let data: str = "{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"${version}\"}"
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":${data}}"
+pub enum Operation { Version, Permissions, ListApps, ListWindows }
+
+pub fn operation_result(operation: Operation, query: str) -> str {
+    let command: str = match operation {
+        .Version => "version",
+        .Permissions => "permissions",
+        .ListApps => "list-apps",
+        .ListWindows => "list-windows",
+    }
+    let data: str = match operation {
+        .Version => {
+            let version: str = product_version()
+            "{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"${version}\"}"
+        },
+        .Permissions => permission_data(),
+        .ListApps => apps_data(query),
+        .ListWindows => windows_data(query),
+    }
+    if data == "" {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":\"No matching application\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":${data}}"
+}
+
+pub fn run_cli(operation: Operation, query: str) -> u8 {
+    let result: str = operation_result(operation, query)
+    std.sys.Stdio.write_out("${result}\n")
+    if member(result, "ok") == "false" { return 1u8 }
+    0u8
 }
 
 pub fn main() -> u8 {
     if std.sys.Env.raw_argc() == 2u64 {
         let command: str = std.sys.Env.raw_arg(1u64)
         if command == "mcp" { return serve() }
-        if command == "version" {
-            let result: str = version_result()
-            std.sys.Stdio.write_out("${result}\n")
-            return 0u8
-        }
+        if command == "list-apps" { return run_cli(Operation.ListApps, "") }
+        if command == "version" { return run_cli(Operation.Version, "") }
+        if command == "permissions" { return run_cli(Operation.Permissions, "") }
     }
-    std.sys.Stdio.write_err("Usage: ferro-desktop version | mcp\n")
+    if std.sys.Env.raw_argc() == 4u64 && std.sys.Env.raw_arg(1u64) == "list-apps" && std.sys.Env.raw_arg(2u64) == "--app" {
+        return run_cli(Operation.ListApps, std.sys.Env.raw_arg(3u64))
+    }
+    if std.sys.Env.raw_argc() == 4u64 && std.sys.Env.raw_arg(1u64) == "list-windows" && std.sys.Env.raw_arg(2u64) == "--app" {
+        return run_cli(Operation.ListWindows, std.sys.Env.raw_arg(3u64))
+    }
+    std.sys.Stdio.write_err("Usage: ferro-desktop version | permissions | list-apps [--app NAME] | list-windows --app NAME | mcp\n")
     2u8
 }

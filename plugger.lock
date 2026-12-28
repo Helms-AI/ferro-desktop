@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "targets": {
+    "macos-arm64": {
+      "sources": ["providers/macos/permissions.ferro", "providers/macos/apps.ferro", "providers/macos/windows.ferro"],
+      "link_flags": ["-framework", "ApplicationServices", "-framework", "CoreFoundation", "-framework", "CoreGraphics", "-framework", "AppKit"]
+    }
+  }
+}

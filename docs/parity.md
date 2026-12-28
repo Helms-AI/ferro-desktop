@@ -10,8 +10,8 @@ Unchecked entries are incomplete. These are discovery lists from the pinned sour
 
 - [ ] `launch`
 - [ ] `close-app`
-- [ ] `list-apps`
-- [ ] `list-windows`
+- [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline and alias behavior remain open.
+- [ ] `list-windows` — macOS scoped visible-window listing tested. Global inventory, minimized windows and ambiguous titles remain open.
 - [ ] `focus-window`
 - [ ] `resize-window`
 - [ ] `move-window`
@@ -88,7 +88,7 @@ Unchecked entries are incomplete. These are discovery lists from the pinned sour
 ### System
 
 - [ ] `status`
-- [ ] `permissions`
+- [ ] `permissions` — macOS read-only probes tested. Request and guide flows remain open.
 - [ ] `version` — initial macOS arm64 CLI and MCP payloads tested in `tests/test_interop.py`. Cross-platform identity remains open.
 - [ ] `skills`
 - [ ] `session`
@@ -143,3 +143,9 @@ Reconcile the [MCP catalog](https://cua.ai/docs/cua-driver/reference/mcp-tools) 
 ## Evidence required per case
 
 Record the upstream revision, OS, toolkit, test ID, requested operation, input mode, expected effect, observed effect, side effects, refusal code and retry safety. Use the [upstream action matrix](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/docs/action-support.md) to seed cases. A refusal test passes only if the expected refusal is observed and no input leaks to another target. Keep refusal counts separate from successful deliveries.
+
+## macOS arm64 checkpoint
+
+The released Ferro v0.2.0 compiler built the driver without either submodule. The native tests use a Swift AppKit fixture with two background windows, quoted Unicode titles and distinct bounds. A second fixture mode verifies that processes with prohibited activation policy stay out of the inventory.
+
+On the same logged-in Mac, the JSON from agent-desktop 1.3.1 and this build matched for read-only permissions, fixture-filtered app listing and fixture-filtered window listing after sorting object keys and window records by ID. This checks one granted accessibility and screen capture configuration with unknown automation status. It does not establish ordering, denial handling, or Cua parity. No personal window records are stored.
