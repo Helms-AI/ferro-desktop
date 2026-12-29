@@ -151,6 +151,40 @@ class Windows(unittest.TestCase):
             event = data["event"]
             self.assertEqual((event["kind"],event["pid"],event["title"],event["window_id"]),("window_closed",self.fixture.pid,target["title"],target["id"]))
 
+    def test_event_hidden_process(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        def toggle_windows(command: bytes) -> None:
+            assert self.fixture.stdin and self.fixture.stdout
+            self.fixture.stdin.write(command+b"\n")
+            self.fixture.stdin.flush()
+            self.assertEqual(self.fixture.stdout.readline().strip(),command)
+            self.foreground = self.user.GetForegroundWindow()
+        def watch(event: str,*options: str) -> subprocess.Popen[bytes]:
+            proc = subprocess.Popen([self.binary,"wait","--app",self.app,"--event",event,"--timeout","6000",*options],stdout=subprocess.PIPE)
+            self.addCleanup(proc.communicate,timeout=8)
+            self.addCleanup(proc.terminate)
+            time.sleep(.6)
+            self.assertIsNone(proc.poll(),event)
+            return proc
+        terminated = watch("app-terminated")
+        toggle_windows(b"hide")
+        time.sleep(.55)
+        self.assertIsNone(terminated.poll(),"withdrawing both windows must not imply process exit")
+        opened = watch("window-opened","--window",self.names[0])
+        toggle_windows(b"show")
+        raw,_ = opened.communicate(timeout=8)
+        self.assertEqual(opened.returncode,0,raw[:400])
+        data = json.loads(raw)["data"]["event"]
+        self.assertEqual((data["kind"],data["pid"],data["title"]),("window_opened",self.fixture.pid,self.names[0]))
+        self.assertIsNone(terminated.poll())
+        self.fixture.terminate()
+        self.fixture.wait(timeout=5)
+        self.foreground = self.user.GetForegroundWindow()
+        raw,_ = terminated.communicate(timeout=8)
+        self.assertEqual(terminated.returncode,0,raw[:400])
+        event = json.loads(raw)["data"]["event"]
+        self.assertEqual((event["kind"],event["pid"]),("app_terminated",self.fixture.pid))
+
     def test_window_event(self) -> None:
         self.check_window_event(self.binary)
 
@@ -660,7 +694,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.37.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.38.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -971,6 +1005,13 @@ if __name__ == "__main__":
                 elif request==b"checked" or request in mixed:
                     control = checkbox if request==b"checked" else mixed[request]
                     print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(control),0xF0,0,0),flush=True)
+                elif request==b"hide":
+                    second.withdraw()
+                    root.withdraw()
+                    print("hide",flush=True)
+                elif request==b"show":
+                    root.deiconify()
+                    print("show",flush=True)
                 elif request==b"close":
                     second.destroy()
                     print("closed",flush=True)

@@ -11,7 +11,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.37.0" }
+pub fn product_version() -> str { "0.38.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -38,7 +38,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     let name: str = decode_target(member(params, "name"))
     if name == "desktop_wait" {
         let q: WaitQuery = new_wait()
-        if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, element, text or window condition") }
+        if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, element, event, text or window condition") }
         return tool_result(request,portable_wait(q,request.session,mut refs))
     }
     let args: str = member(params, "arguments")

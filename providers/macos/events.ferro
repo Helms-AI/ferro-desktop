@@ -12,16 +12,6 @@ pub struct SignalSample {
     pub failure: str,
 }
 
-pub fn event_kind_name(token: str) -> str {
-    if token == "window-opened" { return "window_opened" }
-    if token == "window-closed" { return "window_closed" }
-    if token == "app-launched" { return "app_launched" }
-    if token == "app-terminated" { return "app_terminated" }
-    if token == "surface-appeared" { return "surface_appeared" }
-    if token == "surface-dismissed" { return "surface_dismissed" }
-    "focus_changed_window"
-}
-
 pub fn surface_event(token: str) -> bool {
     token == "surface-appeared" || token == "surface-dismissed"
 }
@@ -210,7 +200,5 @@ pub fn event_loop(q: WaitQuery, timeout: u64) -> str {
         objc_autoreleasePoolPop(pool)
         wait_pause(start, timeout)
     }
-    let app: str = if q.app == "" { "null" } else { quoted(q.app) }
-    let details: str = "{\"kind\":\"wait_timeout\",\"predicate\":\"event\",\"event\":\"${token}\",\"app\":${app},\"timeout_ms\":${timeout},\"baseline_counts\":${counts}}"
-    timed_out_wait("Event '${token}' did not occur within ${timeout}ms", details)
+    event_timeout(q,timeout,counts)
 }
