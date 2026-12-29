@@ -938,7 +938,12 @@ class ScrollViewer(unittest.TestCase):
                 scope = ["--app","powershell.exe","--window-id",window["id"]]
                 user = ctypes.WinDLL("user32")
                 user.GetForegroundWindow.restype = ctypes.c_void_p
-                focus = user.GetForegroundWindow()
+                witness = wait_for("Ferro focus witness")
+                focus = int(witness["id"][2:])
+                until = time.monotonic()+4
+                while user.GetForegroundWindow()!=focus and time.monotonic()<until:
+                    time.sleep(.05)
+                self.assertEqual(user.GetForegroundWindow(),focus)
                 before = wintypes.POINT()
                 self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
                 for binary in (Windows.pin,Windows.binary):

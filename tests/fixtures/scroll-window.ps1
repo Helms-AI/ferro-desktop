@@ -29,4 +29,11 @@ $viewer.Add_ScrollChanged({
         $window.Title = 'Ferro viewport ready'
     }
 })
-[void]$window.ShowDialog()
+[System.Windows.Window]$witness = [System.Windows.Window]::new()
+$witness.Title = 'Ferro focus witness'
+$witness.Width = 180
+$witness.Height = 100
+$window.Show()
+$witness.Show()
+[void]$witness.Activate()
+[System.Windows.Threading.Dispatcher]::Run()
