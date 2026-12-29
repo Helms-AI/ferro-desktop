@@ -99,7 +99,15 @@ pub fn event_surfaces(q: WaitQuery, deadline: u64, mut sample: SignalSample) {
     let instance: str = sample.owner.instance
     observe_surfaces(pid, instance, mut read)
     if read.status != 0i32 {
-        if surface_event(q.event.kind) { sample.failure = reference_error("wait", "APP_UNRESPONSIVE", "Surface observation did not complete") }
+        if !surface_event(q.event.kind) { return }
+        if read.status == -6i32 {
+            sample.failure = reference_error("wait","STALE_REF","Application instance changed")
+        } else if read.native != 0i32 || read.status == -1i32 {
+            let error: str = member(surface_read_error(read),"error")
+            sample.failure = "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":${error}}"
+        } else {
+            sample.failure = reference_error("wait","APP_UNRESPONSIVE","Surface observation did not complete")
+        }
         return
     }
     sample.surfaces = read.count
@@ -177,6 +185,7 @@ pub fn event_loop(q: WaitQuery, timeout: u64) -> str {
     let token: str = q.event.kind
     let kind: str = event_kind_name(token)
     let closing: bool = token == "window-closed" || token == "app-terminated" || token == "surface-dismissed"
+    let last_error: str = ""
     let counts: str = "null"
     let pinned: WindowSelection = no_selection()
     let seen: Ptr = new_map()
@@ -184,8 +193,14 @@ pub fn event_loop(q: WaitQuery, timeout: u64) -> str {
     while monotonic_ms() < deadline {
         let pool: Ptr = objc_autoreleasePoolPush()
         let sample: SignalSample = sample_events(q, pinned, deadline, counts == "null")
+        if sample.failure != "" {
+            last_error = event_error_evidence(sample.failure)
+            objc_autoreleasePoolPop(pool)
+            if last_error == "" { return sample.failure }
+            wait_pause(start,timeout)
+            continue
+        }
         if monotonic_ms() >= deadline { objc_autoreleasePoolPop(pool); break }
-        if sample.failure != "" { objc_autoreleasePoolPop(pool); return sample.failure }
         let elapsed: u64 = monotonic_ms() - start
         if counts == "null" {
             let apps: u64 = sample.apps
@@ -213,5 +228,5 @@ pub fn event_loop(q: WaitQuery, timeout: u64) -> str {
         objc_autoreleasePoolPop(pool)
         wait_pause(start, timeout)
     }
-    event_timeout(q,timeout,counts)
+    event_timeout(q,timeout,counts,last_error)
 }

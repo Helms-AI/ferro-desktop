@@ -335,9 +335,27 @@ pub fn event_kind_name(token: str) -> str {
     "focus_changed_window"
 }
 
-pub fn event_timeout(q: WaitQuery, timeout: u64, counts: str) -> str {
+// Only retry observations. A failed read never supplies a baseline or a change.
+pub fn event_error_evidence(failure: str) -> str {
+    let error: str = member(failure,"error")
+    let code: str = member(error,"code")
+    if code != "\"TIMEOUT\"" && code != "\"APP_UNRESPONSIVE\"" && code != "\"ELEMENT_NOT_FOUND\"" { return "" }
+    let details: str = member(error,"details")
+    if member(details,"retryable") == "false" || member(error,"retryable") == "false" { return "" }
+    let disposition: str = member(error,"disposition")
+    let delivery: str = member(disposition,"delivery")
+    let retry: str = member(disposition,"retry")
+    if delivery != "" && delivery != "\"not_delivered\"" { return "" }
+    if retry != "" && retry != "\"safe\"" { return "" }
+    if details == "" { details = "null" }
+    let message: str = member(error,"message")
+    "{\"code\":${code},\"message\":${message},\"details\":${details}}"
+}
+
+pub fn event_timeout(q: WaitQuery, timeout: u64, counts: str, last_error: str) -> str {
+    let extra: str = if last_error == "" { "" } else { ",\"last_error\":${last_error}" }
     let token: str = q.event.kind
     let app: str = if q.app == "" { "null" } else { quoted(q.app) }
-    let details: str = "{\"kind\":\"wait_timeout\",\"predicate\":\"event\",\"event\":\"${token}\",\"app\":${app},\"timeout_ms\":${timeout},\"baseline_counts\":${counts}}"
+    let details: str = "{\"kind\":\"wait_timeout\",\"predicate\":\"event\",\"event\":\"${token}\",\"app\":${app},\"timeout_ms\":${timeout},\"baseline_counts\":${counts}${extra}}"
     timed_out_wait("Event '${token}' did not occur within ${timeout}ms", details)
 }

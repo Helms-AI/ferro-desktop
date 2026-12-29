@@ -153,11 +153,18 @@ pub fn await_event(q: WaitQuery, timeout: u64) -> str {
     let token: str = q.event.kind
     let kind: str = event_kind_name(token)
     let closing: bool = token == "window-closed" || token == "app-terminated" || token == "surface-dismissed"
-    if timeout == 0u64 { return event_timeout(q,timeout,"null") }
+    let last_error: str = ""
+    if timeout == 0u64 { return event_timeout(q,timeout,"null",last_error) }
     let previous: EventSample = event_sample(q,"",start+timeout)
+    while previous.failure != "" {
+        last_error = event_error_evidence(previous.failure)
+        if last_error == "" { return previous.failure }
+        wait_pause(start,timeout)
+        if monotonic_ms()-start >= timeout { return event_timeout(q,timeout,"null",last_error) }
+        previous = event_sample(q,"",start+timeout)
+    }
     let elapsed: u64 = monotonic_ms()-start
-    if elapsed >= timeout { return event_timeout(q,timeout,"null") }
-    if previous.failure != "" { return previous.failure }
+    if elapsed >= timeout { return event_timeout(q,timeout,"null",last_error) }
     let apps: u64 = previous.apps
     let windows: u64 = previous.windows
     let surfaces: u64 = previous.surfaces
@@ -172,8 +179,12 @@ pub fn await_event(q: WaitQuery, timeout: u64) -> str {
         wait_pause(start,timeout)
         if monotonic_ms()-start >= timeout { break }
         let current: EventSample = event_sample(q,pinned,start+timeout)
+        if current.failure != "" {
+            last_error = event_error_evidence(current.failure)
+            if last_error == "" { return current.failure }
+            continue
+        }
         if monotonic_ms()-start >= timeout { break }
-        if current.failure != "" { return current.failure }
         let fields: str = if closing { event_fields(q,previous,current) } else { event_fields(q,current,previous) }
         elapsed = monotonic_ms()-start
         if fields != "" && elapsed < timeout {
@@ -182,5 +193,5 @@ pub fn await_event(q: WaitQuery, timeout: u64) -> str {
         }
         if closing { retain_observations(mut previous,current,token == "app-terminated") }
     }
-    event_timeout(q,timeout,counts)
+    event_timeout(q,timeout,counts,last_error)
 }

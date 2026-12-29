@@ -16,7 +16,7 @@ stage=$(mktemp -d .build/linux-test.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 export COPYFILE_DISABLE=1
 tar -cf "$stage/input.tar" src providers/linux providers/common plugger.lock ci/test_linux.py ci/build-linux.sh ci/launch.sh \
-    tests/fixtures/atspi_app.py .build/linux-release/ferro
+    tests/fixtures/atspi_app.py tests/fixtures/event_read_failure.c ci/test_event_faults.py .build/linux-release/ferro
 docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-only --user 1000:1000 \
     --tmpfs /tmp:rw,exec,size=256m -e HOME=/tmp -w /tmp ferro-desktop-test:local sh -ec '
     tar --warning=no-unknown-keyword -xf -
@@ -25,6 +25,7 @@ docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-o
     sh ci/build-linux.sh "$FERRO_TEST_RUNTIME-linux-aarch64" >&2
     install -m 755 ci/launch.sh "$FERRO_TEST_RUNTIME"
     FERRO_TEST_WM=1 dbus-run-session -- xvfb-run -a sh -ec "openbox >/dev/null 2>&1 & sleep .35; python3 -B ci/test_linux.py -v" >&2
+    dbus-run-session -- xvfb-run -a python3 -B ci/test_event_faults.py -v >&2
     cat "$FERRO_TEST_RUNTIME-linux-aarch64"
 ' <"$stage/input.tar" >"$stage/elf"
 chmod 755 "$stage/elf"

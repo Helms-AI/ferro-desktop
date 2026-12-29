@@ -60,5 +60,30 @@ class Interrupted(unittest.TestCase):
                         self.assertEqual(json.dumps(envelope,sort_keys=True),expected(fixture.pid,True))
 
 
+            for mode in ("disabled","invalid","initial","later","always"):
+                with self.subTest(wait=mode):
+                    run = subprocess.run([binary,"wait","--app",APP,"--event","surface-dismissed",
+                                          "--timeout","2500"],text=True,timeout=9,capture_output=True,
+                                         env={**os.environ,"FIXTURE_FAILURE":mode})
+                    envelope = json.loads(run.stdout)
+                    self.assertEqual(run.returncode,1,envelope)
+                    self.assertEqual(envelope["command"],"wait")
+                    error = envelope["error"]
+                    attempts = run.stderr.count("attempt ")
+                    if mode in ("disabled","invalid"):
+                        self.assertEqual(error["code"],"PERM_DENIED" if mode=="disabled" else "APP_UNRESPONSIVE")
+                        self.assertEqual(attempts,1 if mode=="disabled" else 2)
+                        self.assertIs(error["details"]["retryable"],False)
+                    else:
+                        self.assertEqual(error["code"],"TIMEOUT",error)
+                        self.assertGreater(attempts,2)
+                        details = error["details"]
+                        self.assertEqual(details["last_error"]["code"],"APP_UNRESPONSIVE")
+                        if mode=="always":
+                            self.assertIsNone(details["baseline_counts"])
+                        else:
+                            self.assertEqual(details["baseline_counts"]["surfaces"],len(json.loads(expected(fixture.pid,True))["data"]["surfaces"]))
+
+
 if __name__ == "__main__":
     unittest.main()
