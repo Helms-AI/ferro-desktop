@@ -163,7 +163,7 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut re
         request.tree_format = if query.format == "" { "markdown" } else { query.format }
         let matches: Matches = new_matches(request.filter)
         let scope: Ptr = objc_autoreleasePoolPush()
-        tree = capture_tree(shot.owner, request, "", Ptr.null(), mut matches, mut live)
+        tree = capture_tree(shot.owner, request, "", Ptr.null(), false, mut matches, mut live)
         objc_autoreleasePoolPop(scope)
         if live.entries.is_null() {
             if pixels { CFRelease(shot.data) }

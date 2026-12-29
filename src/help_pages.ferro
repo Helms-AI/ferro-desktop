@@ -133,7 +133,7 @@ pub fn help_page(tool: str) -> HelpPage {
             options: "Supply 1 to 32 visible references from one snapshot in the same session. Start --headed mcp and pass ref_ids as an array.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"--headed\",\"highlight\",\"\$REF\"]",
             output: "Check data.highlighted. Refresh the snapshot if a target moved out of view.",
-            effects: "The cursor will glide between targets on a one-second cadence. The blue glow lasts at least five seconds and stays on during idle time in --headed mcp. No clicks, focus changes, physical movement or scrolling.",
+            effects: "The cursor glides between targets and rests for one second at each. The blue glow lasts at least five seconds and stays on during idle time in --headed mcp. No clicks, focus changes, physical movement or scrolling.",
         }
     }
     if tool == "desktop_mouse_move" {

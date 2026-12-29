@@ -68,7 +68,7 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
     }
     let panel: Ptr = Ptr.null()
     let origin: FeedbackLocation = blank_location()
-    let started: u64 = 0u64
+    let first_arrival: u64 = 0u64
     let arrived: u64 = 0u64
     index = 0i64
     while index < count {
@@ -79,7 +79,6 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
         }
         if index == 0i64 {
             origin = position
-            started = monotonic_ms()
             panel = show_target_feedback(position)
             if panel.is_null() || send_flag(panel,selector("isVisible")) == 0u8 {
                 close_feedback(panel)
@@ -87,6 +86,7 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
             }
             // Setup and the initial glide are outside the minimum visible dwell.
             arrived = monotonic_ms()
+            first_arrival = arrived
         } else {
             if origin.area.x != position.area.x || origin.area.y != position.area.y || origin.area.width != position.area.width || origin.area.height != position.area.height {
                 close_feedback(panel)
@@ -94,10 +94,11 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
             }
             glide_cursor(panel,position.area,origin.point,position.point)
             remember_cursor(position.point)
+            arrived = monotonic_ms()
             origin = position
         }
         index = index+1i64
-        let until: u64 = highlight_until(started,arrived,index.to_u64(),index == count,session_visible())
+        let until: u64 = highlight_until(first_arrival,arrived,index == count,session_visible())
         let now: u64 = monotonic_ms()
         if until > now { pause_ms(until-now) }
     }

@@ -76,6 +76,10 @@ pub fn draw_feedback(view: Ptr, bounds: ScreenRect, point: ScreenPoint, rim_only
 
 // Global AX and Quartz coordinates grow down from the primary display.
 pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr {
+    feedback_panel(bounds,point,window,false)
+}
+
+pub fn feedback_panel(bounds: ScreenRect, point: ScreenPoint, window: i64, reuse_halo: bool) -> Ptr {
     if pthread_main_np() == 0i32 || bounds.width < 1.0 || bounds.height < 1.0 { return Ptr.null() }
     let main: ScreenRect = CGDisplayBounds(CGMainDisplayID())
     let frame: ScreenRect = ScreenRect { x: bounds.x, y: main.height - bounds.y - bounds.height, width: bounds.width, height: bounds.height }
@@ -89,7 +93,7 @@ pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr
     set_bit(panel, selector("setIgnoresMouseEvents:"), 1u8)
     set_index(panel, selector("setAnimationBehavior:"), 2i64)
     set_object(panel, selector("setBackgroundColor:"), class_call("NSColor", "clearColor"))
-    draw_feedback(send_object(panel, selector("contentView")), bounds, point, window < 0i64)
+    draw_feedback(send_object(panel, selector("contentView")), bounds, point, window < 0i64 || reuse_halo)
     if window > 0i64 {
         order_above(panel, selector("orderWindow:relativeTo:"), 1i64, window)
     } else {
@@ -99,7 +103,7 @@ pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr
     }
     perform_void(panel, selector("display"))
     perform_void(objc_getClass("CATransaction".as_cstr()), selector("flush"))
-    if window >= 0i64 && session_visible() && send_flag(panel,selector("isVisible")) != 0u8 { release_marker() }
+    if !reuse_halo && window >= 0i64 && session_visible() && send_flag(panel,selector("isVisible")) != 0u8 { release_marker() }
     pause_ms(45u64)
     panel
 }
@@ -182,6 +186,26 @@ pub fn blank_location() -> FeedbackLocation {
 pub fn control_feedback(owner: WindowSelection, element: Ptr) -> Ptr {
     let location: FeedbackLocation = blank_location()
     if !feedback_location(owner,element,mut location) { return Ptr.null() }
+    if physical_halo_matches(location.point) {
+        // The window rim follows the target while the physical cursor stays
+        // above a replacement window during navigation.
+        let panel: Ptr = feedback_panel(location.area,location.point,location.window,true)
+        if !panel.is_null() { marker_arrived() }
+        return panel
+    }
     show_target_feedback(location)
+}
 
+pub fn physical_halo_matches(target: ScreenPoint) -> bool {
+    let panel: Ptr = dictionary_value(headed_settings(),"ferro.desktop.physical")
+    if panel.is_null() || send_flag(panel,selector("isVisible")) == 0u8 { return false }
+    let x: Ptr = dictionary_value(headed_settings(),"ferro.desktop.x")
+    let y: Ptr = dictionary_value(headed_settings(),"ferro.desktop.y")
+    if x.is_null() || y.is_null() { return false }
+    let last: ScreenPoint = ScreenPoint { x:strtod(native_text(x).as_cstr(),Ptr.null()), y:strtod(native_text(y).as_cstr(),Ptr.null()) }
+    let event: Ptr = CGEventCreate(Ptr.null())
+    if event.is_null() { return false }
+    let actual: ScreenPoint = CGEventGetLocation(event)
+    CFRelease(event)
+    retain_physical_halo(session_visible(),target.x-last.x,target.y-last.y,actual.x-last.x,actual.y-last.y)
 }

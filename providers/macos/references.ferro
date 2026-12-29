@@ -76,8 +76,7 @@ pub fn same_window(refs: References, element: Ptr) -> bool {
         let menu: Ptr = application_root(owner.pid, refs.surface, mut read)
         return read.status == 0i32 && !menu.is_null() && CFEqual(menu, refs.root) != 0u8
     }
-    let current: WindowSelection = no_selection()
-    let _ = scan_windows(owner.app, true, owner.window, mut current)
+    let current: WindowSelection = owned_window(owner.pid,owner.app,owner.window)
     if current.matches != 1u64 || current.pid != owner.pid || current.instance != owner.instance || current.title != owner.title { return false }
     let windows: Ptr = window_elements(owner.pid)
     if windows.is_null() { return false }

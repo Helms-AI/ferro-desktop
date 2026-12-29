@@ -1,21 +1,38 @@
 namespace desktop;
 
-pub fn highlight_until(started: u64, arrived: u64, index: u64, final_target: bool, session: bool) -> u64 {
-    let until: u64 = started+index*1000u64
-    if final_target && !session && until < arrived+5000u64 { return arrived+5000u64 }
+pub fn highlight_until(first_arrival: u64, arrival: u64, final_target: bool, session: bool) -> u64 {
+    let until: u64 = arrival+1000u64
+    if final_target && !session && until < first_arrival+5000u64 { return first_arrival+5000u64 }
     until
 }
 
 test "startup latency cannot consume the five visible seconds" {
-    assert(highlight_until(100u64,950u64,1u64,true,false) == 5950u64)
-    assert(highlight_until(100u64,950u64,5u64,true,false) == 5950u64)
+    assert(highlight_until(950u64,950u64,true,false) == 5950u64)
+    assert(highlight_until(950u64,4500u64,true,false) == 5950u64)
 }
 
-test "long tours and intermediate targets retain the one-second schedule" {
-    assert(highlight_until(100u64,950u64,9u64,true,false) == 9100u64)
-    assert(highlight_until(100u64,950u64,2u64,false,false) == 2100u64)
+test "long tours and intermediate targets rest for one second" {
+    assert(highlight_until(950u64,8100u64,true,false) == 9100u64)
+    assert(highlight_until(950u64,1100u64,false,false) == 2100u64)
 }
 
 test "a session defers the minimum to session cleanup" {
-    assert(highlight_until(100u64,950u64,1u64,true,true) == 1100u64)
+    assert(highlight_until(950u64,950u64,true,true) == 1950u64)
+}
+
+test "a slow glide cannot consume a target's second of rest" {
+    assert(highlight_until(1950u64,1950u64,false,true) == 2950u64)
+    assert(highlight_until(1950u64,6850u64,true,false) == 7850u64)
+}
+
+test "a matching physical pointer survives a same-target accessibility action" {
+    assert(retain_physical_halo(true,0.5,-0.5,0.0,0.0))
+    assert(!retain_physical_halo(false,0.0,0.0,0.0,0.0))
+    assert(!retain_physical_halo(true,0.0,0.0,2.0,0.0))
+    assert(!retain_physical_halo(true,1.0,1.0,0.0,0.0))
+}
+
+// Match within the same one-point tolerance used for pointer verification.
+pub fn retain_physical_halo(active: bool, dx: f64, dy: f64, drift_x: f64, drift_y: f64) -> bool {
+    active && dx*dx+dy*dy <= 1.0 && drift_x*drift_x+drift_y*drift_y <= 1.0
 }

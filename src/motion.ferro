@@ -34,16 +34,21 @@ pub fn session_set(key: str, value: Ptr) {
     map_set(headed_settings(),selector("setObject:forKey:"),value,ns_string(key))
 }
 
-pub fn release_marker() {
-    let previous: Ptr = dictionary_value(headed_settings(),"ferro.desktop.marker")
+pub fn release_panel(key: str) {
+    let previous: Ptr = dictionary_value(headed_settings(),key)
     if !previous.is_null() {
         close_feedback(previous)
-        set_object(headed_settings(),selector("removeObjectForKey:"),ns_string("ferro.desktop.marker"))
+        set_object(headed_settings(),selector("removeObjectForKey:"),ns_string(key))
     }
 }
 
+pub fn release_marker() {
+    release_panel("ferro.desktop.marker")
+    release_panel("ferro.desktop.physical")
+}
+
 pub fn keep_marker(panel: Ptr) {
-    release_marker()
+    release_panel("ferro.desktop.marker")
     session_set("ferro.desktop.marker",panel)
 }
 
