@@ -760,6 +760,19 @@ class Windows(unittest.TestCase):
             for prop in props:
                 self.assertIn(prop,self.cli(self.binary,command,"--help"))
 
+    def test_scroll_unsupported(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            with self.subTest(driver=binary.name):
+                ref = json.loads(self.cli(binary,"find",*scope,"--name","Save order","--first"))["data"]["match"]["ref_id"]
+                proc = subprocess.run([binary,"scroll-to",ref,"--timeout-ms=1500"],capture_output=True,timeout=10)
+                print("scroll receipt",binary.name,proc.stdout[:620],flush=True)
+                self.assertEqual(proc.returncode,1,proc.stderr[:120])
+                error = json.loads(proc.stdout)["error"]
+                self.assertEqual(error["code"],"ACTION_FAILED")
+                self.assertEqual(error["details"]["kind"],"scroll_into_view_unsupported")
+                self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+
     def test_negative_origin(self) -> None:
         target = self.inventory(self.pin)["windows"][0]
         self.assertEqual(target["pid"],self.fixture.pid)
@@ -811,7 +824,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
@@ -827,6 +840,9 @@ class Windows(unittest.TestCase):
                 self.check_tree(json.dumps(snap),target)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
+                for bad in ({"timeout_ms":-1},{"timeout_ms":"2"},{"extra":True}):
+                    invalid_scroll = json.dumps({"name":"desktop_scroll_to","arguments":{"ref_id":match["ref_id"],**bad}})
+                    self.assertEqual(json.loads(call("tools/call",invalid_scroll))["error"]["code"],-32602)
                 monitor = json.dumps({"name":"desktop_list_displays","arguments":{}})
                 self.assertEqual(json.loads(call("tools/call",monitor))["result"]["structuredContent"],
                                  json.loads(self.cli(self.pin,"list-displays")))
@@ -910,6 +926,21 @@ class Browser(unittest.TestCase):
             fixture = Path(profile)/"catalog.html"
             fixture.write_text(Path("tests/fixtures/firefox.html").read_text(encoding="utf-8")+"""
                 <script>
+                const start = document.createElement("button")
+                start.textContent = "Start policy"
+                document.getElementById("scroller").prepend(start)
+                let reached = false
+                const witness = new IntersectionObserver(entries => {
+                  for (const entry of entries) {
+                    if (!entry.isIntersecting || entry.intersectionRatio < .99) continue
+                    if (entry.target.id === 'returns') {
+                      reached = true
+                      document.title = 'Policy visible'
+                    } else if (reached) document.title = 'Policy start'
+                  }
+                }, {threshold:[0,.99]})
+                witness.observe(document.getElementById("returns"))
+                witness.observe(start)
                 const field = document.querySelector('input[aria-label="First name"]')
                 let previous = field.value
                 setInterval(() => {
@@ -1027,6 +1058,27 @@ class Browser(unittest.TestCase):
                         for args,expected in ((["set-value",ref,"Ferro Δ"],"Field Ferro Δ"),(["clear",ref],"Field empty")):
                             result = subprocess.run([binary,*args],capture_output=True,timeout=18)
                             self.assertEqual(result.returncode,0,result.stdout[:350])
+                            verify_page(expected)
+                for binary in (Windows.pin,Windows.binary):
+                    with self.subTest(scroll_driver=binary.name):
+                        for name,expected in (("Return policy","Policy visible"),("Start policy","Policy start")):
+                            prefix = [binary,"--session","edge-scroll"]
+                            query = [*prefix,"find",*scope,"--name",name,"--exact","--first"]
+                            ref = json.loads(subprocess.check_output(query,timeout=18))["data"]["match"]["ref_id"]
+                            if binary == Windows.binary and name == "Return policy":
+                                request = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                                    "params":{"name":"desktop_scroll_to","arguments":{"ref_id":ref,"timeout_ms":3000}}})
+                                raw_reply = subprocess.check_output([*prefix,"mcp"],input=(request+"\n").encode(),timeout=16)
+                                self.assertIn("result",json.loads(raw_reply),raw_reply[:240])
+                                reply = json.loads(raw_reply)["result"]["structuredContent"]
+                            else:
+                                result = subprocess.run([*prefix,"scroll-to",ref,"--timeout-ms","3000"],capture_output=True,timeout=16)
+                                print("edge scroll",binary.name,result.stdout[:640],flush=True)
+                                self.assertEqual(result.returncode,0,result.stdout[:350])
+                                reply = json.loads(result.stdout)
+                            self.assertTrue(reply["ok"],reply)
+                            self.assertEqual(reply["data"]["disposition"],{"delivery":"delivered_verified","retry":"unsafe"})
+                            self.assertTrue(reply["data"]["steps"][0]["verified"])
                             verify_page(expected)
             finally:
                 if process.poll() is None:
