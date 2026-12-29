@@ -9,5 +9,5 @@ New-Item -ItemType Directory -Force plugin/runtime | Out-Null
 # Resolve the provider alias here to avoid a second LLVM declaration.
 & cl.exe /nologo /c /W4 /WX /O2 /MT /Fo.build/uia.obj providers/windows/uia_abi.cpp
 if ($LASTEXITCODE) { throw "Windows SDK interface compilation failed" }
-& link.exe /nologo /machine:x64 /subsystem:console /MANIFEST:EMBED /MANIFESTINPUT:providers/windows/utf8.manifest /Brepro /alternatename:win_close=CloseHandle /out:plugin/runtime/ferro-desktop-windows-x86_64.exe .build/desktop.obj .build/uia.obj ole32.lib oleaut32.lib uiautomationcore.lib uuid.lib libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib user32.lib dwmapi.lib advapi32.lib bcrypt.lib crypt32.lib
+& link.exe /nologo /machine:x64 /subsystem:console /MANIFEST:EMBED /MANIFESTINPUT:providers/windows/utf8.manifest /Brepro /alternatename:win_close=CloseHandle /out:plugin/runtime/ferro-desktop-windows-x86_64.exe .build/desktop.obj .build/uia.obj ole32.lib oleaut32.lib uiautomationcore.lib uuid.lib libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib user32.lib shcore.lib dwmapi.lib advapi32.lib bcrypt.lib crypt32.lib
 if ($LASTEXITCODE) { throw "Windows link failed" }

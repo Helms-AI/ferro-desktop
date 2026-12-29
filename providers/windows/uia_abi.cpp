@@ -139,3 +139,25 @@ HRESULT fd_expand_state(IUIAutomationExpandCollapsePattern* pattern, ExpandColla
     return pattern->get_CurrentExpandCollapseState(result);
 }
 }
+
+// Adapt the synchronous Win32 callback to a bounded Ferro-owned handle array.
+// All monitor observations and ordering remain in the Ferro provider.
+struct MonitorBuffer {
+    HMONITOR* handles;
+    DWORD capacity;
+    DWORD count;
+};
+
+static BOOL CALLBACK append_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
+    auto& buffer = *reinterpret_cast<MonitorBuffer*>(data);
+    if (buffer.count == buffer.capacity) return FALSE;
+    buffer.handles[buffer.count++] = monitor;
+    return TRUE;
+}
+
+extern "C" BOOL fd_monitors(HMONITOR* handles, DWORD capacity, DWORD* count) {
+    MonitorBuffer buffer{handles, capacity, 0};
+    const BOOL ok = EnumDisplayMonitors(nullptr, nullptr, append_monitor, reinterpret_cast<LPARAM>(&buffer));
+    *count = buffer.count;
+    return ok;
+}

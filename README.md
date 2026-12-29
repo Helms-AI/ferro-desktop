@@ -118,6 +118,12 @@ Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX1
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
 
+On Windows x64, run `list-displays` or call `desktop_list_displays`
+without arguments. Inspect `data[]` for monitor IDs, primary status,
+physical pixel bounds and scale (effective DPI divided by 96). Origins
+can be negative. Refresh the list after a monitor or scale change.
+The command reads geometry without capturing the screen.
+
 On Linux X11 with RandR 1.5, use `list-displays` or call
 `desktop_list_displays` without arguments. Read `data[]` for monitor IDs,
 primary status and pixel bounds. The scale field defaults to 1. Verify

@@ -48,7 +48,7 @@ pub fn win_bounds(rect: Ptr) -> str {
     let width: i64 = win_number(rect,8u64) - x
     let height: i64 = win_number(rect,12u64) - y
     if width <= 0i64 || height <= 0i64 { return "" }
-    "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
+    pixel_bounds(x,y,width,height)
 }
 
 pub fn win_text(source: Ptr, buffer: Ptr, units: i32) -> str {

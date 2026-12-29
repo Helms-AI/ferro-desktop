@@ -760,9 +760,37 @@ class Windows(unittest.TestCase):
             for prop in props:
                 self.assertIn(prop,self.cli(self.binary,command,"--help"))
 
+    def test_negative_origin(self) -> None:
+        target = self.inventory(self.pin)["windows"][0]
+        self.assertEqual(target["pid"],self.fixture.pid)
+        move = self.user.SetWindowPos
+        move.argtypes = [wintypes.HWND,wintypes.HWND,ctypes.c_int,ctypes.c_int,
+                         ctypes.c_int,ctypes.c_int,wintypes.UINT]
+        move.restype = wintypes.BOOL
+        self.assertTrue(move(int(target["id"][2:]),None,-45,-25,0,0,0x15))
+        expected = self.inventory(self.pin)["windows"][0]["bounds"]
+        self.assertLess(expected["x"],0)
+        self.assertLess(expected["y"],0)
+        self.assertEqual(self.inventory(self.binary)["windows"][0]["bounds"],expected)
+
+    def test_display_inventory_pin(self) -> None:
+        expected = json.loads(self.cli(self.pin,"list-displays"))
+        self.assertTrue(expected["ok"])
+        self.assertTrue(expected["data"][0]["is_primary"])
+        for display in expected["data"]:
+            self.assertRegex(display["id"],r"^monitor-[0-9]+$")
+            self.assertGreater(display["scale"],0)
+            self.assertGreater(display["bounds"]["width"],0)
+            self.assertGreater(display["bounds"]["height"],0)
+        self.assertEqual(json.loads(self.cli(self.binary,"list-displays")),expected)
+        self.assertIn("DPI",self.cli(self.binary,"list-displays","--help"))
+        for arg in ("--app","--headed-invalid"):
+            invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
+            self.assertNotEqual(invalid.returncode,0)
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.41.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.42.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -783,7 +811,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
@@ -799,6 +827,12 @@ class Windows(unittest.TestCase):
                 self.check_tree(json.dumps(snap),target)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
+                monitor = json.dumps({"name":"desktop_list_displays","arguments":{}})
+                self.assertEqual(json.loads(call("tools/call",monitor))["result"]["structuredContent"],
+                                 json.loads(self.cli(self.pin,"list-displays")))
+                for bad in ({"app":self.app},{"screen":0},["unexpected"]):
+                    malformed = json.dumps({"name":"desktop_list_displays","arguments":bad})
+                    self.assertEqual(json.loads(call("tools/call",malformed))["error"]["code"],-32602)
                 inventory = json.dumps({"name":"desktop_list_surfaces","arguments":{"app":self.app}})
                 listing = json.loads(call("tools/call",inventory))["result"]["structuredContent"]["data"]
                 self.assertEqual(listing,json.loads(self.cli(self.binary,"list-surfaces","--app="+self.app))["data"])

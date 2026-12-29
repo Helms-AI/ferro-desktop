@@ -1,0 +1,64 @@
+namespace desktop;
+
+extern fn strcmp(left: Ptr, right: Ptr) -> i32
+
+pub struct Monitor {
+    pub name: str,
+    pub x: i64,
+    pub y: i64,
+    pub width: i64,
+    pub height: i64,
+    pub primary: bool,
+    pub scale: str,
+}
+
+// The Ferro 0.2 interpolator prints i64 as unsigned. These origins come
+// from signed 32-bit native coordinates, so their magnitudes fit in i64.
+pub fn pixel_origin(value: i64) -> str {
+    if value < 0i64 {
+        let magnitude: i64 = 0i64-value
+        return "-${magnitude}"
+    }
+    "${value}"
+}
+
+pub fn pixel_bounds(left: i64, top: i64, width: i64, height: i64) -> str {
+    let x: str = pixel_origin(left)
+    let y: str = pixel_origin(top)
+    return "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
+}
+
+// The primary monitor precedes the rest. Ties use the unescaped ID.
+pub fn insert_monitor(mut rows: str, monitor: Monitor) -> bool {
+    let name: str = monitor.name
+    let x: i64 = monitor.x
+    let y: i64 = monitor.y
+    let width: i64 = monitor.width
+    let height: i64 = monitor.height
+    let primary: bool = monitor.primary
+    let scale: str = monitor.scale
+    if width <= 0i64 || height <= 0i64 || name == "" || scale == "" { return false }
+    let id: str = quoted(name)
+    let flag: str = if primary { "true" } else { "false" }
+    let bounds: str = pixel_bounds(x,y,width,height)
+    let row: str = "{\"id\":${id},\"is_primary\":${flag},\"bounds\":${bounds},\"scale\":${scale}}"
+    let offset: u64 = 0u64
+    while offset < rows.len() {
+        let end: u64 = value_end(rows,offset,0u64)
+        if end <= offset { return false }
+        let current: str = fragment(rows,offset,end)
+        let other: bool = member(current,"is_primary") == "true"
+        if primary && !other { break }
+        if primary == other && strcmp(name.as_cstr(),decode_target(member(current,"id")).as_cstr()) < 0i32 { break }
+        offset = end+1u64
+    }
+    if offset < rows.len() {
+        let left: str = fragment(rows,0u64,offset)
+        let right: str = fragment(rows,offset,rows.len())
+        rows = "${left}${row},${right}"
+    } else {
+        if rows != "" { rows.push(",") }
+        rows.push(row)
+    }
+    true
+}

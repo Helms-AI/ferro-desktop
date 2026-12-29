@@ -129,6 +129,8 @@ if "--surface" in sys.argv:
             return False
         return True
     GLib.io_add_watch(sys.stdin,GLib.IO_IN,command)
+if "--negative-origin" in sys.argv:
+    GLib.timeout_add(160,lambda: window.move(-40,-20))
 window.show_all()
 window.get_accessible().get_parent().set_name("Decoy accessibility title")
 GLib.timeout_add(300, lambda: print("ready", flush=True))
