@@ -161,3 +161,43 @@ extern "C" BOOL fd_monitors(HMONITOR* handles, DWORD capacity, DWORD* count) {
     *count = buffer.count;
     return ok;
 }
+
+extern "C" {
+HRESULT fd_scroll_item(IUIAutomationElement* element, IUIAutomationScrollItemPattern** result) {
+    return element->GetCurrentPatternAs(UIA_ScrollItemPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_scroll_into_view(IUIAutomationScrollItemPattern* pattern) {
+    return pattern->ScrollIntoView();
+}
+HRESULT fd_scroll_pattern(IUIAutomationElement* element, IUIAutomationScrollPattern** result) {
+    return element->GetCurrentPatternAs(UIA_ScrollPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_parent(IUIAutomationTreeWalker* walker, IUIAutomationElement* child, IUIAutomationElement** parent) {
+    return walker->GetParentElement(child, parent);
+}
+}
+
+extern "C" {
+HRESULT fd_element_pid(IUIAutomationElement* element, int* pid) {
+    return element->get_CurrentProcessId(pid);
+}
+HRESULT fd_scroll_x(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentHorizontalScrollPercent(percent);
+}
+HRESULT fd_scroll_y(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentVerticalScrollPercent(percent);
+}
+HRESULT fd_view_width(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentHorizontalViewSize(percent);
+}
+HRESULT fd_view_height(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentVerticalViewSize(percent);
+}
+HRESULT fd_set_scroll(IUIAutomationScrollPattern* pattern, double x, double y) {
+    return pattern->SetScrollPercent(x, y);
+}
+}
+
+extern "C" HRESULT fd_framework(IUIAutomationElement* element, BSTR* result) {
+    return element->get_CurrentFrameworkId(result);
+}

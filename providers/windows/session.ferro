@@ -20,6 +20,7 @@ pub fn empty_refs() -> References { References { record: "" } }
 pub fn close_connection(mut refs: References) { refs.record = "" }
 
 pub struct WinRead {
+    pub headed: bool,
     pub command: str,
     pub property: str,
     pub token: str,
@@ -29,7 +30,7 @@ pub struct WinRead {
 }
 
 pub fn recording(session: str) -> WinRead {
-    WinRead { command: "", property: "", token: "", signature: "", session: session, record: "" }
+    WinRead { headed: false, command: "", property: "", token: "", signature: "", session: session, record: "" }
 }
 
 pub fn win_hex(buffer: Ptr, length: u64) -> str {
@@ -133,7 +134,7 @@ pub fn win_attempt(session: str, command: str, token: str, property: str, headed
     query.depth = 50u64
     if !search_window_key(query.window) || keys.len() < limit { return win_error(command,"STALE_REF","Unknown window or element") }
     let signature: str = fragment(keys,limit-64u64,limit)
-    let read: WinRead = WinRead { command: command, property: property, token: token, signature: signature, session: session, record: data }
+    let read: WinRead = WinRead { headed: headed, command: command, property: property, token: token, signature: signature, session: session, record: data }
     win_search(query,read,mut refs)
 }
 

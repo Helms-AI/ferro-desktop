@@ -1,0 +1,103 @@
+namespace desktop;
+
+extern fn fd_framework(element: Ptr, mut result: u64) -> i32
+extern fn fd_element_pid(element: Ptr, mut pid: i32) -> i32
+extern fn fd_scroll_x(pattern: Ptr, mut percent: f64) -> i32
+extern fn fd_scroll_y(pattern: Ptr, mut percent: f64) -> i32
+extern fn fd_view_width(pattern: Ptr, mut percent: f64) -> i32
+extern fn fd_view_height(pattern: Ptr, mut percent: f64) -> i32
+extern fn fd_set_scroll(pattern: Ptr, x: f64, y: f64) -> i32
+
+pub struct ScrollFrame {
+    pub left: i64,
+    pub top: i64,
+    pub right: i64,
+    pub bottom: i64,
+}
+
+pub fn scroll_frame(element: Ptr, buffer: Ptr) -> ScrollFrame {
+    if fd_rect(element,buffer) != 0i32 { return ScrollFrame { left: 0i64, top: 0i64, right: 0i64, bottom: 0i64 } }
+    ScrollFrame { left: win_number(buffer,0u64), top: win_number(buffer,4u64), right: win_number(buffer,8u64), bottom: win_number(buffer,12u64) }
+}
+
+pub fn scroll_has_area(frame: ScrollFrame) -> bool {
+    frame.left < frame.right && frame.top < frame.bottom
+}
+
+pub fn scroll_in_frame(item: ScrollFrame, view: ScrollFrame) -> bool {
+    if !scroll_has_area(item) || !scroll_has_area(view) { return false }
+    if item.right-item.left > view.right-view.left || item.bottom-item.top > view.bottom-view.top {
+        return item.left < view.right && item.right > view.left && item.top < view.bottom && item.bottom > view.top
+    }
+    item.top >= view.top && item.bottom <= view.bottom && item.left >= view.left && item.right <= view.right
+}
+
+// UI Automation reports view size as a percentage of the total content.
+// Center the item on one axis, leaving the other axis at UIA_NoScroll.
+pub fn scroll_percent(pattern: Ptr, vertical: bool, extent: i64, twice_offset: i64) -> f64 {
+    let position: f64 = 0.0
+    let size: f64 = 0.0
+    let read_position: i32 = if vertical { fd_scroll_y(pattern,mut position) } else { fd_scroll_x(pattern,mut position) }
+    let read_size: i32 = if vertical { fd_view_height(pattern,mut size) } else { fd_view_width(pattern,mut size) }
+    if read_position != 0i32 || read_size != 0i32 || !(position >= 0.0 && position <= 100.0 && size > 0.0 && size < 100.0) || extent <= 0i64 { return -1.0 }
+    let distance: f64 = extent.to_f64()*(100.0-size)/size
+    let next: f64 = position+twice_offset.to_f64()*50.0/distance
+    if next > 100.0 { return 100.0 }
+    if next < 0.0 { return 0.0 }
+    next
+}
+
+pub fn win_scroll_parent(walk: WinWalk, window: Ptr, viewport: Ptr, pattern: Ptr, code: i32, mut refs: References) -> str {
+    let element: Ptr = Ptr.from_u64(walk.target)
+    let owner: u32 = 0u32
+    let _ = GetWindowThreadProcessId(window,mut owner)
+    let end: u64 = monotonic_ms()+timed_ref_budget(walk.read.property)
+    let attempts: u64 = 0u64
+    let last: ScrollFrame = ScrollFrame { left: 0i64, top: 0i64, right: 0i64, bottom: 0i64 }
+    loop {
+        let pid: i32 = 0i32
+        if fd_element_pid(viewport,mut pid) != 0i32 || pid <= 0i32 || pid.to_u32() != owner || IsIconic(window) != 0i32
+            || !win_target_matches(element,walk,code) || win_session(walk.read.session,"",mut refs) != walk.read.record {
+            if attempts > 0u64 { break }
+            return win_error("scroll-to","STALE_REF","The scroll target or its viewport changed")
+        }
+        let item: ScrollFrame = scroll_frame(element,walk.buffer)
+        let view: ScrollFrame = scroll_frame(viewport,walk.buffer)
+        let hidden: i32 = 1i32
+        if !scroll_has_area(item) || !scroll_has_area(view) || fd_offscreen(element,mut hidden) != 0i32 { break }
+        if scroll_in_frame(item,view) {
+            if hidden == 0i32 { return scroll_receipt("ScrollPattern",attempts == 0u64) }
+            if attempts == 0u64 || monotonic_ms() >= end { break }
+            pause_ms(25u64)
+            continue
+        }
+        if attempts >= 10u64 || monotonic_ms() >= end { break }
+        if attempts > 0u64 && last.left == item.left && last.top == item.top {
+            pause_ms(25u64)
+            continue
+        }
+        let vertical: bool = item.top < view.top || item.bottom > view.bottom
+        let extent: i64 = if vertical { view.bottom-view.top } else { view.right-view.left }
+        let offset: i64 = if vertical { item.top+item.bottom-view.top-view.bottom } else { item.left+item.right-view.left-view.right }
+        let percent: f64 = scroll_percent(pattern,vertical,extent,offset)
+        if !(percent >= 0.0 && percent <= 100.0) { break }
+        // WPF can activate the owning window inside SetScrollPercent.
+        // Check immediately before each write, after the no-op path.
+        if !walk.read.headed && GetForegroundWindow().to_u64() != window.to_u64() {
+            let name: u64 = 0u64
+            let status: i32 = fd_framework(viewport,mut name)
+            let framework: str = win_fold(uia_string(name,walk.buffer))
+            if status != 0i32 || framework == "" || framework == "wpf" {
+                if attempts > 0u64 { return scroll_unverified(true) }
+                return win_error("scroll-to","POLICY_DENIED","This viewport may activate its window. Use --headed only with permission.")
+            }
+        }
+        let status: i32 = if vertical { fd_set_scroll(pattern,-1.0,percent) } else { fd_set_scroll(pattern,percent,-1.0) }
+        if status != 0i32 { return scroll_unverified(false) }
+        last = item
+        attempts = attempts+1u64
+        pause_ms(40u64)
+    }
+    if attempts == 0u64 { return win_error("scroll-to","ACTION_FAILED","No reliable scroll direction or viewport metrics") }
+    scroll_unverified(true)
+}

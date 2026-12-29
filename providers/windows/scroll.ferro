@@ -1,0 +1,101 @@
+namespace desktop;
+
+extern fn fd_scroll_item(element: Ptr, mut pattern: u64) -> i32
+extern fn fd_scroll_into_view(pattern: Ptr) -> i32
+extern fn fd_scroll_pattern(element: Ptr, mut pattern: u64) -> i32
+extern fn fd_parent(walker: Ptr, child: Ptr, mut parent: u64) -> i32
+
+pub fn win_scroll_unsupported() -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll-to\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"ScrollIntoView is not available on this element\",\"suggestion\":\"The element does not expose ScrollItemPattern; scroll a containing viewport first, or target a scroll-item control\",\"details\":{\"complete\":true,\"kind\":\"scroll_into_view_unsupported\",\"retryable\":false},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+// Return an owned reference to the nearest scrolling ancestor, if present.
+pub fn win_scroll_viewport(walk: WinWalk, element: Ptr) -> u64 {
+    let current: u64 = 0u64
+    let depth: u64 = 0u64
+    while depth < 50u64 {
+        let parent: u64 = 0u64
+        let child: Ptr = if current == 0u64 { element } else { Ptr.from_u64(current) }
+        let status: i32 = fd_parent(walk.walker,child,mut parent)
+        uia_release(current)
+        if status != 0i32 || parent == 0u64 { uia_release(parent); return 0u64 }
+        let pattern: u64 = 0u64
+        let scrollable: bool = fd_scroll_pattern(Ptr.from_u64(parent),mut pattern) == 0i32 && pattern != 0u64
+        uia_release(pattern)
+        if scrollable { return parent }
+        current = parent
+        depth = depth+1u64
+    }
+    uia_release(current)
+    0u64
+}
+
+pub fn win_scroll_visible(walk: WinWalk, element: Ptr, window: Ptr, viewport: u64) -> bool {
+    let hidden: i32 = 1i32
+    if IsIconic(window) != 0i32 || fd_offscreen(element,mut hidden) != 0i32 || hidden != 0i32 { return false }
+    let item: ScrollFrame = scroll_frame(element,walk.buffer)
+    if !scroll_has_area(item) { return false }
+    if viewport == 0u64 { return true }
+    let view: ScrollFrame = scroll_frame(Ptr.from_u64(viewport),walk.buffer)
+    !scroll_has_area(view) || scroll_in_frame(item,view)
+}
+
+pub fn win_scroll_item(walk: WinWalk, element: Ptr, window: Ptr, pattern: Ptr, code: i32, mut refs: References) -> str {
+    let budget: u64 = timed_ref_budget(walk.read.property)
+    let end: u64 = monotonic_ms()+budget
+    let last: str = ""
+    loop {
+        let bounds: str = if fd_rect(element,walk.buffer) == 0i32 { win_bounds(walk.buffer) } else { "" }
+        if bounds != "" && (bounds == last || budget == 0u64) { break }
+        let now: u64 = monotonic_ms()
+        if now >= end { return scroll_timeout(budget,if bounds == "" { "live bounds unavailable" } else { "bounds changed" }) }
+        last = bounds
+        pause_ms(if end-now < 40u64 { end-now } else { 40u64 })
+    }
+    let viewport: u64 = win_scroll_viewport(walk,element)
+    if !win_target_matches(element,walk,code) || win_session(walk.read.session,"",mut refs) != walk.read.record {
+        uia_release(viewport)
+        return win_error("scroll-to","STALE_REF","Refresh the scroll target")
+    }
+    let status: i32 = fd_scroll_into_view(pattern)
+    let until: u64 = monotonic_ms()+1000u64
+    let observed: bool = false
+    let verified: bool = false
+    loop {
+        if !win_target_matches(element,walk,code) { break }
+        let visible: bool = win_scroll_visible(walk,element,window,viewport)
+        if visible && observed { verified = true; break }
+        if monotonic_ms() >= until { break }
+        observed = visible
+        pause_ms(25u64)
+    }
+    uia_release(viewport)
+    if verified && status == 0i32 { return scroll_receipt("ScrollItemPattern.ScrollIntoView",false) }
+    scroll_unverified(status == 0i32)
+}
+
+pub fn win_scroll(walk: WinWalk, window: Ptr, mut refs: References) -> str {
+    let element: Ptr = Ptr.from_u64(walk.target)
+    let code: i32 = 0i32
+    if fd_role(element,mut code) != 0i32 || !win_target_matches(element,walk,code) {
+        return win_error("scroll-to","STALE_REF","The scroll target changed")
+    }
+    let pattern: u64 = 0u64
+    let result: str = win_scroll_unsupported()
+    if fd_scroll_item(element,mut pattern) == 0i32 && pattern != 0u64 {
+        result = win_scroll_item(walk,element,window,Ptr.from_u64(pattern),code,mut refs)
+    } else {
+        let viewport: u64 = win_scroll_viewport(walk,element)
+        if viewport != 0u64 {
+            let parent: Ptr = Ptr.from_u64(viewport)
+            let scroll: u64 = 0u64
+            if fd_scroll_pattern(parent,mut scroll) == 0i32 && scroll != 0u64 {
+                result = win_scroll_parent(walk,window,parent,Ptr.from_u64(scroll),code,mut refs)
+            }
+            uia_release(scroll)
+            uia_release(viewport)
+        }
+    }
+    uia_release(pattern)
+    result
+}

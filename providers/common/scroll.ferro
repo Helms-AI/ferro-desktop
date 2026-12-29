@@ -1,0 +1,22 @@
+namespace desktop;
+
+pub fn portable_control(name: str) -> str {
+    if name == "desktop_scroll_to" { return "scroll-to" }
+    control_command(quoted(name))
+}
+
+pub fn scroll_receipt(label: str, skip: bool) -> str {
+    let disposition: str = if skip { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
+    let step: str = choice_step(label,skip,true)
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"scroll-to\",\"data\":{\"action\":\"scroll-to\",\"disposition\":${disposition},\"steps\":[${step}]}}"
+}
+
+pub fn scroll_timeout(budget: u64, reason: str) -> str {
+    let details: str = "{\"kind\":\"actionability_timeout\",\"timeout_ms\":${budget},\"last_report\":{\"phase\":\"preflight\",\"report\":{\"actionable\":false,\"checks\":[{\"check\":\"stable\",\"reason\":\"${reason}\",\"status\":\"unknown\"}]}}}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll-to\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"Target did not become actionable within the wait budget\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn scroll_unverified(accepted: bool) -> str {
+    let delivery: str = if accepted { "delivered_unverified" } else { "delivery_uncertain" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll-to\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Refresh the snapshot to check visibility before retrying\",\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+}\n
