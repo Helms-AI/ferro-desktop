@@ -687,3 +687,29 @@ the application committed its changes.
 Invoke-only fallback, provider-specific timing, concurrent writers and the
 full upstream lease and error metadata remain open. This evidence concerns
 checkboxes and does not establish parity for other actions or platforms.
+
+## 0.34.0 · Windows activation and focus
+
+Windows x64 exposes fourteen MCP tools. The [native comparison](https://github.com/Helms-AI/ferro-desktop/actions/runs/52484195992/job/162366107429)
+pairs the pinned driver and Ferro against stock buttons, an edit field and
+a temporary Edge profile with a local page. The button fixture counts
+parent notifications, checks the foreground and pointer, and verifies that
+disabled, replaced, renamed and wrong-role targets do not deliver. The app
+reports the focused native control independently of UI Automation. The
+browser page counts actual button and link events and reflects text field
+changes in its title. Unicode replacement and clearing require two
+consistent UIA reads within a bounded polling loop after a single write.
+
+Click may trigger navigation. Its receipt never promises an application
+outcome. Invoke on a background stock button changed foreground during
+testing. Ferro instead checks the native class, style, owner, child and
+control ID before delivering a single BN_CLICKED to its direct parent.
+Other buttons and links use InvokePattern, with an advertised legacy
+default action considered only before any attempted delivery. The
+legacy-only path still needs an independent fixture. Focus requires
+explicit headed startup and compares the focused element with the
+requested identity. The default MCP server rejects per-call overrides.
+
+Exact timing, concurrent replacement, custom control behavior, wider
+click roles, complete policy and error metadata, headed physical routes
+and Windows embedded interfaces remain open.
