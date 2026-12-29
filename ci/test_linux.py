@@ -36,6 +36,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_windows_event_rename"): flags.append("--rename-window")
         if self._testMethodName.startswith("test_scroll"): flags = ["--scroll"]
         if self._testMethodName.startswith("test_wheel"): flags = ["--scroll","--wheel"]
+        if self._testMethodName=="test_wheel_takeover": flags.append("--takeover")
         if self._testMethodName=="test_wheel_interruption": flags.append("--interrupt")
         if self._testMethodName == "test_negative_origin": flags = ["--negative-origin"]
         if self._testMethodName == "test_inventory_depth": flags = ["--deep-inventory"]
@@ -433,6 +434,68 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(error["details"]["delivered_clicks"],ticks)
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_session(self) -> None:
+        before = self.wheel_state()
+        with subprocess.Popen([self.bin,"--headed","mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as client:
+            for delay in (0.0,5.4):
+                time.sleep(delay)
+                self.assertTrue(json.loads(self.invoke(client,"version"))["result"]["structuredContent"]["ok"])
+                self.assertEqual(self.wheel_state(),before)
+                rim,halo = self.wheel_state("glow")
+                self.assertGreater(rim,1)
+                self.assertEqual(halo,0)
+            client.communicate(timeout=3)
+        self.assertEqual(self.wheel_state("glow"),(0,0))
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_mouse(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            for binary in [os.environ.get("AGENT_DESKTOP_LINUX"),str(self.bin)]:
+                if binary is None:
+                    continue
+                before = self.wheel_state()
+                for args,code in ((["mouse-move","--xy","222,312"],"POLICY_DENIED"),
+                                  (["--headed","mouse-move","--xy=-1,30"],"INVALID_ARGS"),
+                                  (["--headed","mouse-move","--xy","222,312"],"")):
+                    run = subprocess.run([binary,*args],capture_output=True,text=True,timeout=9,
+                                         env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                    self.assertEqual(run.returncode,int(bool(code)),run.stdout[:240])
+                    result = json.loads(run.stdout)
+                    if code:
+                        self.assertEqual(result["error"]["code"],code)
+                        self.assertEqual(self.wheel_state(),before)
+                    else:
+                        data = result["data"]
+                        self.assertEqual(data["target"],{"kind":"pointer","point":{"x":222,"y":312}})
+                        self.assertEqual(data["steps"][0]["mechanism"],"physical_synthetic")
+                        self.assertEqual(data["disposition"]["retry"],"unsafe")
+                        self.assertEqual(self.wheel_state(),(*before[:3],222,312,before[-1]))
+        before = self.wheel_state()
+        result = subprocess.run([self.bin,"--headed","mouse-move","--xy","301,400"],text=True,
+                                env={**os.environ,"XDG_SESSION_TYPE":"wayland"},capture_output=True,timeout=3)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"],"PLATFORM_NOT_SUPPORTED")
+        for xy in ("NaN,30","-1,20","2,","1e999,20","20,30,40"):
+            invalid = subprocess.run([self.bin,"--headed","mouse-move","--xy",xy],capture_output=True,timeout=3)
+            self.assertEqual(json.loads(invalid.stdout)["error"]["code"],"INVALID_ARGS")
+        self.assertEqual(self.wheel_state(),before)
+        client = self.rpc("--headed")
+        for bad in ({"xy":12},{"xy":"240,310","other":True},{}):
+            self.assertEqual(json.loads(self.invoke(client,"mouse_move",**bad))["error"]["code"],-32602)
+        response = json.loads(self.invoke(client,"mouse_move",xy="612,380"))["result"]["structuredContent"]
+        self.assertTrue(response["ok"],response)
+        self.assertGreater(response["data"]["details"]["delivered_events"],12)
+        self.assertEqual(self.wheel_state()[3:5],(612,380))
+        self.assertGreater(self.wheel_state("path")[0],10)
+        self.assertGreater(min(self.wheel_state("glow")),1)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_takeover(self) -> None:
+        run = subprocess.run([self.bin,"--headed","mouse-move","--xy=310,215"],capture_output=True,timeout=9)
+        self.assertEqual(run.returncode,1,run.stdout[:200])
+        self.assertEqual(json.loads(run.stdout)["error"]["disposition"]["retry"],"unsafe")
+        self.assertEqual(self.wheel_state()[2:5],(0,19,21))
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_wheel_feedback(self) -> None:
         token = json.loads(self.cli("find","--app","FerroLinuxFixture","--role","scrollarea","--first"))["data"]["match"]["ref_id"]
         self.assertEqual(self.wheel_state("glow"),(0,0))
@@ -440,6 +503,7 @@ class LinuxDesktop(unittest.TestCase):
         with subprocess.Popen([self.bin,"--headed","scroll",token],stdout=subprocess.PIPE) as client:
             while self.wheel_state()[2]==0 and time.monotonic()-start < 3:
                 time.sleep(.03)
+            self.assertGreater(self.wheel_state("path")[0],6)
             for delay in (0,.8,2.1,4.7):
                 time.sleep(max(0,start+delay-time.monotonic()))
                 rim,halo = self.wheel_state("glow")
@@ -448,7 +512,14 @@ class LinuxDesktop(unittest.TestCase):
             raw,_ = client.communicate(timeout=5)
             self.assertTrue(json.loads(raw)["ok"])
         self.assertGreaterEqual(time.monotonic()-start,5.0)
-        self.assertEqual(self.wheel_state("glow"),(0,0))
+        # XCloseDisplay removes our windows, then GTK repaints the exposed
+        # viewport asynchronously. Still require zero blue pixels in both probes.
+        deadline = time.monotonic()+.25
+        observed = self.wheel_state("glow")
+        while observed != (0,0) and time.monotonic()<deadline:
+            time.sleep(.01)
+            observed = self.wheel_state("glow")
+        self.assertEqual(observed,(0,0))
 
     def test_wheel_wayland_inventory(self) -> None:
         data = json.loads(subprocess.check_output([self.bin,"snapshot","--app","FerroLinuxFixture"],
@@ -970,7 +1041,9 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),21)
+        self.assertEqual(len(pages),22)
+        self.assertTrue(pages["desktop_mouse_move"]["mutates_ui"])
+        self.assertEqual(set(live["desktop_mouse_move"]["properties"]),{"xy"})
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))

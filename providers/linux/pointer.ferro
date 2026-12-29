@@ -1,0 +1,56 @@
+namespace desktop;
+
+extern fn g_ascii_strtod(text: Ptr, end: Ptr) -> f64
+
+pub fn linux_pointer_schema() -> str {
+    "{\"name\":\"desktop_mouse_move\",\"description\":\"Glide the X11 pointer to a screen pixel with visible feedback. Requires --headed mcp. Stop on interruption and inspect the position before retrying.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"xy\":{\"type\":\"string\",\"description\":\"Global X,Y in X11 root coordinates\"}},\"required\":[\"xy\"],\"additionalProperties\":false}}"
+}
+
+pub fn clear_marker(mut refs: References) {
+    close_indicator(refs.marker,0u64)
+    refs.marker = Ptr.null()
+    refs.since = 0u64
+}
+
+pub fn linux_mouse(xy: str, headed: bool, mut refs: References) -> str {
+    if !headed { return linux_failure("mouse-move","POLICY_DENIED","Start with --headed to allow physical input") }
+    let comma: u64 = pointer_comma(xy)
+    if comma == 0u64 { return linux_failure("mouse-move","INVALID_ARGS","Expected X,Y in screen pixels") }
+    if !wheel_session() { return linux_failure("mouse-move","PLATFORM_NOT_SUPPORTED","Physical movement requires X11") }
+    let lease: i32 = linux_lease(true)
+    if lease < 0i32 { return linux_failure("mouse-move","TIMEOUT","Could not acquire the interaction lease") }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    let result: str = if display.is_null() || !wheel_extension(display) {
+        linux_failure("mouse-move","PLATFORM_NOT_SUPPORTED","Requires an X11 display with XTEST")
+    } else { move_pixel(display,fragment(xy,0u64,comma),fragment(xy,comma+1u64,xy.len()),mut refs) }
+    if refs.marker.to_u64() != display.to_u64() { close_indicator(display,0u64) }
+    let _ = g_close(lease,Ptr.null())
+    result
+}
+
+pub fn move_pixel(display: Ptr, x: str, y: str, mut refs: References) -> str {
+    let screen: i32 = XDefaultScreen(display)
+    let width: i32 = XDisplayWidth(display,screen)
+    let height: i32 = XDisplayHeight(display,screen)
+    let px: f64 = g_ascii_strtod(x.as_cstr(),Ptr.null())
+    let py: f64 = g_ascii_strtod(y.as_cstr(),Ptr.null())
+    if px < 0.0 || py < 0.0 || px+0.5 >= width.to_f64() || py+0.5 >= height.to_f64() {
+        return linux_failure("mouse-move","INVALID_ARGS","A pointer position lies outside the screen")
+    }
+    let target: MotionTarget = MotionTarget { check_receiver:false, frame:"", owner:0u32,
+        x:(px+0.5).to_i64().to_i32(), y:(py+0.5).to_i64().to_i32(), deadline:monotonic_ms()+5000u64 }
+    let state: MotionState = MotionState { sent:0u64, shown:0u64 }
+    clear_marker(mut refs)
+    let status: i32 = x_glide(display,target,mut state)
+    let sent: u64 = state.sent
+    if status == -3i32 { return linux_failure("mouse-move","PLATFORM_NOT_SUPPORTED","Requires X11 Shape 1.1 and 24-bit color") }
+    if status != 1i32 {
+        if sent == 0u64 && status != -2i32 { return linux_failure("mouse-move","ACTION_FAILED","Check pointer state and release all buttons and modifiers") }
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-move\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer movement interrupted\",\"details\":{\"delivered_events\":${sent}},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+    }
+    refs.marker = display
+    refs.since = state.shown
+    let actual_x: i32 = target.x
+    let actual_y: i32 = target.y
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-move\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":${sent},\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${actual_x},\"y\":${actual_y}}}"
+}

@@ -34,17 +34,23 @@ pub fn wheel_pid(display: Ptr, window: u64, atom: u64) -> u64 {
     pid
 }
 
-pub fn wheel_receiver(display: Ptr, root: u64, atom: u64, target: WheelTarget, moved: bool) -> bool {
+pub struct MotionTarget {
+    pub x: i32,
+    pub y: i32,
+    pub deadline: u64,
+    pub check_receiver: bool,
+    pub frame: str,
+    pub owner: u32,
+}
+
+pub fn wheel_motion(target: WheelTarget) -> MotionTarget {
+    MotionTarget { x:target.x, y:target.y, deadline:target.deadline, check_receiver:true, frame:target.frame, owner:target.owner }
+}
+
+pub fn wheel_receiver(display: Ptr, root: u64, atom: u64, target: MotionTarget) -> bool {
     let child: u64 = 0u64
-    let screen: u64 = 0u64
-    let x: i32 = 0i32
-    let y: i32 = 0i32
     let local_x: i32 = 0i32
     let local_y: i32 = 0i32
-    let mask: u32 = 0u32
-    if XQueryPointer(display,root,mut screen,mut child,mut x,mut y,mut local_x,mut local_y,mut mask) == 0i32 || screen != root { return false }
-    // Preserve Caps Lock and Num Lock. Never turn a wheel into a modified gesture.
-    if (mask & 8173u32) != 0u32 || (moved && (x != target.x || y != target.y)) { return false }
     let window: u64 = root
     for depth in 0..12u64 {
         if XTranslateCoordinates(display,root,window,target.x,target.y,mut local_x,mut local_y,mut child) == 0i32 { return false }
@@ -61,20 +67,82 @@ pub fn wheel_receiver(display: Ptr, root: u64, atom: u64, target: WheelTarget, m
     false
 }
 
+
+pub struct Pixel { pub x: i32, pub y: i32 }
+pub struct ScreenPoint { pub x: f64, pub y: f64 }
+pub struct MotionState { pub sent: u64, pub shown: u64 }
+
+pub fn read_pixel(display: Ptr, root: u64, mut pixel: Pixel) -> bool {
+    let child: u64 = 0u64
+    let screen: u64 = 0u64
+    let x: i32 = 0i32
+    let y: i32 = 0i32
+    let local_x: i32 = 0i32
+    let local_y: i32 = 0i32
+    let mask: u32 = 0u32
+    if XQueryPointer(display,root,mut screen,mut child,mut x,mut y,mut local_x,mut local_y,mut mask) == 0i32 || screen != root { return false }
+    // Preserve Caps Lock and Num Lock. Never turn a wheel into a modified gesture.
+    if (mask & 8173u32) != 0u32 { return false }
+    pixel.x = x
+    pixel.y = y
+    true
+}
+
+pub fn pointer_at(display: Ptr, root: u64, expected: Pixel) -> bool {
+    let current: Pixel = Pixel { x:0i32, y:0i32 }
+    read_pixel(display,root,mut current) && current.x == expected.x && current.y == expected.y
+}
+
+// One X11 server grab per frame. No sleeps or AT-SPI round trips inside the grab.
+pub fn x_glide(display: Ptr, target: MotionTarget, mut state: MotionState) -> i32 {
+    let root: u64 = XDefaultRootWindow(display)
+    let atom: u64 = XInternAtom(display,"_NET_WM_PID".as_cstr(),1i32)
+    if target.check_receiver && atom == 0u64 { return 0i32 }
+    let expected: Pixel = Pixel { x:0i32, y:0i32 }
+    if !read_pixel(display,root,mut expected) { return 0i32 }
+    let rim: WheelFeedback = empty_bands()
+    let halo: WheelFeedback = empty_bands()
+    if !wheel_feedback(display,false,mut rim) || !wheel_feedback(display,true,mut halo) { return -3i32 }
+    let start: ScreenPoint = ScreenPoint { x:expected.x.to_f64(), y:expected.y.to_f64() }
+    let end: ScreenPoint = ScreenPoint { x:target.x.to_f64(), y:target.y.to_f64() }
+    let steps: u64 = glide_steps(start,end)
+    let step: u64 = 1u64
+    while step <= steps {
+        let point: ScreenPoint = glide_point(start,end,step,steps)
+        let next: Pixel = Pixel { x:(point.x+0.5).to_i64().to_i32(), y:(point.y+0.5).to_i64().to_i32() }
+        let result: i32 = 0i32
+        let _ = XGrabServer(display)
+        if pointer_at(display,root,expected) && (!target.check_receiver || wheel_receiver(display,root,atom,target)) {
+            if monotonic_ms() >= target.deadline { result = -1i32 }
+            else {
+                position_halo(display,halo,next)
+                if step == 1u64 { wheel_show(display,rim); wheel_show(display,halo) }
+                result = if XTestFakeMotionEvent(display,-1i32,next.x,next.y,0u64) != 0i32 { 1i32 } else { -2i32 }
+            }
+        }
+        let _ = XUngrabServer(display)
+        let _ = XSync(display,0i32)
+        if result != 1i32 { return result }
+        if step == 1u64 { state.shown = monotonic_ms() }
+        state.sent = step
+        expected = next
+        step = step+1u64
+        pause_ms(16u64)
+    }
+    if pointer_at(display,root,expected) { 1i32 } else { 0i32 }
+}
+
 // Keep the last X11 hit test and one event together. No AT-SPI calls,
 // sleeps or waits on other clients while the server is grabbed.
-pub fn wheel_emit(display: Ptr, target: WheelTarget, moved: bool, layers: WheelFeedback) -> i32 {
+pub fn wheel_emit(display: Ptr, target: WheelTarget) -> i32 {
     let root: u64 = XDefaultRootWindow(display)
     let atom: u64 = XInternAtom(display,"_NET_WM_PID".as_cstr(),1i32)
     if atom == 0u64 { return 0i32 }
     let result: i32 = 0i32
     let _ = XGrabServer(display)
-    if wheel_receiver(display,root,atom,target,moved) {
+    if pointer_at(display,root,Pixel { x:target.x, y:target.y }) && wheel_receiver(display,root,atom,wheel_motion(target)) {
         if monotonic_ms() >= target.deadline { result = -1i32 }
-        else if !moved {
-            wheel_show(display,layers)
-            result = if XTestFakeMotionEvent(display,-1i32,target.x,target.y,0u64) != 0i32 { 1i32 } else { -2i32 }
-        } else {
+        else {
             let down: i32 = XTestFakeButtonEvent(display,target.button,1i32,0u64)
             let up: i32 = XTestFakeButtonEvent(display,target.button,0i32,0u64)
             result = if down != 0i32 && up != 0i32 { 1i32 } else { -2i32 }

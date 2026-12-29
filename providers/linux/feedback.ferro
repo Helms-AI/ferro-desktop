@@ -47,7 +47,7 @@ pub struct FeedbackMask {
 
 // Each layer has an empty input region. Shape copies the bitmap, so all
 // four colors can share one scratch mask. XCloseDisplay releases the layers.
-pub fn feedback_band(canvas: FeedbackMask, target: WheelTarget, width: u32, color: u64) -> u64 {
+pub fn feedback_band(canvas: FeedbackMask, halo: bool, width: u32, color: u64) -> u64 {
     let display: Ptr = canvas.display
     let mask: u64 = canvas.mask
     let gc: Ptr = canvas.gc
@@ -58,13 +58,13 @@ pub fn feedback_band(canvas: FeedbackMask, target: WheelTarget, width: u32, colo
     XShapeCombineMask(display,window,2i32,0i32,0i32,mask,0i32)
     let _ = XSetForeground(display,gc,1u64)
     let _ = XSetLineAttributes(display,gc,width,0i32,1i32,0i32)
-    let _ = XDrawRectangle(display,mask,gc,0i32,0i32,canvas.width-1u32,canvas.height-1u32)
-    let _ = XDrawArc(display,mask,gc,target.x-21i32,target.y-21i32,42u32,42u32,0i32,23040i32)
+    if !halo { let _ = XDrawRectangle(display,mask,gc,0i32,0i32,canvas.width-1u32,canvas.height-1u32) }
+    else { let _ = XDrawArc(display,mask,gc,15i32,15i32,42u32,42u32,0i32,23040i32) }
     XShapeCombineMask(display,window,0i32,0i32,0i32,mask,0i32)
     window
 }
 
-pub fn wheel_feedback(display: Ptr, target: WheelTarget, mut layers: WheelFeedback) -> bool {
+pub fn wheel_feedback(display: Ptr, halo: bool, mut layers: WheelFeedback) -> bool {
     let major: i32 = 0i32
     let minor: i32 = 0i32
     if XShapeQueryVersion(display,mut major,mut minor) == 0i32 || major < 1i32 || (major == 1i32 && minor < 1i32) { return false }
@@ -73,6 +73,7 @@ pub fn wheel_feedback(display: Ptr, target: WheelTarget, mut layers: WheelFeedba
     let width: u32 = XDisplayWidth(display,screen).to_u32()
     let height: u32 = XDisplayHeight(display,screen).to_u32()
     if width < 32u32 || height < 32u32 || width > 32767u32 || height > 32767u32 || XDefaultDepth(display,screen) < 24i32 { return false }
+    if halo { width = 72u32; height = 72u32 }
     let mask: u64 = XCreatePixmap(display,root,width,height,1u32)
     let gc: Ptr = XCreateGC(display,mask,0u64,Ptr.null())
     if gc.is_null() { return false }
@@ -81,13 +82,52 @@ pub fn wheel_feedback(display: Ptr, target: WheelTarget, mut layers: WheelFeedba
     let attributes: Ptr = g_malloc0(112u64)
     let _ = set_flag(Ptr.from_u64(attributes.to_u64()+88u64),1i32,1u64)
     let canvas: FeedbackMask = FeedbackMask { display:display, root:root, mask:mask, gc:gc, width:width, height:height, attributes:attributes }
-    layers.outer = feedback_band(canvas,target,14u32,1396643u64)
-    layers.middle = feedback_band(canvas,target,10u32,1732824u64)
-    layers.inner = feedback_band(canvas,target,6u32,2398975u64)
-    layers.edge = feedback_band(canvas,target,2u32,7395839u64)
+    layers.outer = feedback_band(canvas,halo,14u32,1396643u64)
+    layers.middle = feedback_band(canvas,halo,10u32,1732824u64)
+    layers.inner = feedback_band(canvas,halo,6u32,2398975u64)
+    layers.edge = feedback_band(canvas,halo,2u32,7395839u64)
     g_free(attributes)
     let _ = XFreeGC(display,gc)
     let _ = XFreePixmap(display,mask)
     let _ = XSync(display,0i32)
     true
+}
+
+extern fn XMoveWindow(display: Ptr, window: u64, x: i32, y: i32) -> i32
+
+pub fn empty_bands() -> WheelFeedback {
+    WheelFeedback { outer:0u64, middle:0u64, inner:0u64, edge:0u64 }
+}
+
+pub fn position_halo(display: Ptr, halo: WheelFeedback, point: Pixel) {
+    let x: i32 = point.x-36i32
+    let y: i32 = point.y-36i32
+    let _ = XMoveWindow(display,halo.outer,x,y)
+    let _ = XMoveWindow(display,halo.middle,x,y)
+    let _ = XMoveWindow(display,halo.inner,x,y)
+    let _ = XMoveWindow(display,halo.edge,x,y)
+}
+
+pub fn close_indicator(display: Ptr, since: u64) {
+    if display.is_null() { return }
+    let now: u64 = monotonic_ms()
+    if since != 0u64 && now < since+5000u64 { pause_ms(since+5000u64-now) }
+    let _ = XCloseDisplay(display)
+}
+
+pub fn linux_headed(session: str) -> u8 {
+    if !wheel_session() { return serve(session,false,true) }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    let rim: WheelFeedback = empty_bands()
+    if display.is_null() || !wheel_feedback(display,false,mut rim) {
+        close_indicator(display,0u64)
+        std.sys.Stdio.write_err("Cannot show the headed X11 session indicator.\n")
+        return 1u8
+    }
+    wheel_show(display,rim)
+    let _ = XSync(display,0i32)
+    let since: u64 = monotonic_ms()
+    let status: u8 = serve(session,false,true)
+    close_indicator(display,since)
+    status
 }

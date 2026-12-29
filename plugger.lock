@@ -6,7 +6,7 @@
       "link_flags": []
     },
     "linux-aarch64": {
-      "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro", "providers/common/disclosure.ferro", "src/search.ferro", "src/wait_core.ferro", "providers/common/wait.ferro", "providers/common/events.ferro", "providers/common/surfaces.ferro", "providers/common/inventory.ferro", "providers/common/displays.ferro", "providers/common/scroll.ferro", "src/scroll_options.ferro"],
+      "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro", "providers/common/disclosure.ferro", "src/search.ferro", "src/wait_core.ferro", "providers/common/wait.ferro", "providers/common/events.ferro", "providers/common/surfaces.ferro", "providers/common/inventory.ferro", "providers/common/displays.ferro", "providers/common/scroll.ferro", "src/scroll_options.ferro", "src/glide.ferro", "src/pointer_options.ferro"],
       "link_flags": ["-latspi", "-l:libXrandr.so.2", "-l:libX11.so.6", "-l:libXtst.so.6", "-l:libXext.so.6", "-lgobject-2.0", "-lglib-2.0"]
     },
     "macos-arm64": {

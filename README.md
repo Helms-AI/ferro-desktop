@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 21 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 22 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -167,6 +167,16 @@ a scroll. If the window is in the background, use `--headed scroll-to`
 or start `--headed mcp` only with permission to activate it. Refresh
 bounds after scrolling and inspect the page before retrying an uncertain
 delivery.
+
+On Linux X11, start `--headed mcp` with permission to show the blue
+screen rim throughout the session, including idle time. For authorized
+physical movement, call `desktop_mouse_move` with `xy` as a string or run
+`--headed mouse-move --xy 420,300`. Use X11 root pixels. The pointer and
+halo glide together. Check the verified whole-pixel position at `data.x`
+and `data.y`. A button press, unexpected motion or a modifier can interrupt
+the glide. Do not automatically retry interrupted input. The CLI holds
+the glow for at least five seconds. Requires XTEST and Shape 1.1 with
+24-bit color. Wayland physical input is unsupported.
 
 On Linux X11, prefer `scroll-to` to reveal a specific control through AT-SPI.
 For physical wheel input, confirm that the intended viewport is active,
