@@ -28,6 +28,13 @@ class Denied(unittest.TestCase):
                 ROOT/"tests/fixtures/status.c",lib,"-o",probe],check=True)
             lines = subprocess.check_output([probe,"denied"],timeout=12,text=True).splitlines()
             self.assertEqual(lines[3],"-1")
+            subprocess.run(["clang","-std=c11","-Werror","-Wall","-Wextra","-I",ROOT/"embedded",
+                ROOT/"tests/fixtures/snapshot_client.c",lib,"-o",stage/"snapshot"],check=True)
+            for surface in ("0","2","3","4","5","6"):
+                run = subprocess.run([stage/"snapshot","denied","FerroDeniedFixture",surface,"10","1","0"],
+                                     text=True,capture_output=True,check=True,timeout=10)
+                self.assertEqual(run.stderr.strip(),"-1 1 1")
+                self.assertEqual(json.loads(run.stdout.splitlines()[0])["error"]["code"],"PERM_DENIED")
             for index in (5,7):
                 access = json.loads(lines[index])["data"]["permissions"]["accessibility"]
                 self.assertEqual(access["state"],"denied")

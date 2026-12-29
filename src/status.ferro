@@ -21,6 +21,6 @@ pub fn status_envelope(session: str, local: bool, refs: References) -> str {
     let root: str = if local { "" } else { cache_root() }
     let path: str = quoted(root)
     let storage: str = if root == "" { "" } else { ",\"state_root\":${path}" }
-    let data: str = "{\"platform\":\"macos\",\"version\":\"${version}\",\"permissions\":${permissions},\"snapshot_id\":${id},\"ref_count\":${total},\"session_id\":${label},\"tracing\":false,\"supported_surfaces\":[\"window\"]${storage}}"
+    let data: str = "{\"platform\":\"macos\",\"version\":\"${version}\",\"permissions\":${permissions},\"snapshot_id\":${id},\"ref_count\":${total},\"session_id\":${label},\"tracing\":false,\"supported_surfaces\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]${storage}}"
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"status\",\"data\":${data}}"
 }

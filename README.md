@@ -86,7 +86,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
 | `call list_apps JSON` | `list_apps` | Cua-style running processes and installed applications, including launch paths |
 | `call list_windows JSON` | `list_windows` | Cua-style numeric window IDs, bounds and visible stacking order |
-| `snapshot --app NAME [--window-id ID] [--max-depth N] [--include-bounds]` | `desktop_snapshot` | One visible window, up to 2,048 accessibility nodes and depth 24 (default 10) |
+| `snapshot --app NAME [--window-id ID] [--surface KIND] [--max-depth N] [--include-bounds]` | `desktop_snapshot` | A selected surface, up to 2,048 accessibility nodes and depth 50 (default 10) |
 | `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
 | `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause, wait for a window title or wait for accessible text |
 | `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
@@ -151,9 +151,15 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 43 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 44 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications and visible windows. Pass an exact app name or bundle ID to limit window metadata. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
+
+### Take a snapshot from C
+
+Create a named adapter with `ad_adapter_create_with_session`. Call `ad_snapshot` with a UTF-8 app name, a surface constant, logical depth from 0 to 50, and two booleans for interactive-only and compact views. A null app uses the frontmost application. For deliberate targeting use an explicit name. [The snapshot client](tests/fixtures/snapshot_client.c) demonstrates the calling convention.
+
+Initialize the output pointer to null and release every non-null result with `ad_free_string`, including error envelopes. Invalid ABI arguments leave the output null. Read thread-local diagnostics on the calling thread. A successful capture updates `ad_status`. A subsequent CLI `get` can use its qualified reference in the same session. Check `complete` before treating a missing node as evidence of absence.
 
 ## Cua application and window queries
 
@@ -209,7 +215,7 @@ Start with `ferro-desktop --session demo snapshot --app "$APP" --skeleton -i`. R
 | `--interactive-only`, `-i` | `interactive_only` | Keep paths to controls, references and truncated branches. Remove passive leaves. |
 | `--compact` | `compact` | Flatten unlabelled single-child groups without native bounds, hints, states or actions. |
 
-Structural groups can remain visible without consuming logical depth. The underlying walk still stops at 24 raw levels or 2,048 nodes. Secure fields never receive a reference.
+Structural groups can remain visible without consuming logical depth. The underlying walk still stops at 50 raw levels or 2,048 nodes. Secure fields never receive a reference.
 
 ## Wait for an observable result
 
@@ -281,3 +287,9 @@ Use `ferro-desktop list-surfaces --app "$APP"` with the exact app name or bundle
 Each row has a path ID, type and optional title. Menus also report an item count. IDs describe the observed hierarchy and can change when the UI changes. They cannot be passed to click. If the read fails, treat the presence of a menu or dialog as unknown.
 
 Embedded callers can use `ad_list_surfaces_exact` with the target PID. [The C client](tests/fixtures/surfaces.c) shows the borrowed row lifetime. The list must be released even if its count is zero.
+
+### Choose a snapshot surface
+
+Use `snapshot --app "$APP" --surface sheet` or pass `surface` to `desktop_snapshot`. Choose `window`, `focused`, `sheet`, `popover` or `alert` for window content. Use `menu` or `menubar` for application menus. Menu snapshots omit the window field and allow inspection only. Omit the surface when drilling into a `--root` reference. A closed menu invalidates its references.
+
+Check `complete` before concluding that a control is missing. If false, inspect `nodes_observed` and `subtree_truncated` and narrow the next request. A requested depth boundary uses `children_count` and can still be complete.

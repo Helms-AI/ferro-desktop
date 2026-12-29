@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-43 of 89 declared names exported.
+44 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_screenshot_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, struct AdImageBuffer **)` | exported |
 | `ad_set_clipboard` | `AdResult (const struct AdAdapter *, const char *)` | absent | absent |
 | `ad_set_log_callback` | `AdResult (void (*)(int32_t, const char *))` | absent | absent |
-| `ad_snapshot` | `AdResult (const struct AdAdapter *, const char *, int32_t, uint8_t, _Bool, _Bool, char **)` | absent | absent |
+| `ad_snapshot` | `AdResult (const struct AdAdapter *, const char *, int32_t, uint8_t, _Bool, _Bool, char **)` | same spelling | exported |
 | `ad_status` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |
 | `ad_trace_export` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | absent | absent |
 | `ad_trace_show` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | absent | absent |

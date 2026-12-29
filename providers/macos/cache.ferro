@@ -107,7 +107,7 @@ pub fn saved_record(lookup: str, history: Ptr) -> SnapshotRecord {
             let window: Ptr = sqlite3_column_text(stmt, 1i32)
             let fingerprint: Ptr = sqlite3_column_text(stmt, 3i32)
             let depth: i32 = sqlite3_column_int(stmt, 2i32)
-            if !window.is_null() && !fingerprint.is_null() && depth >= 0i32 && depth <= 24i32 {
+            if !window.is_null() && !fingerprint.is_null() && depth >= 0i32 && depth <= 50i32 {
                 record.pid = sqlite3_column_int(stmt, 0i32)
                 record.window = Ptr.to_str(window)
                 record.depth = depth.to_u64()
@@ -170,6 +170,11 @@ pub fn locator(refs: References) -> str {
         return "${window}#${nodes}:${depth}:${timeout}:${revision}"
     }
     let scope: str = refs.scope
+    if refs.surface != "" {
+        let kind: str = refs.surface
+        let mode: str = if refs.skeleton { "!" } else { ":" }
+        return "${window}${mode}${kind}${scope}"
+    }
     if refs.skeleton { return "${window}!${scope}" }
     "${window}${scope}"
 }
@@ -265,9 +270,13 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
         if nodes == 0u64 || depth == 0u64 || timeout < 100u64 || timeout > 120000u64 { return false }
         query.limits = TreeLimits { nodes: nodes, depth: depth, timeout: timeout }
         query.tree_format = "markdown"
-    } else if split < window.len() && window.byte(split) == 33u8 {
-        query.view.skeleton = "true"
-        query.scope = fragment(window, split + 1u64, window.len())
+    } else if split < window.len() && (window.byte(split) == 33u8 || window.byte(split) == 58u8) {
+        if window.byte(split) == 33u8 { query.view.skeleton = "true" }
+        let end: u64 = split + 1u64
+        while end < window.len() && window.byte(end) != 47u8 { end = end + 1u64 }
+        query.view.surface = fragment(window, split + 1u64, end)
+        if query.view.surface != "" && !known_surface(query.view.surface) { return false }
+        query.scope = fragment(window, end, window.len())
     } else { query.scope = fragment(window, split, window.len()) }
     query.depth = record.depth
     if query.app == "" || query.window == "" { return false }

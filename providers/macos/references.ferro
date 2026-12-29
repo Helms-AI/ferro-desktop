@@ -21,11 +21,12 @@ pub struct References {
     pub entries: Ptr,
     pub id: str,
     pub scope: str,
+    pub surface: str,
     pub skeleton: bool,
 }
 
 pub fn empty_refs() -> References {
-    References { skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -42,6 +43,7 @@ pub fn discard(mut refs: References) {
     refs.root = Ptr.null()
     refs.id = ""
     refs.scope = ""
+    refs.surface = ""
     refs.skeleton = false
     refs.limits = no_limits()
     refs.tokens = ""
@@ -55,6 +57,7 @@ pub fn replace_refs(mut refs: References, candidate: References) {
     refs.id = candidate.id
     refs.root = candidate.root
     refs.scope = candidate.scope
+    refs.surface = candidate.surface
     refs.skeleton = candidate.skeleton
     refs.limits = candidate.limits
     refs.tokens = candidate.tokens
@@ -67,6 +70,12 @@ pub fn reference_error(command: str, code: str, message: str) -> str {
 
 pub fn same_window(refs: References, element: Ptr) -> bool {
     let owner: WindowSelection = refs.owner
+    if application_menu(refs.surface) {
+        if process_instance(owner.pid) != owner.instance { return false }
+        let read: SurfaceRead = surface_reader(Ptr.null())
+        let menu: Ptr = application_root(owner.pid, refs.surface, mut read)
+        return read.status == 0i32 && !menu.is_null() && CFEqual(menu, refs.root) != 0u8
+    }
     let current: WindowSelection = no_selection()
     let _ = scan_windows(owner.app, true, owner.window, mut current)
     if current.matches != 1u64 || current.pid != owner.pid || current.instance != owner.instance || current.title != owner.title { return false }
@@ -136,6 +145,7 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
     let role: str = target.role
     if command == "get" { return read_property(element, role, label, token, input) }
     if command == "is" { return check_state(element, role, token, input) }
+    if application_menu(refs.surface) { return reference_error(command, "ACTION_NOT_SUPPORTED", "Menu snapshots are read-only") }
     if disclosure_command(command) {
         if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
             return reference_error(command, "ACTION_NOT_SUPPORTED", "This control does not support expansion")

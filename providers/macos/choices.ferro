@@ -7,6 +7,9 @@ pub fn accessible_role(element: Ptr, subrole: str) -> str {
 }
 
 pub fn normalized_role(raw: str, subrole: str) -> str {
+    if raw == "AXMenuBar" { return "menu" }
+    if raw == "AXMenuBarItem" { return "menuitem" }
+    if raw == "AXWindow" && subrole == "AXDialog" { return "dialog" }
     if raw == "AXGroup" && subrole == "AXLandmarkForm" { return "form" }
     if raw == "AXDisclosureTriangle" { return "disclosure" }
     if raw == "AXToggle" || subrole == "AXSwitch" || subrole == "AXToggle" { return "switch" }

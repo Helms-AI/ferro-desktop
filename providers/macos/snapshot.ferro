@@ -5,6 +5,8 @@ extern fn AXUIElementGetTypeID() -> u64
 
 pub struct WalkState {
     pub view: TreeView,
+    pub focused: Ptr,
+    pub frame: ScreenRect,
     pub projection: TreeOutput,
     pub entries: Ptr,
     pub id: str,
@@ -53,6 +55,10 @@ pub fn passive_reference(element: Ptr, name: str, role: str, location: str, mut 
 
 pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
     let disclosure: bool = supports_disclosure(element, role, subrole)
+    if role == "menuitem" && walk.view.surface != "" {
+        let token: str = register_reference(element, name, role, location, mut walk)
+        return ",\"ref_id\":\"${token}\""
+    }
     if !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     let token: str = register_reference(element, name, role, location, mut walk)
@@ -69,6 +75,10 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     if disclosure {
         if role == "group" || role == "row" || role == "combobox" { actions = "\"Expand\",\"Collapse\"" }
         else { actions.push(",\"Expand\",\"Collapse\"") }
+    }
+    if walk.view.surface != "" {
+        if ax_flag(element, "AXEnabled") == 0i32 { return ",\"ref_id\":\"${token}\"" }
+        return ",\"ref_id\":\"${token}\",\"available_actions\":[${actions}]"
     }
     let flags: str = element_states(element, if choice_role(role) { value } else { "" })
     let states: str = if flags == "[]" { "" } else { ",\"states\":${flags}" }
@@ -115,6 +125,36 @@ pub fn layout_group(element: Ptr, role: str, subrole: str, name: str) -> bool {
     structural
 }
 
+pub fn append_state(mut flags: str, name: str) {
+    if flags != "" { flags.push(",") }
+    flags.push(quoted(name))
+}
+
+pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -> str {
+    let flags: str = ""
+    if (!walk.focused.is_null() && CFEqual(element, walk.focused) != 0u8) || ax_flag(element, "AXFocused") == 1i32 { append_state(mut flags, "focused") }
+    if ax_flag(element, "AXEnabled") == 0i32 { append_state(mut flags, "disabled") }
+    if subrole == "AXSecureTextField" { append_state(mut flags, "secure") }
+    if disclosure_state(element) == 1i32 { append_state(mut flags, "expanded") }
+    if value == "1" || value == "2" {
+        let role: str = accessible_role(element, subrole)
+        if choice_role(role) { append_state(mut flags, if value == "1" { "checked" } else { "indeterminate" }) }
+    }
+    if ax_flag(element, "AXSelected") == 1i32 { append_state(mut flags, "selected") }
+    let win: ScreenRect = walk.frame
+    if win.width > 0.0 && win.height > 0.0 {
+        let bounds: str = bounds_json(element)
+        if bounds != "null" {
+            let rect: ScreenRect = frame_from_bounds(bounds)
+            if rect.x + rect.width <= win.x || rect.y + rect.height <= win.y || rect.x >= win.x + win.width || rect.y >= win.y + win.height {
+                append_state(mut flags, "offscreen")
+            }
+        }
+    }
+    if flags == "" { return "" }
+    ",\"states\":[${flags}]"
+}
+
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
     walk.remaining = walk.remaining - 1u64
     let subrole: str = ax_text(element, "AXSubrole")
@@ -132,11 +172,11 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     let projecting: bool = walk.projection.format != ""
     let render: bool = !matches.options.active && !projecting
     let wrapper: bool = render && layout_group(element, role, subrole, name)
-    let stop: bool = (depth == 0u64 && !wrapper) || (render && raw >= 24u64)
+    let stop: bool = (depth == 0u64 && !wrapper) || (render && raw >= 50u64)
     let children: Ptr = Ptr.null()
     if render { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     let truncated: bool = stop && !children.is_null() && CFArrayGetCount(children) > 0i64
-    let passive: bool = walk.view.skeleton == "true" && role == "group" && !truncated && !supports_disclosure(element, role, subrole)
+    let passive: bool = (walk.view.skeleton == "true" || walk.view.surface != "") && role == "group" && !(walk.view.skeleton == "true" && truncated) && !supports_disclosure(element, role, subrole)
     let fields: str = if passive { "" } else { control_fields(element, role, subrole, name, value, location, mut walk) }
     if walk.view.skeleton == "true" && raw > 0u64 && truncated && fields == "" && role != "unknown" && subrole != "AXSecureTextField" {
         if name != "" || ax_text(element, "AXIdentifier") != "" || ax_text(element, "AXDOMIdentifier") != "" || bounds_json(element) != "null" {
@@ -159,6 +199,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         walk.projection.hits = walk.projection.hits + 1u64
     }
     let emitted: bool = false
+    let cut: bool = false
     let output: str = ""
     if render {
         output.push("{\"role\":")
@@ -170,6 +211,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             if rect != "null" { output.push(",\"bounds\":${rect}") }
         }
         output.push(fields)
+        if walk.view.surface != "" { output.push(surface_states(element, subrole, value, walk)) }
     }
     let child_path: str = ""
     if matches.options.active {
@@ -188,6 +230,9 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && stop {
+            // An explicit logical boundary is a complete result. An internal
+            // resource limit must be visible to the caller, even on a wrapper.
+            if render && raw >= 50u64 && (wrapper || depth > 0u64) { cut = true }
             if projecting || matches.options.selection == "wait" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
@@ -195,6 +240,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             let index: i64 = 0i64
             while index < total {
                 if walk.remaining == 0u64 {
+                    cut = true
                     walk.complete = false
                     if projecting {
                         let limit: u64 = walk.projection.limits.nodes
@@ -211,6 +257,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
                 let child: Ptr = CFArrayGetValueAtIndex(children, index)
                 index = index + 1i64
                 if child.is_null() || CFGetTypeID(child) != AXUIElementGetTypeID() {
+                    cut = true
                     walk.complete = false
                     continue
                 }
@@ -230,7 +277,11 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         CFRelease(children)
     }
     if filtering { finish_branch(mut walk.projection, prefix, indexed) }
-    if render && raw > 0u64 && walk.view.interactive == "true" && !emitted && !truncated && fields == "" && subrole != "AXSecureTextField" { return "" }
+    if render && cut {
+        walk.complete = false
+        output.push(",\"subtree_truncated\":true")
+    }
+    if render && !cut && raw > 0u64 && walk.view.interactive == "true" && !emitted && !truncated && fields == "" && subrole != "AXSecureTextField" { return "" }
     if render { output.push("}") }
     output
 }
@@ -275,7 +326,9 @@ pub fn rooted_result(query: SnapshotQuery, live: References, session: str, persi
     let result: str = resolve_target(source, command, query.root, mut target)
     if result == "" {
         let matches: Matches = new_matches(query.filter)
-        result = capture_tree(source.owner, query, target.path, target.element, mut matches, mut candidate)
+        let scoped: SnapshotQuery = query
+        scoped.view.surface = source.surface
+        result = capture_tree(source.owner, scoped, target.path, target.element, mut matches, mut candidate)
     }
     objc_autoreleasePoolPop(pool)
     discard(mut saved)
@@ -284,18 +337,46 @@ pub fn rooted_result(query: SnapshotQuery, live: References, session: str, persi
 
 pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, expected: Ptr, mut matches: Matches, mut refs: References) -> str {
     let filter: FindOptions = matches.options
-    let elements: Ptr = window_elements(owner.pid)
-    let root: Ptr = unique_window(elements, owner.title)
-    if root.is_null() {
-        if !elements.is_null() { CFRelease(elements) }
-        return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window")
+    let kind: str = query.view.surface
+    let menu: bool = application_menu(kind)
+    let read: SurfaceRead = surface_reader(Ptr.null())
+    let root: Ptr = Ptr.null()
+    let branch: Ptr = Ptr.null()
+    if menu {
+        root = application_root(owner.pid, kind, mut read)
+        branch = root
+    } else {
+        let elements: Ptr = window_elements(owner.pid)
+        if !elements.is_null() { let _ = CFAutorelease(elements) }
+        root = unique_window(elements, owner.title)
+        if root.is_null() { return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window") }
+        if kind == "focused" {
+            let app: Ptr = AXUIElementCreateApplication(owner.pid)
+            if app.is_null() { return observation_error(false, "APP_UNRESPONSIVE", "Cannot inspect focus") }
+            let focused: Ptr = surface_attr(app, "AXFocusedWindow", AXUIElementGetTypeID(), mut read)
+            CFRelease(app)
+            if read.status == 0i32 && (focused.is_null() || CFEqual(focused, root) == 0u8) {
+                return surface_problem("ELEMENT_NOT_FOUND", "No focused surface found", "")
+            }
+        }
+        branch = window_branch(root, kind, mut read)
     }
-    let selected: Ptr = scoped_element(root, scope)
+    if read.status != 0i32 { return observation_error(filter.active, "APP_UNRESPONSIVE", "Accessibility surface read was incomplete") }
+    let window: str = owner.window
+    if branch.is_null() {
+        if menu {
+            let reason: str = if kind == "menu" { "No open menu" } else { "No menu bar found" }
+            let hint: str = if kind == "menu" { "Open the menu, then take a fresh snapshot with --surface menu" } else { "Ensure the application exposes the menubar surface, then take a fresh snapshot with --surface menubar" }
+            return surface_problem("ELEMENT_NOT_FOUND", reason, ",\"suggestion\":\"${hint}\",\"details\":{\"complete\":true,\"kind\":\"surface_absent\",\"surface\":\"${kind}\"}")
+        }
+        return surface_problem("ELEMENT_NOT_FOUND", "No open ${kind} in window ${window}", "")
+    }
+    let selected: Ptr = scoped_element(branch, scope)
     if selected.is_null() || (!expected.is_null() && CFEqual(selected, expected) == 0u8) {
         if !selected.is_null() { CFRelease(selected) }
-        CFRelease(elements)
         return observation_error(filter.active, "STALE_REF", "The selected subtree changed")
     }
+    refs.surface = kind
     refs.scope = scope
     refs.skeleton = query.view.skeleton == "true"
     refs.limits = query.limits
@@ -314,16 +395,30 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         format: query.tree_format, count: 0u64, rows: "", markdown: "",
     }
     let budget: u64 = if query.tree_format == "" { 2048u64 } else { query.limits.nodes }
+    let focus: Ptr = Ptr.null()
+    let frame: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+    if kind != "" && !menu {
+        frame = ax_frame(root)
+        let process: Ptr = AXUIElementCreateApplication(owner.pid)
+        if !process.is_null() {
+            focus = ax_copy(process, "AXFocusedUIElement", AXUIElementGetTypeID())
+            CFRelease(process)
+        }
+    }
     let walk: WalkState = WalkState {
+        focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
         id: id, refs: 0u64, remaining: budget, complete: true,
     }
     let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
     CFRelease(selected)
-    CFRelease(elements)
+    if !focus.is_null() { CFRelease(focus) }
     let current: WindowSelection = no_selection()
-    let _ = scan_windows(owner.app, true, owner.window, mut current)
-    if current.matches != 1u64 || current.instance != owner.instance || current.pid != owner.pid || current.title != owner.title {
+    if !menu { let _ = scan_windows(owner.app, true, owner.window, mut current) }
+    let changed: bool = if menu { process_instance(owner.pid) != owner.instance } else {
+        current.matches != 1u64 || current.instance != owner.instance || current.pid != owner.pid || current.title != owner.title
+    }
+    if changed {
         discard(mut refs)
         return observation_error(filter.active, "WINDOW_NOT_FOUND", "The target changed during capture")
     }
@@ -343,8 +438,10 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     let complete: str = if walk.complete { "true" } else { "false" }
     let app: str = quoted(owner.app)
     let title: str = quoted(owner.title)
-    let window: str = owner.window
-    let data: str = "{\"app\":${app},\"window\":{\"id\":\"${window}\",\"title\":${title}},\"snapshot_id\":\"${id}\",\"ref_count\":${count},\"complete\":${complete},\"tree\":${tree}}"
+    let window_field: str = if menu { "" } else { ",\"window\":{\"id\":\"${window}\",\"title\":${title}}" }
+    let observed: u64 = budget - walk.remaining
+    let partial: str = if walk.complete { "" } else { ",\"truncated\":true,\"nodes_observed\":${observed}" }
+    let data: str = "{\"app\":${app}${window_field}${partial},\"snapshot_id\":\"${id}\",\"ref_count\":${count},\"complete\":${complete},\"tree\":${tree}}"
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"snapshot\",\"data\":${data}}"
 }
 
@@ -356,8 +453,23 @@ pub fn snapshot_result(query: SnapshotQuery, mut refs: References) -> str {
 pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: References) -> str {
     discard(mut refs)
     if AXIsProcessTrusted() == 0u8 { return observation_error(query.filter.active, "PERM_DENIED", "Accessibility permission required") }
+    if application_menu(query.view.surface) {
+        let read: SurfaceRead = surface_reader(Ptr.null())
+        read.owner_only = true
+        let failure: str = surface_query(query.app, 0u32, mut read)
+        if failure != "" {
+            let error: str = member(failure, "error")
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":${error}}"
+        }
+        return capture_tree(read.owner, query, query.scope, Ptr.null(), mut matches, mut refs)
+    }
     let owner: WindowSelection = no_selection()
     let inventory: str = scan_windows(query.app, true, query.window, mut owner)
+    if inventory == "" && query.view.surface != "" {
+        let name: str = query.app
+        let text: str = quoted("No running application matches '${name}'")
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${text},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    }
     if inventory == "" { return observation_error(query.filter.active, "APP_NOT_FOUND", "No matching application") }
     if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }
     if owner.matches > 1u64 { return observation_error(query.filter.active, "AMBIGUOUS_TARGET", "Specify a window ID") }

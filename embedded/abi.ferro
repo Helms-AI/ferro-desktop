@@ -60,6 +60,7 @@ pub fn abi_details(code: i32, message: str, suggestion: str, details: str) -> i3
     let pool: Ptr = objc_autoreleasePoolPush()
     let slots: Ptr = error_slots()
     put(slots, "ai.helms.ferro-desktop.error", pid_number(code))
+    put(slots, "ai.helms.ferro-desktop.safe", pid_number(0i32))
     abi_error_text(slots, "ai.helms.ferro-desktop.message", message)
     abi_error_text(slots, "ai.helms.ferro-desktop.suggestion", suggestion)
     abi_error_text(slots, "ai.helms.ferro-desktop.details", details)
@@ -81,9 +82,9 @@ pub fn ad_last_error_platform_detail() -> Ptr { abi_text("ai.helms.ferro-desktop
 
 pub fn ad_last_error_delivery_semantics(out: Ptr) -> i32 {
     if out.is_null() { return abi_error(-10i32, "out is null") }
-    // No current embedded operation dispatches an action. The pinned
-    // ABI leaves delivery and retry unknown for plain adapter errors.
-    output_pointer(out, Ptr.null())
+    let safe: bool = send_pid(dictionary_value(error_slots(), "ai.helms.ferro-desktop.safe"), selector("intValue")) == 1i32
+    // Two consecutive 32-bit enum values on little-endian macOS arm64.
+    output_pointer(out, if safe { Ptr.from_u64(4294967297u64) } else { Ptr.null() })
     0i32
 }
 

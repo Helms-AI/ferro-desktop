@@ -4,6 +4,9 @@ extern fn CFAutorelease(object: Ptr) -> Ptr
 extern fn fd_ax_timeout(element: Ptr, timeout: f64) -> i32
 
 pub struct SurfaceRead {
+    pub owner: WindowSelection,
+    pub owner_only: bool,
+    pub selected: Ptr,
     pub deadline: u64,
     pub status: i32,
     pub native: i32,
@@ -73,6 +76,11 @@ pub fn surface_item(array: Ptr, index: i64, mut read: SurfaceRead) -> Ptr {
 }
 
 pub fn surface_add(node: Ptr, id: str, kind: str, mut read: SurfaceRead) {
+    if read.owner_only {
+        if read.selected.is_null() { read.selected = node }
+        read.count = read.count + 1u64
+        return
+    }
     let text: Ptr = surface_attr(node, "AXTitle", CFStringGetTypeID(), mut read)
     if text.is_null() { text = surface_attr(node, "AXDescription", CFStringGetTypeID(), mut read) }
     let items: i64 = -1i64
@@ -245,7 +253,7 @@ pub fn surface_read_error(read: SurfaceRead) -> str {
 }
 
 pub fn surface_reader(records: Ptr) -> SurfaceRead {
-    SurfaceRead { deadline: monotonic_ms() + 5000u64, status: 0i32, native: 0i32, attribute: "", reacquired: false, records: records, rows: "", count: 0u64 }
+    SurfaceRead { owner: no_selection(), owner_only: false, selected: Ptr.null(), deadline: monotonic_ms() + 5000u64, status: 0i32, native: 0i32, attribute: "", reacquired: false, records: records, rows: "", count: 0u64 }
 }
 
 pub fn surface_failure(code: str, reason: str, extra: str) -> str {
@@ -288,6 +296,7 @@ pub fn surface_query(query: str, requested: u32, mut read: SurfaceRead) -> str {
         if name.is_null() { continue }
         if target == 0u32 && send_compare(name, equal, filter) != 0i64 && (bundle.is_null() || send_compare(bundle, equal, filter) != 0i64) { continue }
         pid = candidate
+        read.owner.app = native_text(name)
         instance = process_instance(pid)
         if instance == "" {
             read.status = -16i32
@@ -312,6 +321,13 @@ pub fn surface_query(query: str, requested: u32, mut read: SurfaceRead) -> str {
         let hint: str = quoted("${matches} running instances match (pids [${pids}]); this command selects a process by name and has no pid or instance flag to disambiguate")
         let extra: str = ",\"suggestion\":${hint},\"details\":{\"candidate_count\":${matches},\"candidate_pids\":[${pids}],\"candidate_summaries_truncated\":${truncated},\"candidates\":[${summaries}]}"
         return surface_failure("AMBIGUOUS_TARGET", "Multiple application instances matched '${query}'", extra)
+    }
+    if read.owner_only {
+        read.owner.pid = pid
+        read.owner.instance = instance
+        read.owner.window = "w-0"
+        read.owner.matches = matches
+        return ""
     }
     if focus && AXIsProcessTrusted() != 0u8 {
         let root: Ptr = AXUIElementCreateApplication(pid)
@@ -338,4 +354,43 @@ pub fn surface_report(query: str) -> str {
     let result: str = surface_query(query, 0u32, mut read)
     objc_autoreleasePoolPop(pool)
     result
+}
+
+// The caller owns the autorelease pool spanning selection and traversal.
+pub fn application_root(pid: i32, kind: str, mut read: SurfaceRead) -> Ptr {
+    let app: Ptr = AXUIElementCreateApplication(pid)
+    if app.is_null() { read.status = -16i32; return Ptr.null() }
+    let _ = CFAutorelease(app)
+    read.owner_only = true
+    if kind == "menubar" { return surface_attr(app, "AXMenuBar", AXUIElementGetTypeID(), mut read) }
+    selected_menus(app, mut read)
+    if read.count == 0u64 { context_menus(app, mut read) }
+    read.selected
+}
+
+pub fn surface_problem(code: str, reason: str, extra: str) -> str {
+    let message: str = quoted(reason)
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"${code}\",\"message\":${message}${extra},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unknown\"}}}"
+}
+
+pub fn surface_matches(node: Ptr, kind: str, mut read: SurfaceRead) -> bool {
+    let role: str = surface_text(node, "AXRole", mut read)
+    let subrole: str = surface_text(node, "AXSubrole", mut read)
+    if kind == "alert" { return subrole == "AXDialog" || subrole == "AXAlert" }
+    if kind == "sheet" { return role == "AXSheet" || subrole == "AXSheet" }
+    if kind == "popover" { return role == "AXPopover" || subrole == "AXPopover" }
+    false
+}
+
+pub fn window_branch(window: Ptr, kind: str, mut read: SurfaceRead) -> Ptr {
+    if kind == "" || kind == "window" || kind == "focused" { return window }
+    if surface_matches(window, kind, mut read) { return window }
+    let children: Ptr = surface_attr(window, "AXChildren", CFArrayGetTypeID(), mut read)
+    let i: i64 = 0i64
+    while read.status == 0i32 && i < surface_count(children) {
+        let child: Ptr = surface_item(children, i, mut read)
+        if surface_matches(child, kind, mut read) { return child }
+        i = i + 1i64
+    }
+    Ptr.null()
 }

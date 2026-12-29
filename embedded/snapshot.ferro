@@ -1,0 +1,59 @@
+namespace desktop;
+
+pub fn snapshot_error_number(code: str) -> i32 {
+    if code == "PERM_DENIED" { return -1i32 }
+    if code == "ELEMENT_NOT_FOUND" { return -2i32 }
+    if code == "APP_NOT_FOUND" { return -3i32 }
+    if code == "STALE_REF" { return -6i32 }
+    if code == "WINDOW_NOT_FOUND" { return -7i32 }
+    if code == "PLATFORM_NOT_SUPPORTED" { return -8i32 }
+    if code == "TIMEOUT" { return -9i32 }
+    if code == "INVALID_ARGS" { return -10i32 }
+    if code == "AMBIGUOUS_TARGET" { return -15i32 }
+    if code == "APP_UNRESPONSIVE" { return -16i32 }
+    -12i32
+}
+
+pub fn snapshot_envelope(out: Ptr, response: str) -> i32 {
+    let status: i32 = abi_envelope(out, response)
+    if status != 0i32 || member(response, "ok") == "true" { return status }
+    let error: str = member(response, "error")
+    let code: i32 = snapshot_error_number(decode_target(member(error, "code")))
+    let result: i32 = abi_details(code, decode_target(member(error, "message")), decode_target(member(error, "suggestion")), member(error, "details"))
+    if member(member(error, "disposition"), "retry") == "\"safe\"" {
+        put(error_slots(), "ai.helms.ferro-desktop.safe", pid_number(1i32))
+    }
+    result
+}
+
+pub fn ad_snapshot(adapter: Ptr, app: Ptr, surface: i32, depth: u8, interactive: bool, compact: bool, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "out is null") }
+    output_pointer(out, Ptr.null())
+    if surface < 0i32 || surface > 18i32 || (!app.is_null() && !valid_capture_text(app)) {
+        return abi_error(-10i32, "Invalid snapshot surface or app string")
+    }
+    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
+    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
+    let session: str = native_text(label)
+    CFRelease(label)
+    let query: SnapshotQuery = default_query()
+    query.depth = depth.to_u64()
+    if query.depth > 50u64 {
+        return snapshot_envelope(out, surface_problem("INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
+    }
+    query.view.surface = surface_name(surface)
+    if query.view.surface == "" {
+        return snapshot_envelope(out, surface_problem("PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
+    }
+    if app.is_null() {
+        let front: Ptr = send_object(refreshed_workspace(), selector("frontmostApplication"))
+        query.app = native_text(send_object(front, selector("localizedName")))
+    } else { query.app = Ptr.to_str(app) }
+    if query.app == "" { return snapshot_envelope(out, observation_error(false, "APP_NOT_FOUND", "No matching application")) }
+    if interactive { query.view.interactive = "true" }
+    if compact { query.view.compact = "true" }
+    let refs: References = empty_refs()
+    let result: str = observe(query, mut refs, session, true)
+    discard(mut refs)
+    snapshot_envelope(out, result)
+}

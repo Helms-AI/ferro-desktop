@@ -76,6 +76,11 @@ class Shape(unittest.TestCase):
             self.assertEqual(drill["name"], name)
             self.assertTrue(reference(drill, "button", "Open manual"))
 
+    def test_depth_boundary(self) -> None:
+        self.assertIn("Open manual", self.snapshot("--max-depth", "50"))
+        result = subprocess.run([BINARY,"snapshot","--app",self.app,"--max-depth","51"],capture_output=True,timeout=5)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"],"INVALID_ARGS")
+
     def test_logical_depth(self) -> None:
         tree = json.loads(self.snapshot("--max-depth", "1"))["data"]["tree"]
         section = tree["children"][0]["children"][0]
@@ -92,3 +97,20 @@ class Shape(unittest.TestCase):
             self.assertEqual("Open manual" in body, not enabled)
             self.assertEqual("Reading progress" in body, not enabled)
             self.assertIn("Manuals", body)
+
+
+class ShapeBudget(unittest.TestCase):
+    def test_raw_depth_exhaustion(self) -> None:
+        name = "FerroDeepOutline"
+        fixture = Fixture(build_fixture(name,"tests/fixtures/Outline.swift"),"--deep")
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture),"ready active=false")
+        data = json.loads(run_driver("snapshot","--app",name,"--max-depth","50"))["data"]
+        self.assertFalse(data["complete"])
+        self.assertTrue(data["truncated"])
+        node = data["tree"]
+        for _ in range(50):
+            node = node["children"][0]
+        self.assertTrue(node["subtree_truncated"])
+        self.assertEqual(node["children_count"],1)
+        self.assertEqual(data["nodes_observed"],53)

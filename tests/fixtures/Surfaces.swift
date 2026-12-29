@@ -53,6 +53,17 @@ struct Surfaces {
             bar.setAccessibilityChildren([item])
             app.bar = bar
         }
+        if CommandLine.arguments.contains("--close-bar") {
+            let close = URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
+                .appendingPathComponent("close")
+            Task { @MainActor in
+                while !FileManager.default.fileExists(atPath: close.path) {
+                    do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+                }
+                app.bar = nil
+                FileHandle.standardOutput.write(Data("closed active=\(app.isActive)\n".utf8))
+            }
+        }
         app.fixtureWindow = window
         window.orderBack(nil)
         FileHandle.standardOutput.write(Data("active=\(app.isActive)\n".utf8))

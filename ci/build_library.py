@@ -50,6 +50,7 @@ EXPORTS: dict[str, str] = {
     "ad_exact_surface_list_count": "i32 (ptr)",
     "ad_exact_surface_list_get": "ptr (ptr, i32)",
     "ad_exact_surface_list_free": "void (ptr)",
+    "ad_snapshot": "i32 (ptr, ptr, i32, i8, i1, i1, ptr)",
     "ad_status": "i32 (ptr, ptr)",
     "ad_check_permissions": "i32 (ptr)",
     "ad_exact_window_info_size": "i64 ()",

@@ -102,7 +102,10 @@ pub fn finish_feedback(panel: Ptr) {
 }
 
 pub fn ax_frame(node: Ptr) -> ScreenRect {
-    let rect: str = bounds_json(node)
+    frame_from_bounds(bounds_json(node))
+}
+
+pub fn frame_from_bounds(rect: str) -> ScreenRect {
     ScreenRect { x: strtod(member(rect, "x").as_cstr(), Ptr.null()), y: strtod(member(rect, "y").as_cstr(), Ptr.null()), width: strtod(member(rect, "width").as_cstr(), Ptr.null()), height: strtod(member(rect, "height").as_cstr(), Ptr.null()) }
 }
 

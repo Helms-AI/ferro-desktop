@@ -350,3 +350,11 @@ Run `python3 -B ci/test_surface_failures.py` for a disposable provider that fail
 Remaining evidence includes focused-app fallback on an isolated desktop, live tracking menus, process replacement during an AX call, partial large arrays, exact timeout behavior and other operating systems. Surface inventory is distinct from taking a rooted snapshot of a menu.
 
 The final schema build initially timed out on a WebKit checkbox response and returned STALE_REF on a post-edit read. Three isolated repeats of both tests and a full 124-test rerun passed without changing assertions, timeouts or binaries. The original cause is unverified.
+
+## 0.18.0 · Embedded and explicit surface snapshots on macOS arm64
+
+[Foreign client tests](../ci/test_snapshot_abi.py) compile against the pinned header and the shipped header. On background AppKit fixtures the client compares complete JSON after normalizing snapshot IDs on the outline and seven surface selectors. It checks depth 0, 50 and 51, bad UTF-8, oversized input, invalid handles, invalid discriminants, ownership across adapter destruction, application and surface errors, thread-local disposition, status and a C-to-CLI reference handoff. [Denied-provider tests](../ci/test_status_denied.py) reject access before storage. [CLI and MCP tests](../tests/test_snapshot_surfaces.py) compare selections and reject a closed menu reference. [Depth tests](../tests/test_shapes.py) distinguish a requested depth boundary from an incomplete observation at the raw recursion limit.
+
+Explicit surfaces use the pinned fixture's group allocation and state presentation. The default CLI and MCP tree keeps existing named group references. C surface codes 0–6 are implemented for the tested targets. Shell surfaces 7–18 return a platform error and still need platform-specific routing. Other open cases include null-app focus races, multiple windows or processes, missing geometry, menu item actions, per-surface retries, large-tree deadlines and exact diagnostic text. These observations do not establish general ABI equivalence.
+
+In the first 138-test standalone run, two WebKit token tests timed out at the original five-second deadline. One awaited a navigation event and the other awaited an MCP reply. Both passed three consecutive isolated runs on the same build. Timing reliability under load remains open.

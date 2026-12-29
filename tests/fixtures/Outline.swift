@@ -20,7 +20,11 @@ struct Outline {
             parent.addSubview(view)
             return view
         }
-        let first = group("", in: content)
+        var container = content
+        if CommandLine.arguments.contains("--deep") {
+            for _ in 0..<52 { container = group("", in: container) }
+        }
+        let first = group("", in: container)
         let second = group("Sections", in: first)
         let third = group("Archived", in: second)
         let fourth = group("Manuals", in: third)

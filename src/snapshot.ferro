@@ -11,6 +11,7 @@ pub fn no_limits() -> TreeLimits {
 }
 
 pub struct TreeView {
+    pub surface: str,
     pub compact: str,
     pub interactive: str,
     pub skeleton: str,
@@ -32,7 +33,7 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { view: TreeView { compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { view: TreeView { surface: "", compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
@@ -51,6 +52,10 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         return true
     }
     if query.filter.active { return find_option(mut query.filter, key, value) }
+    if key == "surface" && query.view.surface == "" && known_surface(value) {
+        query.view.surface = value
+        return true
+    }
     if snapshot_switch(key) {
         if value != "true" && value != "false" { return false }
         if key == "include_bounds" && query.bounds == "" { query.bounds = value }
@@ -66,7 +71,7 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         while i < value.len() {
             if !digit(value.byte(i)) { return false }
             depth = depth * 10u64 + value.byte(i).to_u64() - 48u64
-            if depth > 24u64 { return false }
+            if depth > 50u64 { return false }
             i = i + 1u64
         }
         query.depth = depth
@@ -105,7 +110,8 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
 }
 
 pub fn valid_target(query: SnapshotQuery) -> bool {
-    if query.root != "" { return query.app == "" && query.window == "" }
+    if query.root != "" { return query.app == "" && query.window == "" && query.view.surface == "" }
+    if application_menu(query.view.surface) && query.window != "" { return false }
     query.app != ""
 }
 
@@ -127,6 +133,7 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
         if !finding {
             if flag == "--include-bounds" { key = "include_bounds" }
             if flag == "-i" || flag == "--interactive-only" { key = "interactive_only" }
+            if flag == "--surface" { key = "surface" }
             if flag == "--compact" { key = "compact" }
             if flag == "--skeleton" { key = "skeleton" }
         }
@@ -179,4 +186,28 @@ pub fn observe(request: SnapshotQuery, mut refs: References, session: str, persi
     }
     replace_refs(mut refs, candidate)
     result
+}
+
+pub fn application_menu(surface: str) -> bool {
+    surface == "menu" || surface == "menubar"
+}
+
+pub fn surface_name(index: i32) -> str {
+    if index == 0i32 { return "window" }
+    if index == 1i32 { return "focused" }
+    if index == 2i32 { return "menu" }
+    if index == 3i32 { return "menubar" }
+    if index == 4i32 { return "sheet" }
+    if index == 5i32 { return "popover" }
+    if index == 6i32 { return "alert" }
+    ""
+}
+
+pub fn known_surface(value: str) -> bool {
+    let index: i32 = 0i32
+    while index <= 6i32 {
+        if surface_name(index) == value { return true }
+        index = index + 1i32
+    }
+    false
 }
