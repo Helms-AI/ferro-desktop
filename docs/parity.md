@@ -567,3 +567,26 @@ The 0.28.0 clean build without submodules passed 147 macOS regressions
 and 11 plugin and embedded suites. The 14 comparison and inventory suites
 passed. The clean Linux artifact passed all 28 GTK tests and six Firefox
 cases with the pinned executable present.
+
+## 0.29.0 · Windows x64 inventory
+
+The [native Windows comparison](../ci/test_windows.py) runs on an isolated
+Windows runner. It starts a separate Tk process to keep its message loop
+responsive while the CLI reads its windows. Both pinned agent-desktop
+v1.3.1 and Ferro query the fixture. The test compares process identity,
+Unicode titles, window IDs, geometry, focus, visibility and minimized
+flags, checks process deduplication and observes pointer and foreground
+preservation. The two clients share no snapshot or application cache.
+
+The Windows provider uses Win32 window enumeration and limited process
+queries. It links a cross-compiled Ferro object against the Windows SDK
+and static CRT. No upstream executable or library ships in the package.
+The CLI and MCP server share the observation functions. JSON framing,
+protocol discovery and help generation also serve Linux and macOS.
+
+This covers read-only discovery on one Windows x64 runner. Additional
+work includes global sorting, Unicode name comparison, process access
+failures, hung windows, high DPI, multiple displays, window churn,
+timeouts, UI Automation, browser controls, input and embedded APIs.
+Use the Windows-specific MCP configuration for native Windows clients.
+Automatic Windows selection by the default POSIX manifests is unverified.

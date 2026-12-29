@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon and experimental Linux ARM64.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 discovery.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -13,9 +13,29 @@ codex plugin marketplace add Helms-AI/marketplace
 codex plugin add ferro-desktop@helms-ai
 ~~~
 
-For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To assemble both runtimes on Apple Silicon with Docker running, run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. The build verifies the released compiler archive before extraction.
+For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To assemble all three runtimes on Apple Silicon with Docker running, first download the tested Windows artifact from the matching commit with `gh run download RUN_ID -n windows-x86_64 -D .build/windows-artifact`. Then run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
 
 Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
+
+## Windows x64
+
+On Windows x64, use the bundled native executable from the plugin directory.
+
+~~~powershell
+.\runtime\ferro-desktop-windows-x86_64.exe help --json
+.\runtime\ferro-desktop-windows-x86_64.exe list-apps
+.\runtime\ferro-desktop-windows-x86_64.exe list-windows --app notepad.exe
+~~~
+
+For a native Windows MCP client, use `mcp.windows.json` with the plugin
+directory as the working directory. If your client uses a different working
+directory, set the command to the absolute path of the executable with
+`mcp` as its single argument. The default shell launchers target macOS and
+Linux. The Windows server exposes `desktop_version`, `desktop_list_apps` and
+`desktop_list_windows`. Confirm the PID, process instance and title before
+selecting a target. Enumeration reads window metadata without moving the
+pointer or changing focus. Windows UI Automation, browser actions, capture,
+input and embedded libraries remain outstanding.
 
 ## Linux ARM64
 
