@@ -197,3 +197,7 @@ HRESULT fd_set_scroll(IUIAutomationScrollPattern* pattern, double x, double y) {
     return pattern->SetScrollPercent(x, y);
 }
 }
+
+extern "C" HRESULT fd_framework(IUIAutomationElement* element, BSTR* result) {
+    return element->get_CurrentFrameworkId(result);
+}

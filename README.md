@@ -130,8 +130,11 @@ named session as the original snapshot or search. Check `data.steps` and
 `data.disposition`. The driver prefers UI Automation ScrollIntoView.
 If the control lacks that pattern, it looks for a scrolling ancestor
 in the same process and adjusts its scroll percentage. A fully visible
-target can skip that adjustment. Refresh bounds after scrolling and
-inspect the page before retrying if delivery is uncertain.
+target can skip that adjustment. WPF can activate the window during
+a scroll. If the window is in the background, use `--headed scroll-to`
+or start `--headed mcp` only with permission to activate it. Refresh
+bounds after scrolling and inspect the page before retrying an uncertain
+delivery.
 
 On Linux, reveal a control with `scroll-to REF --timeout-ms 2500` or call
 `desktop_scroll_to` with `ref_id` and optional `timeout_ms`. Obtain a

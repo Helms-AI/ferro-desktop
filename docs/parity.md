@@ -907,5 +907,9 @@ telemetry.
 buttons without their own ScrollItemPattern. Separate instances for each
 driver report the top and bottom offsets through their titles. The tests
 require actual delivery in each direction and sample the pointer and the
-foreground window. Horizontal, oversized and nested mixed-process scroll
+foreground window. The pinned WPF ancestor scroll activated the target.
+Ferro requires headed permission for a background WPF ancestor write.
+The test checks the refusal, verifies the original foreground and offset,
+then permits activation and compares the resulting scroll. This deliberate
+difference preserves the default focus boundary. Horizontal, oversized and nested mixed-process scroll
 ancestors still need independent fixtures.
