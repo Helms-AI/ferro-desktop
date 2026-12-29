@@ -289,7 +289,7 @@ class Windows(unittest.TestCase):
 
     def test_disclosure(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for binary in (self.pin,self.binary):
+        for binary in (self.binary,self.pin):
             with self.subTest(driver=binary.name):
                 match = json.loads(self.cli(binary,"find",*scope,"--native-id","113","--first"))["data"]["match"]
                 self.assertTrue(match["ref_id"])

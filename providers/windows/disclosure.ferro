@@ -9,6 +9,18 @@ pub fn win_expansion(pattern: Ptr) -> i32 {
     state
 }
 
+// UIA ExpandCollapse can activate a background stock combo. Constrain
+// CB_SHOWDROPDOWN to a validated native descendant of this window.
+pub fn win_combo_child(walk: WinWalk, element: Ptr) -> Ptr {
+    let handle: u64 = 0u64
+    if fd_hwnd(element,mut handle) != 0i32 || handle == 0u64 { return Ptr.null() }
+    let child: Ptr = Ptr.from_u64(handle)
+    let name: Ptr = Ptr.from_u64(walk.buffer.to_u64()+65536u64)
+    let length: i32 = GetClassNameW(child,name,256i32)
+    if win_fold(win_text(name,walk.buffer,length)) != "combobox" { return Ptr.null() }
+    child
+}
+
 pub fn win_disclose_pattern(walk: WinWalk, element: Ptr, pattern: Ptr, code: i32, mut refs: References) -> str {
     let command: str = walk.read.command
     let desired: i32 = if command == "expand" { 1i32 } else { 0i32 }
@@ -24,9 +36,22 @@ pub fn win_disclose_pattern(walk: WinWalk, element: Ptr, pattern: Ptr, code: i32
     let same: bool = state == desired
     let label: str = "AlreadyInState"
     if !same {
-        label = if desired == 1i32 { "ExpandCollapsePattern.Expand" } else { "ExpandCollapsePattern.Collapse" }
-        let status: i32 = if desired == 1i32 { fd_expand(pattern) } else { fd_collapse(pattern) }
-        if status != 0i32 { return disclosure_unconfirmed(command,true) }
+        let child: Ptr = if code == 50003i32 { win_combo_child(walk,element) } else { Ptr.null() }
+        if !child.is_null() {
+            let kind: i32 = GetWindowLongW(child,-16i32) & 3i32
+            if !win_child_in_window(walk,child) || (kind != 2i32 && kind != 3i32) {
+                return win_error(command,"ACTION_NOT_SUPPORTED","Expected an enabled dropdown")
+            }
+            let reply: u64 = 0u64
+            label = "CB_SHOWDROPDOWN"
+            if SendMessageTimeoutW(child,335u32,desired.to_u64(),Ptr.null(),34u32,500u32,mut reply) == 0i64 {
+                return disclosure_unconfirmed(command,true)
+            }
+        } else {
+            label = if desired == 1i32 { "ExpandCollapsePattern.Expand" } else { "ExpandCollapsePattern.Collapse" }
+            let status: i32 = if desired == 1i32 { fd_expand(pattern) } else { fd_collapse(pattern) }
+            if status != 0i32 { return disclosure_unconfirmed(command,true) }
+        }
         let end: u64 = GetTickCount64()+200u64
         let matched: bool = false
         while GetTickCount64() < end {

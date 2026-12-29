@@ -61,7 +61,7 @@ pub fn win_stock_button(element: Ptr, buffer: Ptr, automatic: bool) -> Ptr {
     Ptr.null()
 }
 
-pub fn win_button_in_window(walk: WinWalk, child: Ptr) -> bool {
+pub fn win_child_in_window(walk: WinWalk, child: Ptr) -> bool {
     let wid: str = walk.query.window
     let parent: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
     let style: i32 = GetWindowLongW(child,-16i32)
@@ -73,7 +73,7 @@ pub fn win_button_in_window(walk: WinWalk, child: Ptr) -> bool {
 pub fn win_push_button(walk: WinWalk, element: Ptr, child: Ptr, mut refs: References) -> str {
     let owner: Ptr = GetParent(child)
     let id: i32 = GetDlgCtrlID(child)
-    if !win_activation_ready(walk,element,50000i32,mut refs) || !win_button_in_window(walk,child) || owner.is_null() || win_owner(owner) != win_owner(child) || id <= 0i32 || id > 65535i32 || GetDlgItem(owner,id).to_u64() != child.to_u64() || win_stock_button(element,walk.buffer,false).to_u64() != child.to_u64() {
+    if !win_activation_ready(walk,element,50000i32,mut refs) || !win_child_in_window(walk,child) || owner.is_null() || win_owner(owner) != win_owner(child) || id <= 0i32 || id > 65535i32 || GetDlgItem(owner,id).to_u64() != child.to_u64() || win_stock_button(element,walk.buffer,false).to_u64() != child.to_u64() {
         return win_error("click","STALE_REF","Refresh the native button reference")
     }
     let result: u64 = 0u64
