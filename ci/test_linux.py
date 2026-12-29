@@ -33,6 +33,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName == "test_inventory_depth": flags = ["--deep-inventory"]
         if self._testMethodName.startswith("test_surface"): flags = ["--surface"]
         if self._testMethodName == "test_wait": flags = ["--delay"]
         if self._testMethodName.startswith("test_shape"): flags = ["--shape"]
@@ -264,6 +265,12 @@ class LinuxDesktop(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
     def test_surface_menu_pin(self) -> None:
         self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"menu")
+
+    def test_inventory_depth(self) -> None:
+        rows = json.loads(self.cli("list-surfaces","--app","FerroLinuxFixture"))["data"]["surfaces"]
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["type"],"window")
+        self.assertEqual(rows[0]["unclassified"],["sheet","menu"])
 
     def test_inventory_mcp(self) -> None:
         client = self.rpc()

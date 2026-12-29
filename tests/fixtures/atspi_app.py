@@ -100,6 +100,13 @@ if "--windows" in sys.argv:
     twin.connect("clicked",close_peer)
     peer.add(twin)
     peer.show_all()
+if "--deep-inventory" in sys.argv:
+    parent = box
+    for _ in range(56):
+        child = Gtk.Box()
+        parent.add(child)
+        parent = child
+    parent.add(Gtk.Label(label="Beyond traversal budget"))
 if "--surface" in sys.argv:
     file_item = Gtk.MenuButton(label="File")
     menu = Gtk.Menu()

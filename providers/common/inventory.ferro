@@ -1,0 +1,101 @@
+namespace desktop;
+
+pub struct SurfaceInventory {
+    pub active: bool,
+    pub windows: str,
+    pub sheets: str,
+    pub sheet_ids: str,
+    pub menus: str,
+    pub unread_sheets: str,
+    pub unread_menu: bool,
+}
+
+pub fn new_inventory(active: bool) -> SurfaceInventory {
+    SurfaceInventory { active: active, windows: "", sheets: "", sheet_ids: "", menus: "", unread_sheets: "", unread_menu: false }
+}
+
+pub fn inventory_schema() -> str {
+    tool_schema("desktop_list_surfaces","List current window, menu and dialog identities for one application without changing focus or replacing references","{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"}}",false)
+}
+
+pub fn inventory_help() -> HelpPage {
+    HelpPage { path: "list-surfaces", usage: "ferro-desktop list-surfaces [--app NAME]", options: "Use the exact name from list-apps or omit --app for the focused application. MCP desktop_list_surfaces accepts an optional app string. A PID is not an app selector.", argv: "[\"ferro-desktop\",\"list-surfaces\",\"--app\",\"\$APP\"]", output: "Read data.pid and data.surfaces. A window and its sheet or focused entry can share an id. Use a window id with snapshot --window-id. Menu item_count and title are optional. A kind listed in unclassified could not be verified.", effects: "Reads accessibility metadata without input or pixel capture. Does not replace session references. Refresh after navigation or dismissal." }
+}
+
+pub fn inventory_cli(start: u64, end: u64) -> str {
+    if start == end { return inventory_result("") }
+    let arg: str = std.sys.Env.raw_arg(start)
+    let name: str = ""
+    if end == start+2u64 && arg == "--app" { name = std.sys.Env.raw_arg(start+1u64) }
+    else if end == start+1u64 && fragment(arg,0u64,6u64) == "--app=" { name = fragment(arg,6u64,arg.len()) }
+    if name == "" { return "" }
+    inventory_result(name)
+}
+
+pub fn add_surface(mut entries: str, kind: str, id: str, title: str, extra: str) {
+    if entries != "" { entries.push(",") }
+    let key: str = quoted(id)
+    let label: str = if title == "" { "" } else { ",\"title\":" }
+    if title != "" { label.push(quoted(title)) }
+    entries.push("{\"id\":${key},\"type\":\"${kind}\"${label}${extra}}")
+}
+
+pub fn inventory_error(code: str, message: str) -> str {
+    let reason: str = quoted(message)
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"list-surfaces\",\"error\":{\"code\":\"${code}\",\"message\":${reason},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn inventory_result(name: str) -> str {
+    let q: WaitQuery = new_wait()
+    q.app = name
+    let pinned: str = ""
+    if name == "" {
+        let focused: str = focused_surface_row()
+        if focused == "" { return inventory_error("APP_NOT_FOUND","No focused application") }
+        q.app = decode_target(member(focused,"app_name"))
+        pinned = event_key(focused,true)
+    }
+    let deadline: u64 = monotonic_ms()+5000u64
+    let sample: EventSample = read_sample(q,pinned,deadline,true)
+    if monotonic_ms() >= deadline { return inventory_error("TIMEOUT","Surface inventory exceeded its deadline") }
+    if sample.failure != "" {
+        let error: str = member(sample.failure,"error")
+        return inventory_error(decode_target(member(error,"code")),decode_target(member(error,"message")))
+    }
+    if sample.apps == 0u64 { return inventory_error("APP_NOT_FOUND","No matching application") }
+    let pid: str = member(sample.owner,"pid")
+    if !event_alive(decimal_digits(pid).to_u32(),decode_target(member(sample.owner,"process_instance"))) {
+        return inventory_error("STALE_REF","The application instance changed")
+    }
+    let rows: str = sample.inventory.windows
+    let entries: str = ""
+    let pos: u64 = 1u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos { return inventory_error("INTERNAL","Invalid window observation") }
+        let row: str = fragment(rows,pos,end)
+        pos = end+1u64
+        if event_key(row,true) != sample.owners { continue }
+        let id: str = decode_target(member(row,"id"))
+        let title: str = decode_target(member(row,"title"))
+        let unknown: str = ""
+        if sample.inventory.unread_sheets.contains("|${id}|") { unknown = "\"sheet\"" }
+        if sample.inventory.unread_menu {
+            if unknown != "" { unknown.push(",") }
+            unknown.push("\"menu\"")
+        }
+        let extra: str = if unknown == "" { "" } else { ",\"unclassified\":[${unknown}]" }
+        add_surface(mut entries,"window",id,title,extra)
+        if inventory_focused(row) { add_surface(mut entries,"focused",id,title,"") }
+        if sample.inventory.sheet_ids.contains("|${id}|") { add_surface(mut entries,"sheet",id,title,"") }
+    }
+    if sample.inventory.sheets != "" {
+        if entries != "" { entries.push(",") }
+        entries.push(sample.inventory.sheets)
+    }
+    if sample.inventory.menus != "" {
+        if entries != "" { entries.push(",") }
+        entries.push(sample.inventory.menus)
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-surfaces\",\"data\":{\"pid\":${pid},\"surfaces\":[${entries}]}}"
+}

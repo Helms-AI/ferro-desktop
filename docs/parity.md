@@ -820,3 +820,16 @@ document surfaces, incomplete native reads, exact error evidence and
 rapid transitions between polling samples. Focus-based selection with
 multiple same-name instances is not verified. These checks do not claim
 full surface enumeration or interaction parity.
+
+## 0.40.0 · Linux and Windows surface inventory
+
+The CLI and MCP inventory share the event sampler. Compare PID and the
+multiset of surface records against the pinned agent-desktop on the same
+GTK and Win32 fixtures before and after dismissing menus and dialogs.
+The Firefox ESR comparison checks window identity and reuses a prior
+reference. The nested GTK fixture checks that a traversal limit retains
+the known window and reports incomplete classification. AT-SPI skips web
+document content during this scan.
+
+These tests leave ordering, hidden applications, custom nested popovers,
+menu decorations, and exact timing and error equivalence unverified.

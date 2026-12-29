@@ -1,6 +1,8 @@
 namespace desktop;
 
 pub struct SurfaceBudget {
+    pub window: str,
+    pub items: u64,
     pub deadline: u64,
     pub remaining: u64,
 }
@@ -28,7 +30,12 @@ pub fn scan_atspi_surface(obj: Ptr, depth: u64, parent: str, mut budget: Surface
     if role == "dialog" || role == "alert" || role == "file chooser" {
         if !surface_showing(obj) { return }
         let title: str = take_text(atspi_accessible_get_name(obj,Ptr.null()))
-        surface_record("sheet",linux_window_id(obj),title,mut sample)
+        let id: str = linux_window_id(obj)
+        surface_record("sheet",id,title,mut sample)
+        if sample.inventory.active {
+            if depth == 1u64 { sample.inventory.sheet_ids.push("|${id}|") }
+            else { add_surface(mut sample.inventory.sheets,"sheet",id,title,"") }
+        }
     }
     let menu: str = parent
     if role == "toggle button" && surface_showing(obj) {
@@ -39,17 +46,30 @@ pub fn scan_atspi_surface(obj: Ptr, depth: u64, parent: str, mut budget: Surface
     }
     if role == "menu" || role == "popup menu" { menu = linux_window_id(obj) }
     if parent != "" && (role == "menu item" || role == "check menu item" || role == "radio menu item") && surface_showing(obj) {
+        budget.items = budget.items+1u64
         surface_record("menu",parent,"",mut sample)
     }
+    let before: u64 = budget.items
     let count: i32 = atspi_accessible_get_child_count(obj,Ptr.null())
     if count < 0i32 || count > 4096i32 { sample.failure = wait_failure("APP_UNRESPONSIVE"); return }
     let i: i32 = 0i32
     while i < count && sample.failure == "" {
         let child: Ptr = atspi_accessible_get_child_at_index(obj,i,Ptr.null())
         if child.is_null() { sample.failure = wait_failure("APP_UNRESPONSIVE"); return }
+        if depth == 0u64 { budget.window = linux_window_id(child) }
         scan_atspi_surface(child,depth+1u64,menu,mut budget,mut sample)
         g_object_unref(child)
+        if depth == 0u64 && sample.inventory.active && sample.failure != "" && budget.window != "" && monotonic_ms() < budget.deadline {
+            let id: str = budget.window
+            sample.inventory.unread_sheets.push("|${id}|")
+            sample.inventory.unread_menu = true
+            sample.failure = ""
+        }
         i = i+1i32
+    }
+    if sample.inventory.active && menu != "" && parent == "" && budget.items > before && budget.window != "" && sample.failure == "" {
+        let items: u64 = budget.items-before
+        add_surface(mut sample.inventory.menus,"menu",budget.window,"",",\"item_count\":${items}")
     }
 }
 
@@ -63,7 +83,7 @@ pub fn native_surfaces(rows: str, refs: References, deadline: u64, mut sample: E
         i = i+1i32
         if app.is_null() { continue }
         if atspi_accessible_get_process_id(app,Ptr.null()) == pid && event_alive(pid,instance) {
-            let budget: SurfaceBudget = SurfaceBudget { deadline: deadline, remaining: 8192u64 }
+            let budget: SurfaceBudget = SurfaceBudget { window: "", items: 0u64, deadline: deadline, remaining: 8192u64 }
             scan_atspi_surface(app,0u64,"",mut budget,mut sample)
             g_object_unref(app)
             if !event_alive(pid,instance) { sample.failure = wait_failure("STALE_REF") }
@@ -73,3 +93,5 @@ pub fn native_surfaces(rows: str, refs: References, deadline: u64, mut sample: E
     }
     sample.failure = wait_failure("APP_UNRESPONSIVE")
 }
+
+pub fn inventory_focused(row: str) -> bool { false }

@@ -127,6 +127,9 @@ class Firefox(unittest.TestCase):
             ref = match["ref_id"]
         rect = json.loads(subprocess.check_output([*prefix,"get",ref,"--property","bounds"],timeout=12))["data"]
         self.assertEqual(rect,{"ref":ref,"property":"bounds","live":True,"value":control["bounds"]})
+        listing = json.loads(subprocess.check_output([*prefix,"list-surfaces","--app","firefox-esr"],timeout=12))["data"]
+        self.assertEqual(listing["pid"],browser["pid"])
+        self.assertIn(browser["id"],[row["id"] for row in listing["surfaces"] if row["type"]=="window"])
         read = subprocess.run([*prefix,"get",ref,"--property","role"],capture_output=True,timeout=10)
         self.assertEqual(read.returncode,0,read.stdout[:360])
         self.assertEqual(json.loads(read.stdout)["data"]["value"],role)

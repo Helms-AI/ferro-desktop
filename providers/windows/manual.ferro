@@ -29,6 +29,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_list_apps" {
         return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Supply the executable name or omit to enumerate visible apps.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
     }
+    if tool == "desktop_list_surfaces" { return inventory_help() }
     if tool == "desktop_list_windows" {
         return HelpPage { path: "list-windows", usage: "ferro-desktop list-windows [--app NAME]", options: "Use the executable name, optionally without .exe. Omit to include all visible top-level windows. Tool and cloaked windows are excluded.", argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"notepad.exe\"]", output: "Inspect data rows for app_name, id, pid, title, is_focused, minimized and bounds. An empty array means no matches.", effects: "Reads titles and screen coordinates. Does not activate windows, move the pointer or capture pixels." }
     }

@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.39.0" }
+pub fn product_version() -> str { "0.40.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
@@ -18,8 +18,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
+    let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows},${snap},${find},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${apps},${windows},${surfaces},${snap},${find},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -54,6 +55,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
+    else if name == "desktop_list_surfaces" { command = "list-surfaces" }
     else if name == "desktop_list_windows" { command = "list-windows" }
     else if name == "desktop_list_apps" { command = "list-apps" }
     else { return rpc_error(request.id,32602u32,"Unknown tool") }
@@ -71,6 +73,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
             app = decode_target(raw)
         }
     }
+    if command == "list-surfaces" { return tool_result(request,inventory_result(app)) }
     tool_result(request,observe(command,app))
 }
 
@@ -95,7 +98,10 @@ pub fn main() -> u8 {
     if command == "--version" { command = "version" }
     let response: str = ""
     let refs: References = empty_refs()
-    if command == "wait" {
+    if command == "list-surfaces" {
+        response = inventory_cli(start,count)
+        if response == "" { return help_error() }
+    } else if command == "wait" {
         let q: WaitQuery = new_wait()
         if !wait_arguments(start,count,mut q) || !portable_condition(q) { return help_error() }
         response = portable_wait(q,session,mut refs)
