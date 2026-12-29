@@ -39,6 +39,10 @@ pub fn win_number(rect: Ptr, offset: u64) -> i64 {
 
 pub fn win_rect(window: Ptr, rect: Ptr) -> str {
     if GetWindowRect(window,rect) == 0i32 { return "" }
+    win_bounds(rect)
+}
+
+pub fn win_bounds(rect: Ptr) -> str {
     let x: i64 = win_number(rect,0u64)
     let y: i64 = win_number(rect,4u64)
     let width: i64 = win_number(rect,8u64) - x

@@ -3,14 +3,16 @@ namespace desktop;
 pub struct References { pub active: bool }
 pub fn empty_refs() -> References { References { active: false } }
 pub fn close_connection(mut refs: References) { refs.active = false }
-pub fn product_version() -> str { "0.29.0" }
+pub fn product_version() -> str { "0.30.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show the driver version and Windows architecture", "{}", false)
     let props: str = "{\"app\":{\"type\":\"string\",\"minLength\":1}}"
     let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
+    let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
+    let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows}]}"
+    "{\"tools\":[${version},${apps},${windows},${snap},${find}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -26,6 +28,12 @@ pub fn observe(command: str, app: str) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
+    if name == "desktop_snapshot" || name == "desktop_find" {
+        let search: SnapshotQuery = default_query()
+        search.filter.active = name == "desktop_find"
+        if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
+        return tool_result(request,win_search(search))
+    }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
     else if name == "desktop_list_windows" { command = "list-windows" }
@@ -53,6 +61,15 @@ pub fn main() -> u8 {
     let command: str = if count > 1u64 { std.sys.Env.raw_arg(1u64) } else { "" }
     if wants_help(command,2u64,count) { return run_help(1u64,count) }
     if command == "mcp" && count == 2u64 { return serve("",false,false) }
+    if command == "snapshot" || command == "find" {
+        let search: SnapshotQuery = default_query()
+        search.filter.active = command == "find"
+        if !search_cli(2u64,count,mut search) { return help_error() }
+        let output: str = win_search(search)
+        std.sys.Stdio.write_out("${output}\n")
+        if member(output,"ok") == "true" { return 0u8 }
+        return 1u8
+    }
     if command == "--version" { command = "version" }
     if command != "version" && command != "list-apps" && command != "list-windows" { return help_error() }
     let app: str = ""

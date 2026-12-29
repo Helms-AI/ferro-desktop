@@ -128,7 +128,6 @@ class Windows(unittest.TestCase):
         target = self.target()
         args = ["snapshot","--app",self.app,"--window-id",target,"--include-bounds"]
         pin = self.cli(self.pin,*args)
-        print("fixture observation",pin[:2200])
         expected = self.check_tree(pin,target)
         actual = self.cli(self.binary,*args)
         self.assertEqual(self.check_tree(actual,target),expected)
