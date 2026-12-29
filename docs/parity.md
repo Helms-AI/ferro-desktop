@@ -204,7 +204,7 @@ Cua can identify Space membership. Ferro currently reports null for Space fields
 
 [Geometry comparisons](../ci/test_geometry_live.py) match the complete agent-desktop display envelope and the Cua text and structured results for display and stationary pointer metadata. [Native tests](../tests/test_displays.py) separately compare CoreGraphics bounds, scale, ordering and cursor samples. The observed configuration had a single active display. Multiple monitors, hot plugging, unavailable displays, fractional backing scales and other platforms still need independent verification. Metadata requests reject image options. Screenshot delivery and Cua policy enforcement remain open.
 
-[The library build](../ci/build_library.py) checks the signatures of eleven Ferro functions before adding C symbol aliases to compiler-emitted LLVM. The linker exports only those symbols. [The C test](../ci/test_embedded.py) compiles one client with the bundled header and again with the pinned public header when present. It checks the 64-byte display record, independent list ownership, invalid sessions, adapter revocation, per-thread errors, version output and 4,096 allocation cycles. This checks a subset of the ABI against a real caller. It does not compare every error string, lifecycle race, SDK, or exported function with upstream.
+[The library build](../ci/build_library.py) checks Ferro signatures before generating C entry points from compiler-emitted LLVM. The linker exports only those symbols. [The C test](../ci/test_embedded.py) compiles one client with the bundled header and again with the pinned public header when present. It checks the 64-byte display record, independent list ownership, invalid sessions, adapter revocation, per-thread errors, version output and 4,096 allocation cycles. This checks a subset of the ABI against a real caller. It does not compare every error string, lifecycle race, SDK, or exported function with upstream.
 
 ## PNG capture in 0.6.0
 
@@ -283,3 +283,28 @@ and timeout argument validation.
 Open work includes surface reporting, full actionability and deadline
 accounting across resolution and lease contention, ref continuity across
 tree changes, other expandable roles, and additional platforms and transports.
+
+## Embedded inventory in 0.12.0
+
+The macOS arm64 [inventory caller](../tests/fixtures/inventory.c) checks
+ABI major 7 and mismatch diagnostics, null and revoked adapters, UTF-8 and
+length validation, bounds, null-safe release, out-of-range reads and owned
+string lifetimes. The test compares two inactive fixture windows with
+non-ASCII titles, generation tokens and focus flags. Each Ferro record
+also feeds exact-window PNG capture without selecting a new target.
+
+After staging agent-desktop as above, build its library using
+`(cd .build/agent-pin && cargo build --locked -p agent-desktop-ffi)`.
+Run `python3 -B ci/test_embedded_inventory.py`. With the pin and its library
+present this runs the same caller against upstream, then against Ferro
+with both headers. A clean build exercises just the bundled contract.
+
+The pinned compiler leaves temporary string buffers allocated. The library
+build scopes these to each C call using a thread-local stack in
+[the LLVM adapter](../embedded/scratch.ll). Caller-owned output and
+borrowed list records have separate storage. The [heap test](../tests/fixtures/inventory_heap.c)
+checks 64 app-list and missing-owner cycles after warmup.
+
+Open cases include global window ordering, minimized windows, ambiguous
+titles, changes during enumeration, concurrent adapter destruction and
+other platforms. A matching major does not imply a complete symbol set.

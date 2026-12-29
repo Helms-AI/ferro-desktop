@@ -84,20 +84,30 @@ pub fn float_json(text: str) -> str {
     "${text}.0"
 }
 
-pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance: str, active: bool) -> str {
+pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance: str, active: bool, mut sink: InventorySink) -> str {
     let number: i64 = send_integer(dictionary_value(info, "kCGWindowNumber"), selector("integerValue"))
     let title: str = native_text(dictionary_value(info, "kCGWindowName"))
     let element: Ptr = unique_window(elements, title)
-    let accessible: str = if element.is_null() { "false" } else { "true" }
+    let accessible: bool = !element.is_null()
     let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
-    let focused: str = "false"
+    let focused: bool = false
     if !focus.is_null() {
-        if active && CFBooleanGetValue(focus) != 0u8 { focused = "true" }
+        if active && CFBooleanGetValue(focus) != 0u8 { focused = true }
         CFRelease(focus)
     }
+    if !sink.records.is_null() {
+        if !sink.focused || focused {
+            let row: WindowFacts = WindowFacts { id: "w-${number}", title: title, name: app_name, pid: pid, instance: instance, focused: focused, accessible: accessible }
+            if !export_window(sink.records, row, dictionary_value(info, "kCGWindowBounds")) { sink.failed = true }
+        }
+        return ""
+    }
+    let app_label: str = quoted(app_name)
+    let access_flag: str = if accessible { "true" } else { "false" }
+    let focus_flag: str = if focused { "true" } else { "false" }
     let rect: str = window_bounds(info)
     let label: str = quoted(title)
-    "{\"id\":\"w-${number}\",\"pid\":${pid},\"process_instance\":\"${instance}\",\"app_name\":${app_name},\"title\":${label},\"bounds\":${rect},\"accessible\":${accessible},\"is_focused\":${focused},\"visible\":true,\"minimized\":false}"
+    "{\"id\":\"w-${number}\",\"pid\":${pid},\"process_instance\":\"${instance}\",\"app_name\":${app_label},\"title\":${label},\"bounds\":${rect},\"accessible\":${access_flag},\"is_focused\":${focus_flag},\"visible\":true,\"minimized\":false}"
 }
 
 pub struct WindowSelection {
@@ -119,6 +129,12 @@ pub fn windows_data(query: str) -> str {
 }
 
 pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: WindowSelection) -> str {
+    if query == "" { return "" }
+    let sink: InventorySink = text_inventory()
+    collect_windows(query, selecting, requested, mut selection, mut sink)
+}
+
+pub fn collect_windows(query: str, selecting: bool, requested: str, mut selection: WindowSelection, mut sink: InventorySink) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
@@ -135,14 +151,15 @@ pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: 
         let equal: Ptr = selector("caseInsensitiveCompare:")
         let filter: Ptr = ns_string(query)
         if filter.is_null() || name.is_null() { continue }
-        if send_compare(name, equal, filter) != 0i64 && (bundle.is_null() || send_compare(bundle, equal, filter) != 0i64) { continue }
+        if query != "" && send_compare(name, equal, filter) != 0i64 && (bundle.is_null() || send_compare(bundle, equal, filter) != 0i64) { continue }
         let pid: i32 = send_pid(app, selector("processIdentifier"))
         let instance: str = process_instance(pid)
         if instance == "" { continue }
         matched = true
         if info.is_null() { info = CGWindowListCopyWindowInfo(17u32, 0u32) }
-        if info.is_null() { break }
-        let elements: Ptr = if selecting { Ptr.null() } else { window_elements(pid) }
+        if info.is_null() { sink.failed = true; break }
+        let elements: Ptr = Ptr.null()
+        let inspected: bool = false
         let total: i64 = CFArrayGetCount(info)
         let pos: i64 = 0i64
         while pos < total {
@@ -162,8 +179,12 @@ pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: 
                 selection.title = native_text(dictionary_value(entry, "kCGWindowName"))
                 continue
             }
+            if !inspected {
+                elements = window_elements(pid)
+                inspected = true
+            }
             if rows.len() > 1u64 { rows.push(",") }
-            rows.push(window_record(entry, elements, pid, quoted(native_text(name)), instance, send_flag(app, selector("isActive")) != 0u8))
+            rows.push(window_record(entry, elements, pid, native_text(name), instance, send_flag(app, selector("isActive")) != 0u8, mut sink))
         }
         if !elements.is_null() { CFRelease(elements) }
     }

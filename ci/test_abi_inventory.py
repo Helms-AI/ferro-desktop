@@ -13,7 +13,8 @@ class EmbeddedInventory(unittest.TestCase):
         self.assertEqual(sum(line.startswith("| `ad_") for line in rows), 89)
         self.assertEqual(sum(line.startswith("| `cua_") for line in rows), 15)
         self.assertEqual(len({line.split("|")[1] for line in rows}), 104)
-        for symbol in ("ad_list_displays", "ad_version", "ad_screenshot_window_exact"):
+        for symbol in ("ad_list_displays", "ad_version", "ad_screenshot_window_exact", "ad_list_apps",
+                       "ad_list_windows_exact", "ad_init", "ad_abi_version"):
             self.assertIn("exported", next(line for line in rows if line.startswith(f"| `{symbol}`")))
         for symbol in ("ad_execute_action", "cua_driver_abi_is_compatible_v1"):
             self.assertIn("absent", next(line for line in rows if line.startswith(f"| `{symbol}`")))

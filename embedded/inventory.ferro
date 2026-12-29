@@ -1,0 +1,156 @@
+namespace desktop;
+
+pub fn ad_abi_version() -> u32 { 7u32 }
+
+pub fn ad_init(expected: u32) -> i32 {
+    if expected == ad_abi_version() { return 0i32 }
+    abi_error(-10i32, "ABI major version mismatch: recompile against the installed header")
+}
+
+pub struct InventorySink {
+    pub records: Ptr,
+    pub focused: bool,
+    pub failed: bool,
+}
+
+pub fn text_inventory() -> InventorySink {
+    InventorySink { records: Ptr.null(), focused: false, failed: false }
+}
+
+pub struct WindowFacts {
+    pub id: str,
+    pub title: str,
+    pub name: str,
+    pub pid: i32,
+    pub instance: str,
+    pub focused: bool,
+    pub accessible: bool,
+}
+
+// Each immutable record occupies a separate retained CFData. Interior
+// pointers refer to the trailing UTF-8 bytes, so growing the outer array
+// or releasing the source workspace cannot invalidate an earlier entry.
+pub struct AbiApp { pub name: Ptr, pub pid: u32, pub padding: u32, pub bundle: Ptr }
+pub struct AbiWindow {
+    pub version: u32, pub size: u32,
+    pub id: Ptr, pub title: Ptr, pub name: Ptr,
+    pub pid: u32, pub padding: u32,
+    pub bounds: ScreenRect,
+    pub flags: u64,
+    pub instance: Ptr,
+    pub accessible: u64,
+}
+
+@link_name("memmove")
+extern fn store_app(destination: Ptr, mut app: AbiApp, length: u64) -> Ptr
+@link_name("memmove")
+extern fn store_window(destination: Ptr, mut window: AbiWindow, length: u64) -> Ptr
+
+pub fn inventory_storage(size: u64) -> Ptr {
+    let data: Ptr = CFDataCreateMutable(Ptr.null(), size.to_i64())
+    if !data.is_null() { CFDataSetLength(data, size.to_i64()) }
+    data
+}
+
+pub fn store_label(slot: Ptr, offset: u64, value: str) -> Ptr {
+    let bytes: Ptr = address_at(slot, offset)
+    if value.len() > 0u64 { let _ = copy_bytes(bytes, value.as_cstr(), value.len()) }
+    let zero: u32 = 0u32
+    let _ = write_id(address_at(bytes, value.len()), mut zero, 1u64)
+    bytes
+}
+
+pub fn publish_record(records: Ptr, data: Ptr) {
+    append_object(records, selector("addObject:"), data)
+    CFRelease(data)
+}
+
+pub fn export_app(records: Ptr, name: Ptr, pid: i32, bundle: Ptr) -> bool {
+    let label: str = native_text(name)
+    let identifier: str = native_text(bundle)
+    if label.len() > 1048576u64 || identifier.len() > 1048576u64 { return false }
+    let data: Ptr = inventory_storage(26u64 + label.len() + identifier.len())
+    if data.is_null() { return false }
+    let bytes: Ptr = CFDataGetMutableBytePtr(data)
+    let id: Ptr = if bundle.is_null() { Ptr.null() } else { store_label(bytes, 25u64 + label.len(), identifier) }
+    let record: AbiApp = AbiApp { name: store_label(bytes, 24u64, label), pid: pid.to_u32(), padding: 0u32, bundle: id }
+    let _ = store_app(bytes, mut record, 24u64)
+    publish_record(records, data)
+    true
+}
+
+pub fn export_window(records: Ptr, row: WindowFacts, frame: Ptr) -> bool {
+    if row.name.len() > 1048576u64 || row.title.len() > 1048576u64 { return false }
+    let title: u64 = 97u64 + row.id.len()
+    let name: u64 = title + row.title.len() + 1u64
+    let instance: u64 = name + row.name.len() + 1u64
+    let data: Ptr = inventory_storage(instance + row.instance.len() + 1u64)
+    if data.is_null() { return false }
+    let bytes: Ptr = CFDataGetMutableBytePtr(data)
+    let rect: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+    let flags: u64 = if row.focused { 256u64 } else { 0u64 }
+    if !frame.is_null() && CGRectMakeWithDictionaryRepresentation(frame, mut rect) != 0u8 { flags = flags + 1u64 }
+    let record: AbiWindow = AbiWindow {
+        version: 2u32, size: 96u32, id: store_label(bytes, 96u64, row.id),
+        title: store_label(bytes, title, row.title), name: store_label(bytes, name, row.name),
+        pid: row.pid.to_u32(), padding: 0u32, bounds: rect, flags: flags,
+        instance: store_label(bytes, instance, row.instance), accessible: if row.accessible { 1u64 } else { 0u64 },
+    }
+    let _ = store_window(bytes, mut record, 96u64)
+    publish_record(records, data)
+    true
+}
+
+pub fn inventory_count(list: Ptr) -> u32 {
+    if list.is_null() { return 0u32 }
+    CFArrayGetCount(list).to_u32()
+}
+
+pub fn inventory_item(list: Ptr, index: u32) -> Ptr {
+    if index >= inventory_count(list) { return Ptr.null() }
+    CFDataGetBytePtr(CFArrayGetValueAtIndex(list, index.to_i64()))
+}
+
+pub fn ad_app_list_count(list: Ptr) -> u32 { inventory_count(list) }
+pub fn ad_exact_window_list_count(list: Ptr) -> u32 { inventory_count(list) }
+pub fn ad_app_list_get(list: Ptr, index: u32) -> Ptr { inventory_item(list, index) }
+pub fn ad_exact_window_list_get(list: Ptr, index: u32) -> Ptr { inventory_item(list, index) }
+pub fn ad_app_list_free(list: Ptr) { if !list.is_null() { CFRelease(list) } }
+pub fn ad_exact_window_list_free(list: Ptr) { if !list.is_null() { CFRelease(list) } }
+
+pub enum InventoryKind { Applications, Windows }
+
+pub fn inventory_call(kind: InventoryKind, adapter: Ptr, filter: Ptr, focused: bool, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "out is null") }
+    output_pointer(out, Ptr.null())
+    if adapter.is_null() || access_adapter(HandleAction.Check, adapter, Ptr.null()).is_null() {
+        return abi_error(-10i32, "Invalid adapter")
+    }
+    if !filter.is_null() && !valid_capture_text(filter) { return abi_error(-10i32, "Invalid app_filter") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let records: Ptr = class_call("NSMutableArray", "array")
+    let sink: InventorySink = InventorySink { records: records, focused: focused, failed: records.is_null() }
+    let found: bool = true
+    match kind {
+        .Applications => { let _ = collect_apps("", mut sink) },
+        .Windows => {
+            let query: str = if filter.is_null() { "" } else { Ptr.to_str(filter) }
+            let selection: WindowSelection = no_selection()
+            let response: str = collect_windows(query, false, "", mut selection, mut sink)
+            found = query == "" || response != ""
+        },
+    }
+    if !sink.failed && found { output_pointer(out, CFRetain(records)) }
+    objc_autoreleasePoolPop(pool)
+    if sink.failed { return abi_error(-12i32, "Could not construct inventory") }
+    if !found { return abi_error(-3i32, "No running application matches app_filter") }
+    0i32
+}
+
+pub fn ad_list_apps(adapter: Ptr, out: Ptr) -> i32 {
+    inventory_call(InventoryKind.Applications, adapter, Ptr.null(), false, out)
+}
+
+pub fn ad_list_windows_exact(adapter: Ptr, filter: Ptr, focused: bool, out: Ptr) -> i32 {
+    inventory_call(InventoryKind.Windows, adapter, filter, focused, out)
+}

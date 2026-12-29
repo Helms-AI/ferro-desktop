@@ -1,0 +1,69 @@
+"""Exercise both app and window API families with independent C callers."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / ".build"
+PIN = ROOT / "deps/agent-desktop/crates/ffi/include"
+LIBRARY = BUILD / "libferro_desktop.dylib"
+REFERENCE = BUILD / "agent-pin/target/debug/libagent_desktop_ffi.dylib"
+sys.path.insert(0, str(ROOT / "tests"))
+from fixture_app import Fixture, build_fixture
+from test_browser import read_event
+
+
+def compile_client(header: Path, library: Path, target: Path) -> None:
+    subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", header,
+                    ROOT / "tests/fixtures/inventory.c", library, "-Wl,-rpath," + str(library.parent),
+                    "-o", target], check=True)
+
+
+class EmbeddedInventory(unittest.TestCase):
+    def test_arguments(self) -> None:
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            for header in (PIN, ROOT / "embedded"):
+                if not header.exists():
+                    continue
+                with self.subTest(header=header.name):
+                    client = Path(tmp, "arguments")
+                    compile_client(header, LIBRARY, client)
+                    subprocess.run([client], check=True, timeout=10)
+
+    def test_repeated_lists(self) -> None:
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            client = Path(tmp, "heap")
+            subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", ROOT / "embedded",
+                            ROOT / "tests/fixtures/inventory_heap.c", LIBRARY, "-Wl,-rpath," + str(BUILD),
+                            "-o", client], check=True)
+            subprocess.run([client], check=True, timeout=30)
+
+    def test_live(self) -> None:
+        name = "FerroInventoryFixture"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Windows.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        items = json.loads(subprocess.check_output([BUILD / "ferro-desktop", "list-windows","--app",name]))["data"]
+        expected = sorted("\t".join([item["id"],item["title"],item["process_instance"],
+                           *(str(int(item["bounds"][key])) for key in ("x","y","width","height")),
+                           str(int(item["is_focused"]))]) for item in items)
+        self.assertEqual(len(expected),2)
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            for library, header in [(REFERENCE, PIN), (LIBRARY, PIN), (LIBRARY, ROOT / "embedded")]:
+                if not header.exists() or (library == REFERENCE and not REFERENCE.exists()):
+                    continue
+                with self.subTest(library=library.name, header=header.name):
+                    client = Path(tmp, "inventory")
+                    compile_client(header,library,client)
+                    args = [str(client), str(fixture.pid)]
+                    if library == LIBRARY:
+                        args.append("capture")
+                    result = subprocess.check_output(args, text=True, timeout=20)
+                    self.assertEqual(sorted(result.splitlines()),expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

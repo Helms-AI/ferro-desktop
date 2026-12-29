@@ -48,7 +48,7 @@ pub fn process_instance(pid: i32) -> str {
     "macos-proc-v1:${seconds}:${micros}"
 }
 
-pub fn app_record(app: Ptr, filter: Ptr) -> str {
+pub fn app_record(app: Ptr, filter: Ptr, mut sink: InventorySink) -> str {
     let policy: i64 = send_integer(app, selector("activationPolicy"))
     if policy != 0i64 && policy != 1i64 { return "" }
     let name: Ptr = send_object(app, selector("localizedName"))
@@ -61,6 +61,10 @@ pub fn app_record(app: Ptr, filter: Ptr) -> str {
     if pid <= 0i32 || name.is_null() { return "" }
     let instance: str = process_instance(pid)
     if instance == "" { return "" }
+    if !sink.records.is_null() {
+        if !export_app(sink.records, name, pid, bundle) { sink.failed = true }
+        return ""
+    }
     let title: str = quoted(native_text(name))
     let presentation: str = if policy == 0i64 { "foreground" } else { "background" }
     let extra: str = ""
@@ -72,6 +76,11 @@ pub fn app_record(app: Ptr, filter: Ptr) -> str {
 }
 
 pub fn apps_data(query: str) -> str {
+    let sink: InventorySink = text_inventory()
+    collect_apps(query, mut sink)
+}
+
+pub fn collect_apps(query: str, mut sink: InventorySink) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
@@ -84,7 +93,7 @@ pub fn apps_data(query: str) -> str {
     let count: i64 = CFArrayGetCount(apps)
     let comma: bool = false
     while index < count {
-        let row: str = app_record(CFArrayGetValueAtIndex(apps, index), filter)
+        let row: str = app_record(CFArrayGetValueAtIndex(apps, index), filter, mut sink)
         if row != "" {
             if comma { output.push(",") }
             output.push(row)

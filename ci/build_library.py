@@ -1,4 +1,4 @@
-"""Publish checked C aliases from the Ferro 0.2 LLVM module on macOS arm64."""
+"""Publish checked C entry points from the Ferro 0.2 LLVM module on macOS arm64."""
 from pathlib import Path
 import platform
 import re
@@ -8,6 +8,16 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".build"
 EXPORTS: dict[str, str] = {
+    "ad_abi_version": "i32 ()",
+    "ad_init": "i32 (i32)",
+    "ad_list_apps": "i32 (ptr, ptr)",
+    "ad_app_list_count": "i32 (ptr)",
+    "ad_app_list_get": "ptr (ptr, i32)",
+    "ad_app_list_free": "void (ptr)",
+    "ad_list_windows_exact": "i32 (ptr, ptr, i1, ptr)",
+    "ad_exact_window_list_count": "i32 (ptr)",
+    "ad_exact_window_list_get": "ptr (ptr, i32)",
+    "ad_exact_window_list_free": "void (ptr)",
     "ad_adapter_create": "ptr ()",
     "ad_adapter_create_with_session": "ptr (ptr)",
     "ad_adapter_destroy": "void (ptr)",
@@ -31,8 +41,27 @@ EXPORTS: dict[str, str] = {
 }
 
 
+def scope_strings(module: str) -> str:
+    # The pinned runtime has no string destructor. Keep its growth copy
+    # path, retaining the previous storage until the C entry point returns.
+    for name in ("sh_str_lit", "sh_str_push_bytes"):
+        pattern = rf"^define internal [^\n]+ @{name}\(.*?^}}"
+        matches = re.findall(pattern, module, re.M | re.S)
+        if len(matches) != 1 or matches[0].count("@malloc(") != 1 or "@free(" in matches[0]:
+            raise ValueError(f"Unexpected Ferro allocation contract in {name}")
+        source = matches[0]
+        body = source.replace("@malloc(", "@fd_allocate(")
+        if name == "sh_str_push_bytes":
+            branch = "br i1 %is_cow, label %cow_bb, label %do_realloc"
+            if body.count(branch) != 1 or body.count("@realloc(") != 1:
+                raise ValueError("Unexpected Ferro string growth contract")
+            body = body.replace(branch, "br label %cow_bb")
+        module = module.replace(source, body)
+    return module + "\n" + (ROOT / "embedded/scratch.ll").read_text()
+
+
 def link_exports(module: str) -> str:
-    aliases: list[str] = []
+    wrappers: list[str] = []
     for name, expected in EXPORTS.items():
         matches = re.findall(r"^define internal (\w+) (@fn_\d+_" + name + r")\(([^)]*)\) nounwind \{", module, re.M)
         if len(matches) != 1:
@@ -41,13 +70,20 @@ def link_exports(module: str) -> str:
         signature = result + " (" + re.sub(r" %p_\d+", "", args) + ")"
         if signature != expected:
             raise ValueError(f"ABI change for {name}: {signature}")
-        aliases.append(f"@{name} = alias {signature}, ptr {symbol}")
-    return module + "\n" + "\n".join(aliases) + "\n"
+        assign = "" if result == "void" else "%value = "
+        returned = "void" if result == "void" else f"{result} %value"
+        wrappers.append(f"""define {result} @{name}({args}) nounwind {{
+  %boundary = load ptr, ptr @fd_buffers, align 8
+  {assign}call {result} {symbol}({args})
+  call void @fd_restore(ptr %boundary)
+  ret {returned}
+}}""")
+    return scope_strings(module) + "\n" + "\n".join(wrappers) + "\n"
 
 
 def build() -> None:
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
-        raise RuntimeError("The display ABI requires macOS arm64")
+        raise RuntimeError("The embedded ABI requires macOS arm64")
     with tempfile.TemporaryDirectory(dir=BUILD) as directory:
         stage = Path(directory)
         module = stage / "desktop.ll"
