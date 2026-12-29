@@ -271,6 +271,34 @@ class Windows(unittest.TestCase):
                 self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
             winreg.DeleteValue(cache,key)
 
+    def native_text(self) -> str:
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"read\n")
+        self.fixture.stdin.flush()
+        return str(json.loads(self.fixture.stdout.readline()))
+
+    def test_write_field(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            with self.subTest(driver=binary.name):
+                ref = json.loads(self.cli(binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
+                for cmd,value in (("set-value","Edited café Δ"),("clear","")):
+                    args = [value] if value else []
+                    data = json.loads(self.cli(binary,cmd,ref,*args))["data"]
+                    self.assertEqual(self.native_text(),value)
+                    self.assertEqual(data["disposition"]["delivery"],"delivered_verified")
+                    self.assertEqual(data["details"]["verification_scope"],"element_value")
+                    self.assertFalse(json.loads(self.cli(binary,"is",ref,"--property","focused"))["data"]["result"])
+
+    def test_protected_fields(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for key in ("100","106","107"):
+            ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
+            proc = subprocess.run([self.binary,"set-value",ref,"Sensitive"],capture_output=True,timeout=12)
+            self.assertEqual(proc.returncode,1)
+            self.assertNotIn(b"Sensitive",proc.stdout)
+            self.assertIn(json.loads(proc.stdout)["error"]["code"],("ELEMENT_DISABLED","ACTION_NOT_SUPPORTED"))
+
     def test_live_edit(self) -> None:
         target = self.target()
         scope = ["--app",self.app,"--window-id",target]
@@ -320,7 +348,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear"})
                 target = self.target()
                 scope = {"app":self.app,"window_id":target}
                 query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
@@ -334,6 +362,15 @@ class Windows(unittest.TestCase):
                     query = json.dumps({"name":"desktop_"+tool,"arguments":{"ref_id":current,"property":prop}})
                     data = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
                     self.assertEqual(data["value" if tool=="get" else "result"],expected)
+                query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"105","first":True}})
+                field = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                for name,value in (("desktop_set_value","MCP café"),("desktop_clear","")):
+                    args = {"ref_id":field}
+                    if value:
+                        args["value"] = value
+                    result = json.loads(call("tools/call",json.dumps({"name":name,"arguments":args})))["result"]
+                    self.assertFalse(result["isError"],result)
+                    self.assertEqual(self.native_text(),value)
                 for options in ({"include_bounds":"true"},{"max_depth":True},{"window_id":"w--1"},{"unknown":False}):
                     query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,**options}})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
@@ -425,7 +462,7 @@ if __name__ == "__main__":
         second = tk.Toplevel(root)
         for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x210+{32+index*300}+50")
+            item.geometry(f"270x275+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -434,7 +471,8 @@ if __name__ == "__main__":
                                wintypes.HMENU,wintypes.HINSTANCE,ctypes.c_void_p]
             controls = [("BUTTON","Save order" if index==0 else "Other window",0),
                         ("BUTTON","Unavailable",0x08000000),("STATIC","Passive status",0),
-                        ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0)]
+                        ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0),
+                        ("EDIT","Disabled",0x08000000),("EDIT","Locked",0x800)]
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
@@ -445,6 +483,11 @@ if __name__ == "__main__":
                     field = hwnd
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()
+            while request==b"read":
+                value = ctypes.create_unicode_buffer(512)
+                ctypes.WinDLL("user32").GetWindowTextW(wintypes.HWND(field),value,len(value))
+                print(json.dumps(value.value),flush=True)
+                request = sys.stdin.buffer.readline().strip()
             if request==b"close":
                 second.destroy()
                 print("closed",flush=True)
