@@ -153,6 +153,8 @@ class Windows(unittest.TestCase):
             self.assertEqual(found["name"],"Save order")
             self.assertTrue(found["interactive"])
             self.assertEqual(json.loads(self.cli(binary,*args,"--name","Other window","--count"))["data"]["count"],0)
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--native-id","100","--count"))["data"]["count"],1)
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--value","secret-fixture","--count"))["data"]["count"],0)
         self.assertEqual(json.loads(self.cli(self.binary,*args,"--name","ORDER","--count"))["data"]["count"],1)
 
     def test_mcp(self) -> None:
@@ -249,7 +251,7 @@ class Browser(unittest.TestCase):
                                 descendants = collect(matches[0])[1:]
                                 self.assertEqual([n["role"] for n in descendants if n.get("name")==name],["statictext"])
                             self.assertGreater(matches[0]["bounds"]["width"],0)
-                        print(binary.name,"controls",[(n.get("role"),n.get("name")) for n in nodes if n.get("name") in ("Catalog","Open receipt","Save order","Send updates")])
+                        self.assertTrue(any(n["role"]=="document" and n.get("name")=="Catalog" for n in nodes))
                         self.assertTrue(any("secure" in n.get("states",[]) for n in nodes))
                         self.assertTrue(any("disabled" in n.get("states",[]) for n in nodes if n.get("name")=="Locked"))
                         result = subprocess.run([binary,"find",*scope,"--name","Open receipt","--exact","--first"],

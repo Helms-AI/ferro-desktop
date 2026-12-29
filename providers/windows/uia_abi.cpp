@@ -8,7 +8,7 @@ HRESULT fd_client(IUIAutomation** result) {
     return CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(result));
 }
 HRESULT fd_walker(IUIAutomation* client, IUIAutomationTreeWalker** result) {
-    return client->get_ControlViewWalker(result);
+    return client->get_RawViewWalker(result);
 }
 HRESULT fd_root(IUIAutomation* client, HWND window, IUIAutomationElement** result) {
     return client->ElementFromHandle(window, result);
