@@ -44,7 +44,7 @@ pub fn same_linux_window(obj: Ptr, window: Ptr) -> bool {
 }
 
 pub fn linux_operation(command: str) -> bool {
-    choice_command(command) || command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
+    disclosure_command(command) || choice_command(command) || command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
 }
 
 pub fn linux_ref_number(token: str, prefix: str) -> u64 {
@@ -72,7 +72,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let identity: str = "${raw}:${title}"
     let field: bool = raw == "text" || raw == "entry"
     if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
-        || (!field && !linux_group(raw) && !linux_button(raw) && raw != "link" && raw != "check box") || identity != Ptr.to_str(label) {
+        || (!field && !linux_group(raw) && !linux_button(raw) && raw != "link" && raw != "check box" && raw != "toggle button") || identity != Ptr.to_str(label) {
         return linux_failure(command, "STALE_REF", "The target changed")
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -83,14 +83,18 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
         g_object_unref(states)
         return result
     }
+    let expandable: bool = linux_expandable(states)
+    let expanded: bool = atspi_state_set_contains(states,10i32) != 0i32
     let enabled: bool = atspi_state_set_contains(states, 8i32) != 0i32
     let visible: bool = atspi_state_set_contains(states, 25i32) != 0i32 && atspi_state_set_contains(states, 30i32) != 0i32
     let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
     let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
     g_object_unref(states)
     if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }
+    if disclosure_command(command) && !expandable { return linux_failure(command,"ACTION_NOT_SUPPORTED","The control is not expandable") }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
     if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }
+    if disclosure_command(command) { return linux_disclose(obj,refs.window,command,raw,title,expanded) }
     if choice_command(command) { return linux_choice(obj, command, checked) }
     if command == "focus" { return linux_focus(obj, headed, focused) }
     if command == "set-value" || command == "clear" {

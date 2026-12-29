@@ -185,7 +185,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
         if rect != "" && walk.query.bounds == "true" { result.push(",\"bounds\":${rect}") }
     }
     let token: str = ""
-    if !secure && (role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "tab") {
+    if !secure && (role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
         let runtime: str = runtime_identity(element)
         let identity: str = quoted(name)
         let automation: str = quoted(native)
@@ -281,6 +281,7 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
             return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
         }
         if walk.target != 0u64 && (command == "focus" || command == "click") { return win_activate(walk,mut refs) }
+        if walk.target != 0u64 && disclosure_command(command) { return win_disclose(walk,mut refs) }
         if walk.target != 0u64 && choice_command(command) { return win_choice(walk,mut refs) }
         if walk.target != 0u64 { return win_write(walk,mut refs) }
         return walk.reply

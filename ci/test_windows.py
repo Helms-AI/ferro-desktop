@@ -287,6 +287,38 @@ class Windows(unittest.TestCase):
         time.sleep(.1)
         self.assertEqual(self.action_count(),expected)
 
+    def test_disclosure(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.binary,self.pin):
+            with self.subTest(driver=binary.name):
+                match = json.loads(self.cli(binary,"find",*scope,"--native-id","113","--first"))["data"]["match"]
+                self.assertTrue(match["ref_id"])
+                ref = match["ref_id"]
+                for cmd,opened,changed in (("expand",True,True),("expand",True,False),("collapse",False,True),("collapse",False,False)):
+                    data = json.loads(self.cli(binary,cmd,ref,"--timeout-ms","1500"))["data"]
+                    self.assertEqual(data["details"]["verification_scope"],"element_state")
+                    self.assertEqual("expanded" in data["post_state"].get("states",[]),opened)
+                    self.assertEqual(data["steps"][0]["verified"],True)
+                    assert self.fixture.stdin and self.fixture.stdout
+                    self.fixture.stdin.write(b"dropdown\n")
+                    self.fixture.stdin.flush()
+                    self.assertEqual(int(self.fixture.stdout.readline()),int(opened))
+                    self.assertEqual(data["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
+                    self.assertEqual(json.loads(self.cli(binary,"is",ref,"--property","expanded"))["data"]["result"],opened)
+                    if binary == self.pin:
+                        self.foreground = self.user.GetForegroundWindow()
+                    else:
+                        self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+
+    def test_disclosure_refusals(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id","100","--first"))["data"]["match"]["ref_id"]
+        result = subprocess.run([self.binary,"expand","--timeout-ms=0",ref],capture_output=True,timeout=10)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        self.assertEqual(self.action_count(),0)
+        for args in (("--timeout-ms","-1"),("--timeout-ms=10","--timeout-ms=5")):
+            self.assertEqual(subprocess.run([self.binary,"expand",ref,*args],capture_output=True,timeout=10).returncode,2)
+
     def test_button(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         for index,binary in enumerate((self.binary,self.pin)):
@@ -506,7 +538,7 @@ class Windows(unittest.TestCase):
     def test_help_references(self) -> None:
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertIn("--session",manual["session"])
-        for action in ("desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus"):
+        for action in ("desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse"):
             page, = [page for page in manual["commands"] if page["mcp_tool"]==action]
             self.assertTrue(page["mutates_ui"])
         for command,props in (("get",("bounds","states","title","text","value","role")),
@@ -519,7 +551,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.34.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.35.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -540,7 +572,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse"})
                 target = self.target()
                 scope = {"app":self.app,"window_id":target}
                 query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
@@ -578,6 +610,16 @@ class Windows(unittest.TestCase):
                     reply = json.loads(call("tools/call",query))["result"]
                     self.assertFalse(reply["isError"],reply)
                     self.assertEqual(self.native_checked(),value)
+                query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"113","first":True}})
+                combo = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                for value in (True,-1,"50"):
+                    query = json.dumps({"name":"desktop_expand","arguments":{"ref_id":combo,"timeout_ms":value}})
+                    self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
+                for action in ("expand","collapse"):
+                    query = json.dumps({"name":"desktop_"+action,"arguments":{"ref_id":combo,"timeout_ms":1500}})
+                    reply = json.loads(call("tools/call",query))["result"]
+                    self.assertFalse(reply["isError"],reply)
+                    self.assertEqual(reply["structuredContent"]["data"]["disposition"]["delivery"],"delivered_verified")
                 for options in ({"include_bounds":"true"},{"max_depth":True},{"window_id":"w--1"},{"unknown":False}):
                     query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,**options}})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
@@ -703,6 +745,14 @@ class Browser(unittest.TestCase):
                             self.assertEqual(result.returncode,0,result.stdout[:350])
                             self.assertEqual(json.loads(result.stdout)["data"]["disposition"]["retry"],"unsafe")
                             verify_page(expected)
+                for binary,start in ((Windows.pin,0),(Windows.binary,2)):
+                    with self.subTest(disclosure_driver=binary.name):
+                        query = [binary,"find",*scope,"--name","Shipping options","--exact","--first"]
+                        ref = json.loads(subprocess.check_output(query,timeout=18))["data"]["match"]["ref_id"]
+                        for cmd,expected in (("collapse",f"Collapsed {start+1}"),("collapse",f"Collapsed {start+1}"),("expand",f"Expanded {start+2}")):
+                            result = subprocess.run([binary,cmd,ref],capture_output=True,timeout=18)
+                            self.assertEqual(result.returncode,0,result.stdout[:500])
+                            verify_page(expected)
                 for binary in (Windows.pin,Windows.binary):
                     with self.subTest(field_driver=binary.name):
                         query = [binary,"find",*scope,"--name","First name","--exact","--first"]
@@ -723,7 +773,7 @@ if __name__ == "__main__":
         second = tk.Toplevel(root)
         for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x428+{32+index*300}+50")
+            item.geometry(f"270x462+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -735,11 +785,19 @@ if __name__ == "__main__":
                         ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0),
                         ("EDIT","Disabled",0x08000000),("EDIT","Locked",0x800),
                         ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
-                        ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6),("BUTTON","Revert",3)]
+                        ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6),("BUTTON","Revert",3),
+                        ("COMBOBOX","",3)]
             for row,(kind,label,style) in enumerate(controls):
-                hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
+                hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,128 if kind=="COMBOBOX" else 28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
                     raise ctypes.WinError()
+                if row==13:
+                    user = ctypes.WinDLL("user32")
+                    for option in ("A","B","C"):
+                        user.SendMessageW(wintypes.HWND(hwnd),0x143,0,wintypes.LPCWSTR(option))
+                    user.SendMessageW(wintypes.HWND(hwnd),0x14E,0,0)
+                    if index==0:
+                        combo = hwnd
                 if row==0 and index==0:
                     save = hwnd
                 if row==5 and index==0:
@@ -779,7 +837,9 @@ if __name__ == "__main__":
         def change_label() -> None:
             for raw in sys.stdin.buffer:
                 request = raw.strip()
-                if request==b"focus":
+                if request==b"dropdown":
+                    print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(combo),0x157,0,0),flush=True)
+                elif request==b"focus":
                     root.after(0,report_focus)
                 elif request==b"events":
                     print(len(events),flush=True)

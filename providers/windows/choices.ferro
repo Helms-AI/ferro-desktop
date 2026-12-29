@@ -73,7 +73,7 @@ pub fn win_button_change(child: Ptr, kind: i32, pattern: Ptr, state: str) -> str
 pub fn win_choice_send(walk: WinWalk, element: Ptr, pattern: Ptr, state: str) -> str {
     let child: Ptr = win_stock_button(element,walk.buffer,true)
     if !child.is_null() {
-        if !win_button_in_window(walk,child) { return "" }
+        if !win_child_in_window(walk,child) { return "" }
         return win_button_change(child,GetWindowLongW(child,-16i32) & 15i32,pattern,state)
     }
     if fd_toggle(pattern) != 0i32 { return "" }

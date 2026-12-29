@@ -77,7 +77,7 @@ pub fn apply_disclosure(element: Ptr, role: str, command: str) -> str {
 // Resolve while waiting without holding the global mutation lease. The
 // guarded path revalidates identity, support and enablement before delivery.
 pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -> str {
-    let budget: u64 = if input == "" { 5000u64 } else { decimal_digits(input) }
+    let budget: u64 = disclosure_budget(input)
     let end: u64 = monotonic_ms() + budget
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
@@ -90,8 +90,7 @@ pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -
     while enabled == 0i32 {
         let now: u64 = monotonic_ms()
         if now >= end {
-            let details: str = "{\"kind\":\"actionability_timeout\",\"timeout_ms\":${budget},\"last_report\":{\"actionable\":false,\"checks\":[{\"check\":\"enabled\",\"status\":\"fail\"}]}}"
-            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"The control remained disabled\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+            return disclosure_timeout(command,budget)
         }
         pause_ms(if end - now < 25u64 { end - now } else { 25u64 })
         enabled = ax_flag(element, "AXEnabled")

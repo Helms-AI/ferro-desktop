@@ -88,6 +88,14 @@ satisfied request skips delivery. Three-state controls can produce two
 application events. Refresh state after a failure and never replay an
 uncertain toggle.
 
+On Windows and Linux, check `is REF --property expanded` first.
+When `data.applicable` is true, use `expand REF` or `collapse REF`.
+The MCP tools `desktop_expand` and `desktop_collapse` take `ref_id` and
+optional `timeout_ms`. The CLI accepts `--timeout-ms 500`. The default
+enablement wait is 5000 ms. Zero checks immediately. A popup can take
+focus. Read `data.post_state` and `data.disposition`. An already satisfied
+request skips delivery. Never replay a request with uncertain delivery.
+
 Use `click REF` or `desktop_click` with `ref_id` on an enabled, visible
 button or link. This requests a semantic action without moving the pointer.
 It can navigate or open a window. A successful call reports
@@ -103,12 +111,17 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose fourteen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose sixteen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
+
+Refresh Linux references created before 0.35.0. A page title change
+alone no longer invalidates a reference. The process instance, window
+and target accessibility paths, position in the reference list, role
+and name must still match. Take a new snapshot after navigation.
 
 For a targeted search, run
 `ferro-desktop --session web find --app firefox-esr --role link --name Receipt --first`.

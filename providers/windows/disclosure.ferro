@@ -1,0 +1,85 @@
+namespace desktop;
+
+extern fn fd_expand(pattern: Ptr) -> i32
+extern fn fd_collapse(pattern: Ptr) -> i32
+
+pub fn win_expansion(pattern: Ptr) -> i32 {
+    let state: i32 = -1i32
+    if fd_expand_state(pattern,mut state) != 0i32 { return -1i32 }
+    state
+}
+
+// UIA ExpandCollapse can activate a background stock combo. Constrain
+// CB_SHOWDROPDOWN to a validated native descendant of this window.
+pub fn win_combo_child(walk: WinWalk, element: Ptr) -> Ptr {
+    let handle: u64 = 0u64
+    if fd_hwnd(element,mut handle) != 0i32 || handle == 0u64 { return Ptr.null() }
+    let child: Ptr = Ptr.from_u64(handle)
+    let name: Ptr = Ptr.from_u64(walk.buffer.to_u64()+65536u64)
+    let length: i32 = GetClassNameW(child,name,256i32)
+    if win_fold(win_text(name,walk.buffer,length)) != "combobox" { return Ptr.null() }
+    child
+}
+
+pub fn win_disclose_pattern(walk: WinWalk, element: Ptr, pattern: Ptr, code: i32, mut refs: References) -> str {
+    let command: str = walk.read.command
+    let desired: i32 = if command == "expand" { 1i32 } else { 0i32 }
+    let state: i32 = win_expansion(pattern)
+    if state == 3i32 { return win_error(command,"ACTION_NOT_SUPPORTED","The control is a leaf") }
+    if state < 0i32 || state > 2i32 { return win_error(command,"ACTION_FAILED","Expansion state unavailable") }
+    let enabled: i32 = 0i32
+    if fd_enabled(element,mut enabled) != 0i32 { return win_error(command,"STALE_REF","Cannot verify availability") }
+    if enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Disclosure disabled") }
+    if !win_activation_ready(walk,element,code,mut refs) || win_expansion(pattern) != state {
+        return win_error(command,"STALE_REF","Refresh the visible disclosure")
+    }
+    let same: bool = state == desired
+    let label: str = "AlreadyInState"
+    if !same {
+        let child: Ptr = if code == 50003i32 { win_combo_child(walk,element) } else { Ptr.null() }
+        if !child.is_null() {
+            let kind: i32 = GetWindowLongW(child,-16i32) & 3i32
+            if !win_child_in_window(walk,child) || (kind != 2i32 && kind != 3i32) {
+                return win_error(command,"ACTION_NOT_SUPPORTED","Expected an enabled dropdown")
+            }
+            let reply: u64 = 0u64
+            label = "CB_SHOWDROPDOWN"
+            if SendMessageTimeoutW(child,335u32,desired.to_u64(),Ptr.null(),34u32,500u32,mut reply) == 0i64 {
+                return disclosure_unconfirmed(command,true)
+            }
+        } else {
+            label = if desired == 1i32 { "ExpandCollapsePattern.Expand" } else { "ExpandCollapsePattern.Collapse" }
+            let status: i32 = if desired == 1i32 { fd_expand(pattern) } else { fd_collapse(pattern) }
+            if status != 0i32 { return disclosure_unconfirmed(command,true) }
+        }
+        let end: u64 = GetTickCount64()+200u64
+        let matched: bool = false
+        while GetTickCount64() < end {
+            let current: i32 = win_expansion(pattern)
+            if current == desired && matched { break }
+            matched = current == desired
+            let _ = SleepEx(20u32,0i32)
+        }
+        if !matched || !win_activation_ready(walk,element,code,mut refs) || win_expansion(pattern) != desired {
+            return disclosure_unconfirmed(command,false)
+        }
+    }
+    let flags: str = ""
+    let focused: i32 = 0i32
+    if fd_focused(element,mut focused) == 0i32 && focused != 0i32 { win_flag(mut flags,"focused") }
+    if desired == 1i32 { win_flag(mut flags,"expanded") }
+    disclosure_result(command,uia_role(code),flags,label,same)
+}
+
+pub fn win_disclose(walk: WinWalk, mut refs: References) -> str {
+    let element: Ptr = Ptr.from_u64(walk.target)
+    let command: str = walk.read.command
+    let pattern: u64 = 0u64
+    let code: i32 = 0i32
+    let result: str = win_error(command,"ACTION_NOT_SUPPORTED","Choose an expandable control")
+    if fd_role(element,mut code) == 0i32 && fd_expand_pattern(element,mut pattern) == 0i32 && pattern != 0u64 {
+        result = win_disclose_pattern(walk,element,Ptr.from_u64(pattern),code,mut refs)
+    }
+    uia_release(pattern)
+    result
+}

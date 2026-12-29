@@ -29,6 +29,7 @@ class LinuxDesktop(unittest.TestCase):
 
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
+        if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
         if self._testMethodName.startswith("test_shape"): flags = ["--shape"]
@@ -43,6 +44,78 @@ class LinuxDesktop(unittest.TestCase):
 
     def cli(self,*args: str) -> str:
         return subprocess.check_output([self.bin,*args],text=True,timeout=8)
+
+    def disclosure_run(self,binary: str) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            def run(*args: str) -> str:
+                proc = subprocess.run([binary,*args],env=env,capture_output=True,text=True,timeout=10)
+                self.assertEqual(proc.returncode,0,(proc.stdout[:480],proc.stderr[:160]))
+                return proc.stdout
+            tree = json.loads(run("snapshot","--app","FerroLinuxFixture"))["data"]["tree"]
+            control = next(n for n in tree["children"][0]["children"] if n.get("name")=="Details")
+            self.assertEqual(control["role"],"switch")
+            self.assertEqual(control["available_actions"],["Click","Expand","Collapse","SetFocus"])
+            target = control["ref_id"]
+            for command,expected,changed in (("expand",True,True),("expand",True,False),("collapse",False,True),("collapse",False,False)):
+                data = json.loads(run(command,target,"--timeout-ms","800"))["data"]
+                self.assertEqual(data["details"]["verification_scope"],"element_state")
+                self.assertEqual("expanded" in data["post_state"].get("states",[]),expected)
+                self.assertEqual(data["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
+                self.assertEqual(json.loads(run("is",target,"--property","expanded"))["data"]["result"],expected)
+                assert self.app.stdout
+                with selectors.DefaultSelector() as ready:
+                    ready.register(self.app.stdout,selectors.EVENT_READ)
+                    self.assertEqual(bool(ready.select(.5 if changed else .12)),changed)
+                    if changed:
+                        self.assertEqual(self.app.stdout.readline().strip(),str(expected))
+
+    def test_disclosure(self) -> None:
+        self.disclosure_run(str(self.bin))
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the Linux pin")
+    def test_disclosure_pin(self) -> None:
+        self.disclosure_run(os.environ["AGENT_DESKTOP_LINUX"])
+
+    def test_disclosure_enablement(self) -> None:
+        client = self.rpc()
+        snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
+        self.assertFalse(json.loads(self.invoke(client,"click",ref_id=refs["Enable options"]))["result"]["isError"])
+        ref = refs["Locked options"]
+        self.assertFalse(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        result = json.loads(self.invoke(client,"expand",ref_id=ref,timeout_ms=2500))["result"]["structuredContent"]
+        self.assertEqual(result["data"]["disposition"]["delivery"],"delivered_verified")
+        self.assertIn("expanded",result["data"]["post_state"]["states"])
+
+    def test_disclosure_revert(self) -> None:
+        match = json.loads(self.cli("find","--app","FerroLinuxFixture","--role","switch","--name","Reverting options","--first"))["data"]["match"]
+        proc = subprocess.run([self.bin,"expand","--timeout-ms=0",match["ref_id"]],capture_output=True,timeout=8)
+        self.assertEqual(proc.returncode,1)
+        error = json.loads(proc.stdout)["error"]
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(.5))
+            self.assertEqual(self.app.stdout.readline().strip(),"reverted")
+            self.assertFalse(ready.select(.15))
+
+    def test_disclosure_mcp(self) -> None:
+        client = self.rpc()
+        snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
+        for value in (True,"123",-1):
+            err = json.loads(self.invoke(client,"expand",ref_id=refs["Details"],timeout_ms=value))
+            self.assertEqual(err["error"]["code"],-32602)
+        for name,code in (("Locked options","TIMEOUT"),("Search café","ACTION_NOT_SUPPORTED")):
+            err = json.loads(self.invoke(client,"expand",ref_id=refs[name],timeout_ms=0))["result"]["structuredContent"]["error"]
+            self.assertEqual(err["code"],code)
+            self.assertEqual(err["disposition"]["delivery"],"not_delivered")
+        for action,expected in (("expand",True),("collapse",False)):
+            data = json.loads(self.invoke(client,action,ref_id=refs["Details"],timeout_ms=0))["result"]["structuredContent"]["data"]
+            self.assertEqual("expanded" in data["post_state"].get("states",[]),expected)
+        self.assertIn("--timeout-ms",self.cli("expand","--help"))
 
     def choice_run(self,binary: str) -> None:
         with tempfile.TemporaryDirectory() as home:
@@ -372,7 +445,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),14)
+        self.assertEqual(len(pages),16)
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))
