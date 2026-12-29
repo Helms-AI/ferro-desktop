@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.53.2" }
+pub fn product_version() -> str { "0.54.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let directional: str = directional_schema()

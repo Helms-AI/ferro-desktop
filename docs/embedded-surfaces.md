@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-53 of 89 declared names exported.
+57 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_drag` | `AdResult (const struct AdAdapter *, const struct AdDragParams *)` | absent | absent |
 | `ad_drag_params_size` | `size_t (void)` | same spelling | exported |
 | `ad_element_state_size` | `size_t (void)` | same spelling | exported |
-| `ad_exact_ref_entry_size` | `size_t (void)` | absent | absent |
+| `ad_exact_ref_entry_size` | `size_t (void)` | same spelling | exported |
 | `ad_exact_surface_info_size` | `size_t (void)` | same spelling | exported |
 | `ad_exact_surface_list_count` | `uint32_t (const struct AdExactSurfaceList *)` | same spelling | exported |
 | `ad_exact_surface_list_free` | `void (struct AdExactSurfaceList *)` | same spelling | exported |
@@ -48,7 +48,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_execute_action_with_policy` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, int32_t, struct AdActionResult *)` | absent | absent |
 | `ad_execute_by_ref` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, char **)` | same spelling | exported |
 | `ad_execute_by_ref_timeout` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, int64_t, char **)` | same spelling | exported |
-| `ad_execute_ref_action_exact_with_policy` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, const struct AdAction *, int32_t, struct AdActionResult *)` | absent | absent |
+| `ad_execute_ref_action_exact_with_policy` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, const struct AdAction *, int32_t, struct AdActionResult *)` | same spelling | exported |
 | `ad_find_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, struct AdNativeHandle *)` | absent | absent |
 | `ad_focus_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *)` | absent | absent |
 | `ad_free_action_result` | `void (struct AdActionResult *)` | absent | absent |
@@ -86,9 +86,9 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_notification_list_count` | `uint32_t (const struct AdNotificationList *)` | absent | absent |
 | `ad_notification_list_free` | `void (struct AdNotificationList *)` | absent | absent |
 | `ad_notification_list_get` | `const struct AdNotificationInfo *(const struct AdNotificationList *, uint32_t)` | absent | absent |
-| `ad_ref_entry_size` | `size_t (void)` | absent | absent |
+| `ad_ref_entry_size` | `size_t (void)` | same spelling | exported |
 | `ad_release_exact_window_fields` | `void (struct AdExactWindowInfo *)` | absent | absent |
-| `ad_resolve_element_exact` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, struct AdNativeHandle *)` | absent | absent |
+| `ad_resolve_element_exact` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, struct AdNativeHandle *)` | same spelling | exported |
 | `ad_screenshot` | `AdResult (const struct AdAdapter *, const struct AdScreenshotTarget *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdScreenshotTarget *, struct AdImageBuffer **)` | exported |
 | `ad_screenshot_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, struct AdImageBuffer **)` | exported |
 | `ad_set_clipboard` | `AdResult (const struct AdAdapter *, const char *)` | absent | absent |
