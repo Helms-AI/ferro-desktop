@@ -1,0 +1,137 @@
+namespace desktop;
+
+extern fn fd_session_key(mut result: u64) -> i32
+extern fn RegCloseKey(key: Ptr) -> i32
+extern fn RegSetValueExA(key: Ptr, name: Ptr, reserved: u32, kind: u32, data: Ptr, size: u32) -> i32
+extern fn RegGetValueA(key: Ptr, subkey: Ptr, name: Ptr, flags: u32, kind: Ptr, data: Ptr, mut size: u32) -> i32
+extern fn BCryptGenRandom(provider: Ptr, buffer: Ptr, size: u32, flags: u32) -> i32
+extern fn fd_hash(source: Ptr, size: u32, output: Ptr, mut capacity: u32) -> i32
+extern fn fd_runtime_id(element: Ptr, mut result: u64) -> i32
+extern fn SafeArrayGetLBound(array: Ptr, dimension: u32, mut result: i32) -> i32
+extern fn SafeArrayGetUBound(array: Ptr, dimension: u32, mut result: i32) -> i32
+extern fn SafeArrayGetElemsize(array: Ptr) -> u32
+extern fn SafeArrayGetDim(array: Ptr) -> u32
+extern fn SafeArrayAccessData(array: Ptr, mut result: u64) -> i32
+extern fn SafeArrayUnaccessData(array: Ptr) -> i32
+extern fn SafeArrayDestroy(array: Ptr) -> i32
+
+pub struct References { pub record: str }
+pub fn empty_refs() -> References { References { record: "" } }
+pub fn close_connection(mut refs: References) { refs.record = "" }
+
+pub struct WinRead {
+    pub command: str,
+    pub property: str,
+    pub token: str,
+    pub signature: str,
+    pub session: str,
+    pub record: str,
+}
+
+pub fn recording(session: str) -> WinRead {
+    WinRead { command: "", property: "", token: "", signature: "", session: session, record: "" }
+}
+
+pub fn win_hex(buffer: Ptr, length: u64) -> str {
+    let result: str = ""
+    let digits: str = "0123456789abcdef"
+    for i in 0..length {
+        let value: u64 = 0u64
+        let _ = win_read(mut value,Ptr.from_u64(buffer.to_u64()+i),1u64)
+        result.push_byte(digits.byte(value / 16u64))
+        result.push_byte(digits.byte(value % 16u64))
+    }
+    result
+}
+
+pub fn win_digest(text: str, buffer: Ptr) -> str {
+    let capacity: u32 = 32u32
+    if fd_hash(text.as_cstr(),text.len().to_u32(),buffer,mut capacity) == 0i32 || capacity != 32u32 { return "" }
+    win_hex(buffer,32u64)
+}
+
+pub fn runtime_identity(element: Ptr) -> str {
+    let address: u64 = 0u64
+    if fd_runtime_id(element,mut address) < 0i32 || address == 0u64 { return "" }
+    let array: Ptr = Ptr.from_u64(address)
+    let result: str = ""
+    let start: i32 = 0i32
+    let end: i32 = 0i32
+    let data: u64 = 0u64
+    if SafeArrayGetDim(array) == 1u32 && SafeArrayGetElemsize(array) == 4u32
+        && SafeArrayGetLBound(array,1u32,mut start) >= 0i32 && start == 0i32
+        && SafeArrayGetUBound(array,1u32,mut end) >= 0i32 && end >= 0i32 && end < 256i32
+        && SafeArrayAccessData(array,mut data) >= 0i32 {
+        if data != 0u64 { result = win_hex(Ptr.from_u64(data),(end.to_u64()+1u64)*4u64) }
+        let _ = SafeArrayUnaccessData(array)
+    }
+    let _ = SafeArrayDestroy(array)
+    result
+}
+
+// One atomic value per case-sensitive session. The value has no UI strings.
+pub fn win_session(session: str, data: str, mut refs: References) -> str {
+    if session == "" {
+        if data != "" { refs.record = data }
+        return refs.record
+    }
+    let handle: u64 = 0u64
+    if fd_session_key(mut handle) != 0i32 || handle == 0u64 { return "" }
+    let key: Ptr = Ptr.from_u64(handle)
+    let buffer: Ptr = LocalAlloc(64u32,132097u64)
+    let result: str = ""
+    if !buffer.is_null() {
+        let label: str = win_digest(session,buffer)
+        if label != "" {
+            if data != "" {
+                if data.len() < 132096u64 && RegSetValueExA(key,label.as_cstr(),0u32,1u32,data.as_cstr(),data.len().to_u32()+1u32) == 0i32 {
+                    result = data
+                }
+            } else {
+                let size: u32 = 132096u32
+                if RegGetValueA(key,Ptr.null(),label.as_cstr(),2u32,Ptr.null(),buffer,mut size) == 0i32 && size > 1u32 && size <= 132096u32 {
+                    result.push(Ptr.to_str(buffer))
+                }
+            }
+        }
+        let _ = LocalFree(buffer)
+    }
+    let _ = RegCloseKey(key)
+    result
+}
+
+pub fn save_win_tree(walk: WinWalk, row: str, mut refs: References) -> bool {
+    let wid: str = member(row,"id")
+    let pid: str = member(row,"pid")
+    let instance: str = member(row,"process_instance")
+    let id: str = walk.id
+    let now: u64 = GetTickCount64()
+    let keys: str = walk.keys
+    let data: str = "{\"id\":\"${id}\",\"time\":${now},\"pid\":${pid},\"instance\":${instance},\"window\":${wid},\"keys\":\"${keys}\"}"
+    win_session(walk.read.session,data,mut refs) == data
+}
+
+pub fn win_resolve(session: str, command: str, token: str, property: str, mut refs: References) -> str {
+    let data: str = win_session(session,"",mut refs)
+    let id: str = decode_target(member(data,"id"))
+    let stamp: str = member(data,"time")
+    let prefix: str = "@${id}:e"
+    let now: u64 = GetTickCount64()
+    if id.len() != 33u64 || fragment(token,0u64,prefix.len()) != prefix || stamp == "" || stamp.len() > 18u64
+        || digits_end(stamp,0u64) != stamp.len() || decimal_digits(stamp) > now || now - decimal_digits(stamp) >= 900000u64 {
+        return win_error(command,"SNAPSHOT_NOT_FOUND","Take a fresh snapshot in this session")
+    }
+    let index: str = fragment(token,prefix.len(),token.len())
+    if index == "" || index.byte(0u64) == 48u8 || index.len() > 4u64 || digits_end(index,0u64) != index.len() {
+        return win_error(command,"INVALID_ARGS","Invalid element number")
+    }
+    let limit: u64 = decimal_digits(index)*64u64
+    let keys: str = decode_target(member(data,"keys"))
+    let query: SnapshotQuery = default_query()
+    query.window = decode_target(member(data,"window"))
+    query.depth = 50u64
+    if !search_window_key(query.window) || keys.len() < limit { return win_error(command,"STALE_REF","Unknown window or element") }
+    let signature: str = fragment(keys,limit-64u64,limit)
+    let read: WinRead = WinRead { command: command, property: property, token: token, signature: signature, session: session, record: data }
+    win_search(query,read,mut refs)
+}

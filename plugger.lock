@@ -2,7 +2,7 @@
   "schema_version": 1,
   "targets": {
     "windows-x86_64": {
-      "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro"],
+      "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro"],
       "link_flags": []
     },
     "linux-aarch64": {

@@ -77,6 +77,9 @@ pub struct WinWalk {
     pub walker: Ptr,
     pub buffer: Ptr,
     pub id: str,
+    pub read: WinRead,
+    pub keys: str,
+    pub reply: str,
     pub visited: u64,
     pub count: u64,
     pub complete: bool,
@@ -167,6 +170,17 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     }
     let token: str = ""
     if !secure && (role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "tab") {
+        let runtime: str = runtime_identity(element)
+        let identity: str = quoted(name)
+        let automation: str = quoted(native)
+        let signature: str = win_digest("[\"${runtime}\",${code},${identity},${automation}]",walk.buffer)
+        if runtime == "" || signature == "" { walk.complete = false; return "" }
+        if walk.read.command != "" {
+            if walk.read.signature == signature {
+                if walk.reply != "" { walk.complete = false; return "" }
+                walk.reply = win_property(walk.read,element,walk.buffer,role,name,flags)
+            }
+        } else { walk.keys.push(signature) }
         walk.count = walk.count + 1u64
         let n: u64 = walk.count
         let id: str = walk.id
@@ -213,13 +227,17 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     result
 }
 
-pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, walker: Ptr, root: Ptr) -> str {
-    let process: u32 = GetCurrentProcessId()
+pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, walker: Ptr, root: Ptr, read: WinRead, mut refs: References) -> str {
     let ticks: u64 = GetTickCount64()
-    let id: str = "s${process}t${ticks}"
     let buffer: Ptr = LocalAlloc(0u32,131072u64)
     if buffer.is_null() { return win_error(command,"ACTION_FAILED","Unable to allocate a text buffer") }
-    let walk: WinWalk = WinWalk { query: query, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
+    if BCryptGenRandom(Ptr.null(),buffer,16u32,2u32) != 0i32 {
+        let _ = LocalFree(buffer)
+        return win_error(command,"ACTION_FAILED","Cannot create snapshot ID")
+    }
+    let nonce: str = win_hex(buffer,16u64)
+    let id: str = "s${nonce}"
+    let walk: WinWalk = WinWalk { read: read, keys: "", reply: "", query: query, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
     let tree: str = uia_node(mut walk,root,0u64,"")
     let _ = LocalFree(buffer)
     let pid: u32 = win_owner(window)
@@ -229,6 +247,15 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, wa
     let instance: str = win_instance(handle)
     let _ = win_close(handle)
     if instance != decode_target(member(row,"process_instance")) { return win_error(command,"WINDOW_NOT_FOUND","Process changed") }
+    if read.command != "" {
+        if walk.reply == "" || !walk.complete || win_session(read.session,"",mut refs) != read.record {
+            return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
+        }
+        return walk.reply
+    }
+    if walk.complete && query.filter.selection != "count" && !save_win_tree(walk,row,mut refs) {
+        return win_error(command,"ACTION_FAILED","Cannot save the session identity record")
+    }
     if query.filter.active {
         if !walk.complete { return win_error(command,"ACTION_FAILED","Incomplete UI Automation search") }
         return find_envelope(walk.matches,id,true)
@@ -242,8 +269,9 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, wa
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"snapshot\",\"data\":{\"snapshot_id\":\"${id}\",\"app\":${label},\"window\":{\"id\":${wid},\"title\":${title}},\"complete\":${complete},\"ref_count\":${total},\"tree\":${tree}}}"
 }
 
-pub fn win_search(query: SnapshotQuery) -> str {
+pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> str {
     let command: str = if query.filter.active { "find" } else { "snapshot" }
+    if read.command != "" { command = read.command }
     let rows: str = enumerate_windows("list-windows",query.app)
     if rows == "" { return win_error(command,"ACTION_FAILED","Refresh the window inventory") }
     if rows == "[]" { return win_error(command,"APP_NOT_FOUND","No matching application") }
@@ -260,6 +288,9 @@ pub fn win_search(query: SnapshotQuery) -> str {
         } else if decode_target(member(row,"id")) == query.window { selected = row; break }
         pos = end+1u64
     }
+    if read.command != "" && (selected == "" || member(selected,"pid") != member(read.record,"pid") || member(selected,"process_instance") != member(read.record,"instance")) {
+        return win_error(command,"STALE_REF","The window owner changed")
+    }
     if selected == "" { return win_error(command,"WINDOW_NOT_FOUND","Choose an ID from list-windows") }
     if query.window == "" && count > 1u64 && member(selected,"is_focused") != "true" {
         return win_error(command,"AMBIGUOUS_TARGET","Choose a window with --window-id")
@@ -273,7 +304,7 @@ pub fn win_search(query: SnapshotQuery) -> str {
     let result: str = win_error(command,"ACTION_FAILED","UI Automation could not open the selected window")
     if fd_client(mut client) >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
         && fd_root(Ptr.from_u64(client),window,mut root) >= 0i32 && root != 0u64 {
-        result = uia_capture(query,command,selected,window,Ptr.from_u64(walker),Ptr.from_u64(root))
+        result = uia_capture(query,command,selected,window,Ptr.from_u64(walker),Ptr.from_u64(root),read,mut refs)
     }
     uia_release(root)
     uia_release(walker)

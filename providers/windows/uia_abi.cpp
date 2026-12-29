@@ -54,3 +54,40 @@ HRESULT fd_value(IUIAutomationValuePattern* pattern, BSTR* result) {
 }
 ULONG fd_release(IUnknown* object) { return object->Release(); }
 }
+
+extern "C" {
+HRESULT fd_runtime_id(IUIAutomationElement* element, SAFEARRAY** result) {
+    return element->GetRuntimeId(result);
+}
+HRESULT fd_offscreen(IUIAutomationElement* element, BOOL* result) {
+    return element->get_CurrentIsOffscreen(result);
+}
+BOOL fd_hash(const BYTE* source, DWORD size, BYTE* output, DWORD* capacity) {
+    return CryptHashCertificate2(BCRYPT_SHA256_ALGORITHM, 0, nullptr, source, size, output, capacity);
+}
+LSTATUS fd_session_key(HKEY* result) {
+    return RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\FerroDesktopSessions", 0, nullptr,
+                           REG_OPTION_VOLATILE, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, result, nullptr);
+}
+}
+
+extern "C" {
+HRESULT fd_toggle_pattern(IUIAutomationElement* element, IUIAutomationTogglePattern** result) {
+    return element->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_toggle_state(IUIAutomationTogglePattern* pattern, ToggleState* result) {
+    return pattern->get_CurrentToggleState(result);
+}
+HRESULT fd_selection_pattern(IUIAutomationElement* element, IUIAutomationSelectionItemPattern** result) {
+    return element->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_selected(IUIAutomationSelectionItemPattern* pattern, BOOL* result) {
+    return pattern->get_CurrentIsSelected(result);
+}
+HRESULT fd_expand_pattern(IUIAutomationElement* element, IUIAutomationExpandCollapsePattern** result) {
+    return element->GetCurrentPatternAs(UIA_ExpandCollapsePatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_expand_state(IUIAutomationExpandCollapsePattern* pattern, ExpandCollapseState* result) {
+    return pattern->get_CurrentExpandCollapseState(result);
+}
+}

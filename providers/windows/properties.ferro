@@ -1,0 +1,100 @@
+namespace desktop;
+
+extern fn fd_offscreen(element: Ptr, mut value: i32) -> i32
+extern fn fd_toggle_pattern(element: Ptr, mut result: u64) -> i32
+extern fn fd_toggle_state(pattern: Ptr, mut state: i32) -> i32
+extern fn fd_selection_pattern(element: Ptr, mut result: u64) -> i32
+extern fn fd_selected(pattern: Ptr, mut state: i32) -> i32
+extern fn fd_expand_pattern(element: Ptr, mut result: u64) -> i32
+extern fn fd_expand_state(pattern: Ptr, mut state: i32) -> i32
+
+pub fn win_flag(mut flags: str, value: str) {
+    if flags != "" { flags.push(",") }
+    flags.push(quoted(value))
+}
+
+pub fn win_bool(value: bool) -> str {
+    if value { return "true" }
+    "false"
+}
+
+pub fn win_property(read: WinRead, element: Ptr, buffer: Ptr, role: str, name: str, states: str) -> str {
+    let token: str = read.token
+    let command: str = read.command
+    let key: str = read.property
+    let flags: str = states
+    let toggle: i32 = -1i32
+    let selected: i32 = 0i32
+    let expand: i32 = -1i32
+    let pattern: u64 = 0u64
+    if key == "checked" || key == "states" {
+        if fd_toggle_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 {
+            let _ = fd_toggle_state(Ptr.from_u64(pattern),mut toggle)
+        }
+        uia_release(pattern)
+        pattern = 0u64
+        if toggle == 1i32 { win_flag(mut flags,"checked") }
+        if toggle == 2i32 { win_flag(mut flags,"indeterminate") }
+    }
+    if key == "selected" || key == "states" {
+        if fd_selection_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 {
+            let _ = fd_selected(Ptr.from_u64(pattern),mut selected)
+        }
+        uia_release(pattern)
+        pattern = 0u64
+        if selected != 0i32 { win_flag(mut flags,"selected") }
+    }
+    if key == "expanded" || key == "states" {
+        if fd_expand_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 {
+            let _ = fd_expand_state(Ptr.from_u64(pattern),mut expand)
+        }
+        uia_release(pattern)
+        pattern = 0u64
+        if expand == 1i32 { win_flag(mut flags,"expanded") }
+    }
+    if command == "is" {
+        if key == "" { key = "visible" }
+        let flag: i32 = 0i32
+        let applicable: bool = true
+        let observed: bool = false
+        if key == "visible" { applicable = fd_offscreen(element,mut flag) >= 0i32; observed = flag == 0i32 }
+        else if key == "enabled" { applicable = fd_enabled(element,mut flag) >= 0i32; observed = flag != 0i32 }
+        else if key == "focused" { applicable = fd_focused(element,mut flag) >= 0i32; observed = flag != 0i32 }
+        else if key == "selected" { observed = selected != 0i32 }
+        else if key == "checked" { applicable = toggle >= 0i32; observed = toggle == 1i32 }
+        else if key == "expanded" { applicable = expand >= 0i32 && expand != 3i32; observed = expand == 1i32 }
+        else { return win_error(command,"INVALID_ARGS","Unknown state") }
+        let applies: str = win_bool(applicable)
+        let state: str = win_bool(applicable && observed)
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"ref\":\"${token}\",\"property\":\"${key}\",\"applicable\":${applies},\"result\":${state}}}"
+    }
+    if key == "" { key = "text" }
+    let value: str = "null"
+    let extra: str = ""
+    if key == "title" { value = quoted(name) }
+    else if key == "role" { value = quoted(role) }
+    else if key == "states" { value = "[${flags}]" }
+    else if key == "bounds" {
+        if fd_rect(element,buffer) >= 0i32 {
+            let rect: str = win_bounds(buffer)
+            if rect != "" { value = rect }
+        }
+        let live: str = win_bool(value != "null")
+        extra = ",\"live\":${live}"
+    }
+    else if key == "text" || key == "value" {
+        if key == "text" { value = quoted(name) }
+        if role == "textfield" {
+            let check: i32 = 1i32
+            if fd_value_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 && fd_password(element,mut check) >= 0i32 && check == 0i32 {
+                let text: u64 = 0u64
+                let status: i32 = fd_value(Ptr.from_u64(pattern),mut text)
+                let content: str = uia_string(text,buffer)
+                if status >= 0i32 { value = quoted(content) }
+            }
+            uia_release(pattern)
+        }
+    }
+    else { return win_error(command,"INVALID_ARGS","Unknown property") }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"ref\":\"${token}\",\"property\":\"${key}\",\"value\":${value}${extra}}}"
+}
