@@ -13,3 +13,32 @@ pub fn wait_observe(query: SnapshotQuery, window: bool, mut candidate: Reference
 pub fn commit_wait(query: SnapshotQuery, session: str, candidate: References, mut refs: References) -> bool {
     candidate.record != "" && win_session(session,candidate.record,mut refs) == candidate.record
 }
+
+// A Windows reference carries a 128-bit nonce as 32 hex characters.
+pub fn wait_id_length(end: u64) -> bool { end == 34u64 }
+
+pub fn read_predicate(session: str, command: str, token: str, key: str, refs: References) -> str {
+    let live: References = refs
+    win_attempt(session,command,token,key,false,mut live)
+}
+
+pub fn win_probe(element: Ptr, buffer: Ptr, role: str, action: str) -> str {
+    let flag: i32 = 0i32
+    let enabled: bool = fd_enabled(element,mut flag) >= 0i32 && flag != 0i32
+    let visible: bool = fd_offscreen(element,mut flag) >= 0i32 && flag == 0i32
+    let supported: bool = false
+    let pattern: u64 = 0u64
+    if action == "click" && (role == "button" || role == "link") {
+        supported = role == "button" && !win_stock_button(element,buffer,false).is_null()
+        if !supported { supported = fd_invoke_pattern(element,mut pattern) == 0i32 && pattern != 0u64 }
+        if !supported {
+            uia_release(pattern)
+            pattern = 0u64
+            supported = fd_legacy_pattern(element,mut pattern) == 0i32 && pattern != 0u64 && win_default_available(Ptr.from_u64(pattern),buffer)
+        }
+    } else if win_edit(action) && role == "textfield" {
+        supported = fd_password(element,mut flag) == 0i32 && flag == 0i32 && fd_value_pattern(element,mut pattern) == 0i32 && pattern != 0u64 && fd_readonly(Ptr.from_u64(pattern),mut flag) == 0i32 && flag == 0i32
+    }
+    uia_release(pattern)
+    probe_reply(action != "click",enabled,visible,supported)
+}

@@ -758,3 +758,24 @@ a delay. Firefox compares a link wait with the pin, and Edge compares the
 window identity returned by a title wait. These cases do not establish
 parity for multiple windows, every text normalization rule, element
 predicates, actionability, menu transitions or lifecycle events.
+
+## 0.37.0 · Live element waits
+
+CLI and MCP on Windows and Linux accept exists, visible, enabled, value
+and actionable predicates. The shared poller uses a monotonic deadline
+and reports the last observation on timeout. It checks live identity on
+each poll and returns reference failures without invoking an action.
+Value evidence reports Unicode scalar counts and equality only. A secured
+or removed field cannot satisfy an earlier reference by returning empty text.
+
+The native fixture suites compare all five positive predicates and
+redacted timeout evidence against the pin. GTK exercises disabled controls,
+a delayed enablement, session isolation and a field becoming protected.
+Windows changes the value through the fixture while the wait is pending.
+Firefox uses the link reference from a text wait for a second visibility wait.
+
+Remaining differences include complete actionability evidence, bounds
+stability sampling, visibility fallback when a provider lacks state,
+non-text values, type delivery and exact retry policy for transient native
+errors. A native read can outlast the deadline. A late observation cannot
+produce a successful element wait.

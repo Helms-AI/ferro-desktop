@@ -90,6 +90,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
     let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
     g_object_unref(states)
+    if command == "wait" { return linux_probe(obj,raw,input,enabled,visible,editable) }
     if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }
     if disclosure_command(command) && !expandable { return linux_failure(command,"ACTION_NOT_SUPPORTED","The control is not expandable") }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }

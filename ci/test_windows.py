@@ -95,6 +95,37 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
+    def test_form_wait_element(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.binary,self.pin):
+            with self.subTest(driver=Path(binary).name):
+                def run(*args: str) -> str:
+                    result = subprocess.run([binary,*args],capture_output=True,timeout=10)
+                    self.assertEqual(result.returncode,0,result.stdout[:300])
+                    return result.stdout.decode()
+                ref = json.loads(run("find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
+                for kind in ("exists","enabled","visible","value","actionable"):
+                    args = [] if kind=="exists" else ["--predicate",kind]
+                    if kind=="value":
+                        args += ["--value","Initial"]
+                    if kind=="actionable":
+                        args += ["--action","set-value"]
+                    reply = run("wait","--element",ref,"--timeout","3000",*args)
+                    self.assertNotIn("Initial",reply)
+                    data = json.loads(reply)["data"]
+                    self.assertEqual((data["found"],data["ref"],data["predicate"]),(True,ref,kind))
+                    self.assertTrue(data["observed"]["matched" if kind=="value" else kind])
+                    if kind=="value":
+                        self.assertEqual(data["observed"],{"matched":True,"value_present":True,"expected_chars":7,"value_chars":7})
+                timeout = subprocess.run([binary,"wait","--element",ref,"--predicate","value","--value","secret 🌳","--timeout","550"],capture_output=True,timeout=10)
+                self.assertEqual(timeout.returncode,1)
+                self.assertNotIn(b"secret",timeout.stdout)
+                self.assertNotIn(b"Initial",timeout.stdout)
+                error = json.loads(timeout.stdout)["error"]
+                self.assertEqual(error["code"],"TIMEOUT")
+                self.assertEqual(error["details"]["last_observed"]["expected_chars"],8)
+                self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
+
     def test_wait(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         self.fixture.stdin.write(b"close\n")
@@ -544,6 +575,29 @@ class Windows(unittest.TestCase):
         self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
         self.assertEqual(self.native_text(),"Initial")
 
+    def test_wait_live_edit(self) -> None:
+        target = self.target()
+        scope = ["--app",self.app,"--window-id",target]
+        found = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]
+        self.assertEqual(found["value"],"Initial")
+        ref = found["ref_id"]
+        assert self.fixture.stdin and self.fixture.stdout
+        proc = subprocess.Popen([self.binary,"wait","--element",ref,"--predicate","value","--value","Updated café","--timeout","5000"],stdout=subprocess.PIPE)
+        self.addCleanup(proc.wait,timeout=8)
+        time.sleep(.65)
+        self.assertIsNone(proc.poll())
+        self.fixture.stdin.write(b"edit\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"edited")
+        raw,_ = proc.communicate(timeout=8)
+        self.assertEqual(proc.returncode,0,raw[:250])
+        self.assertNotIn(b"Updated",raw)
+        self.assertNotIn(b"Initial",raw)
+        data = json.loads(raw)["data"]
+        self.assertTrue(data["observed"]["matched"])
+        self.assertEqual(data["ref"],ref)
+        self.assertEqual(self.native_text(),"Updated café")
+
     def test_live_edit(self) -> None:
         target = self.target()
         scope = ["--app",self.app,"--window-id",target]
@@ -575,7 +629,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.36.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.37.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -607,6 +661,9 @@ class Windows(unittest.TestCase):
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
                 self.assertEqual(match["name"],"Save order")
+                query = json.dumps({"name":"desktop_wait","arguments":{"element":match["ref_id"],"predicate":"actionable","action":"click","timeout":3000}})
+                check = json.loads(call("tools/call",query))["result"]["structuredContent"]
+                self.assertTrue(check["data"]["observed"]["actionable"])
                 current = match["ref_id"]
                 query = json.dumps({"name":"desktop_click","arguments":{"ref_id":current}})
                 delivery = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]

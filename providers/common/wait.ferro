@@ -3,16 +3,16 @@ namespace desktop;
 pub fn wait_schema() -> str {
     let number: str = "{\"type\":\"integer\",\"minimum\":0,\"maximum\":999999999}"
     let text: str = "{\"type\":\"string\",\"minLength\":1}"
-    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text}}"
-    tool_schema("desktop_wait","Wait for ms, or supply app with window title or text and optional exact count. Timeout defaults to 30000 ms. Only successful text waits replace references.",props,false)
+    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text},\"element\":${text},\"predicate\":{\"type\":\"string\",\"enum\":[\"exists\",\"enabled\",\"visible\",\"actionable\",\"value\"]},\"value\":{\"type\":\"string\"},\"action\":{\"type\":\"string\",\"enum\":[\"click\",\"type\",\"set-value\",\"clear\"]}}"
+    tool_schema("desktop_wait","Wait for ms or a live element predicate, or supply app with window title or text and optional exact count. Timeout defaults to 30000 ms. Only successful text waits replace references.",props,false)
 }
 
 pub fn portable_condition(q: WaitQuery) -> bool {
-    q.event.kind == "" && q.element.token == "" && q.menu == "" && q.closed == "" && (q.text == "" || normalized_wait_text(q.text) != "")
+    q.event.kind == "" && q.menu == "" && q.closed == "" && (q.text == "" || normalized_wait_text(q.text) != "")
 }
 
 pub fn wait_help() -> HelpPage {
-    HelpPage { path: "wait", usage: "ferro-desktop wait MS | wait --app NAME (--window TITLE | --text TEXT [--count N]) [--timeout MS]", options: "Use the exact app name. Match a title substring or accessible text. Without --count, require at least one match. Use --count 0 for absence. Timeout defaults to 30000 ms. Zero times out immediately. MCP desktop_wait uses ms for a duration or app, window, text, count and timeout for a condition.", argv: "[\"ferro-desktop\",\"wait\",\"--app\",\"Example\",\"--text\",\"Ready\",\"--timeout\",\"5000\"]", output: "Check ok first. Read data.waited_ms for delays, data.window for titles or data.ref and data.snapshot_id for text. A noninteractive match or zero matches may return null ref.", effects: "No input or focus change. A successful text condition replaces session references. Timeouts preserve prior references." }
+    HelpPage { path: "wait", usage: "ferro-desktop wait MS | wait --element REF [--predicate exists|enabled|visible|value|actionable] [--value TEXT | --action click|set-value|clear|type] [--timeout MS] | wait --app NAME (--window TITLE | --text TEXT [--count N]) [--timeout MS]", options: "Pass a live reference from the same session as element. Default predicate exists. For value supply exact value, including empty. For actionable choose an action, default click. Type delivery is unavailable on this platform. For text or title use the exact app name. Match a title substring or accessible text. Without --count, require at least one match. Use --count 0 for absence. Timeout defaults to 30000 ms. Zero times out immediately. MCP desktop_wait uses ms for a duration or app, window, text, count and timeout for a condition.", argv: "[\"ferro-desktop\",\"wait\",\"--app\",\"Example\",\"--text\",\"Ready\",\"--timeout\",\"5000\"]", output: "Check ok first. Element waits return data.observed and elapsed_ms. Value evidence reports lengths only. On STALE_REF or SNAPSHOT_NOT_FOUND take a fresh snapshot. Read data.waited_ms for delays, data.window for titles or data.ref and data.snapshot_id for text. A noninteractive match or zero matches may return null ref.", effects: "No input or focus change. A successful text condition replaces session references. Timeouts preserve prior references." }
 }
 
 pub fn portable_wait(q: WaitQuery, session: str, mut refs: References) -> str {
@@ -23,6 +23,7 @@ pub fn portable_wait(q: WaitQuery, session: str, mut refs: References) -> str {
     }
     let timeout: u64 = if q.timeout == "" { 30000u64 } else { decimal_digits(q.timeout) }
     let start: u64 = monotonic_ms()
+    if q.element.token != "" { return poll_condition(q.element,start,timeout,refs,session) }
     let last: str = ""
     let observed: str = ""
     let query: SnapshotQuery = default_query()
@@ -77,4 +78,38 @@ pub fn portable_wait(q: WaitQuery, session: str, mut refs: References) -> str {
         pause_ms(if left > 100u64 { 100u64 } else { left })
     }
     wait_timeout(q,timeout,last,observed)
+}
+
+pub fn probe_reply(edit: bool, enabled: bool, visible: bool, supported: bool) -> str {
+    let check: WaitObservation = action_report(edit,enabled,visible,supported,true)
+    if check.failure != "" { return check.failure }
+    wait_success(check.evidence)
+}
+
+pub fn observe_condition(condition: ElementCondition, refs: References, session: str) -> WaitObservation {
+    let kind: str = condition.predicate
+    let command: str = "get"
+    let key: str = "role"
+    if kind == "enabled" || kind == "visible" { command = "is"; key = kind }
+    if kind == "value" { key = "value" }
+    if kind == "actionable" { command = "wait"; key = if condition.action == "" { "click" } else { condition.action } }
+    let reply: str = read_predicate(session,command,condition.token,key,refs)
+    if member(reply,"ok") != "true" {
+        let error: str = member(reply,"error")
+        let failure: str = "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":${error}}"
+        return WaitObservation { ready: false, evidence: "null", failure: failure }
+    }
+    let data: str = member(reply,"data")
+    if kind == "value" {
+        let value: str = member(data,"value")
+        let present: bool = value.len() >= 2u64 && value.byte(0u64) == 34u8
+        let actual: str = if present { decode_target(value) } else { "" }
+        return value_report(condition,actual,present)
+    }
+    if command == "is" {
+        let flag: i32 = if member(data,"applicable") != "true" { -1i32 } else if member(data,"result") == "true" { 1i32 } else { 0i32 }
+        return state_report(kind,flag)
+    }
+    if kind == "actionable" { return WaitObservation { ready: member(data,"actionable") == "true", evidence: data, failure: "" } }
+    WaitObservation { ready: true, evidence: "{\"exists\":true}", failure: "" }
 }
