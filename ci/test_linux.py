@@ -77,6 +77,30 @@ class LinuxDesktop(unittest.TestCase):
     def test_disclosure_pin(self) -> None:
         self.disclosure_run(os.environ["AGENT_DESKTOP_LINUX"])
 
+    def test_disclosure_enablement(self) -> None:
+        client = self.rpc()
+        snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
+        self.assertFalse(json.loads(self.invoke(client,"click",ref_id=refs["Enable options"]))["result"]["isError"])
+        ref = refs["Locked options"]
+        self.assertFalse(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        result = json.loads(self.invoke(client,"expand",ref_id=ref,timeout_ms=2500))["result"]["structuredContent"]
+        self.assertEqual(result["data"]["disposition"]["delivery"],"delivered_verified")
+        self.assertIn("expanded",result["data"]["post_state"]["states"])
+
+    def test_disclosure_revert(self) -> None:
+        match = json.loads(self.cli("find","--app","FerroLinuxFixture","--role","switch","--name","Reverting options","--first"))["data"]["match"]
+        proc = subprocess.run([self.bin,"expand","--timeout-ms=0",match["ref_id"]],capture_output=True,timeout=8)
+        self.assertEqual(proc.returncode,1)
+        error = json.loads(proc.stdout)["error"]
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(.5))
+            self.assertEqual(self.app.stdout.readline().strip(),"reverted")
+            self.assertFalse(ready.select(.15))
+
     def test_disclosure_mcp(self) -> None:
         client = self.rpc()
         snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]

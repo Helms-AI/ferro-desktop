@@ -53,13 +53,22 @@ if "--choices" in sys.argv:
 if "--disclosures" in sys.argv:
     def changed_expansion(control: Gtk.Expander, prop: object) -> None:
         print(control.get_expanded(),flush=True)
-    for name in ("Details","Locked options"):
+    def revert_expansion(control: Gtk.Expander, prop: object) -> None:
+        if control.get_expanded():
+            control.set_expanded(False)
+            print("reverted",flush=True)
+    for name in ("Details","Reverting options","Locked options"):
         expander = Gtk.Expander.new(name)
         expander.get_accessible().set_name(name)
         expander.add(Gtk.Label(label="Contents"))
-        expander.set_sensitive(name=="Details")
-        expander.connect("notify::expanded",changed_expansion)
+        expander.set_sensitive(name!="Locked options")
+        expander.connect("notify::expanded",revert_expansion if name=="Reverting options" else changed_expansion)
         box.add(expander)
+    def schedule_enable(control: Gtk.Button) -> None:
+        GLib.timeout_add(450,lambda: expander.set_sensitive(True))
+    unlock = Gtk.Button(label="Enable options")
+    unlock.connect("clicked",schedule_enable)
+    box.add(unlock)
 if "--shape" in sys.argv:
     box.add(Gtk.Label(label="Passive status"))
     parent = box

@@ -123,8 +123,12 @@ pub fn choice_step(label: str, same: bool, verified: bool) -> str {
 }
 
 pub fn choice_receipt(command: str, states: str, steps: str, same: bool) -> str {
+    state_receipt(command,"checkbox",states,steps,same)
+}
+
+pub fn state_receipt(command: str, role: str, states: str, steps: str, same: bool) -> str {
     let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
-    let post: str = "{\"enabled\":true,\"offscreen\":false,\"role\":\"checkbox\"${states}}"
+    let post: str = "{\"enabled\":true,\"offscreen\":false,\"role\":\"${role}\"${states}}"
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":${post},\"steps\":[${steps}]}}"
 }
 

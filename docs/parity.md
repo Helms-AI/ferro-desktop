@@ -713,3 +713,32 @@ requested identity. The default MCP server rejects per-call overrides.
 Exact timing, concurrent replacement, custom control behavior, wider
 click roles, complete policy and error metadata, headed physical routes
 and Windows embedded interfaces remain open.
+
+## 0.35.0 · Linux and Windows disclosures
+
+Linux ARM64 and Windows x64 each expose sixteen CLI operations through
+MCP. The CLI parser and MCP schema for expand and collapse are shared
+with macOS. The timeout applies to waiting for enablement. An immediate
+check is allowed at zero. An action with uncertain delivery is never
+automatically repeated. The provider uses a separate bounded observation
+loop to confirm a change.
+
+The [Windows run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52488452425/job/162380412780)
+compares a stock combo box and an offline Edge page with the pinned CLI.
+The fixture queries the native dropdown and counts page changes through
+the title. ExpandCollapsePattern moved the foreground on the native combo.
+Ferro uses CB_SHOWDROPDOWN on the validated stock child and confirms its
+UIA state. Other controls use the UIA pattern. Browser and native tests
+check foreground and pointer independently of the action result.
+
+GTK tests compare a GtkExpander with the pin and count notifications for
+both requested states and repeats. Separate cases cover an enablement
+delay, a zero timeout, invalid arguments, ordinary buttons and an immediate
+reversal. Firefox changes aria-expanded and its page title on each event.
+A changed title alone previously invalidated Linux CLI references. The
+digest now checks process instance and window object path, then target
+path, index, role and name. Old stored signatures require a fresh snapshot.
+
+Outstanding cases include popup-only controls, controls with only a
+directional AT-SPI verb, Windows Invoke fallback, simultaneous replacement,
+full surface and auto-wait metadata, and exact timing under contention.
