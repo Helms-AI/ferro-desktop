@@ -191,6 +191,40 @@ class Windows(unittest.TestCase):
     def test_window_event_pin(self) -> None:
         self.check_window_event(self.pin)
 
+    def check_surface(self,binary: Path,kind: str) -> None:
+        app,fixture = self.app,self.fixture
+        assert fixture.stdin
+        args = [binary,"wait","--app",app]
+        def state(*flags: str) -> None:
+            result = subprocess.run([*args,*flags,"--timeout","2500"],capture_output=True,timeout=8)
+            self.assertEqual(result.returncode,0,result.stdout[:400])
+            self.assertTrue(json.loads(result.stdout)["data"]["found"])
+        state("--menu-closed")
+        for transition in ("appeared","dismissed"):
+            with subprocess.Popen([*args,"--event","surface-"+transition,"--timeout","4500"],stdout=subprocess.PIPE) as pending:
+                time.sleep(.6)
+                self.assertIsNone(pending.poll(),transition)
+                cmd = kind if transition=="appeared" else "dismiss"
+                fixture.stdin.write((cmd+"\n").encode())
+                fixture.stdin.flush()
+                raw,_ = pending.communicate(timeout=7)
+                self.assertEqual(pending.returncode,0,raw[:400])
+                data = json.loads(raw)["data"]
+                self.assertNotIn("target_unresolved",data)
+                event = data["event"]
+                self.assertEqual((event["kind"],event["surface"],event["pid"]),("surface_"+transition,kind,fixture.pid))
+                state("--menu" if kind=="menu" and transition=="appeared" else "--menu-closed")
+        self.foreground = self.user.GetForegroundWindow()
+
+    def test_surface_menu(self) -> None:
+        self.check_surface(self.binary,"menu")
+
+    def test_surface_sheet(self) -> None:
+        self.check_surface(self.binary,"sheet")
+
+    def test_surface_sheet_pin(self) -> None:
+        self.check_surface(self.pin,"sheet")
+
     def test_wait(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         self.fixture.stdin.write(b"close\n")
@@ -720,6 +754,8 @@ class Windows(unittest.TestCase):
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
                 self.assertEqual(missing["event"]["kind"],"app_terminated")
+                closed = json.dumps({"name":"desktop_wait","arguments":{"app":self.app,"menu_closed":True,"timeout":2500}})
+                self.assertTrue(json.loads(call("tools/call",closed))["result"]["structuredContent"]["data"]["found"])
                 delay = json.dumps({"name":"desktop_wait","arguments":{"ms":1}})
                 self.assertEqual(json.loads(call("tools/call",delay))["result"]["structuredContent"]["data"],{"waited_ms":1})
                 target = self.target()
@@ -989,10 +1025,36 @@ if __name__ == "__main__":
             user.GetFocus.restype = wintypes.HWND
             print(user.GetDlgCtrlID(wintypes.HWND(user.GetFocus())),flush=True)
 
+        ui = ctypes.WinDLL("user32")
+        ui.GetParent.restype = wintypes.HWND
+        owner_hwnd = wintypes.HWND(ui.GetParent(wintypes.HWND(root.winfo_id())))
+        def popup() -> None:
+            ui.CreatePopupMenu.restype = wintypes.HMENU
+            popup_menu = wintypes.HMENU(ui.CreatePopupMenu())
+            ui.AppendMenuW(popup_menu,0,1,"Print")
+            try:
+                ui.TrackPopupMenu(popup_menu,0x180,70,90,0,owner_hwnd,None)
+            finally:
+                ui.DestroyMenu(popup_menu)
+        def modal() -> None:
+            ui.MessageBoxW(owner_hwnd,"Fixture only","Ferro test confirmation",1)
+        def close_surface() -> None:
+            ui.GetWindow.restype = wintypes.HWND
+            dialog = ui.GetWindow(owner_hwnd,6)
+            if dialog and dialog != owner_hwnd.value and ui.GetParent(wintypes.HWND(dialog)) == owner_hwnd.value:
+                ui.PostMessageW(wintypes.HWND(dialog),0x10,0,0)
+            ui.PostMessageW(owner_hwnd,0x1F,0,0)
+
         def change_label() -> None:
             for raw in sys.stdin.buffer:
                 request = raw.strip()
-                if request==b"dropdown":
+                if request==b"menu":
+                    root.after(0,popup)
+                elif request==b"sheet":
+                    root.after(0,modal)
+                elif request==b"dismiss":
+                    close_surface()
+                elif request==b"dropdown":
                     print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(combo),0x157,0,0),flush=True)
                 elif request==b"focus":
                     root.after(0,report_focus)

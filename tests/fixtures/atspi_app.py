@@ -2,7 +2,7 @@
 import sys
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, GLib, Gdk
 
 GLib.set_prgname("FakeLabel")
 GLib.set_application_name("FakeLabel")
@@ -100,6 +100,30 @@ if "--windows" in sys.argv:
     twin.connect("clicked",close_peer)
     peer.add(twin)
     peer.show_all()
+if "--surface" in sys.argv:
+    bar = Gtk.MenuBar()
+    file_item = Gtk.MenuItem(label="File")
+    bar.append(file_item)
+    menu = Gtk.Menu()
+    menu.append(Gtk.MenuItem(label="Print"))
+    file_item.set_submenu(menu)
+    menu.show_all()
+    box.add(bar)
+    dialog = Gtk.Dialog(title="Confirm café",transient_for=window,modal=True)
+    dialog.set_default_size(250,120)
+    def command(source: object, condition: GLib.IOCondition) -> bool:
+        msg = sys.stdin.readline().strip()
+        if msg == "menu":
+            menu.popup_at_widget(file_item,Gdk.Gravity.SOUTH_WEST,Gdk.Gravity.NORTH_WEST,None)
+        elif msg == "sheet":
+            dialog.show_all()
+        elif msg == "hide":
+            menu.popdown()
+            dialog.hide()
+        else:
+            return False
+        return True
+    GLib.io_add_watch(sys.stdin,GLib.IO_IN,command)
 window.show_all()
 window.get_accessible().get_parent().set_name("Decoy accessibility title")
 GLib.timeout_add(300, lambda: print("ready", flush=True))
