@@ -178,14 +178,14 @@ Options shared across these pages include `-h, --help`.
 | `desktop_clipboard_get` | `format`, `out` | — | `6209ca1257ff` | absent |
 | `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `42d22b3bf120` | absent |
 | `desktop_close_app` | `app*`, `force` | — | `73010e4c9b8c` | absent |
-| `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
+| `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_cursor_overlay_disable` | — | — | `99334726611c` | absent |
 | `desktop_cursor_overlay_enable` | `accent`, `bow`, `dwell_ms`, `fill`, `hotspot`, `image`, `label`, `max_words`, `motion_seed`, `multi_agent`, `no_highlight`, `no_ripple`, `overshoot`, `pointer_hotspot`, `pointer_image`, `rim`, `size`, `travel_ms`, `tremor` | — | `bb8d518cb43b` | absent |
 | `desktop_dismiss_all_notifications` | `app` | — | `10801de2b230` | absent |
 | `desktop_dismiss_notification` | `app`, `expected_app`, `expected_title`, `index*` | — | `03654f0f03b7` | absent |
 | `desktop_double_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
 | `desktop_drag` | `drop_delay`, `duration`, `from`, `from_xy`, `timeout_ms`, `to`, `to_xy`, `wait_for_scope` | — | `63aa7f7c9d40` | absent |
-| `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
+| `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `surface`, `text`, `timeout_ms`, `value`, `window_id` | — | `64a208c5273c` | different schema |
 | `desktop_focus` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
 | `desktop_focus_window` | `app`, `title`, `window_id` | — | `9b2012812e99` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-25 advertised tools.
+27 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -382,6 +382,8 @@ Options shared across these pages include `-h, --help`.
 | `desktop_check` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_click` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
+| `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
+| `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `text`, `value`, `window_id` | — | `98dea3d6e1bd` | same schema |
 | `desktop_focus` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |

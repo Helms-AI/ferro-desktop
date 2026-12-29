@@ -1,0 +1,101 @@
+namespace desktop;
+
+extern fn AXUIElementIsAttributeSettable(element: Ptr, attribute: Ptr, mut result: u8) -> i32
+
+pub fn writable_expansion(element: Ptr) -> bool {
+    let writable: u8 = 0u8
+    AXUIElementIsAttributeSettable(element, ns_string("AXExpanded"), mut writable) == 0i32 && writable != 0u8
+}
+
+pub fn disclosure_state(element: Ptr) -> i32 {
+    let state: i32 = ax_flag(element, "AXExpanded")
+    if state >= 0i32 { return state }
+    state = ax_flag(element, "AXDisclosing")
+    if state >= 0i32 { return state }
+    if ax_text(element, "AXRole") == "AXDisclosureTriangle" {
+        let value: str = choice_value(element)
+        if value == "1" { return 1i32 }
+        if value == "0" { return 0i32 }
+    }
+    -1i32
+}
+
+// WebKit returns a false AXExpanded value even for ordinary push buttons.
+pub fn supports_disclosure(element: Ptr, role: str, subrole: str) -> bool {
+    if role != "group" && role != "row" && role != "disclosure" && role != "combobox" { return false }
+    if subrole == "AXDetails" { return true }
+    if writable_expansion(element) { return true }
+    let actions: str = tree_actions(element)
+    (role == "disclosure" && matches_text(actions, "\"AXPress\"", false)) || matches_text(actions, "\"AXExpand\"", false) || matches_text(actions, "\"AXCollapse\"", false)
+}
+
+pub fn disclosure_post(element: Ptr, role: str) -> str {
+    let value: str = if role == "disclosure" { choice_value(element) } else { "" }
+    control_post_state(element, role, value)
+}
+
+pub fn apply_disclosure(element: Ptr, role: str, command: str) -> str {
+    let desired: i32 = if command == "expand" { 1i32 } else { 0i32 }
+    let before: i32 = disclosure_state(element)
+    let disposition: str = "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}"
+    let outcome: str = "skipped"
+    if before != desired {
+        let action: str = if desired == 1i32 { "AXExpand" } else { "AXCollapse" }
+        let status: i32 = -1i32
+        if matches_text(tree_actions(element), quoted(action), false) {
+            status = AXUIElementPerformAction(element, ns_string(action))
+        } else if writable_expansion(element) {
+            let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()), selector("numberWithBool:"), if desired == 1i32 { 1u8 } else { 0u8 })
+            status = AXUIElementSetAttributeValue(element, ns_string("AXExpanded"), flag)
+        } else if before >= 0i32 && disclosure_state(element) == before && (role == "disclosure" || ax_text(element, "AXSubrole") == "AXDetails") {
+            status = AXUIElementPerformAction(element, ns_string("AXPress"))
+        } else { return reference_error(command, "ACTION_NOT_SUPPORTED", "No supported disclosure action") }
+        if status != 0i32 {
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Cannot confirm disclosure delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+        }
+        let deadline: u64 = monotonic_ms() + 200u64
+        let observed: i32 = disclosure_state(element)
+        while observed != desired && monotonic_ms() < deadline {
+            pause_ms(20u64)
+            observed = disclosure_state(element)
+        }
+        if observed < 0i32 {
+            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"unavailable\",\"verification_reason\":\"insufficient_evidence\"},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"${command}_verified\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
+        }
+        if observed != desired {
+            let post: str = disclosure_post(element, role)
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Requested expanded state was not observed\",\"details\":{\"kind\":\"post_action_verification\",\"post_state\":${post},\"postcondition_satisfied\":false},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+        }
+        disposition = "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}"
+        outcome = "succeeded"
+    }
+    let post: str = disclosure_post(element, role)
+    let step: str = "{\"label\":\"${command}_verified\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":true}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":${post},\"steps\":[${step}]}}"
+}
+
+// Resolve while waiting without holding the global mutation lease. The
+// guarded path revalidates identity, support and enablement before delivery.
+pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -> str {
+    let budget: u64 = if input == "" { 5000u64 } else { decimal_digits(input) }
+    let end: u64 = monotonic_ms() + budget
+    let target: Target = empty_target()
+    let error: str = resolve_target(refs, command, token, mut target)
+    if error != "" { return error }
+    let element: Ptr = target.element
+    if !supports_disclosure(element, target.role, ax_text(element, "AXSubrole")) {
+        return reference_error(command, "ACTION_NOT_SUPPORTED", "The target does not support disclosure actions")
+    }
+    let enabled: i32 = ax_flag(element, "AXEnabled")
+    while enabled == 0i32 {
+        let now: u64 = monotonic_ms()
+        if now >= end {
+            let details: str = "{\"kind\":\"actionability_timeout\",\"timeout_ms\":${budget},\"last_report\":{\"actionable\":false,\"checks\":[{\"check\":\"enabled\",\"status\":\"fail\"}]}}"
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"The control remained disabled\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+        }
+        pause_ms(if end - now < 25u64 { end - now } else { 25u64 })
+        enabled = ax_flag(element, "AXEnabled")
+    }
+    if enabled < 0i32 { return reference_error(command, "STALE_REF", "Cannot confirm disclosure state") }
+    ""
+}

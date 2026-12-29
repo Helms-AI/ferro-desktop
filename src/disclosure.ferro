@@ -1,0 +1,37 @@
+namespace desktop;
+
+pub fn disclosure_command(command: str) -> bool {
+    command == "expand" || command == "collapse"
+}
+
+pub fn disclosure_schema(name: str, description: str) -> str {
+    let ref: str = "{\"description\":\"Qualified ref from snapshot (@<snapshot_id>:eN)\",\"type\":\"string\"}"
+    let timeout: str = "{\"default\":5000,\"description\":\"Maximum ref-resolution and transient-actionability wait in milliseconds; terminal failures return immediately\",\"type\":\"integer\"}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":${ref},\"timeout_ms\":${timeout}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
+}
+
+pub fn valid_action_timeout(value: str) -> bool {
+    value.len() > 0u64 && value.len() <= 9u64 && digits_end(value, 0u64) == value.len()
+}
+
+pub fn disclosure_cli(command: str, start: u64, limit: u64, session: str) -> u8 {
+    let token: str = ""
+    let timeout: str = ""
+    let i: u64 = start
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i + 1u64
+        if arg == "--timeout-ms" || fragment(arg, 0u64, 13u64) == "--timeout-ms=" {
+            if timeout != "" { return help_error() }
+            if arg == "--timeout-ms" {
+                if i == limit { return help_error() }
+                timeout = std.sys.Env.raw_arg(i)
+                i = i + 1u64
+            } else { timeout = fragment(arg, 13u64, arg.len()) }
+            if !valid_action_timeout(timeout) { return help_error() }
+        } else if token == "" && arg != "" && arg.byte(0u64) != 45u8 { token = arg }
+        else { return help_error() }
+    }
+    if token == "" { return help_error() }
+    print_result(cached_action(command, token, timeout, session))
+}

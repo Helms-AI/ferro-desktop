@@ -154,6 +154,16 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Removes text from a nonsecure field. Confirm the target first.",
         }
     }
+    if tool == "desktop_expand" || tool == "desktop_collapse" {
+        let verb: str = if tool == "desktop_expand" { "expand" } else { "collapse" }
+        return HelpPage {
+            path: verb, usage: "ferro-desktop ${verb} REF [--timeout-ms MS]",
+            options: "Use a qualified ref_id with Expand or Collapse in available_actions. For a web details section select its parent group. Inspect is REF --property expanded. --timeout-ms (MCP timeout_ms) waits for enablement, default 5000, 0 checks once.",
+            argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"${verb}\",\"\$REF\"]",
+            output: "Inspect disposition and post_state.states for expanded. Take a new snapshot to locate children after a change.",
+            effects: "Requires Accessibility. Changes the disclosure once and skips delivery if already satisfied. Verify uncertain outcomes before continuing.",
+        }
+    }
     if tool == "desktop_check" {
         return HelpPage {
             path: "check", usage: "ferro-desktop check REF",

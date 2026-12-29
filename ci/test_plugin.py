@@ -78,7 +78,7 @@ class Package(unittest.TestCase):
                 stdout = subprocess.check_output(argv, input=frames, text=True,
                                                  cwd=root.parent, timeout=8, env={"PATH": "/usr/bin:/bin"})
                 tools, result = [json.loads(line)["result"] for line in stdout.splitlines()]
-                self.assertEqual(len(tools["tools"]), 25)
+                self.assertEqual(len(tools["tools"]), 27)
                 self.assertEqual(result["structuredContent"]["data"]["version"], version)
 
     def test_ci_publication(self) -> None:

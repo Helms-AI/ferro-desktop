@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 25 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 27 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -94,6 +94,8 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `clear REF` | `desktop_clear` | Empty a field and verify its value |
 | `check REF` | `desktop_check` | Check a checkbox or switch once if needed and verify |
 | `uncheck REF` | `desktop_uncheck` | Clear the checked state if needed and verify |
+| `expand REF [--timeout-ms MS]` | `desktop_expand` | Open a disclosure and verify its expanded state |
+| `collapse REF [--timeout-ms MS]` | `desktop_collapse` | Close a disclosure and verify its collapsed state |
 | `toggle REF` | `desktop_toggle` | Invert a checkbox or switch and verify |
 | `click REF` | `desktop_click` | Send one accessibility press to an enabled button, checkbox, switch or link |
 

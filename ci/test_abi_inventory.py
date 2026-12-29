@@ -1,0 +1,26 @@
+"""Compare pinned public C prototypes with the shipped Ferro header and image."""
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+
+class EmbeddedInventory(unittest.TestCase):
+    def test_c_headers_and_exports(self) -> None:
+        report = subprocess.run([sys.executable, "-B", "ci/abi_inventory.py"], capture_output=True, text=True)
+        self.assertEqual(report.returncode, 0, report.stderr[:240])
+        rows = [line for line in report.stdout.splitlines() if line.startswith("| `")]
+        self.assertEqual(sum(line.startswith("| `ad_") for line in rows), 89)
+        self.assertEqual(sum(line.startswith("| `cua_") for line in rows), 15)
+        self.assertEqual(len({line.split("|")[1] for line in rows}), 104)
+        for symbol in ("ad_list_displays", "ad_version", "ad_screenshot_window_exact"):
+            self.assertIn("exported", next(line for line in rows if line.startswith(f"| `{symbol}`")))
+        for symbol in ("ad_execute_action", "cua_driver_abi_is_compatible_v1"):
+            self.assertIn("absent", next(line for line in rows if line.startswith(f"| `{symbol}`")))
+        self.assertIn("uint16_t, uint16_t", report.stdout)
+        self.assertNotIn(str(Path.cwd()), report.stdout)
+        self.assertEqual(report.stdout, Path("docs/embedded-surfaces.md").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,6 +4,8 @@ Unchecked entries are incomplete. These are discovery lists from the pinned sour
 
 The [generated interface inventory](surfaces.md) records command usage, flags, top-level MCP fields, schema fingerprints and risk metadata for macOS arm64. It separates Cua’s packed, legacy and text-only discovery results from its portable contract. Matching a schema does not establish runtime equivalence.
 
+The [embedded interface inventory](embedded-surfaces.md) compares pinned C declarations with the public plugin header and the actual exported names in the built dynamic library. Run `python3 -B ci/test_abi_inventory.py` after building the plugin with both pins present.
+
 ## agent-desktop CLI
 
 [Command index at v1.3.1](https://github.com/vercel-labs/agent-desktop/blob/v1.3.1/apps/docs/content/docs/commands/index.mdx). Also compare global flags, MCP exposure and the C library separately.
@@ -256,6 +258,7 @@ python3 -B ci/test_display_capture.py
 PYTHONPATH=tests python3 -B ci/test_capture_live.py
 PYTHONPATH=tests python3 -B ci/test_tree_live.py
 PYTHONPATH=tests python3 -B ci/test_token_live.py
+PYTHONPATH=tests python3 -B ci/test_disclosure_live.py
 ~~~
 
 The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.
@@ -266,3 +269,17 @@ Window and WebKit indicators have local pixel tests on a logged-in Mac. The
 mouse-move CLI and MCP paths have isolated event delivery and readback tests.
 Keep full movement parity open until an attended physical comparison passes.
 Tests use a replacement event sink and reject a binary linked to CGEventPost.
+
+## Disclosures in 0.11.0
+
+On macOS arm64, the pinned agent-desktop and Ferro CLI comparison exercises
+a WebKit details group through expand, repeated expand, collapse and repeated
+collapse. It compares action, disposition, mechanism, step, verification,
+expanded state and actual link visibility on a new snapshot. It excludes
+timing counters. Separate tests exercise an AppKit disclosure triangle,
+disabled and reverting controls, unsupported buttons, live MCP references
+and timeout argument validation.
+
+Open work includes surface reporting, full actionability and deadline
+accounting across resolution and lease contention, ref continuity across
+tree changes, other expandable roles, and additional platforms and transports.

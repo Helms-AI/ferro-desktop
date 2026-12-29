@@ -132,12 +132,16 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
     let role: str = target.role
     if command == "get" { return read_property(element, role, label, token, input) }
     if command == "is" { return check_state(element, role, token, input) }
-    if role == "group" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Groups are read-only") }
+    if disclosure_command(command) {
+        if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
+            return reference_error(command, "ACTION_NOT_SUPPORTED", "This control does not support expansion")
+        }
+    } else if role == "group" || role == "row" || role == "combobox" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Groups are read-only") }
     let editing: bool = command == "set-value" || command == "clear"
     if choice_command(command) && !choice_role(role) {
         return reference_error(command, "ACTION_NOT_SUPPORTED", "This control has no checked state")
     }
-    if !choice_command(command) && command != "focus" && ((command != "click" && !editing) || editing != (role == "textfield")) {
+    if !disclosure_command(command) && !choice_command(command) && command != "focus" && ((command != "click" && !editing) || editing != (role == "textfield")) {
         return reference_error(command, "INVALID_ARGS", "Unsupported operation")
     }
     let enabled: Ptr = ax_copy(element, "AXEnabled", CFBooleanGetTypeID())
@@ -152,6 +156,7 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
 }
 
 pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editing: bool) -> str {
+    if disclosure_command(command) { return apply_disclosure(element, role, command) }
     if choice_command(command) { return apply_choice(element, role, command) }
     if command == "focus" { return focus_control(element) }
     if editing { return write_field(element, input, command) }
@@ -163,6 +168,12 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
 }
 
 pub fn control_result(refs: References, command: str, token: str, input: str) -> str {
+    if disclosure_command(command) {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let error: str = wait_disclosure(refs, command, token, input)
+        objc_autoreleasePoolPop(pool)
+        if error != "" { return error }
+    }
     guarded_control(refs, command, token, input, false, "", Ptr.null())
 }
 

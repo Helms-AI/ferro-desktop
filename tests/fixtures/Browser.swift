@@ -21,6 +21,13 @@ final class LocalSite: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
             <section aria-label="Previous"><a href="/old">Open edition</a></section>
             <section aria-label="Current"><a href="/new">Open edition</a></section>
             """
+        case "/disclosures":
+            page = """
+            <details><summary>Shipping policy</summary><a href="/guide">Shipping guide</a></details>
+            <button aria-expanded="false">Unresponsive accordion</button>
+            <button disabled aria-expanded="false">Disabled accordion</button>
+            <button>Ordinary</button>
+            """
         case "/results":
             page = "<h1>Matching pages</h1><a href='/detail'>Read guide</a>"
         default:
@@ -64,7 +71,8 @@ struct Browser {
         window.contentView = web
         window.animationBehavior = .none
         window.orderBack(nil)
-        guard let url = URL(string: "fixture://catalog/") else { return }
+        let path = CommandLine.arguments.last == "--disclosures" ? "disclosures" : ""
+        guard let url = URL(string: "fixture://catalog/\(path)") else { return }
         web.load(URLRequest(url: url))
         withExtendedLifetime((site, window)) { app.run() }
     }

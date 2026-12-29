@@ -7,6 +7,7 @@ pub fn accessible_role(element: Ptr, subrole: str) -> str {
 }
 
 pub fn normalized_role(raw: str, subrole: str) -> str {
+    if raw == "AXDisclosureTriangle" { return "disclosure" }
     if raw == "AXToggle" || subrole == "AXSwitch" || subrole == "AXToggle" { return "switch" }
     role_name(raw)
 }
@@ -29,11 +30,11 @@ pub fn choice_value(element: Ptr) -> str {
     ""
 }
 
-pub fn choice_post_state(element: Ptr, role: str, value: str) -> str {
+pub fn control_post_state(element: Ptr, role: str, value: str) -> str {
     let enabled: str = if ax_flag(element, "AXEnabled") == 1i32 { "true" } else { "false" }
     let hidden: str = if ax_flag(element, "AXHidden") == 1i32 { "true" } else { "false" }
     let offscreen: str = if ax_flag(element, "AXOffscreen") == 1i32 { "true" } else { "false" }
-    let states: str = element_states(element, value)
+    let states: str = element_states(element, if choice_role(role) { value } else { "" })
     let extra: str = if states == "[]" { "" } else { ",\"states\":${states}" }
     "{\"enabled\":${enabled},\"hidden\":${hidden},\"offscreen\":${offscreen},\"role\":\"${role}\",\"value\":\"${value}\"${extra}}"
 }
@@ -58,14 +59,14 @@ pub fn apply_choice(element: Ptr, role: str, command: str) -> str {
             after = choice_value(element)
         }
         if after != desired {
-            let observed: str = if after == "" { "null" } else { choice_post_state(element, role, after) }
+            let observed: str = if after == "" { "null" } else { control_post_state(element, role, after) }
             let details: str = "{\"post_state\":${observed},\"postcondition_satisfied\":false,\"verification\":\"requested_checked_state_not_observed\"}"
             return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Requested checked state was not observed\",\"details\":${details},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
         }
         disposition = "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}"
         step = "{\"label\":\"AXPress\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":true}"
     }
-    let post: str = choice_post_state(element, role, after)
+    let post: str = control_post_state(element, role, after)
     let data: str = "{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":${post},\"steps\":[${step}]}"
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":${data}}"
 }

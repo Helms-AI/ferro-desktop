@@ -35,7 +35,8 @@ pub fn role_name(role: str) -> str {
 }
 
 pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
-    if role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
+    let disclosure: bool = supports_disclosure(element, role, subrole)
+    if !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     CFArrayAppendValue(walk.entries, CFRetain(element))
     CFArrayAppendValue(walk.entries, CFRetain(ns_string(name)))
@@ -45,14 +46,18 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     let id: str = walk.id
     let n: u64 = walk.refs
     if walk.projection.format != "" { return "@${id}:e${n}" }
-    if role == "group" { return ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[]" }
+    if role == "group" && !disclosure { return ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
     else if role == "link" { actions = "\"Click\"" }
-    else if subrole == "" { actions.push(",\"SetFocus\"") }
+    else if subrole == "" && role != "disclosure" { actions.push(",\"SetFocus\"") }
     if choice_role(role) {
         actions = "\"Click\",\"Toggle\""
         if ax_flag(element, "AXEnabled") == 1i32 { actions.push(",\"SetFocus\"") }
+    }
+    if disclosure {
+        if role == "group" || role == "row" || role == "combobox" { actions = "\"Expand\",\"Collapse\"" }
+        else { actions.push(",\"Expand\",\"Collapse\"") }
     }
     let flags: str = element_states(element, if choice_role(role) { value } else { "" })
     let states: str = if flags == "[]" { "" } else { ",\"states\":${flags}" }
@@ -93,7 +98,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         value = ax_text(element, "AXValue")
         if name == "" && role == "statictext" { name = value }
     }
-    if choice_role(role) { value = choice_value(element) }
+    if choice_role(role) || role == "disclosure" { value = choice_value(element) }
     let fields: str = control_fields(element, role, subrole, name, value, location, mut walk)
     let projecting: bool = walk.projection.format != ""
     let next: Branch = branch

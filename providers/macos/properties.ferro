@@ -50,6 +50,10 @@ pub fn element_states(element: Ptr, choice: str) -> str {
         if flags != "" { flags.push(",") }
         flags.push("\"focused\"")
     }
+    if disclosure_state(element) == 1i32 {
+        if flags != "" { flags.push(",") }
+        flags.push("\"expanded\"")
+    }
     if choice == "1" || choice == "2" {
         if flags != "" { flags.push(",") }
         flags.push(if choice == "1" { "\"checked\"" } else { "\"indeterminate\"" })
@@ -66,7 +70,7 @@ pub fn read_property(element: Ptr, role: str, label: str, token: str, property: 
     else if key == "text" || key == "value" {
         if role == "textfield" { value = quoted(ax_text(element, "AXValue")) }
         else if key == "text" { value = quoted(label) }
-        else if choice_role(role) {
+        else if choice_role(role) || role == "disclosure" {
             let current: str = choice_value(element)
             if current != "" { value = quoted(current) }
         }
@@ -86,7 +90,7 @@ pub fn check_state(element: Ptr, role: str, token: str, property: str) -> str {
     else if key == "visible" {
         let hidden: bool = ax_flag(element, "AXHidden") == 1i32 || ax_flag(element, "AXOffscreen") == 1i32
         state = if hidden || bounds_json(element) == "null" { 0i32 } else { 1i32 }
-    } else if key == "expanded" { state = ax_flag(element, "AXExpanded") }
+    } else if key == "expanded" { state = disclosure_state(element) }
     else if key == "selected" { state = ax_flag(element, "AXSelected") }
     else if key == "checked" && choice_role(role) {
         let value: str = choice_value(element)
