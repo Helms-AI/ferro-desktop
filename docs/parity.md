@@ -861,3 +861,11 @@ monitors. Failure to read one monitor or its DPI fails the whole request.
 The hosted Windows runner covers a single monitor. Mixed DPI, physical
 multi-monitor layouts, device removal mid-call and exact failure
 diagnostics still need verification.
+
+Signed origins initially wrapped to unsigned values in both providers.
+`test_negative_origin` compares a partially off-screen GTK window and
+a Tk window on Windows against the pin. `ci/test-linux-pin.sh` launches
+`ci/test_randr.py` on a separate disposable Xvfb screen. Three temporary
+RandR monitors plus the server screen cover primary-first ordering,
+ID tie-breaking and negative coordinates on both axes. This exercises
+the shared renderer without assuming Windows hardware topology.
