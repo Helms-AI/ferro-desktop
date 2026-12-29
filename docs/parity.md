@@ -1152,3 +1152,12 @@ The probes issued no input. Passing these checks does not establish
 support for opaque handle operations or other platforms.
 
 Together the four APIs raise the macOS export count to 57 of 89.
+
+### String ownership on macOS arm64
+
+The [C client](../tests/fixtures/displays.c) passes a caller allocation to
+`ad_free_string` and verifies that the caller still owns it. It also releases
+a version result twice and passes null. Ferro tracks live result addresses
+under a lock. As in the pinned implementation, an address alone cannot
+distinguish a stale pointer from a new result allocated at the same address.
+Callers must release each owned result once and discard the pointer.

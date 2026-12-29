@@ -2,6 +2,8 @@
 
 ## 0.54.0
 
+- Ignore null and unregistered pointers in macOS `ad_free_string` so
+  releasing an unrelated allocation leaves it with its caller.
 - Add macOS arm64 reference-entry layouts and both size queries for
   agent-desktop ABI 7. The header checks sizes and field offsets when
   compiled as C11 or C++11 and newer.

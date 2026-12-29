@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 _Static_assert(sizeof(AdDisplayInfo) == 64, "display size");
@@ -51,7 +52,25 @@ static void repeat_reads(void) {
     ad_adapter_destroy(adapter);
 }
 
+static void string_ownership(void) {
+    char *foreign = malloc(1024);
+    assert(foreign);
+    uintptr_t address = (uintptr_t)foreign;
+    ad_free_string(foreign);
+    assert(malloc_size((void *)address) >= 1024 && "foreign allocation must remain owned by caller");
+    free(foreign);
+
+    char *owned = NULL;
+    assert(ad_version(&owned) == AD_RESULT_OK && owned);
+    address = (uintptr_t)owned;
+    ad_free_string(owned);
+    ad_free_string((char *)address);
+    ad_free_string(NULL);
+}
+
 int main(int argc, char **argv) {
+    string_ownership();
+    if (argc == 2 && strcmp(argv[1], "--ownership") == 0) return 0;
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         char *json = NULL;
         assert(ad_version(&json) == AD_RESULT_OK);
