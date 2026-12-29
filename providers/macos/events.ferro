@@ -77,7 +77,11 @@ pub fn event_windows(q: WaitQuery, mut sample: SignalSample) {
         let key: str = "${pid}/${instance}/${id}"
         if member(row, "is_focused") == "true" { sample.focused = key }
         if q.event.window != "" && q.event.window != decode_target(id) { continue }
-        if q.window != "" && q.window != decode_target(title) { continue }
+        // A title filter affects the payload, never the membership of an ID.
+        if q.window != "" && q.window != decode_target(title) {
+            put(sample.records,key,ns_string(""))
+            continue
+        }
         put(sample.records, key, ns_string(",\"window_id\":${id},\"title\":${title},\"app\":${name},\"pid\":${pid}"))
     }
 }
@@ -145,9 +149,18 @@ pub fn changed_event(q: WaitQuery, seen: Ptr, current: SignalSample, baseline_fo
             let pid: i32 = decimal_digits(fragment(key, 0u64, split)).to_i32()
             if process_instance(pid) == fragment(key, split + 1u64, key.len()) { continue }
         }
-        return native_text(dictionary_value(source, key))
+        let payload: str = native_text(dictionary_value(source,key))
+        if payload != "" { return payload }
     }
-    if closing { append_object(seen, selector("addEntriesFromDictionary:"), current.records) }
+    if closing {
+        let observed: Ptr = send_object(current.records,selector("allKeys"))
+        let pos: i64 = 0i64
+        while pos < surface_count(observed) {
+            let key: str = native_text(CFArrayGetValueAtIndex(observed,pos))
+            if dictionary_value(seen,key).is_null() { put(seen,key,dictionary_value(current.records,key)) }
+            pos = pos+1i64
+        }
+    }
     ""
 }
 

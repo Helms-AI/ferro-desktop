@@ -33,6 +33,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName.startswith("test_windows_event_rename"): flags.append("--rename-window")
         if self._testMethodName.startswith("test_scroll"): flags = ["--scroll"]
         if self._testMethodName == "test_negative_origin": flags = ["--negative-origin"]
         if self._testMethodName == "test_inventory_depth": flags = ["--deep-inventory"]
@@ -201,6 +202,13 @@ class LinuxDesktop(unittest.TestCase):
                 self.assertEqual(proc.returncode,0,raw[:450])
                 event = json.loads(raw)["data"]["event"]
                 self.assertEqual((event["kind"],event["pid"],event["window_id"],event["title"]),("window_closed",self.app.pid,target["id"],target["title"]))
+
+    def test_windows_event_rename(self) -> None:
+        self.check_event_window(str(self.bin))
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_windows_event_rename_pin(self) -> None:
+        self.check_event_window(os.environ["AGENT_DESKTOP_LINUX"])
 
     def test_windows_event(self) -> None:
         self.check_event_window(str(self.bin))

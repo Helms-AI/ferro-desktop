@@ -51,9 +51,15 @@ struct Outline {
             extra.title = "New • café"
             extra.animationBehavior = .none
             Task { @MainActor in
-                for event in ["show", "hide"] {
+                let rename = CommandLine.arguments.contains("--rename-window")
+                for event in (rename ? ["show", "rename", "hide"] : ["show", "hide"]) {
                     while !FileManager.default.fileExists(atPath: dir.appendingPathComponent(event).path) {
                         do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+                    }
+                    if event == "rename" {
+                        extra.title = "Renamed"
+                        FileHandle.standardOutput.write(Data("renamed\n".utf8))
+                        continue
                     }
                     if event == "show" { extra.orderBack(nil) } else { extra.orderOut(nil) }
                     let label = event == "show" ? "shown" : "hidden"

@@ -86,7 +86,26 @@ pub fn read_sample(q: WaitQuery, pinned: str, deadline: u64, listing: bool) -> E
     sample
 }
 
-pub fn event_fields(q: WaitQuery, source: EventSample, other: EventSample, mut current: EventSample) -> str {
+// Disappearance reports the first observation of each process-scoped
+// identity, including windows that appeared after this wait started.
+pub fn retain_observations(mut seen: EventSample, current: EventSample, app: bool) {
+    if seen.keys == current.keys { return }
+    let rows: str = current.records
+    let pos: u64 = 0u64
+    while pos < rows.len() {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos { return }
+        let row: str = fragment(rows,pos,end)
+        pos = end+1u64
+        let key: str = event_key(row,app)
+        if seen.keys.contains(key) { continue }
+        seen.keys.push(key)
+        if seen.records != "" { seen.records.push(",") }
+        seen.records.push(row)
+    }
+}
+
+pub fn event_fields(q: WaitQuery, source: EventSample, other: EventSample) -> str {
     let app: bool = q.event.kind == "app-launched" || q.event.kind == "app-terminated"
     let focus: bool = q.event.kind == "focus-changed"
     if focus {
@@ -107,10 +126,6 @@ pub fn event_fields(q: WaitQuery, source: EventSample, other: EventSample, mut c
         let pid: str = member(row,"pid")
         if app {
             if q.event.kind == "app-terminated" && event_alive(decimal_digits(pid).to_u32(),decode_target(member(row,"process_instance"))) {
-                // Keep a close-to-tray process in the disappearance set.
-                if current.records != "" { current.records.push(",") }
-                current.records.push(row)
-                current.keys.push(key)
                 continue
             }
             let name: str = member(row,"name")
@@ -159,13 +174,13 @@ pub fn await_event(q: WaitQuery, timeout: u64) -> str {
         let current: EventSample = event_sample(q,pinned,start+timeout)
         if monotonic_ms()-start >= timeout { break }
         if current.failure != "" { return current.failure }
-        let fields: str = if closing { event_fields(q,previous,current,mut current) } else { event_fields(q,current,previous,mut current) }
+        let fields: str = if closing { event_fields(q,previous,current) } else { event_fields(q,current,previous) }
         elapsed = monotonic_ms()-start
         if fields != "" && elapsed < timeout {
             let suffix: str = if fields == "{}" { "" } else { fields }
             return wait_success("{\"found\":true,\"event\":{\"kind\":\"${kind}\"${suffix}},\"elapsed_ms\":${elapsed}}")
         }
-        previous = current
+        if closing { retain_observations(mut previous,current,token == "app-terminated") }
     }
     event_timeout(q,timeout,counts)
 }

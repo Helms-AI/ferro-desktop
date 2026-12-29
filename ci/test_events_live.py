@@ -56,6 +56,25 @@ class EventComparison(unittest.TestCase):
             changes.append(json.dumps(data["event"],sort_keys=True))
         self.assertEqual(changes[0],changes[1])
 
+    def test_renaming_does_not_close(self) -> None:
+        f = Fixture(build_fixture(self.app,"tests/fixtures/Outline.swift"),"--event-window","--rename-window")
+        self.addCleanup(f.close)
+        self.assertEqual(read_event(f),"ready active=false")
+        Path(f.directory.name,"show").touch()
+        self.assertEqual(read_event(f),"shown active=false")
+        filtered = self.watch("window-closed","--window","New • café")
+        unfiltered = self.watch("window-closed")
+        opened = self.watch("window-opened","--window","Renamed")
+        Path(f.directory.name,"rename").touch()
+        self.assertEqual(read_event(f),"renamed")
+        time.sleep(.55)
+        for proc in opened+filtered+unfiltered:
+            self.assertIsNone(proc.poll(),Path(proc.args[0]).name)
+        Path(f.directory.name,"hide").touch()
+        self.assertEqual(read_event(f),"hidden active=false")
+        self.compare(filtered,f.pid,"window_closed")
+        self.compare(unfiltered,f.pid,"window_closed")
+
     def test_window_seen_after_start(self) -> None:
         f = Fixture(build_fixture(self.app,"tests/fixtures/Outline.swift"),"--event-window")
         self.addCleanup(f.close)

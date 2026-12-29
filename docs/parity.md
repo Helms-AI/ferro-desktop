@@ -970,3 +970,18 @@ increment, child and page actions. Delivery failures after a partial sequence
 are unsafe to replay. The tests do not establish parity for other roles,
 custom browser containers, every fallback or error detail, physical wheel
 input, Windows or Linux directional scrolling.
+
+## 0.48.0 · Event identity across window title changes
+
+A Linux close event intermittently reported an empty title. The GTK
+fixture now includes a separate rename before destruction. The pinned
+driver reports the original title. The previous Ferro build returned the
+new one. The delivery comparison uses window ID and process identity and
+preserves the first observed payload during the wait.
+
+On macOS, the fixture changes a window title while concurrent clients
+watch for the old title closing and the new title opening. Both must
+stay pending through the rename. Filtered and unfiltered close receipts
+are compared with the pinned driver after the window is hidden. The
+Windows tests use a renamed Tk window and check both its title and ID.
+Polling can miss short transitions or identity reuse between samples.

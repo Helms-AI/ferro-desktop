@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.47.0" }
+pub fn product_version() -> str { "0.48.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
