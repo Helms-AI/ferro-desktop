@@ -44,7 +44,7 @@ pub fn same_linux_window(obj: Ptr, window: Ptr) -> bool {
 }
 
 pub fn linux_operation(command: str) -> bool {
-    disclosure_command(command) || choice_command(command) || command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
+    command == "scroll-to" || disclosure_command(command) || choice_command(command) || command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
 }
 
 pub fn linux_ref_number(token: str, prefix: str) -> u64 {
@@ -90,6 +90,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
     let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
     g_object_unref(states)
+    if command == "scroll-to" { return linux_scroll(obj,refs.window,raw,title,timed_ref_budget(input)) }
     if command == "wait" { return linux_probe(obj,raw,input,enabled,visible,editable) }
     if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }
     if disclosure_command(command) && !expandable { return linux_failure(command,"ACTION_NOT_SUPPORTED","The control is not expandable") }

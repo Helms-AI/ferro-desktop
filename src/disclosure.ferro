@@ -2,6 +2,6 @@ namespace desktop;
 
 pub fn disclosure_cli(command: str, start: u64, limit: u64, session: str) -> u8 {
     let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
-    if !disclosure_args(start,limit,mut args) { return help_error() }
+    if !timed_ref_args(start,limit,mut args) { return help_error() }
     print_result(cached_action(command,args.token,args.value,session))
 }

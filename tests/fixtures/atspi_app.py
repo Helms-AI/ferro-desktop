@@ -129,6 +129,19 @@ if "--surface" in sys.argv:
             return False
         return True
     GLib.io_add_watch(sys.stdin,GLib.IO_IN,command)
+if "--scroll" in sys.argv:
+    viewport = Gtk.ScrolledWindow()
+    viewport.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.ALWAYS)
+    viewport.set_size_request(260,170)
+    column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    for index in range(26):
+        column.add(Gtk.Button(label=f"Product {index}"))
+    viewport.add(column)
+    box.add(viewport)
+    def moved(adjustment: Gtk.Adjustment) -> None:
+        if adjustment.get_value()+adjustment.get_page_size() >= adjustment.get_upper()-1:
+            window.set_title("Last product visible")
+    viewport.get_vadjustment().connect("value-changed",moved)
 if "--negative-origin" in sys.argv:
     GLib.timeout_add(160,lambda: window.move(-40,-20))
 window.show_all()

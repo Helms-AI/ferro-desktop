@@ -189,6 +189,64 @@ class Firefox(unittest.TestCase):
             'user_pref("browser.startup.firstrunSkipsHomepage", true);\n'
             'user_pref("browser.startup.homepage_override.mstone", "ignore");\n')
 
+    def scroll_page(self, binary: str) -> None:
+        self.launch("firefox-esr","--no-remote","--width","750","--height","630","--profile","/tmp/profile",
+                    Path("tests/fixtures/firefox.html").resolve().as_uri()+"?scroll")
+        self.wait_title("Catalog")
+        self.launch("xmessage","-title","Focus witness","-geometry","160x80+800+600","Keep focus")
+        guard = x11("search","--sync","--onlyvisible","--name","^Focus witness$")
+        x11("windowactivate","--sync",guard)
+        pointer = x11("getmouselocation","--shell").split("WINDOW=")[0]
+        prefix = [binary,"--session","scroll"]
+        deadline = time.monotonic()+5
+        while True:
+            tree: Element = json.loads(subprocess.check_output(
+                [*prefix,"snapshot","--app","firefox-esr","--include-bounds"],timeout=12))["data"]["tree"]
+            target = named(tree,"Return policy")
+            if "bounds" in target or time.monotonic() >= deadline: break
+            time.sleep(.12)
+        self.assertIn("ref_id",target,target)
+        self.assertGreater(target["bounds"]["y"],2500)
+        window = x11("search","--onlyvisible","--name","^Catalog — Mozilla Firefox$")
+        x11("windowmove","--sync",window,"950","150")
+        clipped = subprocess.run([*prefix,"scroll-to",target["ref_id"],"--timeout-ms","2500"],capture_output=True,timeout=9)
+        self.assertEqual(clipped.returncode,1,clipped.stdout[:400])
+        error = json.loads(clipped.stdout)["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED")
+        self.assertIn("not contained on one display",error["message"])
+        self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+        self.assertEqual(x11("getwindowfocus"),guard)
+        self.assertEqual(x11("getmouselocation","--shell").split("WINDOW=")[0],pointer)
+        x11("windowmove","--sync",window,"30","40")
+        for index,control in enumerate((named(tree,"Save order"),target,target)):
+            expected = "succeeded" if index == 1 else "skipped"
+            ref = control["ref_id"]
+            if binary == "./ferro-desktop" and index == 1:
+                request = json.dumps({"jsonrpc":"2.0","id":10,"method":"tools/call",
+                    "params":{"name":"desktop_scroll_to","arguments":{"ref_id":ref,"timeout_ms":3000}}})
+                response = subprocess.check_output([*prefix,"mcp"],input=request+"\n",text=True,timeout=10)
+                self.assertIn("result",json.loads(response),response[:400])
+                reply = json.loads(response)["result"]["structuredContent"]
+            else:
+                proc = subprocess.run([*prefix,"scroll-to",ref,"--timeout-ms","3000"],capture_output=True,timeout=9)
+                self.assertEqual(proc.returncode,0,(proc.stdout[:500],proc.stderr[:120]))
+                reply = json.loads(proc.stdout)
+            self.assertTrue(reply["ok"],reply)
+            self.assertEqual(reply["command"],"scroll-to")
+            self.assertEqual(reply["data"]["action"],"scroll-to")
+            self.assertEqual(reply["data"]["steps"],[{"label":"Component.ScrollTo","mechanism":"semantic_api","outcome":expected,"verified":True}])
+            self.assertEqual(reply["data"]["disposition"],{"delivery":"delivered_verified","retry":"unsafe"} if index == 1 else {"delivery":"not_delivered","retry":"safe"})
+            self.assertEqual(x11("getwindowfocus"),guard)
+            self.assertEqual(x11("getmouselocation","--shell").split("WINDOW=")[0],pointer)
+            if control is target: self.wait_title("Policy visible")
+
+    def test_scroll(self) -> None:
+        self.scroll_page("./ferro-desktop")
+
+    @unittest.skipUnless(Path("agent-desktop").exists(),"requires pinned agent-desktop")
+    def test_reference_scroll(self) -> None:
+        self.scroll_page("./agent-desktop")
+
     def test_checkbox(self) -> None:
         self.exercise("./ferro-desktop","Send updates","checkbox","Checked")
 
