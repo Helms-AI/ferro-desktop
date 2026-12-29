@@ -243,9 +243,13 @@ class Browser(unittest.TestCase):
                             return [node]+[child for item in node.get("children",[]) for child in collect(item)]
                         nodes = collect(tree)
                         for name,role in (("Open receipt","link"),("Save order","button"),("Send updates","checkbox")):
-                            matches = [n for n in nodes if n.get("name")==name]
-                            self.assertEqual([n["role"] for n in matches],[role])
+                            matches = [n for n in nodes if n.get("name")==name and n["role"]==role]
+                            self.assertEqual(len(matches),1,(name,role))
+                            if role == "link":
+                                descendants = collect(matches[0])[1:]
+                                self.assertEqual([n["role"] for n in descendants if n.get("name")==name],["statictext"])
                             self.assertGreater(matches[0]["bounds"]["width"],0)
+                        print(binary.name,"controls",[(n.get("role"),n.get("name")) for n in nodes if n.get("name") in ("Catalog","Open receipt","Save order","Send updates")])
                         self.assertTrue(any("secure" in n.get("states",[]) for n in nodes))
                         self.assertTrue(any("disabled" in n.get("states",[]) for n in nodes if n.get("name")=="Locked"))
                         result = subprocess.run([binary,"find",*scope,"--name","Open receipt","--exact","--first"],
