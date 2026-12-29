@@ -16,6 +16,14 @@ class Help(unittest.TestCase):
         self.assertNotIn("\x1b", p.stdout)
         return p.stdout
 
+    def test_headed_browser_help(self) -> None:
+        for command in ("click","focus","set-value","scroll-to"):
+            with self.subTest(command=command):
+                text = self.invoke("help",command)
+                self.assertIn("--headed",text)
+                self.assertIn("glow",text)
+                self.assertIn("cursor",text)
+
     def test_help_root(self) -> None:
         text = self.invoke("--help")
         for args in [("-h",), ("help",), ("--session", "a", "help")]:
@@ -65,7 +73,7 @@ class Help(unittest.TestCase):
         self.assertEqual({k for k, row in entries.items() if row["may_capture_pixels"]},
                          {"screenshot", "call get_window_state", "mcp", "call"})
         self.assertEqual({k for k, row in entries.items() if row["mutates_ui"]},
-                         {"scroll-to", "expand", "collapse", "mouse-move", "click", "focus", "clear", "set-value", "toggle", "check", "uncheck",
+                         {"highlight", "scroll-to", "expand", "collapse", "mouse-move", "click", "focus", "clear", "set-value", "toggle", "check", "uncheck",
                           "call click", "call set_value", "call", "mcp"})
         self.assertEqual(json.loads(entries["call get_window_state"]["example_argv"][-1])["include_screenshot"], False)
         self.assertEqual(entries["set-value"]["example_argv"][-1], "Example query")

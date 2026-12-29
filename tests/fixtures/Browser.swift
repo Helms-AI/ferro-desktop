@@ -101,6 +101,9 @@ struct Browser {
         let web = WKWebView(frame: frame, configuration: config)
         web.navigationDelegate = site
         window.title = "Ferro local browser"
+        if CommandLine.arguments.last == "--profile-title" {
+            window.setAccessibilityTitle("Ferro local browser - Browser - Work")
+        }
         window.contentView = web
         window.animationBehavior = .none
         window.orderBack(nil)

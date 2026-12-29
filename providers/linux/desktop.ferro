@@ -11,7 +11,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.45.0" }
+pub fn product_version() -> str { "0.46.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)

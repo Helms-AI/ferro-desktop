@@ -348,7 +348,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     } else {
         let elements: Ptr = window_elements(owner.pid)
         if !elements.is_null() { let _ = CFAutorelease(elements) }
-        root = unique_window(elements, owner.title)
+        root = unique_window(elements, owner.window)
         if root.is_null() { return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window") }
         if kind == "focused" {
             let app: Ptr = AXUIElementCreateApplication(owner.pid)

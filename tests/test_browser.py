@@ -21,11 +21,11 @@ def reference(tree: object, role: str, name: str) -> str:
     return ""
 
 
-def read_event(process: subprocess.Popen[str] | Fixture) -> str:
+def read_event(process: subprocess.Popen[str] | Fixture, timeout: float = 5) -> str:
     assert process.stdout
     with selectors.DefaultSelector() as selector:
         selector.register(process.stdout, selectors.EVENT_READ)
-        if not selector.select(5):
+        if not selector.select(timeout):
             raise AssertionError("Timed out awaiting fixture or server response")
     return process.stdout.readline().strip()
 
