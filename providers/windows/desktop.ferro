@@ -1,0 +1,68 @@
+namespace desktop;
+
+pub struct References { pub active: bool }
+pub fn empty_refs() -> References { References { active: false } }
+pub fn close_connection(mut refs: References) { refs.active = false }
+pub fn product_version() -> str { "0.29.0" }
+
+pub fn tool_catalog(legacy: bool) -> str {
+    let version: str = tool_schema("desktop_version", "Show the driver version and Windows architecture", "{}", false)
+    let props: str = "{\"app\":{\"type\":\"string\",\"minLength\":1}}"
+    let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
+    let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
+    "{\"tools\":[${version},${apps},${windows}]}"
+}
+
+pub fn observe(command: str, app: str) -> str {
+    let version: str = product_version()
+    let data: str = ""
+    if command == "version" { data = "{\"version\":\"${version}\",\"os\":\"windows\",\"target\":\"x86_64\"}" }
+    else { data = enumerate_windows(command, app) }
+    if data == "" {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Window inventory changed or exceeded its limit. Refresh before selecting a target.\"}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":${data}}"
+}
+
+pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    let name: str = decode_target(member(params,"name"))
+    let command: str = ""
+    if name == "desktop_version" { command = "version" }
+    else if name == "desktop_list_windows" { command = "list-windows" }
+    else if name == "desktop_list_apps" { command = "list-apps" }
+    else { return rpc_error(request.id,32602u32,"Unknown tool") }
+    let args: str = member(params,"arguments")
+    let app: str = ""
+    if args != "" {
+        if args.byte(0u64) != 123u8 { return rpc_error(request.id,32602u32,"Expected an argument object") }
+        let start: u64 = whitespace(args,1u64)
+        if start < args.len() - 1u64 {
+            let raw: str = member(args,"app")
+            let value: u64 = whitespace(args,whitespace(args,string_end(args,start))+1u64)
+            if command == "version" || raw.len() < 3u64 || raw.byte(0u64) != 34u8 || whitespace(args,string_end(args,value)) != args.len() - 1u64 {
+                return rpc_error(request.id,32602u32,"Expected one nonempty app name")
+            }
+            app = decode_target(raw)
+        }
+    }
+    tool_result(request,observe(command,app))
+}
+
+pub fn main() -> u8 {
+    let count: u64 = std.sys.Env.raw_argc()
+    let command: str = if count > 1u64 { std.sys.Env.raw_arg(1u64) } else { "" }
+    if wants_help(command,2u64,count) { return run_help(1u64,count) }
+    if command == "mcp" && count == 2u64 { return serve("",false,false) }
+    if command == "--version" { command = "version" }
+    if command != "version" && command != "list-apps" && command != "list-windows" { return help_error() }
+    let app: str = ""
+    if count != 2u64 {
+        if command == "version" || count != 4u64 || std.sys.Env.raw_arg(2u64) != "--app" { return help_error() }
+        app = std.sys.Env.raw_arg(3u64)
+        if app == "" { return help_error() }
+    }
+    let response: str = observe(command,app)
+    std.sys.Stdio.write_out("${response}\n")
+    if member(response,"ok") == "true" { return 0u8 }
+    1u8
+}
