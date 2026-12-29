@@ -19,6 +19,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Read-only. No permission prompt.",
         }
     }
+    if tool == "desktop_status" {
+        return HelpPage {
+            path: "status", usage: "ferro-desktop [--session NAME] status",
+            options: "No positional arguments. Use the same --session as snapshot. Anonymous MCP sees only its own connection.",
+            argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"status\"]",
+            output: "data.permissions reports current grants. session_id identifies the scope. snapshot_id and ref_count are null without a current snapshot. Zero means a snapshot with no actionable references.",
+            effects: "Read-only. No prompt, tree traversal, focus change or capture. Reobserve before using a stale reference.",
+        }
+    }
     if tool == "desktop_permissions" {
         return HelpPage {
             path: "permissions", usage: "ferro-desktop permissions",

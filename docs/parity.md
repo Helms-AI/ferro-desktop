@@ -91,7 +91,7 @@ The [embedded interface inventory](embedded-surfaces.md) compares pinned C decla
 
 ### System
 
-- [ ] `status`
+- [ ] `status` — macOS CLI, MCP and C share session metadata. Trace and artifact state remain open.
 - [ ] `permissions` — macOS read-only probes tested. Request and guide flows remain open.
 - [ ] `version` — initial macOS arm64 CLI and MCP payloads tested in `tests/test_interop.py`. Cross-platform identity remains open.
 - [ ] `skills`
@@ -320,3 +320,13 @@ The callers exercise ABI negotiation, default creation, invalid arguments, metad
 The [session caller](../tests/fixtures/cua_session.c) runs under `python3 -B ci/test_cua_sdk.py`. With the local pinned SDK present it tests the reference first, followed by Ferro with each header. CI runs the three C clients against Ferro without submodules. Driver creation defaults to no delegation. Explicit standard ceilings constrain lifetime and idle seconds. The caller compares display metadata with MCP and checks exact refusal objects for substituted labels and expiry. It also exercises duplicate lease names, driver isolation, top-level private argument filtering, decoded duplicate session keys, shutdown, destruction and label reuse. Expired handles retain their bindings until destroyed.
 
 All 15 names are exported on macOS arm64. Behavioral gaps include nonstandard modes, policy and manifest integration, observer and cleanup races, detailed errors, cancellation timing, the wider tool inventory and other platforms. The standard host path rejects explicit unsupported policy sources. No session management tool is registered in MCP.
+
+## Status and error reporting in 0.15.0
+
+[CLI and MCP tests](../tests/test_status.py) verify grants, session isolation, shared named snapshots, replacement, zero references and expiry. The cache commits the current snapshot ID and count in the same transaction as its lookup. Only the hashed scope is stored. Anonymous MCP uses connection memory. Cua token inventories do not replace the stored agent snapshot.
+
+Run `python3 -B ci/test_status.py` after building both local artifacts. With the agent pin built, the same [C caller](../tests/fixtures/status.c) compares each library with its own CLI, including a real fixture snapshot, thread-local errors, released handles, null outputs, delivery semantics, display and exact window sizes. [Denial tests](../ci/test_status_denied.py) compile a separate library in which Accessibility always returns false and changing the host file creation mask aborts the test.
+
+Version, storage path, suggestions and supported surfaces reflect the Ferro provider. Only window observations are advertised. Tracing, artifact manifests, richer platform error payloads, exact diagnostic strings, behavior under cache corruption and other platforms require further work.
+
+The first standalone 0.15.0 regression run hit the five-second harness timeout in one WebKit expand call. Three isolated repeats and the full 121-test rerun passed on the unchanged build. The cause of the initial delay remains unverified.

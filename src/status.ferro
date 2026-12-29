@@ -1,0 +1,26 @@
+namespace desktop;
+
+pub struct SnapshotSummary { pub id: str, pub count: i64 }
+
+pub fn no_summary() -> SnapshotSummary { SnapshotSummary { id: "", count: 0i64 } }
+
+pub fn current_summary(refs: References) -> SnapshotSummary {
+    if refs.entries.is_null() || refs.revision != "" { return no_summary() }
+    SnapshotSummary { id: refs.id, count: CFArrayGetCount(refs.entries) / 4i64 }
+}
+
+// Anonymous MCP requests may only see the current connection's observation.
+pub fn status_envelope(session: str, local: bool, refs: References) -> str {
+    let latest: SnapshotSummary = if local { current_summary(refs) } else { stored_summary(session) }
+    let id: str = if latest.id == "" { "null" } else { quoted(latest.id) }
+    let count: i64 = latest.count
+    let total: str = if latest.id == "" { "null" } else { "${count}" }
+    let label: str = if session == "" { "null" } else { quoted(session) }
+    let version: str = product_version()
+    let permissions: str = permission_data()
+    let root: str = if local { "" } else { cache_root() }
+    let path: str = quoted(root)
+    let storage: str = if root == "" { "" } else { ",\"state_root\":${path}" }
+    let data: str = "{\"platform\":\"macos\",\"version\":\"${version}\",\"permissions\":${permissions},\"snapshot_id\":${id},\"ref_count\":${total},\"session_id\":${label},\"tracing\":false,\"supported_surfaces\":[\"window\"]${storage}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"status\",\"data\":${data}}"
+}

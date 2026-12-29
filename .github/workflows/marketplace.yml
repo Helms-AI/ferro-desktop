@@ -25,6 +25,9 @@ jobs:
         run: |
           cp plugin/runtime/ferro-desktop .build/ferro-desktop
           python3 -B ci/test_cua_sdk.py
+          python3 -B ci/test_status.py -k test_client
+          python3 -B ci/test_status_denied.py
+          python3 -B -m unittest discover -s tests -p test_status.py -k test_health
           python3 -B -m unittest discover -s tests -p test_help.py
           python3 -B -m unittest discover -s tests -p test_disclosure.py -k DisclosureProtocol
           python3 -B -m unittest discover -s tests -p test_feedback.py -k requires_host_opt_in

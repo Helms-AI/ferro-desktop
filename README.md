@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 27 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 28 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -72,6 +72,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | CLI | MCP | Scope |
 | --- | --- | --- |
 | `version` | `desktop_version` | Product version and build target |
+| `status` | `desktop_status` | Current grants, platform, supported surfaces and latest snapshot metadata for this session |
 | `permissions` | `desktop_permissions` | Accessibility, screen recording and System Events automation preflight without prompting |
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
@@ -149,7 +150,7 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 30 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 38 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications and visible windows. Pass an exact app name or bundle ID to limit window metadata. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
 
@@ -214,11 +215,15 @@ A successful text wait replaces the connection's active snapshot. A failed wait 
 
 ## Reference lifetime
 
+Use `ferro-desktop --session demo status` or call `desktop_status` on the server started with the same session. A null `snapshot_id` means there is no current snapshot in scope. A zero `ref_count` means an observation returned no actionable references. Status never refreshes the UI or extends snapshot expiry. Anonymous MCP reads only its connection and omits the disk cache path.
+
+The [embedded status client](tests/fixtures/status.c) checks `ad_check_permissions` for Accessibility and calls `ad_status` for the complete report. Release the JSON with `ad_free_string`. Read optional error fields before the next failure on the same thread. Treat unknown delivery or retry semantics as inconclusive.
+
 Anonymous MCP `ref_id` references live on one connection until the next capture. Counting matches preserves them. CLI calls use a per-user cache. To share references between surfaces, supply the same `--session NAME` or set `FERRO_DESKTOP_SESSION` for both. Names allow 1–64 ASCII letters, digits, underscores and hyphens. Sessions separate workflows and do not authorize access. Connect only trusted clients and avoid passing secrets on the command line.
 
 A Cua token belongs to the most recent accessibility read of its window in the same session. An optional JSON `session` label further partitions tokens within the CLI or MCP session. Pass it consistently. Anonymous MCP keeps token history in memory until disconnect. CLI and named MCP clients can exchange tokens through the cache. The revision check compares recorded observations. It cannot track every intervening UI change.
 
-The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, child indices for scoped captures, walk limits, revision, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
+The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, child indices for scoped captures, walk limits, revision, expiry, the most recent snapshot ID and reference count per hashed session, and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
 
 ## Concurrent actions
 

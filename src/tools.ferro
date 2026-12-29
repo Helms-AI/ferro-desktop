@@ -28,6 +28,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let cua: str = "${read_tools},${frame},${actions}"
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
+    let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
     let mouse: str = "{\"name\":\"desktop_mouse_move\",\"description\":\"Move the physical pointer with a visible screen glow. Requires --headed mcp. Prefer accessible refs.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"xy\":{\"type\":\"string\",\"description\":\"Global point X,Y from the primary display top left\"}},\"required\":[\"xy\"],\"additionalProperties\":false}}"
     let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
@@ -48,7 +49,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${permissions},${apps},${windows},${displays},${mouse},${capture},${snapshot},${find},${wait},${get},${state},${clear},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
+    "{\"tools\":[${version},${health},${permissions},${apps},${windows},${displays},${mouse},${capture},${snapshot},${find},${wait},${get},${state},${clear},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -78,6 +79,13 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !parse_snapshot(member(params, "arguments"), mut target) { return rpc_error(request.id, 32602u32, "Invalid observation arguments") }
         let snapshot: str = observe(target, mut refs, request.session, request.session != "")
         return tool_result(request, snapshot)
+    }
+    if name == "\"desktop_status\"" {
+        let fields: str = member(params, "arguments")
+        if fields != "" && fields != "null" && (fields.byte(0u64) != 123u8 || whitespace(fields, 1u64) != fields.len() - 1u64) {
+            return rpc_error(request.id, 32602u32, "Expected empty status arguments")
+        }
+        return tool_result(request, status_envelope(request.session, request.session == "", refs))
     }
     let operation: Operation = Operation.Version
     if name == "\"desktop_permissions\"" { operation = Operation.Permissions }

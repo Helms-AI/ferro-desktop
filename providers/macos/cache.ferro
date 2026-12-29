@@ -43,19 +43,25 @@ pub fn open_cache(create: bool) -> Ptr {
     open_private_db("ferro-desktop-refs-v1.sqlite3", create, 500i32)
 }
 
-pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
+pub fn cache_root() -> str {
     let directory: str = buffer_of(1024u64)
     let size: u64 = confstr(65538i32, directory.as_cstr(), directory.len())
-    if size < 2u64 || size > directory.len() { return Ptr.null() }
+    if size < 2u64 || size > directory.len() { return "" }
     let root: str = Ptr.to_str(directory.as_cstr())
     if fragment(root, 0u64, 5u64) == "/var/" { root = "/private${root}" }
-    let path: str = "${root}${filename}"
+    fragment(root, 0u64, root.len() - 1u64)
+}
+
+pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
+    let root: str = cache_root()
+    if root == "" { return Ptr.null() }
+    let path: str = "${root}/${filename}"
     let handle: str = buffer_of(8u64)
     // SQLITE_OPEN_NOFOLLOW with read-only access for consumers.
     let flags: i32 = if create { 16777222i32 } else { 16777217i32 }
-    let prior: u16 = umask(63u16)
+    let prior: u16 = if create { umask(63u16) } else { 0u16 }
     let status: i32 = sqlite3_open_v2(path.as_cstr(), handle.as_cstr(), flags, Ptr.null())
-    let _ = umask(prior)
+    if create { let _ = umask(prior) }
     let db: Ptr = Ptr.from_u64(little_word(handle, 0u64))
     if status != 0i32 {
         if !db.is_null() { let _ = sqlite3_close(db) }
@@ -214,7 +220,7 @@ pub fn connection_history() -> Ptr {
 }
 
 pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> bool {
-    if refs.entries.is_null() || (refs.revision == "" && CFArrayGetCount(refs.entries) == 0i64) { return true }
+    if refs.entries.is_null() { return true }
     let lookup: str = lookup_for(session, refs.id)
     let pool: Ptr = objc_autoreleasePoolPush()
     let digest: str = tree_fingerprint(refs, lookup)
@@ -224,6 +230,7 @@ pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> 
     let record: SnapshotRecord = SnapshotRecord { pid: refs.owner.pid, window: locator(refs), depth: depth, fingerprint: digest }
     let ok: bool = sqlite3_exec(db, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32
         && write_record(db, lookup, record)
+        && (refs.revision != "" || write_summary(db, session, lookup, current_summary(refs)))
         && (refs.revision == "" || store_tokens(db, token_scope(session, refs), lookup))
         && sqlite3_exec(db, "COMMIT".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32
     if !ok { let _ = sqlite3_exec(db, "ROLLBACK".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) }
@@ -299,5 +306,37 @@ pub fn cached_action(command: str, token: str, value: str, session: str) -> str 
     if error != "" { return error }
     let result: str = control_result(refs, command, token, value)
     discard(mut refs)
+    result
+}
+
+// Commit the current pointer in the same transaction as its snapshot.
+pub fn write_summary(db: Ptr, session: str, lookup: str, summary: SnapshotSummary) -> bool {
+    let setup: str = "CREATE TABLE IF NOT EXISTS snapshot_heads(scope TEXT PRIMARY KEY,lookup TEXT NOT NULL,id TEXT NOT NULL,refs INTEGER NOT NULL); DELETE FROM snapshot_heads WHERE lookup NOT IN (SELECT lookup FROM snapshots);"
+    if sqlite3_exec(db, setup.as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) != 0i32 { return false }
+    let stmt: Ptr = prepare(db, "INSERT OR REPLACE INTO snapshot_heads(scope,lookup,id,refs) VALUES(?,?,?,?)")
+    if stmt.is_null() { return false }
+    let ok: bool = bind_string(stmt, 1i32, hexhash(session)) && bind_string(stmt, 2i32, lookup)
+        && bind_string(stmt, 3i32, summary.id) && sqlite3_bind_int(stmt, 4i32, summary.count.to_i32()) == 0i32
+        && sqlite3_step(stmt) == 101i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}
+
+pub fn stored_summary(session: str) -> SnapshotSummary {
+    let result: SnapshotSummary = no_summary()
+    let db: Ptr = open_cache(false)
+    if db.is_null() { return result }
+    let stmt: Ptr = prepare(db, "SELECT id,refs,lookup FROM snapshot_heads JOIN snapshots USING(lookup) WHERE scope=? AND expires>unixepoch() AND length(id) BETWEEN 5 AND 14 AND id GLOB 's*' AND id NOT GLOB '*[^0-9a-z]*' AND refs BETWEEN 0 AND 2048")
+    if !stmt.is_null() {
+        if bind_string(stmt, 1i32, hexhash(session)) && sqlite3_step(stmt) == 100i32 {
+            let id: str = Ptr.to_str(sqlite3_column_text(stmt, 0i32))
+            if lookup_for(session, id) == Ptr.to_str(sqlite3_column_text(stmt, 2i32)) {
+                result.id = id
+                result.count = sqlite3_column_int(stmt, 1i32).to_i64()
+            }
+        }
+        let _ = sqlite3_finalize(stmt)
+    }
+    let _ = sqlite3_close(db)
     result
 }

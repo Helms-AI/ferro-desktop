@@ -39,12 +39,25 @@ pub fn error_slots() -> Ptr {
 }
 
 pub fn abi_error(code: i32, message: str) -> i32 {
+    abi_diagnostic(code, message, "")
+}
+
+pub fn abi_error_text(slots: Ptr, key: str, value: str) {
+    if value == "" {
+        append_object(slots, selector("removeObjectForKey:"), ns_string(key))
+        return
+    }
+    let data: Ptr = CFDataCreate(Ptr.null(), value.as_cstr(), value.len().to_i64() + 1i64)
+    put(slots, key, data)
+    CFRelease(data)
+}
+
+pub fn abi_diagnostic(code: i32, message: str, suggestion: str) -> i32 {
     let pool: Ptr = objc_autoreleasePoolPush()
     let slots: Ptr = error_slots()
     put(slots, "ai.helms.ferro-desktop.error", pid_number(code))
-    let data: Ptr = CFDataCreate(Ptr.null(), message.as_cstr(), message.len().to_i64() + 1i64)
-    put(slots, "ai.helms.ferro-desktop.message", data)
-    CFRelease(data)
+    abi_error_text(slots, "ai.helms.ferro-desktop.message", message)
+    abi_error_text(slots, "ai.helms.ferro-desktop.suggestion", suggestion)
     objc_autoreleasePoolPop(pool)
     code
 }
@@ -56,9 +69,22 @@ pub fn ad_last_error_code() -> i32 {
     code
 }
 
-pub fn ad_last_error_message() -> Ptr {
+pub fn ad_last_error_message() -> Ptr { abi_text("ai.helms.ferro-desktop.message") }
+pub fn ad_last_error_suggestion() -> Ptr { abi_text("ai.helms.ferro-desktop.suggestion") }
+pub fn ad_last_error_details() -> Ptr { abi_text("ai.helms.ferro-desktop.details") }
+pub fn ad_last_error_platform_detail() -> Ptr { abi_text("ai.helms.ferro-desktop.platform") }
+
+pub fn ad_last_error_delivery_semantics(out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "out is null") }
+    // No current embedded operation dispatches an action. The pinned
+    // ABI leaves delivery and retry unknown for plain adapter errors.
+    output_pointer(out, Ptr.null())
+    0i32
+}
+
+pub fn abi_text(key: str) -> Ptr {
     let pool: Ptr = objc_autoreleasePoolPush()
-    let text: Ptr = dictionary_value(error_slots(), "ai.helms.ferro-desktop.message")
+    let text: Ptr = dictionary_value(error_slots(), key)
     let bytes: Ptr = if text.is_null() { Ptr.null() } else { CFDataGetBytePtr(text) }
     objc_autoreleasePoolPop(pool)
     bytes
@@ -66,7 +92,7 @@ pub fn ad_last_error_message() -> Ptr {
 
 // Synchronize issuance and revocation of opaque tokens. Caller-supplied
 // handles are lookup keys only and are never dereferenced.
-pub enum HandleAction { Create, Check, Destroy }
+pub enum HandleAction { Create, Check, Session, Destroy }
 
 pub fn access_adapter(action: HandleAction, token: Ptr, session: Ptr) -> Ptr {
     let pool: Ptr = objc_autoreleasePoolPush()
@@ -94,6 +120,10 @@ pub fn access_adapter(action: HandleAction, token: Ptr, session: Ptr) -> Ptr {
             result = Ptr.from_u64(counter.to_u64())
         },
         .Check => { if !send_argument(map, selector("objectForKey:"), name).is_null() { result = token } },
+        .Session => {
+            let value: Ptr = send_argument(map, selector("objectForKey:"), name)
+            if !value.is_null() { result = CFRetain(value) }
+        },
         .Destroy => { append_object(map, selector("removeObjectForKey:"), name) },
     }
     let _ = objc_sync_exit(host)
@@ -127,7 +157,33 @@ pub fn ad_adapter_destroy(adapter: Ptr) {
 
 pub fn ad_version(out: Ptr) -> i32 {
     if out.is_null() { return abi_error(-10i32, "out is null") }
-    let envelope: str = version_envelope()
+    abi_envelope(out, version_envelope())
+}
+
+pub fn ad_display_info_size() -> u64 { 64u64 }
+pub fn ad_exact_window_info_size() -> u64 { 96u64 }
+
+pub fn ad_check_permissions(adapter: Ptr) -> i32 {
+    if access_adapter(HandleAction.Check, adapter, Ptr.null()).is_null() {
+        return abi_error(-10i32, "Invalid adapter")
+    }
+    if AXIsProcessTrusted() == 0u8 {
+        return abi_diagnostic(-1i32, "Accessibility permission not granted", "Review the launching app in System Settings > Privacy & Security > Accessibility.")
+    }
+    0i32
+}
+
+pub fn ad_status(adapter: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "out is null") }
+    output_pointer(out, Ptr.null())
+    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
+    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
+    let data: str = status_envelope(native_text(label), false, empty_refs())
+    CFRelease(label)
+    abi_envelope(out, data)
+}
+
+pub fn abi_envelope(out: Ptr, envelope: str) -> i32 {
     let length: u64 = envelope.len() + 1u64
     let owned: Ptr = CFAllocatorAllocate(Ptr.null(), length.to_i64(), 0u64)
     output_pointer(out, owned)
