@@ -83,7 +83,11 @@ pub fn parse_scroll_rpc(args: str, mut options: ScrollOptions) -> bool {
 }
 
 pub fn directional_schema() -> str {
+    scroll_schema("Scroll a referenced area up, down, left or right using accessibility")
+}
+
+pub fn scroll_schema(description: str) -> str {
     let direction: str = "{\"default\":\"down\",\"description\":\"Direction: up, down, left, right\",\"type\":\"string\"}"
     let amount: str = "{\"default\":3,\"description\":\"Number of scroll units\",\"type\":\"integer\"}"
-    timed_schema_with_options("desktop_scroll","Scroll a referenced area up, down, left or right using accessibility",",\"direction\":${direction},\"amount\":${amount}")
+    timed_schema_with_options("desktop_scroll",description,",\"direction\":${direction},\"amount\":${amount}")
 }

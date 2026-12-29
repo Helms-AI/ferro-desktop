@@ -35,6 +35,8 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
         if self._testMethodName.startswith("test_windows_event_rename"): flags.append("--rename-window")
         if self._testMethodName.startswith("test_scroll"): flags = ["--scroll"]
+        if self._testMethodName.startswith("test_wheel"): flags = ["--scroll","--wheel"]
+        if self._testMethodName=="test_wheel_interruption": flags.append("--interrupt")
         if self._testMethodName == "test_negative_origin": flags = ["--negative-origin"]
         if self._testMethodName == "test_inventory_depth": flags = ["--deep-inventory"]
         if self._testMethodName.startswith("test_surface"): flags = ["--surface"]
@@ -302,6 +304,159 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(failure["details"]["kind"],"actionability_timeout")
             self.assertEqual(failure["details"]["last_report"]["report"]["checks"][0]["reason"],"live bounds unavailable")
             self.assertNotEqual(json.loads(run("list-windows",*scope))["data"][0]["title"],"Last product visible")
+
+    def wheel_state(self, command: str="inspect") -> tuple[int,...]:
+        assert self.app.stdin and self.app.stdout
+        self.app.stdin.write(command+"\n")
+        self.app.stdin.flush()
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(3))
+        fields = self.app.stdout.readline().split()
+        self.assertEqual(fields[0],"state")
+        return tuple(int(x) for x in fields[1:])
+
+    def wheel_run(self, binary: str) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            def run(*args: str, code: int=0) -> str:
+                result = subprocess.run([binary,*args],env=env,text=True,capture_output=True,timeout=9)
+                self.assertEqual(result.returncode,code,(args,result.stdout[:450],result.stderr[:160]))
+                return result.stdout
+            tree = json.loads(run("snapshot","--app","FerroLinuxFixture","--include-bounds"))["data"]["tree"]
+            area = tree["children"][0]["children"][-1]
+            self.assertEqual(area["role"],"scrollarea")
+            self.assertEqual(area["available_actions"],["SetFocus","Scroll"])
+            view = area["children"][0]
+            self.assertEqual(view["role"],"group")
+            self.assertEqual(view["available_actions"],["Scroll"])
+            bounds = area["bounds"]
+            center = tuple(round(bounds[key]+bounds[extent]/2) for key,extent in (("x","width"),("y","height")))
+            token = area["ref_id"]
+            initial = self.wheel_state()
+            for flags,expected in ((["scroll",token],"POLICY_DENIED"),
+                                   (["--headed","scroll",token,"--amount=0"],"INVALID_ARGS"),
+                                   (["--headed","scroll",token,"--amount","1001"],"INVALID_ARGS")):
+                error = json.loads(run(*flags,code=1))["error"]
+                self.assertEqual(error["code"],expected,error)
+                self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+                self.assertEqual(self.wheel_state(),initial)
+            for index,direction in enumerate(("down","up","right","left")):
+                flags = [] if index==0 else ["--amount=3","--direction",direction]
+                receipt = json.loads(run("--headed","scroll",token,*flags))["data"]
+                self.assertEqual(receipt["action"],"scroll")
+                self.assertEqual(receipt["steps"],[{"label":"XTEST.scroll","mechanism":"physical_synthetic",
+                                                     "outcome":"succeeded","verified":False}])
+                self.assertEqual(receipt["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+                time.sleep(.2)
+                x,y,ticks,px,py,active = self.wheel_state()
+                self.assertEqual((x>0,y>0),(direction=="right",direction=="down"),(direction,x,y,ticks))
+                self.assertEqual(ticks,(index+1)*3)
+                self.assertEqual((px,py),center)
+                self.assertEqual(active,initial[-1])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel(self) -> None:
+        self.wheel_run(str(self.bin))
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB") and os.environ.get("AGENT_DESKTOP_LINUX"),"Private X server and pin required")
+    def test_wheel_pin(self) -> None:
+        self.wheel_run(os.environ["AGENT_DESKTOP_LINUX"])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_mcp(self) -> None:
+        scope = ["--session","wheel"]
+        found = json.loads(self.cli(*scope,"find","--app","FerroLinuxFixture","--role","scrollarea","--first"))
+        self.assertTrue(found["data"].get("match"),found)
+        ref = found["data"]["match"]["ref_id"]
+        initial = self.wheel_state()
+        for flags,code in ((scope,"POLICY_DENIED"),(["--headed"],"SNAPSHOT_NOT_FOUND")):
+            result = json.loads(self.invoke(self.rpc(*flags),"scroll",ref_id=ref))["result"]["structuredContent"]
+            self.assertEqual(result["error"]["code"],code)
+        client = self.rpc(*scope,"--headed")
+        for bad in ({"amount":-1},{"amount":True},{"direction":2},{"timeout_ms":1.5},{"extra":1}):
+            self.assertEqual(json.loads(self.invoke(client,"scroll",ref_id=ref,**bad))["error"]["code"],-32602)
+        self.assertEqual(initial,self.wheel_state())
+        result = json.loads(self.invoke(client,"scroll",ref_id=ref,amount=1))["result"]["structuredContent"]
+        self.assertTrue(result["ok"],result)
+        time.sleep(.2)
+        self.assertEqual(self.wheel_state()[2],1)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_refusals(self) -> None:
+        scope = ["--app","FerroLinuxFixture","--first"]
+        def target(role: str) -> str:
+            data = json.loads(self.cli("find",*scope,"--role",role))["data"]
+            self.assertTrue(data.get("match"),data)
+            return str(data["match"]["ref_id"])
+        def refused(ref: str,code: str,*args: str,wayland: bool=False) -> None:
+            initial = self.wheel_state()
+            env = {**os.environ,"XDG_SESSION_TYPE":"wayland"} if wayland else os.environ
+            result = subprocess.run([self.bin,"--headed","scroll",ref,*args],env=env,capture_output=True,timeout=8)
+            self.assertEqual(result.returncode,1,result.stdout[:300])
+            error = json.loads(result.stdout)["error"]
+            self.assertEqual(error["code"],code,error)
+            self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+            self.assertEqual(self.wheel_state(),initial)
+        refused(target("button"),"ACTION_NOT_SUPPORTED")
+        ref = target("scrollarea")
+        refused(ref,"TIMEOUT","--timeout-ms=0")
+        refused(ref,"PLATFORM_NOT_SUPPORTED",wayland=True)
+        self.wheel_state("cover")
+        time.sleep(.25)
+        initial = self.wheel_state()
+        with subprocess.Popen([self.bin,"--headed","scroll",ref],stdout=subprocess.PIPE) as proc:
+            end = time.monotonic()+6
+            while proc.poll() is None and time.monotonic()<end:
+                self.assertEqual(self.wheel_state("glow"),(0,0),"No indicator on refused input")
+                time.sleep(.05)
+            raw,_ = proc.communicate(timeout=8)
+            self.assertEqual(proc.returncode,1,raw[:340])
+            error = json.loads(raw)["error"]
+            self.assertEqual(error["code"],"ACTION_FAILED")
+            self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertEqual(self.wheel_state(),initial)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_interruption(self) -> None:
+        result = json.loads(self.cli("find","--app","FerroLinuxFixture","--role","scrollarea","--first"))
+        ref = result["data"]["match"]["ref_id"]
+        run = subprocess.run([self.bin,"--headed","scroll",ref,"--amount","100"],timeout=8,capture_output=True)
+        self.assertEqual(run.returncode,1,run.stdout[:300])
+        error = json.loads(run.stdout)["error"]
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+        self.assertTrue(error["details"]["physical_delivery_started"])
+        time.sleep(.15)
+        _,_,ticks,x,y,_ = self.wheel_state()
+        self.assertEqual((x,y),(19,21))
+        self.assertTrue(0<ticks<100)
+        self.assertEqual(error["details"]["delivered_clicks"],ticks)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_feedback(self) -> None:
+        token = json.loads(self.cli("find","--app","FerroLinuxFixture","--role","scrollarea","--first"))["data"]["match"]["ref_id"]
+        self.assertEqual(self.wheel_state("glow"),(0,0))
+        start = time.monotonic()
+        with subprocess.Popen([self.bin,"--headed","scroll",token],stdout=subprocess.PIPE) as client:
+            while self.wheel_state()[2]==0 and time.monotonic()-start < 3:
+                time.sleep(.03)
+            for delay in (0,.8,2.1,4.7):
+                time.sleep(max(0,start+delay-time.monotonic()))
+                rim,halo = self.wheel_state("glow")
+                self.assertGreater(rim,1)
+                self.assertGreater(halo,1)
+            raw,_ = client.communicate(timeout=5)
+            self.assertTrue(json.loads(raw)["ok"])
+        self.assertGreaterEqual(time.monotonic()-start,5.0)
+        self.assertEqual(self.wheel_state("glow"),(0,0))
+
+    def test_wheel_wayland_inventory(self) -> None:
+        data = json.loads(subprocess.check_output([self.bin,"snapshot","--app","FerroLinuxFixture"],
+                         env={**os.environ,"XDG_SESSION_TYPE":"wayland"},timeout=9))["data"]
+        area = data["tree"]["children"][0]["children"][-1]
+        self.assertEqual(area["role"],"scrollarea")
+        self.assertNotIn("Scroll",area.get("available_actions",[]))
+        self.assertNotIn("Scroll",area["children"][0].get("available_actions",[]))
 
     def test_scroll_mcp(self) -> None:
         client = self.rpc()
@@ -811,7 +966,11 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),20)
+        self.assertIn("desktop_scroll",pages)
+        self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
+        self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
+        self.assertIn("--headed",self.cli("scroll","--help"))
+        self.assertEqual(len(pages),21)
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))
@@ -883,7 +1042,7 @@ class LinuxDesktop(unittest.TestCase):
         client.stdin.flush()
         with selectors.DefaultSelector() as ready:
             ready.register(client.stdout,selectors.EVENT_READ)
-            self.assertTrue(ready.select(5))
+            self.assertTrue(ready.select(11 if tool=="scroll" else 5))
         line = client.stdout.readline()
         self.assertNotIn("never-return-this",line)
         self.assertTrue(line)

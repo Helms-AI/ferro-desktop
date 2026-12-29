@@ -83,6 +83,7 @@ pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states:
         let flags: str = linux_state_flags(states, raw)
         value = "[${flags}]"
     }
+    else if key == "role" && wheel_role(raw) { value = quoted(wheel_name(raw)) }
     else if key == "role" && linux_group(raw) { value = quoted("group") }
     else if key == "role" && raw == "toggle button" { value = quoted("switch") }
     else if key == "role" && raw == "check box" { value = quoted("checkbox") }

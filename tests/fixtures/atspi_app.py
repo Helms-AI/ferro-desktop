@@ -140,6 +140,43 @@ if "--scroll" in sys.argv:
     column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     for index in range(26):
         column.add(Gtk.Button(label=f"Product {index}"))
+    if "--wheel" in sys.argv:
+        viewport.set_policy(Gtk.PolicyType.ALWAYS,Gtk.PolicyType.ALWAYS)
+        column.set_size_request(1000,1000)
+        wheel: list[str] = []
+        def wheel_event(widget: Gtk.Widget, event: object) -> bool:
+            wheel.append("tick")
+            if "--interrupt" in sys.argv and len(wheel)==1:
+                pointer = window.get_display().get_default_seat().get_pointer()
+                pointer.warp(window.get_screen(),19,21)
+            return False
+        viewport.connect("scroll-event",wheel_event)
+        cover = Gtk.Window(type=Gtk.WindowType.POPUP)
+        def inspect_scroll(source: object, condition: GLib.IOCondition) -> bool:
+            command = sys.stdin.readline().strip()
+            if not command:
+                return False
+            if command=="glow":
+                from gi.repository import Gdk
+                root = Gdk.get_default_root_window()
+                _,px,py = window.get_display().get_default_seat().get_pointer().get_position()
+                def blue(x: int, y: int, width: int) -> int:
+                    image = Gdk.pixbuf_get_from_window(root,x,y,width,1)
+                    pixels = image.get_pixels()
+                    return sum(pixels[i+2]>205 and pixels[i+2]-pixels[i]>75
+                               for i in range(0,width*image.get_n_channels(),image.get_n_channels()))
+                print("state",blue(0,root.get_height()//2,8),blue(px-33,py,26),flush=True)
+                return True
+            if command=="cover":
+                _,x,y = window.get_window().get_origin()
+                cover.move(x,y)
+                cover.set_default_size(window.get_allocated_width(),window.get_allocated_height())
+                cover.show_all()
+            _,px,py = window.get_display().get_default_seat().get_pointer().get_position()
+            print("state",round(viewport.get_hadjustment().get_value()),round(viewport.get_vadjustment().get_value()),
+                  len(wheel),px,py,int(window.is_active()),flush=True)
+            return True
+        GLib.io_add_watch(sys.stdin,GLib.IO_IN,inspect_scroll)
     viewport.add(column)
     box.add(viewport)
     def moved(adjustment: Gtk.Adjustment) -> None:

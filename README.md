@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11 and libXrandr. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose twenty operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 21 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -167,6 +167,23 @@ a scroll. If the window is in the background, use `--headed scroll-to`
 or start `--headed mcp` only with permission to activate it. Refresh
 bounds after scrolling and inspect the page before retrying an uncertain
 delivery.
+
+On Linux X11, prefer `scroll-to` to reveal a specific control through AT-SPI.
+For physical wheel input, confirm that the intended viewport is active,
+uncovered and advertises `Scroll`. Use the same session to find a
+`scrollarea` and run `--headed scroll REF --direction down --amount 3`.
+For MCP, start `--headed mcp` and call `desktop_scroll` with `ref_id`.
+The optional arguments are `direction` (up, down, left or right), `amount`
+(1 to 1000 notches) and `timeout_ms` (default 5000).
+
+This moves the system pointer to the center and can change focus. Only
+enable headed input with permission. XTEST and Shape 1.1 with 24-bit color
+are required. The blue pointer halo and screen border remain for at least
+five seconds. Allow time for that feedback in addition to the input budget.
+A successful delivery is unverified. Inspect the viewport before continuing.
+If interrupted, check `error.details.physical_delivery_started` and
+`delivered_clicks`. Do not replay a partially delivered request.
+Wayland sessions do not offer this physical route.
 
 On Linux, reveal a control with `scroll-to REF --timeout-ms 2500` or call
 `desktop_scroll_to` with `ref_id` and optional `timeout_ms`. Obtain a

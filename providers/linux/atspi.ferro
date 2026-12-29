@@ -221,7 +221,7 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     if raw == "toggle button" { role = "switch" }
     if raw == "check box" { role = "checkbox" }
     if linux_button(raw) { role = "button" }
-    if raw == "document web" { role = "webarea" }
+    if wheel_role(raw) { role = wheel_name(raw) }
     if raw == "label" || raw == "static" { role = "statictext" }
     if linux_group(raw) { role = "group" }
     let name: str = take_text(atspi_accessible_get_name(obj, Ptr.null()))
@@ -248,7 +248,7 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     if !counting && role == "textfield" && raw != "password text" && editable { actions = "\"SetValue\"" }
     let count: i32 = if raw == "password text" { 0i32 } else { atspi_accessible_get_child_count(obj, Ptr.null()) }
     if count < 0i32 || raw == "" { walk.complete = false }
-    let wrapper: bool = !finding && role == "group" && name == "" && !focusable && flags == ""
+    let wrapper: bool = !finding && linux_group(raw) && name == "" && !focusable && flags == ""
         && take_text(atspi_accessible_get_description(obj, Ptr.null())) == ""
         && take_text(atspi_accessible_get_accessible_id(obj, Ptr.null())) == ""
     let level: u64 = if wrapper { logical } else { logical + 1u64 }
@@ -258,8 +258,9 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     let rect: str = if walk.bounds || compact { linux_window_bounds(obj) } else { "null" }
     if walk.bounds && rect != "null" { result.push(",\"bounds\":${rect}") }
     let ref: str = ""
+    if !counting && wheel_role(raw) && wheel_capable(obj) { actions = if focusable { "\"SetFocus\",\"Scroll\"" } else { "\"Scroll\"" } }
     if actions != "" || (cut && role == "group" && depth > 0u64) {
-        if actions != "" && focusable { actions.push(",\"SetFocus\"") }
+        if actions != "" && focusable && !wheel_role(raw) { actions.push(",\"SetFocus\"") }
         let identity: str = "${raw}:${label}"
         walk.targets = g_list_prepend(walk.targets, g_object_ref(obj))
         walk.labels = g_list_prepend(walk.labels, g_strdup(identity.as_cstr()))

@@ -11,7 +11,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.50.0" }
+pub fn product_version() -> str { "0.51.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -24,6 +24,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
     let choices: str = checkbox_schemas()
     let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"window_id\":{\"type\":\"string\"},"), true)
+    let wheel: str = wheel_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced control via AT-SPI without moving the pointer. Verify delivery before continuing.")
     let click: str = control_schema("desktop_click", "Invoke one enabled AT-SPI button or link")
     let focus: str = control_schema("desktop_focus", "Move application keyboard focus with --headed and verify it")
@@ -31,7 +32,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${wheel},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -54,6 +55,11 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         search.filter.active = name == "desktop_find"
         if !search_rpc(args, mut search) { return rpc_error(request.id, 32602u32, "Invalid search arguments") }
         return tool_result(request, linux_find(search, request.session, mut refs))
+    }
+    if name == "desktop_scroll" {
+        let options: ScrollOptions = scroll_options()
+        if !parse_scroll_rpc(args,mut options) { return rpc_error(request.id,32602u32,"Expected ref_id and optional direction, amount and timeout_ms") }
+        return tool_result(request,wheel_request(options,request.session,refs,request.headed))
     }
     let command: str = control_command(quoted(name))
     if linux_operation(command) {
@@ -103,6 +109,11 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
             if query == "" { return "" }
         } else if count != 1u64 { return "" }
         return linux_observe(command, query, mut refs)
+    }
+    if command == "scroll" {
+        let options: ScrollOptions = scroll_options()
+        if !parse_scroll_cli(start,first+count,mut options) || fragment(options.token,0u64,2u64) != "@s" { return "" }
+        return wheel_request(options,session,refs,headed)
     }
     if disclosure_command(command) || command == "scroll-to" {
         let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }

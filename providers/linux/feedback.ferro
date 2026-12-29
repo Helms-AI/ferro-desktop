@@ -1,0 +1,93 @@
+namespace desktop;
+
+extern fn XDefaultScreen(display: Ptr) -> i32
+extern fn XDisplayWidth(display: Ptr, screen: i32) -> i32
+extern fn XDisplayHeight(display: Ptr, screen: i32) -> i32
+extern fn XDefaultDepth(display: Ptr, screen: i32) -> i32
+extern fn XCreateSimpleWindow(display: Ptr, parent: u64, x: i32, y: i32, width: u32, height: u32, border: u32, edge: u64, background: u64) -> u64
+extern fn XChangeWindowAttributes(display: Ptr, window: u64, fields: u64, attributes: Ptr) -> i32
+extern fn XCreatePixmap(display: Ptr, root: u64, width: u32, height: u32, depth: u32) -> u64
+extern fn XFreePixmap(display: Ptr, mask: u64) -> i32
+extern fn XCreateGC(display: Ptr, drawable: u64, fields: u64, values: Ptr) -> Ptr
+extern fn XFreeGC(display: Ptr, gc: Ptr) -> i32
+extern fn XSetForeground(display: Ptr, gc: Ptr, color: u64) -> i32
+extern fn XSetLineAttributes(display: Ptr, gc: Ptr, width: u32, style: i32, cap: i32, join: i32) -> i32
+extern fn XFillRectangle(display: Ptr, drawable: u64, gc: Ptr, x: i32, y: i32, w: u32, h: u32) -> i32
+extern fn XDrawRectangle(display: Ptr, drawable: u64, gc: Ptr, x: i32, y: i32, w: u32, h: u32) -> i32
+extern fn XDrawArc(display: Ptr, drawable: u64, gc: Ptr, x: i32, y: i32, w: u32, h: u32, start: i32, sweep: i32) -> i32
+extern fn XShapeQueryVersion(display: Ptr, mut major: i32, mut minor: i32) -> i32
+extern fn XShapeCombineMask(display: Ptr, window: u64, kind: i32, x: i32, y: i32, mask: u64, operation: i32)
+extern fn XMapRaised(display: Ptr, window: u64) -> i32
+@link_name("memset")
+extern fn set_flag(address: Ptr, value: i32, bytes: u64) -> Ptr
+
+pub struct WheelFeedback {
+    pub outer: u64,
+    pub middle: u64,
+    pub inner: u64,
+    pub edge: u64,
+}
+
+pub fn wheel_show(display: Ptr, layers: WheelFeedback) {
+    let _ = XMapRaised(display,layers.outer)
+    let _ = XMapRaised(display,layers.middle)
+    let _ = XMapRaised(display,layers.inner)
+    let _ = XMapRaised(display,layers.edge)
+}
+
+pub struct FeedbackMask {
+    pub display: Ptr,
+    pub root: u64,
+    pub mask: u64,
+    pub gc: Ptr,
+    pub width: u32,
+    pub height: u32,
+    pub attributes: Ptr,
+}
+
+// Each layer has an empty input region. Shape copies the bitmap, so all
+// four colors can share one scratch mask. XCloseDisplay releases the layers.
+pub fn feedback_band(canvas: FeedbackMask, target: WheelTarget, width: u32, color: u64) -> u64 {
+    let display: Ptr = canvas.display
+    let mask: u64 = canvas.mask
+    let gc: Ptr = canvas.gc
+    let window: u64 = XCreateSimpleWindow(display,canvas.root,0i32,0i32,canvas.width,canvas.height,0u32,0u64,color)
+    let _ = XChangeWindowAttributes(display,window,512u64,canvas.attributes)
+    let _ = XSetForeground(display,gc,0u64)
+    let _ = XFillRectangle(display,mask,gc,0i32,0i32,canvas.width,canvas.height)
+    XShapeCombineMask(display,window,2i32,0i32,0i32,mask,0i32)
+    let _ = XSetForeground(display,gc,1u64)
+    let _ = XSetLineAttributes(display,gc,width,0i32,1i32,0i32)
+    let _ = XDrawRectangle(display,mask,gc,0i32,0i32,canvas.width-1u32,canvas.height-1u32)
+    let _ = XDrawArc(display,mask,gc,target.x-21i32,target.y-21i32,42u32,42u32,0i32,23040i32)
+    XShapeCombineMask(display,window,0i32,0i32,0i32,mask,0i32)
+    window
+}
+
+pub fn wheel_feedback(display: Ptr, target: WheelTarget, mut layers: WheelFeedback) -> bool {
+    let major: i32 = 0i32
+    let minor: i32 = 0i32
+    if XShapeQueryVersion(display,mut major,mut minor) == 0i32 || major < 1i32 || (major == 1i32 && minor < 1i32) { return false }
+    let screen: i32 = XDefaultScreen(display)
+    let root: u64 = XDefaultRootWindow(display)
+    let width: u32 = XDisplayWidth(display,screen).to_u32()
+    let height: u32 = XDisplayHeight(display,screen).to_u32()
+    if width < 32u32 || height < 32u32 || width > 32767u32 || height > 32767u32 || XDefaultDepth(display,screen) < 24i32 { return false }
+    let mask: u64 = XCreatePixmap(display,root,width,height,1u32)
+    let gc: Ptr = XCreateGC(display,mask,0u64,Ptr.null())
+    if gc.is_null() { return false }
+    // XSetWindowAttributes on Linux ARM64 LP64: CWOverrideRedirect (1<<9)
+    // reads the Bool at byte 88. No other field is enabled.
+    let attributes: Ptr = g_malloc0(112u64)
+    let _ = set_flag(Ptr.from_u64(attributes.to_u64()+88u64),1i32,1u64)
+    let canvas: FeedbackMask = FeedbackMask { display:display, root:root, mask:mask, gc:gc, width:width, height:height, attributes:attributes }
+    layers.outer = feedback_band(canvas,target,14u32,1396643u64)
+    layers.middle = feedback_band(canvas,target,10u32,1732824u64)
+    layers.inner = feedback_band(canvas,target,6u32,2398975u64)
+    layers.edge = feedback_band(canvas,target,2u32,7395839u64)
+    g_free(attributes)
+    let _ = XFreeGC(display,gc)
+    let _ = XFreePixmap(display,mask)
+    let _ = XSync(display,0i32)
+    true
+}

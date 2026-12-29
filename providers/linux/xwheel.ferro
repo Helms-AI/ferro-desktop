@@ -1,0 +1,86 @@
+namespace desktop;
+
+extern fn XTestQueryExtension(display: Ptr, mut event: i32, mut error: i32, mut major: i32, mut minor: i32) -> i32
+extern fn XTestFakeMotionEvent(display: Ptr, screen: i32, x: i32, y: i32, delay: u64) -> i32
+extern fn XTestFakeButtonEvent(display: Ptr, button: u32, pressed: i32, delay: u64) -> i32
+extern fn XGrabServer(display: Ptr) -> i32
+extern fn XUngrabServer(display: Ptr) -> i32
+extern fn XSync(display: Ptr, discard: i32) -> i32
+extern fn XInternAtom(display: Ptr, name: Ptr, existing: i32) -> u64
+extern fn XQueryPointer(display: Ptr, window: u64, mut root: u64, mut child: u64, mut x: i32, mut y: i32, mut local_x: i32, mut local_y: i32, mut mask: u32) -> i32
+extern fn XTranslateCoordinates(display: Ptr, source: u64, dest: u64, x: i32, y: i32, mut local_x: i32, mut local_y: i32, mut child: u64) -> i32
+extern fn XGetWindowProperty(display: Ptr, window: u64, atom: u64, start: i64, length: i64, remove: i32, expected: u64, mut actual: u64, mut format: i32, mut count: u64, mut extra: u64, mut data: u64) -> i32
+
+pub fn wheel_extension(display: Ptr) -> bool {
+    let event: i32 = 0i32
+    let error: i32 = 0i32
+    let major: i32 = 0i32
+    let minor: i32 = 0i32
+    XTestQueryExtension(display,mut event,mut error,mut major,mut minor) != 0i32
+}
+
+// Read a single XA_CARDINAL. On LP64 Xlib expands format 32 into a long.
+pub fn wheel_pid(display: Ptr, window: u64, atom: u64) -> u64 {
+    let data: u64 = 0u64
+    let kind: u64 = 0u64
+    let format: i32 = 0i32
+    let count: u64 = 0u64
+    let extra: u64 = 0u64
+    let status: i32 = XGetWindowProperty(display,window,atom,0i64,1i64,0i32,6u64,mut kind,mut format,mut count,mut extra,mut data)
+    if data == 0u64 { return 0u64 }
+    let valid: bool = status == 0i32 && kind == 6u64 && count == 1u64 && extra == 0u64 && format == 32i32
+    let pid: u64 = if valid { stat_field(Ptr.from_u64(data),0u64,4u64) } else { 0u64 }
+    let _ = XFree(Ptr.from_u64(data))
+    pid
+}
+
+pub fn wheel_receiver(display: Ptr, root: u64, atom: u64, target: WheelTarget, moved: bool) -> bool {
+    let child: u64 = 0u64
+    let screen: u64 = 0u64
+    let x: i32 = 0i32
+    let y: i32 = 0i32
+    let local_x: i32 = 0i32
+    let local_y: i32 = 0i32
+    let mask: u32 = 0u32
+    if XQueryPointer(display,root,mut screen,mut child,mut x,mut y,mut local_x,mut local_y,mut mask) == 0i32 || screen != root { return false }
+    // Preserve Caps Lock and Num Lock. Never turn a wheel into a modified gesture.
+    if (mask & 8173u32) != 0u32 || (moved && (x != target.x || y != target.y)) { return false }
+    let window: u64 = root
+    for depth in 0..12u64 {
+        if XTranslateCoordinates(display,root,window,target.x,target.y,mut local_x,mut local_y,mut child) == 0i32 { return false }
+        if depth == 1u64 {
+            if target.x.to_i64()-local_x.to_i64() != scroll_origin(target.frame,"x") || target.y.to_i64()-local_y.to_i64() != scroll_origin(target.frame,"y") { return false }
+        }
+        if depth != 0u64 {
+            let pid: u64 = wheel_pid(display,window,atom)
+            if pid != 0u64 { return pid == target.owner.to_u64() }
+        }
+        if child == 0u64 { return false }
+        window = child
+    }
+    false
+}
+
+// Keep the last X11 hit test and one event together. No AT-SPI calls,
+// sleeps or waits on other clients while the server is grabbed.
+pub fn wheel_emit(display: Ptr, target: WheelTarget, moved: bool, layers: WheelFeedback) -> i32 {
+    let root: u64 = XDefaultRootWindow(display)
+    let atom: u64 = XInternAtom(display,"_NET_WM_PID".as_cstr(),1i32)
+    if atom == 0u64 { return 0i32 }
+    let result: i32 = 0i32
+    let _ = XGrabServer(display)
+    if wheel_receiver(display,root,atom,target,moved) {
+        if monotonic_ms() >= target.deadline { result = -1i32 }
+        else if !moved {
+            wheel_show(display,layers)
+            result = if XTestFakeMotionEvent(display,-1i32,target.x,target.y,0u64) != 0i32 { 1i32 } else { -2i32 }
+        } else {
+            let down: i32 = XTestFakeButtonEvent(display,target.button,1i32,0u64)
+            let up: i32 = XTestFakeButtonEvent(display,target.button,0i32,0u64)
+            result = if down != 0i32 && up != 0i32 { 1i32 } else { -2i32 }
+        }
+    }
+    let _ = XUngrabServer(display)
+    let _ = XSync(display,0i32)
+    result
+}
