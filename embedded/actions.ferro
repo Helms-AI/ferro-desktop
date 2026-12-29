@@ -1,0 +1,161 @@
+namespace desktop;
+
+pub fn ad_action_size() -> u64 { 96u64 }
+pub fn ad_drag_params_size() -> u64 { 48u64 }
+pub fn ad_element_state_size() -> u64 { 32u64 }
+pub fn ad_action_step_size() -> u64 { 32u64 }
+pub fn ad_action_result_size() -> u64 { 56u64 }
+
+// The caller owns all pointers. Only read members selected by the discriminant.
+pub fn valid_action_record(action: Ptr, kind: u64) -> bool {
+    if kind > 20u64 { return false }
+    if kind == 4u64 || kind == 8u64 || kind == 17u64 {
+        return valid_capture_text(Ptr.from_u64(abi_field(action, 8u64, 8u64)))
+    }
+    if kind == 12u64 { return abi_field(action, 16u64, 4u64) < 4u64 }
+    if kind >= 14u64 && kind <= 16u64 {
+        if !valid_capture_text(Ptr.from_u64(abi_field(action, 24u64, 8u64))) { return false }
+        let count: u64 = abi_field(action, 40u64, 4u64)
+        if count > 4u64 { return false }
+        if count == 0u64 { return true }
+        let mods: Ptr = Ptr.from_u64(abi_field(action, 32u64, 8u64))
+        if mods.is_null() { return false }
+        let index: u64 = 0u64
+        while index < count {
+            if abi_field(mods, index * 4u64, 4u64) > 3u64 { return false }
+            index = index + 1u64
+        }
+    }
+    true
+}
+
+// Accept the public reference grammar, even for IDs absent from the local cache.
+pub fn action_snapshot_id(token: str) -> str {
+    if token.len() < 7u64 || token.len() > 77u64 || token.byte(0u64) != 64u8 { return "" }
+    let i: u64 = 1u64
+    while i < token.len() && token.byte(i) != 58u8 {
+        let b: u8 = token.byte(i)
+        if !digit(b) && (b < 97u8 || b > 122u8) && (b < 65u8 || b > 90u8) && b != 45u8 && b != 95u8 { return "" }
+        i = i + 1u64
+    }
+    if i < 4u64 || i > 65u64 || i + 2u64 >= token.len() || i + 12u64 < token.len() || token.byte(i + 1u64) != 101u8 { return "" }
+    let id: str = fragment(token, 1u64, i)
+    i = i + 2u64
+    let n: u64 = 0u64
+    while i < token.len() {
+        if !digit(token.byte(i)) { return "" }
+        n = n * 10u64 + token.byte(i).to_u64() - 48u64
+        i = i + 1u64
+    }
+    if n == 0u64 || n > 4294967295u64 { return "" }
+    id
+}
+
+pub fn semantic_command(kind: u64) -> str {
+    if kind == 0u64 { return "click" }
+    if kind == 4u64 { return "set-value" }
+    if kind == 5u64 { return "focus" }
+    if kind == 6u64 { return "expand" }
+    if kind == 7u64 { return "collapse" }
+    if kind == 9u64 { return "toggle" }
+    if kind == 10u64 { return "check" }
+    if kind == 11u64 { return "uncheck" }
+    if kind == 18u64 { return "clear" }
+    ""
+}
+
+pub struct RefAction {
+    pub command: str,
+    pub token: str,
+    pub input: str,
+    pub budget: u64,
+}
+
+pub fn action_member(data: str, key: str) -> str {
+    let field: str = member(data, key)
+    if field == "" { return "" }
+    ",\"${key}\":${field}"
+}
+
+pub fn action_details(data: str, timing: str) -> str {
+    let details: str = member(data, "details")
+    let extra: str = if details.len() > 2u64 { fragment(details, 1u64, details.len() - 1u64) } else { "" }
+    let suffix: str = if extra == "" { "" } else { ",${extra}" }
+    let payload: str = "{\"details\":{\"auto_wait\":${timing}${suffix}}"
+    payload.push(action_member(data, "action"))
+    payload.push(action_member(data, "disposition"))
+    payload.push(action_member(data, "post_state"))
+    payload.push(action_member(data, "steps"))
+    payload.push("}")
+    payload
+}
+
+pub fn execute_semantic(refs: References, action: RefAction) -> str {
+    if action.command == "" { return reference_error("execute_by_ref", "ACTION_NOT_SUPPORTED", "No supported semantic route for this action and policy") }
+    let start: u64 = monotonic_ms()
+    let attempts: u64 = 0u64
+    while action.budget > 0u64 {
+        attempts = attempts + 1u64
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let target: Target = empty_target()
+        let error: str = resolve_target(refs, "execute_by_ref", action.token, mut target)
+        let ready: bool = error == "" && ax_flag(target.element, "AXEnabled") == 1i32 && predicate_visible(target.element, refs)
+        objc_autoreleasePoolPop(pool)
+        if error != "" { return error }
+        if ready { break }
+        if monotonic_ms() - start >= action.budget {
+            return reference_error("execute_by_ref", "TIMEOUT", "Target did not become actionable within the wait budget")
+        }
+        wait_pause(start, action.budget)
+    }
+    // Re-resolve under the shared interaction lease. No retry after dispatch.
+    let elapsed: u64 = monotonic_ms() - start
+    let remaining: u64 = if elapsed < action.budget { action.budget - elapsed } else { 0u64 }
+    let stats: LeaseStats = LeaseStats { bounded: true, remaining: remaining, conflicts: 0u64, held: 0u64 }
+    let result: str = measured_control(refs, action.command, action.token, action.input, false, "", Ptr.null(), mut stats)
+    if member(result, "ok") == "true" {
+        let data: str = member(result, "data")
+        let held: u64 = stats.held
+        let conflicts: u64 = stats.conflicts
+        let timing: str = "{\"lease_hold_ms\":${held},\"lease_contention_count\":${conflicts},\"read_only_preflight_attempts\":${attempts},\"read_only_resolve_attempts\":${attempts}}"
+        let payload: str = action_details(data, timing)
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"execute_by_ref\",\"data\":${payload}}"
+    }
+    if member(member(result, "error"), "code") == "\"ELEMENT_DISABLED\"" {
+        return reference_error("execute_by_ref", "ACTION_FAILED", "Target is disabled")
+    }
+    let failure: str = member(result, "error")
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"execute_by_ref\",\"error\":${failure}}"
+}
+
+pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy: i32, timeout_ms: i64, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "out is null") }
+    output_pointer(out, Ptr.null())
+    if adapter.is_null() || action.is_null() || policy < 0i32 || policy > 2i32 || timeout_ms < -1i64 || !valid_capture_text(ref_id) {
+        return abi_error(-10i32, "Invalid reference action arguments")
+    }
+    let token: str = Ptr.to_str(ref_id)
+    let kind: u64 = abi_field(action, 0u64, 4u64)
+    let id: str = action_snapshot_id(token)
+    if id == "" || !valid_action_record(action, kind) { return abi_error(-10i32, "Invalid action or reference") }
+    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
+    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let refs: References = empty_refs()
+    let result: str = load_snapshot("execute_by_ref", id, native_text(label), Ptr.null(), mut refs)
+    CFRelease(label)
+    if result == "" {
+        let command: str = if policy == 2i32 { "" } else { semantic_command(kind) }
+        let input: str = if kind == 4u64 { wait_string(action, 8u64) } else { "" }
+        let budget: u64 = if timeout_ms == -1i64 { 5000u64 } else { timeout_ms.to_u64() }
+        result = execute_semantic(refs, RefAction { command: command, token: token, input: input, budget: budget })
+    }
+    discard(mut refs)
+    let code: i32 = command_envelope(out, result)
+    objc_autoreleasePoolPop(pool)
+    code
+}
+
+pub fn ad_execute_by_ref(adapter: Ptr, ref_id: Ptr, action: Ptr, policy: i32, out: Ptr) -> i32 {
+    ad_execute_by_ref_timeout(adapter, ref_id, action, policy, -1i64, out)
+}

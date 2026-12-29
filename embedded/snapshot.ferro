@@ -4,6 +4,7 @@ pub fn command_error_number(code: str) -> i32 {
     if code == "PERM_DENIED" { return -1i32 }
     if code == "ELEMENT_NOT_FOUND" { return -2i32 }
     if code == "APP_NOT_FOUND" { return -3i32 }
+    if code == "ACTION_FAILED" { return -4i32 }
     if code == "ACTION_NOT_SUPPORTED" { return -5i32 }
     if code == "SNAPSHOT_NOT_FOUND" { return -13i32 }
     if code == "STALE_REF" { return -6i32 }
@@ -22,9 +23,17 @@ pub fn command_envelope(out: Ptr, response: str) -> i32 {
     let error: str = member(response, "error")
     let code: i32 = command_error_number(decode_target(member(error, "code")))
     let result: i32 = abi_details(code, decode_target(member(error, "message")), decode_target(member(error, "suggestion")), member(error, "details"))
-    if member(member(error, "disposition"), "retry") == "\"safe\"" {
-        put(error_slots(), "ai.helms.ferro-desktop.safe", pid_number(1i32))
-    }
+    let disposition: str = member(error, "disposition")
+    let delivery: str = decode_target(member(disposition, "delivery"))
+    let retry: str = decode_target(member(disposition, "retry"))
+    let bits: u64 = 0u64
+    if delivery == "not_delivered" { bits = 1u64 }
+    if delivery == "delivery_uncertain" { bits = 2u64 }
+    if delivery == "delivered_unverified" { bits = 3u64 }
+    if delivery == "delivered_verified" { bits = 4u64 }
+    if retry == "safe" { bits = bits + 4294967296u64 }
+    if retry == "unsafe" { bits = bits + 8589934592u64 }
+    put(error_slots(), "ai.helms.ferro-desktop.disposition", sdk_number(bits))
     result
 }
 

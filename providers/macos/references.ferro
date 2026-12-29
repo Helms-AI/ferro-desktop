@@ -136,7 +136,7 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     ""
 }
 
-pub fn resolve_control(refs: References, command: str, token: str, input: str) -> str {
+pub fn resolve_control(refs: References, command: str, token: str, input: str, require_visible: bool) -> str {
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
     if error != "" { return error }
@@ -165,6 +165,7 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
     let ready: bool = CFBooleanGetValue(enabled) != 0u8
     CFRelease(enabled)
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
+    if require_visible && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
     let panel: Ptr = control_feedback(refs.owner, element)
     let result: str = deliver_control(element, role, command, input, editing)
     finish_feedback(panel)
@@ -194,12 +195,30 @@ pub fn control_result(refs: References, command: str, token: str, input: str) ->
 }
 
 pub fn guarded_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr) -> str {
+    let stats: LeaseStats = LeaseStats { bounded: false, remaining: 1500u64, conflicts: 0u64, held: 0u64 }
+    measured_control(refs, command, token, input, check_current, session, history, mut stats)
+}
+
+pub struct LeaseStats {
+    pub bounded: bool,
+    pub remaining: u64,
+    pub conflicts: u64,
+    pub held: u64,
+}
+
+pub fn measured_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr, mut stats: LeaseStats) -> str {
     // Serialize mutations across local clients. Resolve again under the lease before delivery.
     let lease: Ptr = Ptr.null()
     if command != "get" && command != "is" {
-        lease = open_private_db("ferro-desktop-actions-v1.sqlite3", true, 1500i32)
+        lease = open_private_db("ferro-desktop-actions-v1.sqlite3", true, if stats.bounded { 0i32 } else { 1500i32 })
         if lease.is_null() { return reference_error(command, "INTERNAL", "Cannot open the interaction lease") }
+        let started: u64 = monotonic_ms()
         let status: i32 = sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null())
+        while stats.bounded && (status == 5i32 || status == 6i32) && monotonic_ms() - started < stats.remaining {
+            stats.conflicts = stats.conflicts + 1u64
+            wait_pause(started, stats.remaining)
+            status = sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null())
+        }
         if status != 0i32 {
             let _ = sqlite3_close(lease)
             if status == 5i32 || status == 6i32 { return reference_error(command, "TIMEOUT", "Another interaction is still running") }
@@ -207,10 +226,12 @@ pub fn guarded_control(refs: References, command: str, token: str, input: str, c
         }
     }
     let pool: Ptr = objc_autoreleasePoolPush()
+    let acquired: u64 = monotonic_ms()
     let result: str = if check_current && !current_tokens(session, refs, history) {
         reference_error(command, "STALE_REF", "A newer snapshot replaced these tokens")
-    } else { resolve_control(refs, command, token, input) }
+    } else { resolve_control(refs, command, token, input, stats.bounded) }
     objc_autoreleasePoolPop(pool)
+    stats.held = monotonic_ms() - acquired
     // Closing rolls back the empty transaction. No state or action payload is stored.
     if !lease.is_null() { let _ = sqlite3_close(lease) }
     result

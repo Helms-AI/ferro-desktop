@@ -48,7 +48,7 @@ class EventComparison(unittest.TestCase):
         for client in clients:
             raw = client.communicate(timeout=9)[0]
             reply = json.loads(raw)
-            self.assertTrue(reply["ok"],reply)
+            self.assertTrue(reply["ok"],(Path(client.args[0]).name,reply))
             data = reply["data"]
             self.assertTrue(data["found"])
             self.assertEqual(data["event"]["pid"],pid)
