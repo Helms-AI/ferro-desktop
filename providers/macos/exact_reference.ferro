@@ -1,0 +1,142 @@
+namespace desktop;
+
+// Only the 64-bit macOS C adapter consumes this borrowed ABI 7 payload.
+@link_name("memmove")
+extern fn load_exact_rect(mut destination: ScreenRect, source: Ptr, length: u64) -> Ptr
+
+pub struct ExactReadLimits {
+    pub field: bool,
+    pub token: bool,
+}
+
+pub fn exact_text_issue(record: Ptr, offset: u64, field: str, token: bool, mut limits: ExactReadLimits) -> str {
+    let value: Ptr = Ptr.from_u64(abi_field(record,offset,8u64))
+    if value.is_null() {
+        if token { return "${field} is null" }
+        return ""
+    }
+    let size: u64 = strnlen(value,1048577u64)
+    if size > 1048576u64 { return "${field} exceeds AD_MAX_STRING_BYTES (1048576 bytes)" }
+    if !valid_capture_text(value) { return "${field} is not valid UTF-8" }
+    if token && size > 256u64 { limits.token = true }
+    if !token && size > 65536u64 { limits.field = true }
+    ""
+}
+
+pub fn exact_slice(record: Ptr, offset: u64, label: str, bound: str, max: u64, mut limits: ExactReadLimits) -> str {
+    let items: Ptr = Ptr.from_u64(abi_field(record,offset,8u64))
+    let count: u64 = abi_field(record,offset+8u64,8u64)
+    let issue: str = exact_array_issue(label,bound,max,count,!items.is_null())
+    if issue != "" { return issue }
+    let i: u64 = 0u64
+    while i < count {
+        issue = exact_text_issue(items,i*8u64,"${label}[${i}]",true,mut limits)
+        if issue != "" { return issue }
+        i = i+1u64
+    }
+    ""
+}
+
+pub fn exact_trim(text: str) -> str {
+    if text == "" { return "" }
+    let spaces: Ptr = class_call("NSCharacterSet","whitespaceAndNewlineCharacterSet")
+    if spaces.is_null() { return "" }
+    native_text(send_argument(ns_string(text),selector("stringByTrimmingCharactersInSet:"),spaces))
+}
+
+pub fn exact_role_token(text: str) -> str {
+    let trimmed: str = exact_trim(text)
+    let result: str = ""
+    let i: u64 = 0u64
+    while i < trimmed.len() {
+        let b: u8 = trimmed.byte(i)
+        if b >= 65u8 && b <= 90u8 { b = b+32u8 }
+        result.push_byte(b)
+        i = i+1u64
+    }
+    result
+}
+
+pub fn exact_numeric(text: str) -> bool {
+    if text == "" { return false }
+    let i: u64 = 0u64
+    if text.byte(i) == 43u8 || text.byte(i) == 45u8 { i = i+1u64 }
+    let start: u64 = i
+    i = digits_end(text,i)
+    let whole: bool = i > start
+    if i < text.len() && text.byte(i) == 46u8 {
+        let fraction: u64 = i+1u64
+        i = digits_end(text,fraction)
+        if !whole && i == fraction { return false }
+    } else if !whole { return false }
+    if i < text.len() && (text.byte(i) == 69u8 || text.byte(i) == 101u8) {
+        i = i+1u64
+        if i < text.len() && (text.byte(i) == 43u8 || text.byte(i) == 45u8) { i = i+1u64 }
+        if i == text.len() { return false }
+        i = digits_end(text,i)
+    }
+    i == text.len()
+}
+
+pub fn stable_exact_text(entry: Ptr, role: str) -> bool {
+    if abi_field(entry,48u64,8u64) != 0u64 || exact_trim(wait_string(entry,40u64)) != "" { return true }
+    let name: str = wait_string(entry,24u64)
+    let value: str = wait_string(entry,32u64)
+    if !exact_mutable_role(role) { return exact_trim(name) != "" || exact_trim(value) != "" }
+    if exact_trim(name) == "" || name == value { return false }
+    if !exact_numeric(name) || !exact_numeric(value) { return true }
+    let number: f64 = strtod(name.as_cstr(),Ptr.null())
+    number-number != 0.0 || number != strtod(value.as_cstr(),Ptr.null())
+}
+
+pub fn exact_ref_issue(entry: Ptr) -> str {
+    if !exact_header(abi_field(entry,0u64,4u64),abi_field(entry,4u64,4u64)) {
+        return "AdExactRefEntry version or size does not match this library"
+    }
+    let limits: ExactReadLimits = ExactReadLimits { field:false, token:false }
+    let issue: str = exact_text_issue(entry,208u64,"process_instance",false,mut limits)
+    if issue != "" { return issue }
+    if wait_string(entry,208u64) == "" { return "process_instance is null or empty" }
+    issue = exact_text_issue(entry,48u64,"identity.native_id",false,mut limits)
+    if issue != "" { return issue }
+    if abi_field(entry,48u64,8u64) != 0u64 {
+        if exact_trim(wait_string(entry,48u64)) == "" { return "identity.native_id is empty" }
+        if abi_field(entry,216u64,4u64) > 4u64 { return "identity.identifier_kind has an invalid discriminant" }
+    }
+    if abi_field(entry,8u64,4u64) == 0u64 { return "identity.pid must be positive" }
+    issue = exact_text_issue(entry,16u64,"identity.role",false,mut limits)
+    if issue != "" { return issue }
+    if abi_field(entry,16u64,8u64) == 0u64 { return "role is null" }
+    let raw: str = wait_string(entry,16u64)
+    let role: str = exact_role_token(raw)
+    if raw == "unknown" || !exact_role(role) { return "identity.role is not canonical" }
+    issue = exact_text_issue(entry,24u64,"identity.name",false,mut limits)
+    if issue == "" { issue = exact_text_issue(entry,32u64,"identity.value",false,mut limits) }
+    if issue == "" { issue = exact_text_issue(entry,40u64,"identity.description",false,mut limits) }
+    if issue == "" { issue = exact_slice(entry,104u64,"states","AD_MAX_REF_STATES",64u64,mut limits) }
+    if issue == "" { issue = exact_slice(entry,120u64,"available_actions","AD_MAX_REF_ACTIONS",32u64,mut limits) }
+    if issue != "" { return issue }
+    let present: bool = abi_field(entry,96u64,1u64) != 0u64
+    let hashed: bool = abi_field(entry,97u64,1u64) != 0u64
+    let rect: ScreenRect = ScreenRect { x:0.0, y:0.0, width:0.0, height:0.0 }
+    if present {
+        let _ = load_exact_rect(mut rect,address_at(entry,56u64),32u64)
+        if !exact_rect_valid(rect.x,rect.y,rect.width,rect.height) {
+            return "Rectangle must contain finite bounded coordinates and non-negative bounded dimensions"
+        }
+    }
+    if abi_field(entry,168u64,4u64) > 18u64 { return "invalid source.surface discriminant" }
+    issue = exact_array_issue("path","AD_MAX_REF_PATH_DEPTH",128u64,abi_field(entry,192u64,8u64),abi_field(entry,184u64,8u64) != 0u64)
+    if issue != "" { return issue }
+    if present && hashed && abi_field(entry,88u64,8u64) != exact_rect_hash(rect.x,rect.y,rect.width,rect.height) {
+        return "geometry.bounds_hash does not match geometry.bounds"
+    }
+    issue = exact_text_issue(entry,136u64,"source.app",false,mut limits)
+    if issue == "" { issue = exact_text_issue(entry,144u64,"source.window_id",false,mut limits) }
+    if issue == "" { issue = exact_text_issue(entry,152u64,"source.window_title",false,mut limits) }
+    if issue == "" { issue = exact_text_issue(entry,176u64,"scope.root_ref",false,mut limits) }
+    if issue != "" { return issue }
+    if limits.field { return "ref identity evidence exceeds the field limit" }
+    if limits.token { return "ref state or action evidence exceeds the token limit" }
+    exact_geometry_issue(stable_exact_text(entry,role),present,hashed,abi_field(entry,100u64,4u64))
+}

@@ -1,0 +1,131 @@
+namespace desktop;
+
+test "ABI 7 reference records include the scope and optional process identity" {
+    assert(ad_ref_entry_size() == 200u64)
+    assert(ad_exact_ref_entry_size() == 224u64)
+    assert(ad_exact_ref_entry_size() == ad_ref_entry_size()+24u64)
+}
+
+// ABI 7 on macOS arm64. The process ID occupies a pointer-aligned slot.
+pub fn ad_ref_entry_size() -> u64 {
+    8u64 + 40u64 + 48u64 + 32u64 + 40u64 + 32u64
+}
+
+pub fn ad_exact_ref_entry_size() -> u64 {
+    // Version and size, base record, process instance, padded identifier kind.
+    8u64 + ad_ref_entry_size() + 8u64 + 8u64
+}
+
+test "reference size and schema must both match before reading any pointers" {
+    assert(exact_header(2u64,224u64))
+    assert(!exact_header(1u64,224u64))
+    assert(!exact_header(2u64,200u64))
+    assert(!exact_header(2u64,225u64))
+}
+
+test "layout evidence uses the signed hundredths of a screen point" {
+    assert(exact_rect_hash(1.0,2.0,20.0,50.0) == 9454894942198351892u64)
+    assert(exact_rect_hash(-1.06,0.0,3.75,1.11) == 4013676809647855226u64)
+    assert(exact_coordinate(-0.005) == -1i64)
+    assert(exact_coordinate(0.005) == 1i64)
+    assert(exact_coordinate(0.004) == 0i64)
+}
+
+test "geometry evidence is finite and nonnegative in both dimensions" {
+    assert(exact_rect_valid(-10000000.0,10000000.0,0.0,0.0))
+    assert(!exact_rect_valid(0.0,0.0,-1.0,2.0))
+    assert(!exact_rect_valid(0.0,0.0,2.0,-1.0))
+    assert(!exact_rect_valid(10000001.0,0.0,1.0,1.0))
+}
+
+test "entry roles exclude query synonyms and mutable values cannot identify an editor" {
+    assert(exact_role("button") && exact_role("timefield") && exact_role("webarea"))
+    assert(!exact_role("textarea") && !exact_role("not-a-role") && !exact_role(""))
+    assert(exact_mutable_role("slider") && exact_mutable_role("textfield"))
+    assert(!exact_mutable_role("statictext"))
+}
+
+pub fn exact_header(version: u64, size: u64) -> bool {
+    version == 2u64 && size == ad_exact_ref_entry_size()
+}
+
+pub fn exact_rect_valid(x: f64, y: f64, width: f64, height: f64) -> bool {
+    x >= -10000000.0 && x <= 10000000.0 && y >= -10000000.0 && y <= 10000000.0
+        && width >= 0.0 && width <= 10000000.0 && height >= 0.0 && height <= 10000000.0
+}
+
+pub fn exact_coordinate(value: f64) -> i64 {
+    let scaled: f64 = value*100.0
+    let whole: i64 = scaled.to_i64()
+    let fraction: f64 = scaled-whole.to_f64()
+    if fraction <= -0.5 { return whole-1i64 }
+    if fraction >= 0.5 { return whole+1i64 }
+    whole
+}
+
+// The public geometry field uses the 64-bit FxHasher 2.1 layout fingerprint.
+// It describes rounded coordinates and never authorizes an action.
+pub fn exact_rect_hash(x: f64, y: f64, width: f64, height: f64) -> u64 {
+    let factor: u64 = 0xf1357aea2e62a9c5u64
+    let h: u64 = exact_coordinate(x).to_u64()*factor
+    h = (h+exact_coordinate(y).to_u64())*factor
+    h = (h+exact_coordinate(width).to_u64())*factor
+    h = (h+exact_coordinate(height).to_u64())*factor
+    (h << 26u64) | (h >> 38u64)
+}
+
+pub fn exact_mutable_role(role: str) -> bool {
+    role == "combobox" || role == "checkbox" || role == "handle" || role == "incrementor"
+        || role == "listbox" || role == "radiobutton" || role == "scrollbar" || role == "slider"
+        || role == "switch" || role == "textfield"
+}
+
+pub fn exact_role(role: str) -> bool {
+    exact_mutable_role(role) || role == "button" || role == "window" || role == "link"
+        || role == "alert" || role == "alertdialog" || role == "application" || role == "article"
+        || role == "banner" || role == "browser" || role == "cell" || role == "colorwell"
+        || role == "column" || role == "complementary" || role == "contentinfo" || role == "datefield"
+        || role == "definition" || role == "dialog" || role == "disclosure" || role == "dockitem"
+        || role == "document" || role == "drawer" || role == "form" || role == "grid"
+        || role == "group" || role == "heading" || role == "helptag" || role == "image"
+        || role == "layoutitem" || role == "levelindicator" || role == "list" || role == "log"
+        || role == "main" || role == "marquee" || role == "matte" || role == "math"
+        || role == "menu" || role == "menubutton" || role == "menuitem" || role == "navigation"
+        || role == "note" || role == "option" || role == "outline" || role == "page"
+        || role == "paragraph" || role == "popover" || role == "progressbar" || role == "radiogroup"
+        || role == "region" || role == "relevanceindicator" || role == "row" || role == "ruler"
+        || role == "rulermarker" || role == "scrollarea" || role == "search" || role == "separator"
+        || role == "sheet" || role == "splitter" || role == "statictext" || role == "status"
+        || role == "tab" || role == "tablist" || role == "tabpanel" || role == "table"
+        || role == "term" || role == "timefield" || role == "timer" || role == "toolbar"
+        || role == "tooltip" || role == "treeitem" || role == "webarea" || role == "unknown"
+}
+
+test "nonempty evidence arrays are bounded before following caller pointers" {
+    assert(exact_array_issue("path","AD_MAX_REF_PATH_DEPTH",128u64,0u64,false) == "")
+    assert(exact_array_issue("path","AD_MAX_REF_PATH_DEPTH",128u64,128u64,true) == "")
+    assert(exact_array_issue("path","AD_MAX_REF_PATH_DEPTH",128u64,129u64,false) == "path count 129 exceeds AD_MAX_REF_PATH_DEPTH (128)")
+    assert(exact_array_issue("states","AD_MAX_REF_STATES",64u64,1u64,false) == "states count is nonzero but pointer is null")
+}
+
+test "geometry never substitutes for screen coordinates on this adapter" {
+    assert(exact_geometry_issue(false,false,false,0u64) == "Geometry-only refs require Screen-relative bounds")
+    assert(exact_geometry_issue(false,true,false,1u64) == "")
+    assert(exact_geometry_issue(false,false,true,1u64) != "")
+    assert(exact_geometry_issue(true,true,false,2u64) != "")
+    assert(exact_geometry_issue(true,false,false,3u64) != "")
+    assert(exact_geometry_issue(true,false,false,0u64) == "")
+}
+
+pub fn exact_array_issue(label: str, bound: str, max: u64, count: u64, present: bool) -> str {
+    if count > max { return "${label} count ${count} exceeds ${bound} (${max})" }
+    if count != 0u64 && !present { return "${label} count is nonzero but pointer is null" }
+    ""
+}
+
+pub fn exact_geometry_issue(identified: bool, bounds: bool, hash: bool, frame: u64) -> str {
+    if frame > 2u64 { return "invalid geometry.bounds_space" }
+    if (bounds || hash) && frame != 1u64 { return "Ref geometry requires screen-relative bounds on this platform" }
+    if !identified && !bounds { return "Geometry-only refs require Screen-relative bounds" }
+    ""
+}

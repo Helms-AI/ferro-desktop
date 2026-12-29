@@ -7,26 +7,26 @@ pub fn ad_action_step_size() -> u64 { 32u64 }
 pub fn ad_action_result_size() -> u64 { 56u64 }
 
 // The caller owns all pointers. Only read members selected by the discriminant.
-pub fn valid_action_record(action: Ptr, kind: u64) -> bool {
-    if kind > 20u64 { return false }
+pub fn action_record_issue(action: Ptr, kind: u64) -> str {
+    if kind > 20u64 { return "invalid action kind discriminant" }
     if kind == 4u64 || kind == 8u64 || kind == 17u64 {
-        return valid_capture_text(Ptr.from_u64(abi_field(action, 8u64, 8u64)))
+        if !valid_capture_text(Ptr.from_u64(abi_field(action, 8u64, 8u64))) { return "text is null or invalid UTF-8" }
     }
-    if kind == 12u64 { return abi_field(action, 16u64, 4u64) < 4u64 }
+    if kind == 12u64 && abi_field(action, 16u64, 4u64) >= 4u64 { return "invalid scroll direction discriminant" }
     if kind >= 14u64 && kind <= 16u64 {
-        if !valid_capture_text(Ptr.from_u64(abi_field(action, 24u64, 8u64))) { return false }
+        if !valid_capture_text(Ptr.from_u64(abi_field(action, 24u64, 8u64))) { return "key is null or invalid UTF-8" }
         let count: u64 = abi_field(action, 40u64, 4u64)
-        if count > 4u64 { return false }
-        if count == 0u64 { return true }
+        if count > 4u64 { return "modifier_count exceeds MAX_MODIFIERS_PER_COMBO (4)" }
+        if count == 0u64 { return "" }
         let mods: Ptr = Ptr.from_u64(abi_field(action, 32u64, 8u64))
-        if mods.is_null() { return false }
+        if mods.is_null() { return "modifier_count > 0 but modifiers pointer is null" }
         let index: u64 = 0u64
         while index < count {
-            if abi_field(mods, index * 4u64, 4u64) > 3u64 { return false }
+            if abi_field(mods, index * 4u64, 4u64) > 3u64 { return "invalid modifier discriminant" }
             index = index + 1u64
         }
     }
-    true
+    ""
 }
 
 // Accept the public reference grammar, even for IDs absent from the local cache.
@@ -148,7 +148,7 @@ pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy:
     let token: str = Ptr.to_str(ref_id)
     let kind: u64 = abi_field(action, 0u64, 4u64)
     let id: str = action_snapshot_id(token)
-    if id == "" || !valid_action_record(action, kind) { return abi_error(-10i32, "Invalid action or reference") }
+    if id == "" || action_record_issue(action, kind) != "" { return abi_error(-10i32, "Invalid action or reference") }
     let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
     if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
     let pool: Ptr = objc_autoreleasePoolPush()
@@ -174,4 +174,46 @@ pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy:
 
 pub fn ad_execute_by_ref(adapter: Ptr, ref_id: Ptr, action: Ptr, policy: i32, out: Ptr) -> i32 {
     ad_execute_by_ref_timeout(adapter, ref_id, action, policy, -1i64, out)
+}
+
+// A caller-provided identity has no retained element or snapshot proof.
+// Never map it to a current control, even if the caller requests headed input.
+pub fn check_exact_request(adapter: Ptr, entry: Ptr, action: Ptr, policy: i32, execute: bool) -> i32 {
+    if adapter.is_null() { return abi_error(-10i32,"adapter is null") }
+    if entry.is_null() { return abi_error(-10i32,"entry is null") }
+    if execute && action.is_null() { return abi_error(-10i32,"action is null") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let issue: str = exact_ref_issue(entry)
+    if issue == "" && execute {
+        issue = action_record_issue(action,abi_field(action,0u64,4u64))
+        if issue == "" && (policy < 0i32 || policy > 2i32) { issue = "invalid policy kind discriminant" }
+    }
+    if issue == "" && access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        issue = "adapter handle is invalid or has already been destroyed"
+    }
+    let result: i32 = if issue != "" {
+        abi_error(-10i32,issue)
+    } else {
+        let code: i32 = abi_details(-5i32,
+            "An exact entry carries no capture proof, so the element it describes cannot be re-identified",
+            "Snapshot the window and act through the ref with ad_execute_by_ref, or locate the element with ad_find_exact.",
+            "{\"kind\":\"exact_entry_unsupported\",\"retryable\":false}")
+        // AdDeliverySemantics { not_delivered, safe } on little-endian arm64.
+        put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(4294967297u64))
+        code
+    }
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn ad_resolve_element_exact(adapter: Ptr, entry: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    output_pointer(out,Ptr.null())
+    check_exact_request(adapter,entry,Ptr.null(),0i32,false)
+}
+
+pub fn ad_execute_ref_action_exact_with_policy(adapter: Ptr, entry: Ptr, action: Ptr, policy: i32, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    let _ = copy_bytes(out,buffer_of(ad_action_result_size()).as_cstr(),ad_action_result_size())
+    check_exact_request(adapter,entry,action,policy,true)
 }

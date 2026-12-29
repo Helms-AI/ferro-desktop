@@ -191,14 +191,48 @@ pub fn ad_status(adapter: Ptr, out: Ptr) -> i32 {
 pub fn abi_envelope(out: Ptr, envelope: str) -> i32 {
     let length: u64 = envelope.len() + 1u64
     let owned: Ptr = CFAllocatorAllocate(Ptr.null(), length.to_i64(), 0u64)
-    output_pointer(out, owned)
-    if owned.is_null() { return abi_error(-12i32, "Allocation failed") }
+    if owned.is_null() {
+        output_pointer(out, Ptr.null())
+        return abi_error(-12i32, "Allocation failed")
+    }
     let _ = copy_bytes(owned, envelope.as_cstr(), length)
+    track_string(StringAction.Issue, owned)
+    output_pointer(out, owned)
     0i32
 }
 
+pub enum StringAction { Issue, Release }
+
+// Only addresses issued by abi_envelope belong to this API. Never read
+// through a caller-supplied pointer, even to check an allocation header.
+pub fn track_string(action: StringAction, value: Ptr) {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let host: Ptr = class_call("NSProcessInfo", "processInfo")
+    let key: Ptr = selector("ferroDesktopOwnedStringsV1")
+    let address: Ptr = sdk_number(value.to_u64())
+    let _ = objc_sync_enter(host)
+    let strings: Ptr = objc_getAssociatedObject(host, key)
+    match action {
+        .Issue => {
+            if strings.is_null() {
+                strings = class_call("NSMutableSet", "set")
+                objc_setAssociatedObject(host, key, strings, 1u64)
+            }
+            append_object(strings, selector("addObject:"), address)
+        },
+        .Release => {
+            if !send_argument(strings, selector("member:"), address).is_null() {
+                append_object(strings, selector("removeObject:"), address)
+                CFAllocatorDeallocate(Ptr.null(), value)
+            }
+        },
+    }
+    let _ = objc_sync_exit(host)
+    objc_autoreleasePoolPop(pool)
+}
+
 pub fn ad_free_string(value: Ptr) {
-    if !value.is_null() { CFAllocatorDeallocate(Ptr.null(), value) }
+    if !value.is_null() { track_string(StringAction.Release, value) }
 }
 
 pub fn ad_display_list_count(list: Ptr) -> u32 {

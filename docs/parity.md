@@ -949,7 +949,7 @@ border remained visible in all 90 frames sampled over nine seconds.
 This covers a single foreground page layout. Profile launching, arbitrary
 tab selection, obscured or moving windows and cross-platform visual feedback
 remain outside this evidence. The multi-reference highlight is a Ferro
-extension. Its one-second cadence is subject to accessibility response time.
+extension. Each one-second dwell begins after the glide and accessibility checks.
 
 ## 0.47.0 · macOS directional scroll
 
@@ -1100,3 +1100,64 @@ actual overlay. Timing still depends on the display server and scheduler.
 On this host both 0.52.0 and 0.53.0 sometimes exhausted a 250 ms wait
 restoring the saved reference before the first observation. The timeout
 reported null last_observed. This is still an open timing limitation.
+
+## 0.53.2 · macOS headed navigation and saved references
+
+A full-display recording showed the screen rim surviving navigation while
+the pointer halo disappeared behind the replacement window. In a local
+WebKit replay, the Mouse.c event sink replaced physical event delivery.
+Before the fix, the layer 26 panel vanished on AXPress. With the fix, the
+same layer 26 and 27 window IDs survived the click, with a separate
+window-relative border. Focusing a different control removed the old
+pointer panel and kept the same screen rim. This checks panel ownership.
+It does not verify every compositor frame or a new physical tour.
+
+The CLI and MCP highlight timers start each one-second dwell on arrival.
+The five-second minimum still applies. The timing and read-plan tests
+run separately with the pinned Ferro compiler.
+
+Saved-reference waits still charge resolution against the caller's
+deadline. The macOS provider verifies the saved window ID, owner,
+process instance and accessibility path. A local WebKit Search button
+probe went from three global window enumerations to none and from 171
+scalar attribute requests to 71 scalar and batch requests combined.
+The neighboring text field was not read during this restore. Snapshot,
+search and Cua revision projections retain their original evidence.
+A busy application can still exhaust a short deadline before observation.
+
+## 0.54.0 · Reference-entry layout on macOS arm64
+
+The pinned ABI 7 library and Ferro return 200 bytes for
+`ad_ref_entry_size()` and 224 bytes for `ad_exact_ref_entry_size()`.
+The exact entry uses structure version 2. Its process instance starts
+at byte 208 and its identifier namespace starts at byte 216.
+
+Clang record dumps matched for both entries and their seven nested types.
+A local C11 and C++17 client linked each header against both libraries
+and checked the sizes and offsets without creating an adapter. Separate
+signedness checks cover the identifier type. Inserting an extra word
+into the geometry, base entry or exact entry failed the header assertions.
+
+The pinned resolver and exact action API validate caller evidence but refuse
+to act on records without retained capture proof. The macOS implementation
+follows this contract. Local differential probes compared 132 resolver
+calls, two destroyed-adapter cases and 133 action calls with the pinned
+library. Each checked the return code, thread-local diagnostic fields,
+delivery disposition and cleared output. Cases included both valid and
+invalid geometry fingerprints, malformed UTF-8, oversized fields, unknown
+surfaces, missing array pointers, invalid policies and key modifiers.
+A separate sweep checked 720 combinations across all 80 named roles,
+including case, whitespace, invalid compound names and mutable values.
+The probes issued no input. Passing these checks does not establish
+support for opaque handle operations or other platforms.
+
+Together the four APIs raise the macOS export count to 57 of 89.
+
+### String ownership on macOS arm64
+
+The [C client](../tests/fixtures/displays.c) passes a caller allocation to
+`ad_free_string` and verifies that the caller still owns it. It also releases
+a version result twice and passes null. Ferro tracks live result addresses
+under a lock. As in the pinned implementation, an address alone cannot
+distinguish a stale pointer from a new result allocated at the same address.
+Callers must release each owned result once and discard the pointer.

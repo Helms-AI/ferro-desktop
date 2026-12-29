@@ -6,14 +6,14 @@ A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro
 
 ## Universal plugin
 
-Install `ferro-desktop@helms-ai` from [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The bundled launcher selects a native runtime for Apple Silicon or Linux ARM64.
+Install `ferro-desktop@ferro` from [Helms-AI/ferro-marketplace](https://github.com/Helms-AI/ferro-marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The bundled launcher selects a native runtime for Apple Silicon or Linux ARM64.
 
 ~~~sh
-codex plugin marketplace add Helms-AI/marketplace
-codex plugin add ferro-desktop@helms-ai
+codex plugin marketplace add Helms-AI/ferro-marketplace
+codex plugin add ferro-desktop@ferro
 ~~~
 
-For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To assemble all three runtimes on Apple Silicon with Docker running, first download the tested Windows artifact from the matching commit with `gh run download RUN_ID -n windows-x86_64 -D .build/windows-artifact`. Then run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
+For Claude Code, use `/plugin marketplace add Helms-AI/ferro-marketplace` followed by `/plugin install ferro-desktop@ferro`. To assemble all three runtimes on Apple Silicon with Docker running, first download the tested Windows artifact from the matching commit with `gh run download RUN_ID -n windows-x86_64 -D .build/windows-artifact`. Then run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
 
 Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
 
@@ -562,6 +562,9 @@ blue rim on each display, including while waiting for the next request.
 The cursor glides between targets and rests at the last target during
 idle time. Close stdin to end the session. The glow lasts at least five
 seconds. Separate CLI processes have independent indicators.
+After a physical move, a click at the same point keeps the original
+halo visible through window changes. Choosing a different control
+replaces that halo with the control’s own indicator.
 
 For one macOS action, use `--headed` before `click`, `focus`, `set-value` or `scroll-to`
 for a visible demonstration. A blue outline and cursor halo mark the
@@ -574,7 +577,7 @@ To point out controls without opening them, take one snapshot of the
 intended window and pass 1 to 32 visible references in order. For example,
 run `ferro-desktop --session tour --headed highlight "$FIRST" "$SECOND"`.
 With `--headed mcp`, call `desktop_highlight` with `ref_ids` as a string
-array. The halo visits one target per second inside one continuous border.
+array. The halo rests for one second at each target, in addition to travel time.
 Short CLI sequences hold the last target until five seconds have elapsed.
 Allow extra time for accessibility resolution. Highlighting sends no
 clicks, key events or scrolls and leaves the physical pointer alone.
@@ -616,6 +619,17 @@ Embedded callers can use `ad_list_surfaces_exact` with the target PID. [The C cl
 Use `snapshot --app "$APP" --surface sheet` or pass `surface` to `desktop_snapshot`. Choose `window`, `focused`, `sheet`, `popover` or `alert` for window content. Use `menu` or `menubar` for application menus. Menu snapshots omit the window field and allow inspection only. Omit the surface when drilling into a `--root` reference. A closed menu invalidates its references.
 
 Check `complete` before concluding that a control is missing. If false, inspect `nodes_observed` and `subtree_truncated` and narrow the next request. A requested depth boundary uses `children_count` and can still be complete.
+
+### Check a reference entry from C
+
+On macOS arm64, compare `ad_ref_entry_size()` and `ad_exact_ref_entry_size()`
+with the corresponding C structure sizes. The exact entry uses version 2.
+`ad_resolve_element_exact` and `ad_execute_ref_action_exact_with_policy`
+clear the output and validate the record. Malformed entries return
+`AD_RESULT_ERR_INVALID_ARGS`. Even a valid record cannot prove which
+captured control the caller intended. Both calls return
+`AD_RESULT_ERR_ACTION_NOT_SUPPORTED` with `exact_entry_unsupported`
+in the error details. To act, obtain a fresh qualified snapshot reference.
 
 ### Act on a session reference from C
 

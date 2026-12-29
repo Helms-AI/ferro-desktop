@@ -1,0 +1,81 @@
+namespace desktop;
+
+// A restore revisits the same reference-bearing nodes as a snapshot.
+// Text searches and projected Cua trees still consume values and states.
+pub struct TreeReadPlan {
+    pub structural: bool,
+    pub serialize: bool,
+    pub identity_only: bool,
+}
+
+pub fn tree_reads(restoring: bool, searching: bool, projecting: bool) -> TreeReadPlan {
+    let structural: bool = !searching && !projecting
+    TreeReadPlan { structural:structural, serialize:structural && !restoring, identity_only:structural && restoring }
+}
+
+pub fn read_text_value(plan: TreeReadPlan, role: str, subrole: str, name: str) -> bool {
+    if plan.identity_only { return role == "statictext" && name == "" }
+    role == "statictext" || (role == "textfield" && subrole != "AXSecureTextField")
+}
+
+test "a restored button does not need a neighboring editor value or rendered state" {
+    let plan: TreeReadPlan = tree_reads(true,false,false)
+    assert(!read_text_value(plan,"textfield","","Search catalog"))
+    assert(plan.identity_only && plan.structural && !plan.serialize)
+}
+
+test "anonymous static text can supply a skeleton reference label" {
+    let plan: TreeReadPlan = tree_reads(true,false,false)
+    assert(read_text_value(plan,"statictext","",""))
+    assert(!read_text_value(plan,"statictext","","Help"))
+}
+
+test "fresh snapshots, searches and projected token verification keep their evidence" {
+    let snapshot: TreeReadPlan = tree_reads(false,false,false)
+    let search: TreeReadPlan = tree_reads(false,true,false)
+    let projected: TreeReadPlan = tree_reads(true,false,true)
+    assert(snapshot.structural && snapshot.serialize)
+    assert(!search.structural && !projected.structural)
+    assert(read_text_value(snapshot,"textfield","","Search"))
+    assert(read_text_value(search,"textfield","","Search"))
+    assert(read_text_value(projected,"textfield","","Search"))
+    assert(!read_text_value(snapshot,"textfield","AXSecureTextField","Password"))
+    assert(!read_text_value(projected,"textfield","AXSecureTextField","Password"))
+}
+
+// Only a missing optional attribute may stand in for absent text or children.
+pub fn optional_ax_absence(code: i32) -> bool { code == -25205i32 || code == -25212i32 }
+
+test "unsupported and absent attributes are optional, incomplete reads are not" {
+    assert(optional_ax_absence(-25205i32))
+    assert(optional_ax_absence(-25212i32))
+    assert(!optional_ax_absence(-25204i32))
+    assert(!optional_ax_absence(-25202i32))
+    assert(!optional_ax_absence(0i32))
+}
+
+pub fn saved_window_id(key: str) -> u32 {
+    if key.len() < 3u64 || key.len() > 12u64 || key.byte(0u64) != 119u8 || key.byte(1u64) != 45u8 || key.byte(2u64) == 48u8 { return 0u32 }
+    let id: u64 = 0u64
+    let i: u64 = 2u64
+    while i < key.len() {
+        let b: u8 = key.byte(i)
+        if b < 48u8 || b > 57u8 { return 0u32 }
+        id = id*10u64+b.to_u64()-48u64
+        i = i+1u64
+    }
+    if id > 4294967295u64 { return 0u32 }
+    id.to_u32()
+}
+
+test "a direct lookup uses only an exact nonzero 32-bit window selector" {
+    assert(saved_window_id("w-1") == 1u32)
+    assert(saved_window_id("w-4294967295") == 4294967295u32)
+    assert(saved_window_id("w-4294967296") == 0u32)
+    assert(saved_window_id("w-01") == 0u32)
+    assert(saved_window_id("w-0") == 0u32)
+    assert(saved_window_id("w-1/0") == 0u32)
+    assert(saved_window_id("w--1") == 0u32)
+    assert(saved_window_id("x-1") == 0u32)
+    assert(saved_window_id("") == 0u32)
+}

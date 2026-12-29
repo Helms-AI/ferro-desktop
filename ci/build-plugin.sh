@@ -7,6 +7,9 @@ if [ "$(uname -sm)" != "Darwin arm64" ]; then
 fi
 mkdir -p .build/release plugin/runtime
 sh ci/ferro-macos.sh
+.build/release/ferro test src/highlight_timing.ferro
+.build/release/ferro test src/tree_reads.ferro
+.build/release/ferro test embedded/ref_layout.ferro
 .build/release/ferro check --plugger plugger.lock src
 .build/release/ferro build --plugger plugger.lock src -o plugin/runtime/ferro-desktop-macos-arm64
 if [ ! -f .build/linux-artifact/ferro-desktop-linux-aarch64 ] || [ "${GITHUB_ACTIONS:-}" != true ]; then

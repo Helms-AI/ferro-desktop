@@ -1,5 +1,24 @@
 # Ferro Desktop releases
 
+## 0.54.0
+
+- Ignore null and unregistered pointers in macOS `ad_free_string` so
+  releasing an unrelated allocation leaves it with its caller.
+- Add macOS arm64 reference-entry layouts and both size queries for
+  agent-desktop ABI 7. The header checks sizes and field offsets when
+  compiled as C11 or C++11 and newer.
+- Validate exact reference records for resolution and action requests.
+  Both calls clear the output and refuse input without capture proof.
+
+## 0.53.2
+
+- Keep the physical pointer halo visible when a macOS accessibility action
+  targets the same point, even while the target window is replaced.
+- Let the macOS cursor rest for a full second at each highlighted control.
+  Travel time and accessibility checks no longer consume the pause.
+- Restore saved macOS controls without scanning all windows, reading
+  neighboring editor contents, or rendering an unused snapshot.
+
 ## 0.53.1
 
 - On macOS, count the five-second CLI highlight minimum from arrival at
