@@ -288,6 +288,8 @@ class Windows(unittest.TestCase):
                                           ("uncheck",0,False),("toggle",1,True),("uncheck",0,True)):
                     data = json.loads(self.cli(binary,cmd,ref))["data"]
                     self.assertEqual(self.native_checked(),value)
+                    if binary == self.pin:
+                        print("Checkbox fixture",data,flush=True)
                     self.assertEqual("checked" in data["post_state"].get("states",[]),bool(value))
                     self.assertEqual(data["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
                     self.assertEqual(data["details"]["verification_scope"],"element_state")
@@ -302,9 +304,22 @@ class Windows(unittest.TestCase):
                 match = json.loads(self.cli(binary,"find",*scope,"--native-id","108","--first"))["data"]["match"]
                 self.assertNotIn("checked",match.get("states",[]))
 
+    def test_mixed_checkbox(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            with self.subTest(driver=binary.name):
+                ref = json.loads(self.cli(binary,"find",*scope,"--native-id","110","--first"))["data"]["match"]["ref_id"]
+                for cmd,expected in (("check","checked"),("toggle","indeterminate")):
+                    receipt = json.loads(self.cli(binary,cmd,ref))["data"]
+                    if binary == self.pin:
+                        print("Mixed fixture",receipt,flush=True)
+                    self.assertIn(expected,json.loads(self.cli(binary,"get",ref,"--property","states"))["data"]["value"])
+                    if binary == self.pin:
+                        self.foreground = self.user.GetForegroundWindow()
+
     def test_checkbox_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","ELEMENT_DISABLED"),("110","ACTION_NOT_SUPPORTED")):
+        for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","ELEMENT_DISABLED")):
             ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
             result = subprocess.run([self.binary,"toggle",ref],capture_output=True,timeout=10)
             self.assertEqual(result.returncode,1)
@@ -517,9 +532,9 @@ class Browser(unittest.TestCase):
                         self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
                         self.assertEqual((before.x,before.y),(after.x,after.y))
                 # Check actual change events via the title in the isolated app.
-                for binary,start in ((Windows.binary,0),(Windows.pin,2)):
+                for binary,start in ((Windows.pin,0),(Windows.binary,2)):
                     with self.subTest(browser_driver=binary.name):
-                        query = [binary,"find",*scope,"--role","checkbox","--name","Send updates","--first","--max-depth","40"]
+                        query = [binary,"find",*scope,"--role","checkbox","--name","Send updates","--first"]
                         ref = json.loads(subprocess.check_output(query,timeout=18))["data"]["match"]["ref_id"]
                         for cmd,expected in (("check",f"Checked {start+1}"),("check",f"Checked {start+1}"),
                                              ("uncheck",f"Unchecked {start+2}")):
