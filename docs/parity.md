@@ -985,3 +985,21 @@ stay pending through the rename. Filtered and unfiltered close receipts
 are compared with the pinned driver after the window is hidden. The
 Windows tests use a renamed Tk window and check both its title and ID.
 Polling can miss short transitions or identity reuse between samples.
+
+## 0.49.0 · Event observation retries
+
+The event loops use the retry rules in the pinned agent-desktop
+`commands/wait_event.rs` for TIMEOUT, APP_UNRESPONSIVE and ELEMENT_NOT_FOUND.
+The first complete observation establishes the baseline. Failed observations
+leave the pinned process, window history and deadline unchanged.
+Timeout evidence includes the last transient error when present.
+
+The Linux GTK test interrupts AT-SPI reads before and after the baseline,
+checks recovery on sheet appearance and bounds the duration and sample count
+for persistent failure. The macOS fixture injects malformed focused-window
+values while four surfaces remain open. It also checks that disabled AX and
+an invalid handle after reacquisition stop polling with native evidence.
+Both probes substitute reads only in test binaries. Windows shares the Linux
+event loop but has no equivalent fault injector. These probes exercise
+APP_UNRESPONSIVE directly. They do not establish every provider's mapping
+of native timeouts or missing elements, or guarantee detection between polls.

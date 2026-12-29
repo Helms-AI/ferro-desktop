@@ -10,6 +10,11 @@ AXError fixtureSurfaceRead(AXUIElementRef node, CFStringRef attribute, CFTypeRef
         const char *mode=getenv("FIXTURE_FAILURE");
         reads++;
         fprintf(stderr,"attempt %d\n",reads);
+        if (!strcmp(mode,"always") || (!strcmp(mode,"initial") && reads==1)
+            || (!strcmp(mode,"later") && reads==2)) {
+            *out=CFRetain(kCFBooleanTrue);
+            return kAXErrorSuccess;
+        }
         if (!strcmp(mode,"disabled")) return kAXErrorAPIDisabled;
         if (!strcmp(mode,"invalid") || (!strcmp(mode,"once") && reads==1))
             return kAXErrorInvalidUIElement;

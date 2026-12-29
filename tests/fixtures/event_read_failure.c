@@ -1,0 +1,25 @@
+/* Test-only link wrapper. Leave the GTK window and the bus untouched. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct _AtspiAccessible AtspiAccessible;
+typedef struct _GError GError;
+extern char *__real_atspi_accessible_get_role_name(AtspiAccessible *, GError **);
+extern void g_free(void *);
+
+char *__wrap_atspi_accessible_get_role_name(AtspiAccessible *node, GError **error) {
+    char *name = __real_atspi_accessible_get_role_name(node, error);
+    const char *mode = getenv("FIXTURE_READ_ERROR");
+    if (name == NULL || mode == NULL || strcmp(name, "application") != 0) return name;
+    static unsigned sample;
+    ++sample;
+    fprintf(stderr, "sample %u\n", sample);
+    if (strcmp(mode, "always") == 0 ||
+        (strcmp(mode, "initial") == 0 && sample == 1) ||
+        (strcmp(mode, "later") == 0 && sample == 2)) {
+        g_free(name);
+        return NULL;
+    }
+    return name;
+}
