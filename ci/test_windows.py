@@ -918,6 +918,52 @@ class Windows(unittest.TestCase):
         self.assertEqual(proc.returncode,0)
 
 
+class ScrollViewer(unittest.TestCase):
+    def test_scroll_ancestor(self) -> None:
+        with subprocess.Popen(["powershell.exe","-STA","-NoProfile","-NonInteractive","-File",
+                               "tests/fixtures/scroll-window.ps1"]) as fixture:
+            try:
+                def wait_for(title: str) -> Window:
+                    until = time.monotonic()+10
+                    while time.monotonic() < until:
+                        self.assertIsNone(fixture.poll())
+                        rows: list[Window] = json.loads(subprocess.check_output(
+                            [Windows.binary,"list-windows","--app","powershell.exe"],timeout=6))["data"]
+                        for row in rows:
+                            if row["pid"]==fixture.pid and row["title"]==title:
+                                return row
+                        time.sleep(.1)
+                    self.fail("Viewport did not reach "+title)
+                window = wait_for("Ferro viewport ready")
+                scope = ["--app","powershell.exe","--window-id",window["id"]]
+                user = ctypes.WinDLL("user32")
+                user.GetForegroundWindow.restype = ctypes.c_void_p
+                focus = user.GetForegroundWindow()
+                before = wintypes.POINT()
+                self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
+                for binary in (Windows.pin,Windows.binary):
+                    with self.subTest(driver=binary.name):
+                        for name,end in (("Last record","bottom"),("First record","ready")):
+                            query = [binary,"find",*scope,"--name",name,"--exact","--first"]
+                            found = subprocess.run(query,capture_output=True,timeout=12)
+                            self.assertEqual(found.returncode,0,found.stdout[:400])
+                            token = json.loads(found.stdout)["data"]["match"]["ref_id"]
+                            result = subprocess.run([binary,"scroll-to",token,"--timeout-ms=3000"],capture_output=True,timeout=12)
+                            print("viewport",binary.name,result.stdout[:600],flush=True)
+                            self.assertEqual(result.returncode,0,result.stdout[:400])
+                            receipt = json.loads(result.stdout)["data"]
+                            self.assertEqual(receipt["steps"][0]["label"],"ScrollPattern")
+                            self.assertTrue(receipt["steps"][0]["verified"])
+                            self.assertEqual(wait_for("Ferro viewport "+end)["id"],window["id"])
+                            self.assertEqual(user.GetForegroundWindow(),focus)
+                            after = wintypes.POINT()
+                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                            self.assertEqual((before.x,before.y),(after.x,after.y))
+            finally:
+                if fixture.poll() is None: fixture.terminate()
+                fixture.wait(timeout=6)
+
+
 class Browser(unittest.TestCase):
     def test_edge_accessibility(self) -> None:
         edge = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
