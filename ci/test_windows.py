@@ -126,6 +126,7 @@ class Windows(unittest.TestCase):
         self.assertTrue(any("disabled" in n.get("states",[]) for n in rows if n.get("name")=="Unavailable"))
         secure, = [n for n in rows if "secure" in n.get("states",[])]
         self.assertNotIn("value",secure)
+        self.assertNotIn("ref_id",secure)
         return button["bounds"]
 
     def test_snapshot(self) -> None:
@@ -297,12 +298,18 @@ class Windows(unittest.TestCase):
 
     def test_protected_fields(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
+        old = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
         for key in ("100","106","107"):
             ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
             proc = subprocess.run([self.binary,"set-value",ref,"Sensitive"],capture_output=True,timeout=12)
             self.assertEqual(proc.returncode,1)
             self.assertNotIn(b"Sensitive",proc.stdout)
             self.assertIn(json.loads(proc.stdout)["error"]["code"],("ELEMENT_DISABLED","ACTION_NOT_SUPPORTED"))
+
+        stale = subprocess.run([self.binary,"clear",old],capture_output=True,timeout=12)
+        self.assertEqual(stale.returncode,1)
+        self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        self.assertEqual(self.native_text(),"Initial")
 
     def test_live_edit(self) -> None:
         target = self.target()
@@ -322,6 +329,9 @@ class Windows(unittest.TestCase):
     def test_help_references(self) -> None:
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertIn("--session",manual["session"])
+        for action in ("desktop_set_value","desktop_clear"):
+            page, = [page for page in manual["commands"] if page["mcp_tool"]==action]
+            self.assertTrue(page["mutates_ui"])
         for command,props in (("get",("bounds","states","title","text","value","role")),
                               ("is",("visible","focused","enabled","selected","checked","expanded"))):
             page, = [page for page in manual["commands"] if page["mcp_tool"]=="desktop_"+command]
@@ -369,6 +379,10 @@ class Windows(unittest.TestCase):
                     self.assertEqual(data["value" if tool=="get" else "result"],expected)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"105","first":True}})
                 field = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                for bad in ({"ref_id":field},{"ref_id":field,"value":"a\0b"},{"ref_id":field,"value":123}):
+                    query = json.dumps({"name":"desktop_set_value","arguments":bad})
+                    self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
+                self.assertEqual(self.native_text(),"Initial")
                 for name,value in (("desktop_set_value","MCP café"),("desktop_clear","")):
                     args = {"ref_id":field}
                     if value:

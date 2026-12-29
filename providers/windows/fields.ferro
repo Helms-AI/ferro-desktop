@@ -3,6 +3,7 @@ namespace desktop;
 extern fn fd_retain(element: Ptr) -> u32
 extern fn fd_readonly(pattern: Ptr, mut result: i32) -> i32
 extern fn fd_set_value(pattern: Ptr, value: Ptr) -> i32
+extern fn SysAllocStringLen(value: Ptr, units: u32) -> Ptr
 extern fn MultiByteToWideChar(page: u32, flags: u32, input: Ptr, bytes: i32, wide: Ptr, units: i32) -> i32
 
 pub fn win_edit(command: str) -> bool { command == "set-value" || command == "clear" }
@@ -62,11 +63,17 @@ pub fn win_write(walk: WinWalk, mut refs: References) -> str {
     let wide: Ptr = LocalAlloc(64u32,65536u64)
     if wide.is_null() { return win_error(command,"ACTION_FAILED","Unable to allocate text buffer") }
     let result: str = win_error(command,"INVALID_ARGS","Expected up to 32767 UTF-16 units")
-    if MultiByteToWideChar(65001u32,8u32,value.as_cstr(),-1i32,wide,32768i32) > 0i32 {
+    let units: i32 = MultiByteToWideChar(65001u32,8u32,value.as_cstr(),-1i32,wide,32768i32)
+    if units > 0i32 {
         let address: u64 = 0u64
         result = win_error(command,"ACTION_NOT_SUPPORTED","Value pattern unavailable")
         if fd_value_pattern(element,mut address) == 0i32 && address != 0u64 {
-            result = field_apply(walk,element,Ptr.from_u64(address),wide,mut refs)
+            let string: Ptr = SysAllocStringLen(wide,units.to_u32()-1u32)
+            if string.is_null() { result = win_error(command,"ACTION_FAILED","Unable to allocate field value") }
+            else {
+                result = field_apply(walk,element,Ptr.from_u64(address),string,mut refs)
+                SysFreeString(string)
+            }
         }
         uia_release(address)
     }

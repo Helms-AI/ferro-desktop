@@ -53,7 +53,7 @@ HRESULT fd_value(IUIAutomationValuePattern* pattern, BSTR* result) {
     return pattern->get_CurrentValue(result);
 }
 ULONG fd_retain(IUnknown* object) { return object->AddRef(); }
-HRESULT fd_set_value(IUIAutomationValuePattern* pattern, LPCWSTR value) {
+HRESULT fd_set_value(IUIAutomationValuePattern* pattern, BSTR value) {
     return pattern->SetValue(value);
 }
 HRESULT fd_readonly(IUIAutomationValuePattern* pattern, BOOL* result) {
