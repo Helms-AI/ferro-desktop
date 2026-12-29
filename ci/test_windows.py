@@ -604,16 +604,14 @@ if __name__ == "__main__":
                     ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(hwnd),0xF1,2,0)
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()
-            while request in mixed:
-                print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(mixed[request]),0xF0,0,0),flush=True)
-                request = sys.stdin.buffer.readline().strip()
-            while request==b"checked":
-                print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(checkbox),0xF0,0,0),flush=True)
-                request = sys.stdin.buffer.readline().strip()
-            while request==b"read":
-                value = ctypes.create_unicode_buffer(512)
-                ctypes.WinDLL("user32").GetWindowTextW(wintypes.HWND(field),value,len(value))
-                print(json.dumps(value.value),flush=True)
+            while request in mixed or request in (b"read",b"checked"):
+                if request==b"read":
+                    value = ctypes.create_unicode_buffer(512)
+                    ctypes.WinDLL("user32").GetWindowTextW(wintypes.HWND(field),value,len(value))
+                    print(json.dumps(value.value),flush=True)
+                else:
+                    control = checkbox if request==b"checked" else mixed[request]
+                    print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(control),0xF0,0,0),flush=True)
                 request = sys.stdin.buffer.readline().strip()
             if request==b"close":
                 second.destroy()
