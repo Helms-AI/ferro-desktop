@@ -163,6 +163,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Removes text from a nonsecure field. Confirm the target first.",
         }
     }
+    if tool == "desktop_scroll_to" {
+        return HelpPage {
+            path: "scroll-to", usage: "ferro-desktop scroll-to REF [--timeout-ms MS]",
+            options: "Pass a qualified ref_id from find or snapshot. Use the same --session in CLI and MCP. Preflight defaults to 5000 ms. Zero checks immediately. MCP accepts timeout_ms.",
+            argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"scroll-to\",\"\$REF\",\"--timeout-ms\",\"3000\"]",
+            output: "Inspect data.steps and data.disposition. Check fresh bounds after scrolling. Inspect the page before retrying an uncertain delivery.",
+            effects: "Requires Accessibility. Uses AXScrollToVisible or up to ten accessible scrollbar or page adjustments. No physical pointer, wheel or keyboard input. Verification can take another 800 ms per adjustment.",
+        }
+    }
     if tool == "desktop_expand" || tool == "desktop_collapse" {
         let verb: str = if tool == "desktop_expand" { "expand" } else { "collapse" }
         return HelpPage {

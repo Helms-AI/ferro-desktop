@@ -1,0 +1,119 @@
+namespace desktop;
+
+// A nested scroll area can hide content whose frame still overlaps the
+// top-level window. Intersect the live clipping ancestors in screen points.
+pub fn scroll_visible(refs: References, element: Ptr) -> bool {
+    if !predicate_visible(element,refs) { return false }
+    let visible: ScreenRect = ax_frame(element)
+    let node: Ptr = CFRetain(element)
+    for depth in 0..64u64 {
+        let parent: Ptr = ax_copy(node,"AXParent",AXUIElementGetTypeID())
+        CFRelease(node)
+        if parent.is_null() { return false }
+        node = parent
+        let role: str = ax_text(node,"AXRole")
+        let root: bool = CFEqual(node,refs.root) != 0u8
+        if root || role == "AXScrollArea" || role == "AXWebArea" || role == "AXWindow" {
+            if role == "AXScrollArea" && page_action(visible,ax_frame(node)) != "" { break }
+            visible = CGRectIntersection(visible,ax_frame(node))
+            if visible.width <= 0.0 || visible.height <= 0.0 { break }
+        }
+        if root {
+            CFRelease(node)
+            return true
+        }
+    }
+    CFRelease(node)
+    false
+}
+
+pub fn page_action(target: ScreenRect, view: ScreenRect) -> str {
+    if view.width <= 0.0 || view.height <= 0.0 { return "" }
+    if target.y+target.height > view.y+view.height { return "AXScrollDownByPage" }
+    if target.y < view.y { return "AXScrollUpByPage" }
+    if target.x+target.width > view.x+view.width { return "AXScrollRightByPage" }
+    if target.x < view.x { return "AXScrollLeftByPage" }
+    ""
+}
+
+pub fn move_scrollbar(area: Ptr, action: str) -> i32 {
+    let vertical: bool = action == "AXScrollDownByPage" || action == "AXScrollUpByPage"
+    let forward: bool = action == "AXScrollDownByPage" || action == "AXScrollRightByPage"
+    let key: str = if vertical { "AXVerticalScrollBar" } else { "AXHorizontalScrollBar" }
+    let bar: Ptr = ax_copy(area,key,AXUIElementGetTypeID())
+    if !bar.is_null() {
+        let writable: u8 = 0u8
+        let attr: Ptr = ns_string("AXValue")
+        if AXUIElementIsAttributeSettable(bar,attr,mut writable) == 0i32 && writable != 0u8 {
+            let number: Ptr = ax_copy(bar,"AXValue",CFNumberGetTypeID())
+            if !number.is_null() {
+                let current: f64 = strtod(native_text(send_object(number,selector("stringValue"))).as_cstr(),Ptr.null())
+                CFRelease(number)
+                let next: f64 = if forward { current+0.25 } else { current-0.25 }
+                if next > 1.0 { next = 1.0 }
+                if next < 0.0 { next = 0.0 }
+                if current >= 0.0 && current <= 1.0 && next != current {
+                    let value: Ptr = boxed_double(objc_getClass("NSNumber".as_cstr()),selector("numberWithDouble:"),next)
+                    let status: i32 = AXUIElementSetAttributeValue(bar,attr,value)
+                    CFRelease(bar)
+                    return status
+                }
+            }
+        }
+        CFRelease(bar)
+    }
+    if matches_text(tree_actions(area),quoted(action),false) { return AXUIElementPerformAction(area,ns_string(action)) }
+    return -25206i32
+}
+
+// Only dispatch to a clipping ancestor inside the leased window.
+pub fn page_towards(refs: References, element: Ptr, target: ScreenRect) -> i32 {
+    let node: Ptr = CFRetain(element)
+    for depth in 0..64u64 {
+        let parent: Ptr = ax_copy(node,"AXParent",AXUIElementGetTypeID())
+        CFRelease(node)
+        if parent.is_null() { return -25206i32 }
+        node = parent
+        if CFEqual(node,refs.root) != 0u8 { break }
+        if ax_text(node,"AXRole") == "AXScrollArea" {
+            let action: str = page_action(target,ax_frame(node))
+            if action != "" {
+                let status: i32 = move_scrollbar(node,action)
+                CFRelease(node)
+                return status
+            }
+        }
+    }
+    CFRelease(node)
+    return -25206i32
+}
+
+pub fn mac_scroll(refs: References, element: Ptr) -> str {
+    let direct: bool = matches_text(tree_actions(element),quoted("AXScrollToVisible"),false)
+    let sent: bool = false
+    for step in 0..10u64 {
+        if !same_window(refs,element) { return scroll_unverified(sent) }
+        if !direct && scroll_visible(refs,element) { return scroll_receipt("scroll_to_visible_verified",!sent) }
+        let before: ScreenRect = ax_frame(element)
+        if before.width <= 0.0 || before.height <= 0.0 { break }
+        let status: i32 = if direct { AXUIElementPerformAction(element,ns_string("AXScrollToVisible")) } else { page_towards(refs,element,before) }
+        if status == -25206i32 && !sent { return reference_error("scroll-to","ACTION_NOT_SUPPORTED","No accessible scroll action is available") }
+        if status != 0i32 { return scroll_unverified(false) }
+        sent = true
+        let end: u64 = monotonic_ms()+800u64
+        loop {
+            if !same_window(refs,element) { return scroll_unverified(true) }
+            if scroll_visible(refs,element) {
+                finish_feedback(control_feedback(refs.owner,element))
+                return scroll_receipt("scroll_to_visible_verified",false)
+            }
+            if monotonic_ms() >= end { return scroll_unverified(true) }
+            pause_ms(20u64)
+            if !direct {
+                let after: ScreenRect = ax_frame(element)
+                if before.x != after.x || before.y != after.y { break }
+            }
+        }
+    }
+    scroll_unverified(sent)
+}

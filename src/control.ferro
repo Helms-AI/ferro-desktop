@@ -9,6 +9,7 @@ pub fn property_schema(name: str, description: str) -> str {
 }
 
 pub fn control_command(name: str) -> str {
+    if name == "\"desktop_scroll_to\"" { return "scroll-to" }
     if name == "\"desktop_expand\"" { return "expand" }
     if name == "\"desktop_collapse\"" { return "collapse" }
     if name == "\"desktop_check\"" { return "check" }

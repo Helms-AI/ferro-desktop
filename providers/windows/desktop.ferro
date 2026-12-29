@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.44.0" }
+pub fn product_version() -> str { "0.45.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
@@ -44,7 +44,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, element, event, text or window condition") }
         return tool_result(request,portable_wait(q,request.session,mut refs))
     }
-    let op: str = portable_control(name)
+    let op: str = control_command(quoted(name))
     if op == "get" || op == "is" || win_mutation(op) {
         let input: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
         if !parse_control(op,member(params,"arguments"),mut input) { return rpc_error(request.id,32602u32,"Invalid reference arguments") }
