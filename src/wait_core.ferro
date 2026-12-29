@@ -71,7 +71,7 @@ pub fn valid_element_condition(condition: ElementCondition) -> bool {
         if !digit(b) && (b < 97u8 || b > 122u8) { return false }
         i = i + 1u64
     }
-    if i < 6u64 || i > 15u64 || i + 2u64 >= token.len() || fragment(token, i, i + 2u64) != ":e" || token.byte(i + 2u64) == 48u8 || digits_end(token, i + 2u64) != token.len() { return false }
+    if i < 6u64 || !wait_id_length(i) || i + 2u64 >= token.len() || fragment(token, i, i + 2u64) != ":e" || token.byte(i + 2u64) == 48u8 || digits_end(token, i + 2u64) != token.len() { return false }
     let kind: str = condition.predicate
     let action: str = condition.action
     if kind == "value" { return condition.supplied && action == "" }
@@ -247,4 +247,80 @@ pub fn window_observation(rows: str) -> str {
         pos = end + 1u64
     }
     "{\"count\":${count},\"titles\":[${titles}],\"truncated\":${truncated}}"
+}
+
+pub struct WaitObservation {
+    pub ready: bool,
+    pub evidence: str,
+    pub failure: str,
+}
+
+pub fn wait_pause(start: u64, limit: u64) {
+    let used: u64 = monotonic_ms() - start
+    if used < limit {
+        let left: u64 = limit - used
+        pause_ms(if left > 50u64 { 50u64 } else { left })
+    }
+}
+
+pub fn condition_check(name: str, satisfied: bool) -> str {
+    let status: str = if satisfied { "pass" } else { "fail" }
+    "{\"check\":\"${name}\",\"status\":\"${status}\"}"
+}
+
+pub fn action_report(edit: bool, enabled: bool, visible: bool, supported: bool, allowed: bool) -> WaitObservation {
+    let checks: str = condition_check("visible", visible)
+    checks.push(",")
+    checks.push(condition_check("enabled", enabled))
+    if edit {
+        checks.push(",")
+        checks.push(condition_check("editable", supported))
+    }
+    checks.push(",")
+    checks.push(condition_check("supported_action", supported))
+    checks.push(",")
+    checks.push(condition_check("policy", allowed))
+    let ready: bool = visible && enabled && supported && allowed
+    let passed: str = if ready { "true" } else { "false" }
+    let report: str = "{\"actionable\":${passed},\"checks\":[${checks}]}"
+    let error: str = ""
+    if !allowed || (!supported && enabled) {
+        error = "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":{\"code\":\"ACTION_NOT_SUPPORTED\",\"message\":\"Target does not support this action\",\"details\":${report},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    }
+    WaitObservation { ready: ready, evidence: report, failure: error }
+}
+
+pub fn value_report(condition: ElementCondition, current: str, present: bool) -> WaitObservation {
+    let ready: bool = present && current == condition.expected
+    let matched: str = if ready { "true" } else { "false" }
+    let has: str = if present { "true" } else { "false" }
+    let expected: u64 = scalar_count(condition.expected)
+    let length: u64 = scalar_count(current)
+    let chars: str = if present { "${length}" } else { "null" }
+    let data: str = "{\"matched\":${matched},\"value_present\":${has},\"value_chars\":${chars},\"expected_chars\":${expected}}"
+    return WaitObservation { ready: ready, evidence: data, failure: "" }
+}
+
+pub fn state_report(kind: str, flag: i32) -> WaitObservation {
+    let result: str = if flag == 1i32 { "true" } else if flag == 0i32 { "false" } else { "null" }
+    let applicable: str = if flag < 0i32 { "false" } else { "true" }
+    return WaitObservation { ready: flag == 1i32, evidence: "{\"${kind}\":${result},\"applicable\":${applicable}}", failure: "" }
+}
+
+pub fn poll_condition(condition: ElementCondition, start: u64, timeout: u64, refs: References, session: str) -> str {
+    let kind: str = if condition.predicate == "" { "exists" } else { condition.predicate }
+    let token: str = condition.token
+    let last: str = "null"
+    while monotonic_ms() - start < timeout {
+        let observation: WaitObservation = observe_condition(condition,refs,session)
+        if observation.failure != "" { return observation.failure }
+        last = observation.evidence
+        let elapsed: u64 = monotonic_ms() - start
+        if observation.ready && elapsed < timeout {
+            return wait_success("{\"found\":true,\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"observed\":${last},\"elapsed_ms\":${elapsed}}")
+        }
+        wait_pause(start, timeout)
+    }
+    let details: str = "{\"kind\":\"wait_timeout\",\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"timeout_ms\":${timeout},\"last_observed\":${last}}"
+    timed_out_wait("Element ${token} did not satisfy predicate '${kind}' within ${timeout}ms", details)
 }

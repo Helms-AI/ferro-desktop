@@ -1,18 +1,6 @@
 namespace desktop;
 
-pub struct WaitObservation {
-    pub ready: bool,
-    pub evidence: str,
-    pub failure: str,
-}
-
-pub fn wait_pause(start: u64, limit: u64) {
-    let used: u64 = monotonic_ms() - start
-    if used < limit {
-        let left: u64 = limit - used
-        pause_ms(if left > 50u64 { 50u64 } else { left })
-    }
-}
+pub fn wait_id_length(end: u64) -> bool { end <= 15u64 }
 
 pub fn await_menu(app: str, open: bool, timeout: u64) -> str {
     let start: u64 = monotonic_ms()
@@ -50,11 +38,6 @@ pub fn predicate_visible(element: Ptr, refs: References) -> bool {
     application_menu(refs.surface) || overlap(frame, ax_frame(refs.root)) > 0.0
 }
 
-pub fn condition_check(name: str, satisfied: bool) -> str {
-    let status: str = if satisfied { "pass" } else { "fail" }
-    "{\"check\":\"${name}\",\"status\":\"${status}\"}"
-}
-
 pub fn actionable_observation(target: Target, action: str, refs: References) -> WaitObservation {
     let node: Ptr = target.element
     let edit: bool = action != "" && action != "click"
@@ -62,29 +45,12 @@ pub fn actionable_observation(target: Target, action: str, refs: References) -> 
     let visible: bool = predicate_visible(node, refs)
     let writable: u8 = 0u8
     let supported: bool = false
-    let checks: str = condition_check("visible", visible)
-    checks.push(",")
-    checks.push(condition_check("enabled", enabled))
     if edit {
         supported = target.role == "textfield" && AXUIElementIsAttributeSettable(node, ns_string("AXValue"), mut writable) == 0i32 && writable != 0u8
-        checks.push(",")
-        checks.push(condition_check("editable", supported))
     } else {
         supported = matches_text(tree_actions(node), "\"AXPress\"", false)
     }
-    checks.push(",")
-    checks.push(condition_check("supported_action", supported))
-    let allowed: bool = !application_menu(refs.surface)
-    checks.push(",")
-    checks.push(condition_check("policy", allowed))
-    let ready: bool = visible && enabled && supported && allowed
-    let passed: str = if ready { "true" } else { "false" }
-    let report: str = "{\"actionable\":${passed},\"checks\":[${checks}]}"
-    let error: str = ""
-    if !allowed || (!supported && enabled) {
-        error = "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":{\"code\":\"ACTION_NOT_SUPPORTED\",\"message\":\"Target does not support this action\",\"details\":${report},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
-    }
-    WaitObservation { ready: ready, evidence: report, failure: error }
+    action_report(edit,enabled,visible,supported,!application_menu(refs.surface))
 }
 
 pub fn read_condition(target: Target, condition: ElementCondition, refs: References) -> WaitObservation {
@@ -96,20 +62,11 @@ pub fn read_condition(target: Target, condition: ElementCondition, refs: Referen
         let current: str = if choice_role(target.role) { choice_value(node) } else { native_text(text) }
         let present: bool = !text.is_null() || current != ""
         if !text.is_null() { CFRelease(text) }
-        let ready: bool = present && current == condition.expected
-        let matched: str = if ready { "true" } else { "false" }
-        let has: str = if present { "true" } else { "false" }
-        let expected: u64 = scalar_count(condition.expected)
-        let length: u64 = scalar_count(current)
-        let chars: str = if present { "${length}" } else { "null" }
-        let data: str = "{\"matched\":${matched},\"value_present\":${has},\"value_chars\":${chars},\"expected_chars\":${expected}}"
-        return WaitObservation { ready: ready, evidence: data, failure: "" }
+        return value_report(condition,current,present)
     }
     if kind == "enabled" || kind == "visible" {
         let flag: i32 = if kind == "enabled" { ax_flag(node, "AXEnabled") } else if predicate_visible(node, refs) { 1i32 } else { 0i32 }
-        let result: str = if flag == 1i32 { "true" } else if flag == 0i32 { "false" } else { "null" }
-        let applicable: str = if flag < 0i32 { "false" } else { "true" }
-        return WaitObservation { ready: flag == 1i32, evidence: "{\"${kind}\":${result},\"applicable\":${applicable}}", failure: "" }
+        return state_report(kind,flag)
     }
     WaitObservation { ready: true, evidence: "{\"exists\":true}", failure: "" }
 }
@@ -125,30 +82,18 @@ pub fn await_element(condition: ElementCondition, timeout: u64, live: References
         if error != "" { discard(mut saved); return error }
         refs = saved
     }
-    let result: str = poll_condition(condition, start, timeout, refs)
+    let result: str = poll_condition(condition, start, timeout, refs, session)
     discard(mut saved)
     result
 }
 
-pub fn poll_condition(condition: ElementCondition, start: u64, timeout: u64, refs: References) -> str {
-    let kind: str = if condition.predicate == "" { "exists" } else { condition.predicate }
+pub fn observe_condition(condition: ElementCondition, refs: References, session: str) -> WaitObservation {
     let token: str = condition.token
-    let last: str = "null"
-    while monotonic_ms() - start < timeout {
-        let pool: Ptr = objc_autoreleasePoolPush()
-        let target: Target = empty_target()
-        let failure: str = resolve_target(refs, "wait", token, mut target)
-        if failure != "" { objc_autoreleasePoolPop(pool); return failure }
-        let observation: WaitObservation = read_condition(target, condition, refs)
-        objc_autoreleasePoolPop(pool)
-        if observation.failure != "" { return observation.failure }
-        last = observation.evidence
-        let elapsed: u64 = monotonic_ms() - start
-        if observation.ready && elapsed < timeout {
-            return wait_success("{\"found\":true,\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"observed\":${last},\"elapsed_ms\":${elapsed}}")
-        }
-        wait_pause(start, timeout)
-    }
-    let details: str = "{\"kind\":\"wait_timeout\",\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"timeout_ms\":${timeout},\"last_observed\":${last}}"
-    timed_out_wait("Element ${token} did not satisfy predicate '${kind}' within ${timeout}ms", details)
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let target: Target = empty_target()
+    let failure: str = resolve_target(refs, "wait", token, mut target)
+    if failure != "" { objc_autoreleasePoolPop(pool); return WaitObservation { ready: false, evidence: "null", failure: failure } }
+    let observation: WaitObservation = read_condition(target, condition, refs)
+    objc_autoreleasePoolPop(pool)
+    observation
 }

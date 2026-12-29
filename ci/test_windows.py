@@ -575,6 +575,29 @@ class Windows(unittest.TestCase):
         self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
         self.assertEqual(self.native_text(),"Initial")
 
+    def test_wait_live_edit(self) -> None:
+        target = self.target()
+        scope = ["--app",self.app,"--window-id",target]
+        found = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]
+        self.assertEqual(found["value"],"Initial")
+        ref = found["ref_id"]
+        assert self.fixture.stdin and self.fixture.stdout
+        proc = subprocess.Popen([self.binary,"wait","--element",ref,"--predicate","value","--value","Updated café","--timeout","5000"],stdout=subprocess.PIPE)
+        self.addCleanup(proc.wait,timeout=8)
+        time.sleep(.65)
+        self.assertIsNone(proc.poll())
+        self.fixture.stdin.write(b"edit\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"edited")
+        raw,_ = proc.communicate(timeout=8)
+        self.assertEqual(proc.returncode,0,raw[:250])
+        self.assertNotIn(b"Updated",raw)
+        self.assertNotIn(b"Initial",raw)
+        data = json.loads(raw)["data"]
+        self.assertTrue(data["observed"]["matched"])
+        self.assertEqual(data["ref"],ref)
+        self.assertEqual(self.native_text(),"Updated café")
+
     def test_live_edit(self) -> None:
         target = self.target()
         scope = ["--app",self.app,"--window-id",target]
@@ -606,7 +629,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.36.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.37.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

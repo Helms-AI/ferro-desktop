@@ -74,6 +74,9 @@ class Firefox(unittest.TestCase):
             self.assertTrue(result["found"])
             self.assertEqual(result["role"],role)
             self.assertTrue(result["ref"].startswith("@"+result["snapshot_id"]+":e"))
+            ready = subprocess.run([*prefix,"wait","--element",result["ref"],"--predicate","visible","--timeout","3500"],capture_output=True,timeout=10)
+            self.assertEqual(ready.returncode,0,ready.stdout[:400])
+            self.assertTrue(json.loads(ready.stdout)["data"]["observed"]["visible"])
         # Text can be exposed before Firefox publishes component extents.
         # Refresh observations only. Never retry an action.
         layout_deadline = time.monotonic() + 4

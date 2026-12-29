@@ -73,12 +73,15 @@ class LinuxDesktop(unittest.TestCase):
 
     def test_form_wait_element(self) -> None:
         scope = ["--app","FerroLinuxFixture"]
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        env = {**os.environ,"AGENT_DESKTOP_HOME":home.name,"DO_NOT_TRACK":"1"}
         for binary in (str(self.bin),os.environ.get("AGENT_DESKTOP_LINUX")):
             if not binary:
                 continue
             with self.subTest(driver=Path(binary).name):
                 def run(*args: str) -> str:
-                    result = subprocess.run([binary,*args],capture_output=True,timeout=10)
+                    result = subprocess.run([binary,*args],capture_output=True,timeout=10,env=env)
                     self.assertEqual(result.returncode,0,result.stdout[:300])
                     return result.stdout.decode()
                 ref = json.loads(run("find",*scope,"--name","Query","--first"))["data"]["match"]["ref_id"]
@@ -95,7 +98,7 @@ class LinuxDesktop(unittest.TestCase):
                     self.assertTrue(data["observed"]["matched" if kind=="value" else kind])
                     if kind=="value":
                         self.assertEqual(data["observed"],{"matched":True,"value_present":True,"expected_chars":7,"value_chars":7})
-                timeout = subprocess.run([binary,"wait","--element",ref,"--predicate","value","--value","secret 🌳","--timeout","550"],capture_output=True,timeout=10)
+                timeout = subprocess.run([binary,"wait","--element",ref,"--predicate","value","--value","secret 🌳","--timeout","550"],capture_output=True,timeout=10,env=env)
                 self.assertEqual(timeout.returncode,1)
                 self.assertNotIn(b"secret",timeout.stdout)
                 self.assertNotIn(b"Initial",timeout.stdout)
@@ -108,14 +111,14 @@ class LinuxDesktop(unittest.TestCase):
         client = self.rpc()
         tree = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]["data"]
         controls = tree["tree"]["children"][0]["children"]
-        button,disabled,field,locked = [node["ref_id"] for node in controls[:4]]
+        button,disabled,field = [node["ref_id"] for node in controls[:3]]
         def wait(ref: str,**values: str | int) -> str:
             return self.invoke(client,"wait",element=ref,timeout=650,**values)
         self.assertIn("error",json.loads(wait(field,predicate="value")))
         self.assertIn("error",json.loads(wait(field,predicate="visible",action="click")))
         self.assertIn("error",json.loads(wait(field,predicate="actionable",action="unknown")))
         self.assertTrue(json.loads(wait(button,predicate="actionable"))["result"]["structuredContent"]["data"]["observed"]["actionable"])
-        self.assertEqual(json.loads(wait(locked,predicate="actionable",action="clear"))["result"]["structuredContent"]["error"]["code"],"ACTION_NOT_SUPPORTED")
+        self.assertEqual(json.loads(wait(button,predicate="actionable",action="clear"))["result"]["structuredContent"]["error"]["code"],"ACTION_NOT_SUPPORTED")
         self.assertEqual(json.loads(wait(disabled,predicate="enabled"))["result"]["structuredContent"]["error"]["details"]["last_observed"],{"enabled":False,"applicable":True})
         self.assertIn("SNAPSHOT_NOT_FOUND",self.invoke(self.rpc(),"wait",element=field,timeout=650))
         self.invoke(client,"clear",ref_id=field)
@@ -159,6 +162,18 @@ class LinuxDesktop(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the Linux pin")
     def test_disclosure_pin(self) -> None:
         self.disclosure_run(os.environ["AGENT_DESKTOP_LINUX"])
+
+    def test_disclosure_wait_enabled(self) -> None:
+        client = self.rpc()
+        snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
+        self.assertFalse(json.loads(self.invoke(client,"click",ref_id=refs["Enable options"]))["result"]["isError"])
+        ref = refs["Locked options"]
+        self.assertFalse(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        outcome = json.loads(self.invoke(client,"wait",element=ref,predicate="enabled",timeout=2500))["result"]["structuredContent"]["data"]
+        self.assertGreater(outcome["elapsed_ms"],100)
+        self.assertEqual(outcome["observed"],{"enabled":True,"applicable":True})
+        self.assertFalse(json.loads(self.invoke(client,"is",ref_id=ref,property="expanded"))["result"]["structuredContent"]["data"]["result"])
 
     def test_disclosure_enablement(self) -> None:
         client = self.rpc()

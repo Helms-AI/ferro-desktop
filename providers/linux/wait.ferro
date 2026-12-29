@@ -28,3 +28,21 @@ pub fn commit_wait(query: SnapshotQuery, session: str, candidate: References, mu
     refs.labels = candidate.labels
     true
 }
+
+pub fn wait_id_length(end: u64) -> bool { end <= 15u64 }
+
+pub fn read_predicate(session: str, command: str, token: str, key: str, refs: References) -> str {
+    linux_attempt(session,refs,command,token,key,false)
+}
+
+pub fn linux_probe(obj: Ptr, raw: str, action: str, enabled: bool, visible: bool, editable: bool) -> str {
+    let supported: bool = false
+    if action == "click" {
+        supported = (linux_button(raw) || raw == "link") && linux_click_index(obj,raw,false) >= 0i32
+    } else if action != "type" && editable {
+        let iface: Ptr = atspi_accessible_get_editable_text_iface(obj)
+        supported = !iface.is_null()
+        if supported { g_object_unref(iface) }
+    }
+    probe_reply(action != "click",enabled,visible,supported)
+}

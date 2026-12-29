@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.36.0" }
+pub fn product_version() -> str { "0.37.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
@@ -37,7 +37,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     let name: str = decode_target(member(params,"name"))
     if name == "desktop_wait" {
         let q: WaitQuery = new_wait()
-        if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, text or window condition") }
+        if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, element, text or window condition") }
         return tool_result(request,portable_wait(q,request.session,mut refs))
     }
     let op: str = control_command(quoted(name))
