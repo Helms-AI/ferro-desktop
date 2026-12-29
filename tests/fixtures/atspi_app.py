@@ -94,7 +94,11 @@ if "--windows" in sys.argv:
     peer.set_default_size(256,128)
     peer.move(500,200)
     def close_peer(control: Gtk.Button) -> None:
-        peer.destroy()
+        if "--rename-window" in sys.argv:
+            peer.set_title("Renamed")
+            GLib.timeout_add(350,peer.destroy)
+        else:
+            peer.destroy()
         print("second closed",flush=True)
     twin = Gtk.Button(label="Search café")
     twin.connect("clicked",close_peer)

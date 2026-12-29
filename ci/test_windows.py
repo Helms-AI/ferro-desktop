@@ -139,7 +139,7 @@ class Windows(unittest.TestCase):
                     break
                 self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
 
-    def check_window_event(self,binary: Path) -> None:
+    def check_window_event(self,binary: Path,rename: bool=False) -> None:
         windows = self.inventory(binary)["windows"]
         target = next(row for row in windows if row["title"]==self.names[1])
         scope = [binary,"wait","--app",self.app,"--window-id",target["id"],"--window",target["title"]]
@@ -152,6 +152,12 @@ class Windows(unittest.TestCase):
             time.sleep(.65)
             self.assertIsNone(pending.poll())
             assert self.fixture.stdin and self.fixture.stdout
+            if rename:
+                self.fixture.stdin.write(b"rename-window\n")
+                self.fixture.stdin.flush()
+                self.assertEqual(self.fixture.stdout.readline().strip(),b"renamed-window")
+                time.sleep(.45)
+                self.assertIsNone(pending.poll())
             self.fixture.stdin.write(b"close\n")
             self.fixture.stdin.flush()
             self.assertEqual(self.fixture.stdout.readline().strip(),b"closed")
@@ -197,6 +203,12 @@ class Windows(unittest.TestCase):
         self.assertEqual(terminated.returncode,0,raw[:400])
         event = json.loads(raw)["data"]["event"]
         self.assertEqual((event["kind"],event["pid"]),("app_terminated",self.fixture.pid))
+
+    def test_window_event_rename(self) -> None:
+        self.check_window_event(self.binary,rename=True)
+
+    def test_window_event_rename_pin(self) -> None:
+        self.check_window_event(self.pin,rename=True)
 
     def test_window_event(self) -> None:
         self.check_window_event(self.binary)
@@ -802,7 +814,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.47.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.48.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -1273,6 +1285,9 @@ if __name__ == "__main__":
                 elif request==b"show":
                     root.deiconify()
                     print("show",flush=True)
+                elif request==b"rename-window":
+                    second.title("Renamed")
+                    print("renamed-window",flush=True)
                 elif request==b"close":
                     second.destroy()
                     print("closed",flush=True)
