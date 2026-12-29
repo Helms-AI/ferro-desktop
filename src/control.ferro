@@ -98,3 +98,13 @@ pub fn choice_command(command: str) -> bool {
 pub fn choice_desired(command: str, before: str) -> str {
     if command == "check" || (command == "toggle" && before != "1") { "1" } else { "0" }
 }
+
+pub fn semantic_delivery(command: str, label: str, verified: bool, same: bool) -> str {
+    if !verified {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify delivery\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+    }
+    let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
+    let outcome: str = if same { "skipped" } else { "succeeded" }
+    let extra: str = if command == "focus" { "" } else { ",\"details\":{\"verification_scope\":\"element_value\",\"application_commit\":\"not_verified\"}" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":${disposition},\"steps\":[{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":true}]${extra}}}"
+}

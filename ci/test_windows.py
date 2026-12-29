@@ -279,7 +279,7 @@ class Windows(unittest.TestCase):
 
     def test_write_field(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for binary in (self.pin,self.binary):
+        for binary in (self.binary,self.pin):
             with self.subTest(driver=binary.name):
                 ref = json.loads(self.cli(binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
                 for cmd,value in (("set-value","Edited café Δ"),("clear","")):
@@ -288,7 +288,12 @@ class Windows(unittest.TestCase):
                     self.assertEqual(self.native_text(),value)
                     self.assertEqual(data["disposition"]["delivery"],"delivered_verified")
                     self.assertEqual(data["details"]["verification_scope"],"element_value")
-                    self.assertFalse(json.loads(self.cli(binary,"is",ref,"--property","focused"))["data"]["result"])
+                    if binary == self.binary:
+                        self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+                        self.assertFalse(json.loads(self.cli(binary,"is",ref,"--property","focused"))["data"]["result"])
+                    else:
+                        # The pinned driver's native edit activates the fixture.
+                        self.foreground = self.user.GetForegroundWindow()
 
     def test_protected_fields(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
@@ -327,7 +332,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.31.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.32.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
