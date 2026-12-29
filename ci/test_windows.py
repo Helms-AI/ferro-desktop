@@ -670,6 +670,20 @@ class Browser(unittest.TestCase):
                         after = wintypes.POINT()
                         self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
                         self.assertEqual((before.x,before.y),(after.x,after.y))
+                def verify_page(expected: str) -> None:
+                    after = wintypes.POINT()
+                    until = time.monotonic()+3
+                    while True:
+                        observed = json.loads(subprocess.check_output([Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
+                        title = next(w["title"] for w in observed if w["id"]==window["id"])
+                        if expected in title or time.monotonic()>until:
+                            break
+                        time.sleep(.05)
+                    self.assertIn(expected,title)
+                    self.assertEqual(user.GetForegroundWindow(),focus)
+                    self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                    self.assertEqual((before.x,before.y),(after.x,after.y))
+
                 # Check actual change events via the title in the isolated app.
                 for binary,start in ((Windows.pin,0),(Windows.binary,2)):
                     with self.subTest(browser_driver=binary.name):
@@ -679,17 +693,7 @@ class Browser(unittest.TestCase):
                                              ("uncheck",f"Unchecked {start+2}")):
                             result = subprocess.run([binary,cmd,ref],capture_output=True,timeout=18)
                             self.assertEqual(result.returncode,0,result.stdout[:350])
-                            until = time.monotonic()+3
-                            while True:
-                                observed = json.loads(subprocess.check_output([Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
-                                title = next(w["title"] for w in observed if w["id"]==window["id"])
-                                if expected in title or time.monotonic()>until:
-                                    break
-                                time.sleep(.05)
-                            self.assertIn(expected,title)
-                            self.assertEqual(user.GetForegroundWindow(),focus)
-                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
-                            self.assertEqual((before.x,before.y),(after.x,after.y))
+                            verify_page(expected)
                 for binary,start in ((Windows.pin,4),(Windows.binary,6)):
                     with self.subTest(click_driver=binary.name):
                         for name,expected in (("Save order",f"Saved {start+1}"),("Open receipt",f"Receipt {start+2}")):
@@ -698,17 +702,7 @@ class Browser(unittest.TestCase):
                             result = subprocess.run([binary,"click",ref],capture_output=True,timeout=18)
                             self.assertEqual(result.returncode,0,result.stdout[:350])
                             self.assertEqual(json.loads(result.stdout)["data"]["disposition"]["retry"],"unsafe")
-                            until = time.monotonic()+3
-                            while True:
-                                observed = json.loads(subprocess.check_output([Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
-                                title = next(w["title"] for w in observed if w["id"]==window["id"])
-                                if expected in title or time.monotonic()>until:
-                                    break
-                                time.sleep(.05)
-                            self.assertIn(expected,title)
-                            self.assertEqual(user.GetForegroundWindow(),focus)
-                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
-                            self.assertEqual((before.x,before.y),(after.x,after.y))
+                            verify_page(expected)
                 for binary in (Windows.pin,Windows.binary):
                     with self.subTest(field_driver=binary.name):
                         query = [binary,"find",*scope,"--name","First name","--exact","--first"]
@@ -716,17 +710,7 @@ class Browser(unittest.TestCase):
                         for args,expected in ((["set-value",ref,"Ferro Δ"],"Field Ferro Δ"),(["clear",ref],"Field empty")):
                             result = subprocess.run([binary,*args],capture_output=True,timeout=18)
                             self.assertEqual(result.returncode,0,result.stdout[:350])
-                            until = time.monotonic()+3
-                            while True:
-                                observed = json.loads(subprocess.check_output([Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
-                                title = next(w["title"] for w in observed if w["id"]==window["id"])
-                                if expected in title or time.monotonic()>until:
-                                    break
-                                time.sleep(.05)
-                            self.assertIn(expected,title)
-                            self.assertEqual(user.GetForegroundWindow(),focus)
-                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
-                            self.assertEqual((before.x,before.y),(after.x,after.y))
+                            verify_page(expected)
             finally:
                 if process.poll() is None:
                     process.terminate()

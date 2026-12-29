@@ -28,6 +28,21 @@ pub fn field_state(pattern: Ptr, walk: WinWalk) -> str {
     "different"
 }
 
+// Chromium can publish the new value asynchronously. Poll only reads,
+// checking identity and session before each observation.
+pub fn win_confirm_field(walk: WinWalk, element: Ptr, pattern: Ptr, mut refs: References) -> bool {
+    let deadline: u64 = GetTickCount64()+600u64
+    let matched: bool = false
+    while GetTickCount64() < deadline {
+        if !field_matches(element,walk) || win_session(walk.read.session,"",mut refs) != walk.read.record { return false }
+        let equal: bool = field_state(pattern,walk) == "equal"
+        if equal && matched { return true }
+        matched = equal
+        let _ = SleepEx(20u32,0i32)
+    }
+    false
+}
+
 pub fn field_apply(walk: WinWalk, element: Ptr, pattern: Ptr, wide: Ptr, mut refs: References) -> str {
     let command: str = walk.read.command
     let locked: i32 = 1i32
@@ -57,12 +72,12 @@ pub fn field_apply(walk: WinWalk, element: Ptr, pattern: Ptr, wide: Ptr, mut ref
             }
             let reply: u64 = 0u64
             let sent: i64 = SendMessageTimeoutW(child,12u32,0u64,wide,34u32,1000u32,mut reply)
-            let confirmed: bool = sent != 0i64 && reply != 0u64 && field_matches(element,walk) && field_state(pattern,walk) == "equal"
+            let confirmed: bool = sent != 0i64 && reply != 0u64 && win_confirm_field(walk,element,pattern,mut refs)
             return semantic_delivery(command,"WM_SETTEXT",confirmed,false)
         }
     }
     let status: i32 = fd_set_value(pattern,wide)
-    let verified: bool = status == 0i32 && field_matches(element,walk) && field_state(pattern,walk) == "equal"
+    let verified: bool = status == 0i32 && win_confirm_field(walk,element,pattern,mut refs)
     semantic_delivery(command,"ValuePattern.SetValue",verified,false)
 }
 
