@@ -117,7 +117,7 @@ pub fn win_resolve(session: str, command: str, token: str, property: str, mut re
     let stamp: str = member(data,"time")
     let prefix: str = "@${id}:e"
     let now: u64 = GetTickCount64()
-    if id.len() != 33u64 || fragment(token,0u64,prefix.len()) != prefix || stamp == "" || stamp.len() > 18u64
+    if id.len() != 33u64 || fragment(token,0u64,prefix.len()) != prefix || stamp == "" || stamp == "0" || stamp.len() > 18u64
         || digits_end(stamp,0u64) != stamp.len() || decimal_digits(stamp) > now || now - decimal_digits(stamp) >= 900000u64 {
         return win_error(command,"SNAPSHOT_NOT_FOUND","Take a fresh snapshot in this session")
     }

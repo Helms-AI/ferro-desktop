@@ -143,9 +143,21 @@ pub fn win_observe(window: Ptr, mut scan: Census) -> bool {
 }
 
 pub fn enumerate_windows(command: str, app: str) -> str {
+    win_inventory(command,app,"")
+}
+
+pub fn win_inventory(command: str, app: str, requested: str) -> str {
     let memory: Ptr = LocalAlloc(0u32,196608u64)
     if memory.is_null() { return "" }
     let scan: Census = Census { apps: command == "list-apps", query: win_fold(app), rows: "", owners: "", wide: memory, utf8: Ptr.from_u64(memory.to_u64()+65536u64), foreground: GetForegroundWindow().to_u64() }
+    if requested != "" {
+        let value: u64 = decimal_digits(fragment(requested,2u64,requested.len()))
+        let valid: bool = requested == "w-${value}" && win_observe(Ptr.from_u64(value),mut scan)
+        let _ = LocalFree(memory)
+        let observed: str = scan.rows
+        if !valid || observed == "" { return "[]" }
+        return "[${observed}]"
+    }
     let window: Ptr = GetTopWindow(Ptr.null())
     let count: u64 = 0u64
     while !window.is_null() && count < 4096u64 {

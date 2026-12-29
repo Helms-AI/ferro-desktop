@@ -246,16 +246,17 @@ class Windows(unittest.TestCase):
             self.assertEqual(set(data),{"time","id","window","pid","instance","keys"})
             self.assertRegex(data["keys"],r"^(?:[0-9a-f]{64})+$")
             self.assertEqual(data["id"],response["snapshot_id"])
-            data["time"] = 0
-            winreg.SetValueEx(cache,key,0,kind,json.dumps(data,separators=(",",":")))
-            stale = subprocess.run([self.binary,*scope,"get",ref],capture_output=True,timeout=10)
-            self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+            for stamp in (0, data["time"]+900000, max(0,data["time"]-900000)):
+                data["time"] = stamp
+                winreg.SetValueEx(cache,key,0,kind,json.dumps(data,separators=(",",":")))
+                stale = subprocess.run([self.binary,*scope,"get",ref],capture_output=True,timeout=10)
+                self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
             winreg.DeleteValue(cache,key)
 
     def test_live_edit(self) -> None:
         target = self.target()
         scope = ["--app",self.app,"--window-id",target]
-        found = json.loads(self.cli(self.binary,"find",*scope,"--native-id","104","--first"))["data"]["match"]
+        found = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]
         self.assertEqual(found["value"],"Initial")
         ref = found["ref_id"]
         assert self.fixture.stdin and self.fixture.stdout
@@ -405,7 +406,7 @@ if __name__ == "__main__":
         root = tk.Tk()
         for index,item in enumerate((root,tk.Toplevel(root))):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x180+{32+index*300}+50")
+            item.geometry(f"270x210+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -414,14 +415,14 @@ if __name__ == "__main__":
                                wintypes.HMENU,wintypes.HINSTANCE,ctypes.c_void_p]
             controls = [("BUTTON","Save order" if index==0 else "Other window",0),
                         ("BUTTON","Unavailable",0x08000000),("STATIC","Passive status",0),
-                        ("EDIT","secret-fixture",0x20),("EDIT","Initial",0)]
+                        ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0)]
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
                     raise ctypes.WinError()
                 if row==0 and index==0:
                     save = hwnd
-                if row==4 and index==0:
+                if row==5 and index==0:
                     field = hwnd
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()

@@ -22,7 +22,6 @@ extern fn fd_value(pattern: Ptr, mut out: u64) -> i32
 extern fn fd_rect(element: Ptr, rect: Ptr) -> i32
 extern fn fd_release(value: Ptr) -> u32
 extern fn GetTickCount64() -> u64
-extern fn GetCurrentProcessId() -> u32
 
 pub fn search_window_key(value: str) -> bool {
     value.len() >= 3u64 && value.len() <= 22u64 && fragment(value,0u64,2u64) == "w-" && digits_end(value,2u64) == value.len()
@@ -272,7 +271,9 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, wa
 pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> str {
     let command: str = if query.filter.active { "find" } else { "snapshot" }
     if read.command != "" { command = read.command }
-    let rows: str = enumerate_windows("list-windows",query.app)
+    let requested: str = if read.command == "" { "" } else { query.window }
+    let rows: str = win_inventory("list-windows",query.app,requested)
+    if rows == "[]" && requested != "" { return win_error(command,"STALE_REF","The referenced window closed") }
     if rows == "" { return win_error(command,"ACTION_FAILED","Refresh the window inventory") }
     if rows == "[]" { return win_error(command,"APP_NOT_FOUND","No matching application") }
     let pos: u64 = 1u64
