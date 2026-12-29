@@ -9,6 +9,7 @@ import unittest
 import uuid
 from test_status import BUILD, ROOT, LIBRARY, PIN, REFERENCE, Fixture, build_fixture, read_event
 from test_browser import reference
+from test_scroll import ready_scroll, scroll_ref
 from test_disclosure import Node, disclosure
 
 
@@ -75,6 +76,32 @@ class ActionABI(unittest.TestCase):
                                                                env=self.env,timeout=10)
                             self.assertEqual(json.loads(observed)["data"]["value"],value)
                     self.assertEqual(read_event(fixture),"fixture://catalog/results?q=Ferro active=false")
+                finally:
+                    fixture.close()
+
+    def test_scroll(self) -> None:
+        app = "FerroScrollABI"
+        bundle = build_fixture(app,"tests/fixtures/Browser.swift")
+        for header,library in [(PIN,REFERENCE),(ROOT/"embedded",LIBRARY)]:
+            if not library.exists() or not header.exists():
+                continue
+            with self.subTest(library=library.name):
+                binary = client(self.stage,header,library)
+                cli = REFERENCE.parent/"agent-desktop" if library==REFERENCE else BUILD/"ferro-desktop"
+                fixture = Fixture(bundle,"--scroll")
+                try:
+                    ready_scroll(fixture)
+                    for name,expected in (("Last record","last"),("First record","first")):
+                        token = scroll_ref(cli,app,self.session,name,self.env)
+                        raw = subprocess.run([binary,self.session,token,"13","3000"],env=self.env,
+                                             text=True,capture_output=True,timeout=9)
+                        self.assertEqual(raw.returncode,0,raw.stderr[:200])
+                        reply = json.loads(raw.stdout)
+                        self.assertTrue(reply["ok"],reply)
+                        self.assertEqual(reply["command"],"execute_by_ref")
+                        self.assertEqual(reply["data"]["action"],"scroll-to")
+                        self.assertEqual(reply["data"]["disposition"]["delivery"],"delivered_verified")
+                        self.assertEqual(read_event(fixture),expected+" active=false")
                 finally:
                     fixture.close()
 

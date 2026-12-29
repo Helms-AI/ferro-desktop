@@ -146,6 +146,7 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, r
     if command == "get" { return read_property(element, role, label, token, input) }
     if command == "is" { return check_state(element, role, token, input) }
     if application_menu(refs.surface) { return reference_error(command, "ACTION_NOT_SUPPORTED", "Menu snapshots are read-only") }
+    if command == "scroll-to" { return mac_scroll(refs,element) }
     if disclosure_command(command) {
         if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
             return reference_error(command, "ACTION_NOT_SUPPORTED", "This control does not support expansion")
@@ -185,6 +186,10 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
 }
 
 pub fn control_result(refs: References, command: str, token: str, input: str) -> str {
+    if command == "scroll-to" {
+        let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(input) }
+        return execute_semantic(refs,request,command)
+    }
     if disclosure_command(command) {
         let pool: Ptr = objc_autoreleasePoolPush()
         let error: str = wait_disclosure(refs, command, token, input)

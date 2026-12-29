@@ -60,6 +60,7 @@ pub fn semantic_command(kind: u64) -> str {
     if kind == 9u64 { return "toggle" }
     if kind == 10u64 { return "check" }
     if kind == 11u64 { return "uncheck" }
+    if kind == 13u64 { return "scroll-to" }
     if kind == 18u64 { return "clear" }
     ""
 }
@@ -90,21 +91,29 @@ pub fn action_details(data: str, timing: str) -> str {
     payload
 }
 
-pub fn execute_semantic(refs: References, action: RefAction) -> str {
-    if action.command == "" { return reference_error("execute_by_ref", "ACTION_NOT_SUPPORTED", "No supported semantic route for this action and policy") }
+pub fn semantic_ready(command: str, element: Ptr, refs: References) -> bool {
+    if command == "scroll-to" {
+        let rect: ScreenRect = ax_frame(element)
+        return rect.width > 0.0 && rect.height > 0.0
+    }
+    ax_flag(element, "AXEnabled") == 1i32 && predicate_visible(element, refs)
+}
+
+pub fn execute_semantic(refs: References, action: RefAction, envelope: str) -> str {
+    if action.command == "" { return reference_error(envelope, "ACTION_NOT_SUPPORTED", "No supported semantic route for this action and policy") }
     let start: u64 = monotonic_ms()
     let attempts: u64 = 0u64
     while action.budget > 0u64 {
         attempts = attempts + 1u64
         let pool: Ptr = objc_autoreleasePoolPush()
         let target: Target = empty_target()
-        let error: str = resolve_target(refs, "execute_by_ref", action.token, mut target)
-        let ready: bool = error == "" && ax_flag(target.element, "AXEnabled") == 1i32 && predicate_visible(target.element, refs)
+        let error: str = resolve_target(refs, envelope, action.token, mut target)
+        let ready: bool = error == "" && semantic_ready(action.command,target.element,refs)
         objc_autoreleasePoolPop(pool)
         if error != "" { return error }
         if ready { break }
         if monotonic_ms() - start >= action.budget {
-            return reference_error("execute_by_ref", "TIMEOUT", "Target did not become actionable within the wait budget")
+            return reference_error(envelope, "TIMEOUT", "Target did not become actionable within the wait budget")
         }
         wait_pause(start, action.budget)
     }
@@ -119,13 +128,13 @@ pub fn execute_semantic(refs: References, action: RefAction) -> str {
         let conflicts: u64 = stats.conflicts
         let timing: str = "{\"lease_hold_ms\":${held},\"lease_contention_count\":${conflicts},\"read_only_preflight_attempts\":${attempts},\"read_only_resolve_attempts\":${attempts}}"
         let payload: str = action_details(data, timing)
-        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"execute_by_ref\",\"data\":${payload}}"
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${envelope}\",\"data\":${payload}}"
     }
     if member(member(result, "error"), "code") == "\"ELEMENT_DISABLED\"" {
-        return reference_error("execute_by_ref", "ACTION_FAILED", "Target is disabled")
+        return reference_error(envelope, "ACTION_FAILED", "Target is disabled")
     }
     let failure: str = member(result, "error")
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"execute_by_ref\",\"error\":${failure}}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${envelope}\",\"error\":${failure}}"
 }
 
 pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy: i32, timeout_ms: i64, out: Ptr) -> i32 {
@@ -148,7 +157,7 @@ pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy:
         let command: str = if policy == 2i32 { "" } else { semantic_command(kind) }
         let input: str = if kind == 4u64 { wait_string(action, 8u64) } else { "" }
         let budget: u64 = if timeout_ms == -1i64 { 5000u64 } else { timeout_ms.to_u64() }
-        result = execute_semantic(refs, RefAction { command: command, token: token, input: input, budget: budget })
+        result = execute_semantic(refs, RefAction { command: command, token: token, input: input, budget: budget },"execute_by_ref")
     }
     discard(mut refs)
     let code: i32 = command_envelope(out, result)

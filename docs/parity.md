@@ -913,3 +913,20 @@ The test checks the refusal, verifies the original foreground and offset,
 then permits activation and compares the resulting scroll. This deliberate
 difference preserves the default focus boundary. Horizontal, oversized and nested mixed-process scroll
 ancestors still need independent fixtures.
+
+## 0.45.0 · macOS accessible scroll-to
+
+The CLI, MCP and embedded action 13 share reference resolution, permission
+checks, preflight and the interaction lease. The WebKit fixture independently
+reports viewport entry in a nested scrolling page with IntersectionObserver.
+The C action test exercises both the pinned client implementation and Ferro.
+The AppKit fixture checks full button visibility after moving down, right
+and back to the origin. It checks that the background app stays inactive.
+Both CLI fixtures compare the pointer position before and after the action.
+
+The pinned native probe reported success when only part of the button was
+visible. Ferro checks containment at the scroll area and can move farther.
+Scrollbar adjustments are bounded to ten steps. Very long documents,
+oversized targets, partially clipped elements, inert providers and physical
+wheel fallback remain outside verified parity. A failed delivery check is
+unsafe to retry automatically.

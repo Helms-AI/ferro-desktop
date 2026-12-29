@@ -1,10 +1,5 @@
 namespace desktop;
 
-pub fn portable_control(name: str) -> str {
-    if name == "desktop_scroll_to" { return "scroll-to" }
-    control_command(quoted(name))
-}
-
 pub fn scroll_receipt(label: str, skip: bool) -> str {
     let disposition: str = if skip { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
     let step: str = choice_step(label,skip,true)
