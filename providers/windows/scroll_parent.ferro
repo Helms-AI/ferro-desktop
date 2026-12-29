@@ -47,6 +47,15 @@ pub fn scroll_percent(pattern: Ptr, vertical: bool, extent: i64, twice_offset: i
     next
 }
 
+// WPF can activate a window during either Scroll or SetScrollPercent.
+pub fn win_scroll_allowed(walk: WinWalk, window: Ptr, viewport: Ptr) -> bool {
+    if walk.read.headed || GetForegroundWindow().to_u64() == window.to_u64() { return true }
+    let name: u64 = 0u64
+    let status: i32 = fd_framework(viewport,mut name)
+    let framework: str = win_fold(uia_string(name,walk.buffer))
+    status == 0i32 && framework != "" && framework != "wpf"
+}
+
 pub fn win_scroll_parent(walk: WinWalk, window: Ptr, viewport: Ptr, pattern: Ptr, code: i32, mut refs: References) -> str {
     let element: Ptr = Ptr.from_u64(walk.target)
     let owner: u32 = 0u32
@@ -81,16 +90,9 @@ pub fn win_scroll_parent(walk: WinWalk, window: Ptr, viewport: Ptr, pattern: Ptr
         let offset: i64 = if vertical { item.top+item.bottom-view.top-view.bottom } else { item.left+item.right-view.left-view.right }
         let percent: f64 = scroll_percent(pattern,vertical,extent,offset)
         if !(percent >= 0.0 && percent <= 100.0) { break }
-        // WPF can activate the owning window inside SetScrollPercent.
-        // Check immediately before each write, after the no-op path.
-        if !walk.read.headed && GetForegroundWindow().to_u64() != window.to_u64() {
-            let name: u64 = 0u64
-            let status: i32 = fd_framework(viewport,mut name)
-            let framework: str = win_fold(uia_string(name,walk.buffer))
-            if status != 0i32 || framework == "" || framework == "wpf" {
-                if attempts > 0u64 { return scroll_unverified(true) }
-                return win_error("scroll-to","POLICY_DENIED","This viewport may activate its window. Use --headed only with permission.")
-            }
+        if !win_scroll_allowed(walk,window,viewport) {
+            if attempts > 0u64 { return scroll_unverified(true) }
+            return win_error("scroll-to","POLICY_DENIED","This viewport may activate its window. Use --headed only with permission.")
         }
         let status: i32 = if vertical { fd_set_scroll(pattern,-1.0,percent) } else { fd_set_scroll(pattern,percent,-1.0) }
         if status != 0i32 { return scroll_unverified(false) }

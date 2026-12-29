@@ -1003,3 +1003,21 @@ Both probes substitute reads only in test binaries. Windows shares the Linux
 event loop but has no equivalent fault injector. These probes exercise
 APP_UNRESPONSIVE directly. They do not establish every provider's mapping
 of native timeouts or missing elements, or guarantee detection between polls.
+
+## 0.50.0 · Windows directional scroll
+
+The Windows CLI and MCP expose 21 tools. The macOS and Windows providers
+share parsing, defaults and schema for `scroll`. Windows uses the selected
+element's UI Automation ScrollPattern. Identity and session checks precede
+each step. Percentage or rectangle changes provide evidence of movement.
+The background WPF activation guard also applies to directional scroll.
+It requires an explicitly headed host even where the pin permits activation.
+
+Run `ci/test-windows.ps1` on a disposable Windows x64 desktop. The
+`ScrollViewer` tests run a PowerShell WPF viewport against both drivers,
+observing its title, focus witness, pointer, axis errors and edge receipts.
+Ferro also consumes CLI refs from MCP, checks a zero budget and interrupts a
+multi-step request when the viewport name changes. The fixture does not
+prove behavior under every UIA failure HRESULT, on embedded cross-process
+controls, or in virtualized browser lists. Linux XTEST scrolling and Wayland
+refusal remain separate gaps.

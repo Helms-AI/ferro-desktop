@@ -946,9 +946,19 @@ class ScrollViewer(unittest.TestCase):
     def test_directional_pin(self) -> None:
         self.exercise(Windows.pin,True)
 
-    def exercise(self, binary: Path, directional: bool = False) -> None:
+    def test_horizontal(self) -> None:
+        self.exercise(Windows.binary,True,"horizontal")
+
+    def test_horizontal_pin(self) -> None:
+        self.exercise(Windows.pin,True,"horizontal")
+
+    def test_partial_scroll(self) -> None:
+        self.exercise(Windows.binary,True,"replace")
+
+    def exercise(self, binary: Path, directional: bool = False, mode: str = "") -> None:
+        fixture_args = [mode] if mode else []
         with subprocess.Popen(["powershell.exe","-STA","-NoProfile","-NonInteractive","-File",
-                               "tests/fixtures/scroll-window.ps1"]) as fixture:
+                               "tests/fixtures/scroll-window.ps1",*fixture_args]) as fixture:
             try:
                 def wait_for(title: str) -> Window:
                     until = time.monotonic()+10
@@ -985,7 +995,10 @@ class ScrollViewer(unittest.TestCase):
                         return str(ref)
 
                     token = target()
-                    for flags,code in ((["--direction","right"],"ACTION_FAILED"),(["--direction=left"],"ACTION_FAILED"),
+                    horizontal = mode=="horizontal"
+                    forward,back = ("right","left") if horizontal else ("down","up")
+                    wrong,reverse = ("down","up") if horizontal else ("right","left")
+                    for flags,code in ((["--direction",wrong],"ACTION_FAILED"),(["--direction="+reverse],"ACTION_FAILED"),
                                        (["--amount","0"],"INVALID_ARGS"),(["--amount=1001"],"INVALID_ARGS")):
                         result = subprocess.run([*prefix,"scroll",token,*flags],capture_output=True,
                                                 timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
@@ -994,18 +1007,33 @@ class ScrollViewer(unittest.TestCase):
                         self.assertEqual(error["code"],code,error)
                         if code=="ACTION_FAILED":
                             self.assertEqual(error["details"]["kind"],"axis_not_scrollable")
-                            self.assertEqual(error["details"]["axis"],"horizontal")
+                            self.assertEqual(error["details"]["axis"],"vertical" if horizontal else "horizontal")
                     if binary==Windows.binary:
-                        blocked = subprocess.run([*prefix,"scroll",token],capture_output=True,
+                        expired = subprocess.run([*prefix,"--headed","scroll",token,"--direction",forward,"--timeout-ms","0"],
+                                                 timeout=10,creationflags=subprocess.CREATE_NO_WINDOW,capture_output=True)
+                        self.assertEqual(json.loads(expired.stdout)["error"]["code"],"TIMEOUT")
+                        blocked = subprocess.run([*prefix,"scroll",token,"--direction",forward],capture_output=True,
                                                  timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
                         self.assertEqual(json.loads(blocked.stdout)["error"]["code"],"POLICY_DENIED")
                     self.assertEqual(user.GetForegroundWindow(),focus)
                     self.assertEqual(wait_for("Ferro viewport ready")["id"],window["id"])
-                    for direction,state,edge in (("down","moving",False),("up","ready",False),("up","ready",True)):
+                    if mode=="replace":
+                        partial = subprocess.run([*prefix,"--headed","scroll",token,"--amount","100"],
+                                                 capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                        self.assertEqual(partial.returncode,1,partial.stdout[:400])
+                        error = json.loads(partial.stdout)["error"]
+                        self.assertEqual(error["code"],"STALE_REF",error)
+                        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+                        self.assertEqual(error["details"]["requested_steps"],100)
+                        self.assertTrue(0 < error["details"]["completed_steps"] < 100)
+                        self.assertTrue(error["details"]["action_may_have_completed"])
+                        self.assertEqual(wait_for("Ferro viewport moving")["id"],window["id"])
+                        return
+                    for direction,state,edge in ((forward,"moving",False),(back,"ready",False),(back,"ready",True)):
                         token = target()
-                        if binary==Windows.binary and direction=="up":
+                        if binary==Windows.binary and direction==back:
                             request = json.dumps({"id":1,"jsonrpc":"2.0","method":"tools/call","params":{
-                                "name":"desktop_scroll","arguments":{"direction":"up","amount":3,"ref_id":token}}})
+                                "name":"desktop_scroll","arguments":{"direction":back,"amount":3,"ref_id":token}}})
                             result = subprocess.run([*prefix,"--headed","mcp"],input=(request+"\n").encode(),
                                                     capture_output=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW)
                             reply = json.loads(result.stdout)
@@ -1013,7 +1041,7 @@ class ScrollViewer(unittest.TestCase):
                             envelope = reply["result"]["structuredContent"]
                         else:
                             options = ["--headed"] if binary==Windows.binary else []
-                            flags = [] if direction=="down" else ["--direction","up","--amount=3"]
+                            flags = [] if direction=="down" else ["--direction",direction,"--amount=3"]
                             result = subprocess.run([*prefix,*options,"scroll",token,*flags],capture_output=True,
                                                     timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
                             envelope = json.loads(result.stdout)

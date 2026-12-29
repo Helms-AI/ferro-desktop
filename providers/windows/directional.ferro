@@ -54,13 +54,8 @@ pub fn win_directional_steps(walk: WinWalk, window: Ptr, pattern: Ptr, plan: Win
             || !win_target_matches(element,walk,code) || win_session(walk.read.session,"",mut refs) != walk.read.record {
             return win_scroll_stop(plan,done,"STALE_REF","The scroll target changed",false)
         }
-        if !walk.read.headed && GetForegroundWindow().to_u64() != window.to_u64() {
-            let name: u64 = 0u64
-            let status: i32 = fd_framework(element,mut name)
-            let framework: str = win_fold(uia_string(name,walk.buffer))
-            if status != 0i32 || framework == "" || framework == "wpf" {
-                return win_scroll_stop(plan,done,"POLICY_DENIED","This viewport may activate its window. Use --headed only with permission.",false)
-            }
+        if !win_scroll_allowed(walk,window,element) {
+            return win_scroll_stop(plan,done,"POLICY_DENIED","This viewport may activate its window. Use --headed only with permission.",false)
         }
         if monotonic_ms() >= plan.deadline { return win_scroll_stop(plan,done,"TIMEOUT","Scroll deadline expired",false) }
         if fd_scroll_step(pattern,plan.vertical,plan.forward) != 0i32 {
