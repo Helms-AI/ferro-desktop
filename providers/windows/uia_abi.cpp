@@ -10,6 +10,19 @@ HRESULT fd_client(IUIAutomation** result) {
 HRESULT fd_walker(IUIAutomation* client, IUIAutomationTreeWalker** result) {
     return client->get_RawViewWalker(result);
 }
+BOOL fd_thread_flags(DWORD thread, DWORD* flags) {
+    GUITHREADINFO info{};
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(thread, &info)) return FALSE;
+    *flags = info.flags;
+    return TRUE;
+}
+HRESULT fd_window_pattern(IUIAutomationElement* element, IUIAutomationWindowPattern** result) {
+    return element->GetCurrentPatternAs(UIA_WindowPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_modal(IUIAutomationWindowPattern* pattern, BOOL* value) {
+    return pattern->get_CurrentIsModal(value);
+}
 HRESULT fd_root(IUIAutomation* client, HWND window, IUIAutomationElement** result) {
     return client->ElementFromHandle(window, result);
 }

@@ -100,6 +100,28 @@ if "--windows" in sys.argv:
     twin.connect("clicked",close_peer)
     peer.add(twin)
     peer.show_all()
+if "--surface" in sys.argv:
+    file_item = Gtk.MenuButton(label="File")
+    menu = Gtk.Menu()
+    menu.append(Gtk.MenuItem(label="Print"))
+    file_item.set_popup(menu)
+    menu.show_all()
+    box.add(file_item)
+    dialog = Gtk.Dialog(title="Confirm café",transient_for=window,modal=True)
+    dialog.set_default_size(250,120)
+    def command(source: object, condition: GLib.IOCondition) -> bool:
+        msg = sys.stdin.readline().strip()
+        if msg == "menu":
+            file_item.set_active(True)
+        elif msg == "sheet":
+            dialog.show_all()
+        elif msg == "hide":
+            menu.popdown()
+            dialog.hide()
+        else:
+            return False
+        return True
+    GLib.io_add_watch(sys.stdin,GLib.IO_IN,command)
 window.show_all()
 window.get_accessible().get_parent().set_name("Decoy accessibility title")
 GLib.timeout_add(300, lambda: print("ready", flush=True))

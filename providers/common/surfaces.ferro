@@ -1,0 +1,68 @@
+namespace desktop;
+
+pub fn observing_surfaces(q: WaitQuery) -> bool {
+    q.menu == "true" || q.closed == "true" || q.event.kind == "surface-appeared" || q.event.kind == "surface-dismissed"
+}
+
+pub fn surface_record(kind: str, identity: str, title: str, mut sample: EventSample) {
+    if identity == "" { sample.failure = wait_failure("APP_UNRESPONSIVE"); return }
+    let owner: str = sample.owner
+    let pid: str = member(owner,"pid")
+    let instance: str = member(owner,"process_instance")
+    let label: str = member(owner,"name")
+    let id: str = quoted("${kind}/${identity}")
+    let extra: str = if title == "" { "" } else { ",\"title\":" }
+    if title != "" { extra.push(quoted(title)) }
+    let row: str = "{\"app_name\":${label},\"pid\":${pid},\"process_instance\":${instance},\"surface\":\"${kind}\",\"id\":${id}${extra}}"
+    let key: str = event_key(row,false)
+    if sample.keys.contains(key) { return }
+    sample.keys.push(key)
+    if sample.records != "" { sample.records.push(",") }
+    sample.records.push(row)
+    sample.surfaces = sample.surfaces+1u64
+    if kind == "menu" { sample.menu = true }
+}
+
+pub fn focused_menu_app() -> str {
+    let temporary: References = empty_refs()
+    let reply: str = event_inventory("list-windows","",mut temporary)
+    close_connection(mut temporary)
+    let rows: str = member(reply,"data")
+    let pos: u64 = 1u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos { break }
+        let row: str = fragment(rows,pos,end)
+        if member(row,"is_focused") == "true" { return decode_target(member(row,"app_name")) }
+        pos = end+1u64
+    }
+    ""
+}
+
+pub fn await_menu(request: WaitQuery, open: bool, timeout: u64) -> str {
+    let start: u64 = monotonic_ms()
+    let q: WaitQuery = request
+    if q.app == "" && timeout != 0u64 {
+        q.app = focused_menu_app()
+        if q.app == "" { return wait_failure("APP_NOT_FOUND") }
+    }
+    let pinned: str = ""
+    while monotonic_ms()-start < timeout {
+        let sample: EventSample = event_sample(q,pinned,start+timeout)
+        if monotonic_ms()-start >= timeout { break }
+        if sample.failure != "" { return sample.failure }
+        if sample.apps == 0u64 {
+            if pinned == "" { return wait_failure("APP_NOT_FOUND") }
+            return wait_failure("STALE_REF")
+        }
+        pinned = sample.owners
+        if sample.menu == open {
+            let pid: u32 = decimal_digits(member(sample.owner,"pid")).to_u32()
+            if !event_alive(pid,decode_target(member(sample.owner,"process_instance"))) { return wait_failure("STALE_REF") }
+            let elapsed: u64 = monotonic_ms()-start
+            if elapsed < timeout { return wait_success("{\"found\":true,\"elapsed_ms\":${elapsed}}") }
+        }
+        wait_pause(start,timeout)
+    }
+    timed_out_wait("Menu condition did not match within ${timeout}ms","{\"kind\":\"wait_timeout\",\"predicate\":\"menu\",\"timeout_ms\":${timeout}}")
+}

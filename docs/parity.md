@@ -799,3 +799,24 @@ Polling can miss short transitions. The Windows inventory covers visible
 window owners and Linux depends on AT-SPI registration. Native event
 subscription, surface events, exact transient-error handling, scoped
 focus loss, and every ambiguity and process-reuse case remain unverified.
+
+## 0.39.0 · Native menu state and surface events
+
+The CLI and MCP share menu-open and menu-closed conditions plus
+surface-appeared and surface-dismissed events. State waits inspect the
+first observation. Event waits compare subsequent identities scoped to
+the original app instance. Surface probes do not replace session trees.
+
+GTK fixtures expose a showing popup item below a checked menu button
+and a transient modal dialog. Win32 fixtures use a native popup menu and
+an owned message box. Windows reads GUI thread flags, UI Automation
+menu roots and the modal window property. Linux scans the AT-SPI tree
+with a time, depth and node bound and skips web document contents.
+The tests exercise both directions and confirm a dialog alone leaves
+the menu closed. Native UI changes are initiated by the fixtures.
+
+Gaps include nested Windows UI Automation menus, custom popovers, web
+document surfaces, incomplete native reads, exact error evidence and
+rapid transitions between polling samples. Focus-based selection with
+multiple same-name instances is not verified. These checks do not claim
+full surface enumeration or interaction parity.

@@ -33,9 +33,10 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName.startswith("test_surface"): flags = ["--surface"]
         if self._testMethodName == "test_wait": flags = ["--delay"]
         if self._testMethodName.startswith("test_shape"): flags = ["--shape"]
-        self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
+        self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
         self.addCleanup(self.app.terminate)
         assert self.app.stdout
@@ -204,6 +205,56 @@ class LinuxDesktop(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
     def test_windows_event_pin(self) -> None:
         self.check_event_window(os.environ["AGENT_DESKTOP_LINUX"])
+
+    def check_surface(self,binary: Path,kind: str) -> None:
+        app,fixture = "FerroLinuxFixture",self.app
+        assert fixture.stdin
+        args = [binary,"wait","--app",app]
+        def state(*flags: str) -> None:
+            result = subprocess.run([*args,*flags,"--timeout","2500"],capture_output=True,timeout=8)
+            self.assertEqual(result.returncode,0,result.stdout[:400])
+            self.assertTrue(json.loads(result.stdout)["data"]["found"])
+        state("--menu-closed")
+        for transition in ("appeared","dismissed"):
+            with subprocess.Popen([*args,"--event","surface-"+transition,"--timeout","4500"],stdout=subprocess.PIPE) as pending:
+                time.sleep(.6)
+                self.assertIsNone(pending.poll(),transition)
+                cmd = kind if transition=="appeared" else "hide"
+                fixture.stdin.write(cmd+"\n")
+                fixture.stdin.flush()
+                raw,_ = pending.communicate(timeout=7)
+                self.assertEqual(pending.returncode,0,raw[:400])
+                data = json.loads(raw)["data"]
+                self.assertNotIn("target_unresolved",data)
+                event = data["event"]
+                self.assertEqual((event["kind"],event["surface"],event["pid"]),("surface_"+transition,kind,fixture.pid))
+                state("--menu" if kind=="menu" and transition=="appeared" else "--menu-closed")
+
+    def test_surface_menu(self) -> None:
+        self.check_surface(self.bin,"menu")
+
+    def test_surface_sheet(self) -> None:
+        self.check_surface(self.bin,"sheet")
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_surface_sheet_pin(self) -> None:
+        self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"sheet")
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_surface_menu_pin(self) -> None:
+        self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"menu")
+
+    def test_surface_mcp(self) -> None:
+        client = self.rpc()
+        app = "FerroLinuxFixture"
+        self.assertIn("error",json.loads(self.invoke(client,"wait",app=app,menu=True,menu_closed=True)))
+        self.assertIn("error",json.loads(self.invoke(client,"wait",app=app,menu="true")))
+        self.assertIn("error",json.loads(self.invoke(client,"wait",event="surface-appeared")))
+        closed = json.loads(self.invoke(client,"wait",app=app,menu_closed=True,timeout=2000))["result"]["structuredContent"]
+        self.assertTrue(closed["data"]["found"])
+        timed = json.loads(self.invoke(client,"wait",app=app,menu=True,timeout=400))["result"]["structuredContent"]
+        self.assertEqual(timed["error"]["code"],"TIMEOUT")
+        self.assertEqual(timed["error"]["details"]["predicate"],"menu")
 
     def test_wait(self) -> None:
         binary,app,title,label = self.bin,"FerroLinuxFixture",'Catalog "A" • café',"Search café"
