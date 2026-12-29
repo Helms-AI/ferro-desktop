@@ -273,6 +273,44 @@ class Windows(unittest.TestCase):
                 self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
             winreg.DeleteValue(cache,key)
 
+    def native_checked(self) -> int:
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"checked\n")
+        self.fixture.stdin.flush()
+        return int(self.fixture.stdout.readline())
+
+    def test_checkbox(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.binary,self.pin):
+            with self.subTest(driver=binary.name):
+                ref = json.loads(self.cli(binary,"find",*scope,"--native-id","108","--first"))["data"]["match"]["ref_id"]
+                for cmd,value,changed in (("check",1,True),("check",1,False),("toggle",0,True),
+                                          ("uncheck",0,False),("toggle",1,True),("uncheck",0,True)):
+                    data = json.loads(self.cli(binary,cmd,ref))["data"]
+                    self.assertEqual(self.native_checked(),value)
+                    self.assertEqual("checked" in data["post_state"].get("states",[]),bool(value))
+                    self.assertEqual(data["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
+                    self.assertEqual(data["details"]["verification_scope"],"element_state")
+                    live = json.loads(self.cli(binary,"is",ref,"--property","checked"))["data"]
+                    self.assertTrue(live["applicable"])
+                    self.assertEqual(live["result"],bool(value))
+                    if binary == self.binary:
+                        self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+                        self.assertEqual(self.pointer,self.pointer_position())
+                    else:
+                        self.foreground = self.user.GetForegroundWindow()
+                match = json.loads(self.cli(binary,"find",*scope,"--native-id","108","--first"))["data"]["match"]
+                self.assertNotIn("checked",match.get("states",[]))
+
+    def test_checkbox_rejections(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","ELEMENT_DISABLED"),("110","ACTION_NOT_SUPPORTED")):
+            ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
+            result = subprocess.run([self.binary,"toggle",ref],capture_output=True,timeout=10)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],code)
+        self.assertEqual(self.native_checked(),0)
+
     def native_text(self) -> str:
         assert self.fixture.stdin and self.fixture.stdout
         self.fixture.stdin.write(b"read\n")
@@ -330,7 +368,7 @@ class Windows(unittest.TestCase):
     def test_help_references(self) -> None:
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertIn("--session",manual["session"])
-        for action in ("desktop_set_value","desktop_clear"):
+        for action in ("desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle"):
             page, = [page for page in manual["commands"] if page["mcp_tool"]==action]
             self.assertTrue(page["mutates_ui"])
         for command,props in (("get",("bounds","states","title","text","value","role")),
@@ -364,7 +402,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle"})
                 target = self.target()
                 scope = {"app":self.app,"window_id":target}
                 query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
@@ -391,6 +429,13 @@ class Windows(unittest.TestCase):
                     result = json.loads(call("tools/call",json.dumps({"name":name,"arguments":args})))["result"]
                     self.assertFalse(result["isError"],result)
                     self.assertEqual(self.native_text(),value)
+                query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"108","first":True}})
+                box = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                for action,value in (("check",1),("uncheck",0),("toggle",1)):
+                    query = json.dumps({"name":"desktop_"+action,"arguments":{"ref_id":box}})
+                    reply = json.loads(call("tools/call",query))["result"]
+                    self.assertFalse(reply["isError"],reply)
+                    self.assertEqual(self.native_checked(),value)
                 for options in ({"include_bounds":"true"},{"max_depth":True},{"window_id":"w--1"},{"unknown":False}):
                     query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,**options}})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
@@ -471,6 +516,26 @@ class Browser(unittest.TestCase):
                         after = wintypes.POINT()
                         self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
                         self.assertEqual((before.x,before.y),(after.x,after.y))
+                # Check actual change events via the title in the isolated app.
+                for binary,start in ((Windows.binary,0),(Windows.pin,2)):
+                    with self.subTest(browser_driver=binary.name):
+                        query = [binary,"find",*scope,"--role","checkbox","--name","Send updates","--first","--max-depth","40"]
+                        ref = json.loads(subprocess.check_output(query,timeout=18))["data"]["match"]["ref_id"]
+                        for cmd,expected in (("check",f"Checked {start+1}"),("check",f"Checked {start+1}"),
+                                             ("uncheck",f"Unchecked {start+2}")):
+                            result = subprocess.run([binary,cmd,ref],capture_output=True,timeout=18)
+                            self.assertEqual(result.returncode,0,result.stdout[:350])
+                            until = time.monotonic()+3
+                            while True:
+                                observed = json.loads(subprocess.check_output([Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
+                                title = next(w["title"] for w in observed if w["id"]==window["id"])
+                                if expected in title or time.monotonic()>until:
+                                    break
+                                time.sleep(.05)
+                            self.assertIn(expected,title)
+                            self.assertEqual(user.GetForegroundWindow(),focus)
+                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                            self.assertEqual((before.x,before.y),(after.x,after.y))
             finally:
                 if process.poll() is None:
                     process.terminate()
@@ -482,7 +547,7 @@ if __name__ == "__main__":
         second = tk.Toplevel(root)
         for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x275+{32+index*300}+50")
+            item.geometry(f"270x370+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -492,7 +557,9 @@ if __name__ == "__main__":
             controls = [("BUTTON","Save order" if index==0 else "Other window",0),
                         ("BUTTON","Unavailable",0x08000000),("STATIC","Passive status",0),
                         ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0),
-                        ("EDIT","Disabled",0x08000000),("EDIT","Locked",0x800)]
+                        ("EDIT","Disabled",0x08000000),("EDIT","Locked",0x800),
+                        ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
+                        ("BUTTON","Mixed option",6)]
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
@@ -501,8 +568,15 @@ if __name__ == "__main__":
                     save = hwnd
                 if row==5 and index==0:
                     field = hwnd
+                if row==8 and index==0:
+                    checkbox = hwnd
+                if row==10:
+                    ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(hwnd),0xF1,2,0)
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()
+            while request==b"checked":
+                print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(checkbox),0xF0,0,0),flush=True)
+                request = sys.stdin.buffer.readline().strip()
             while request==b"read":
                 value = ctypes.create_unicode_buffer(512)
                 ctypes.WinDLL("user32").GetWindowTextW(wintypes.HWND(field),value,len(value))
