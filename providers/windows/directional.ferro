@@ -1,0 +1,95 @@
+namespace desktop;
+
+extern fn fd_scroll_available(element: Ptr) -> i32
+extern fn fd_scroll_axis(pattern: Ptr, vertical: i32, mut enabled: i32) -> i32
+extern fn fd_scroll_step(pattern: Ptr, vertical: i32, forward: i32) -> i32
+
+pub struct WindowsScroll {
+    pub amount: u64,
+    pub deadline: u64,
+    pub vertical: i32,
+    pub forward: i32,
+}
+
+pub fn win_scroll_request(options: ScrollOptions, session: str, headed: bool, mut refs: References) -> str {
+    let direction: str = scroll_direction(options)
+    if direction == "" { return win_error("scroll","INVALID_ARGS","Unknown direction. Valid: up, down, left, right") }
+    let amount: u64 = scroll_amount(options)
+    if amount == 0u64 || amount > 1000u64 { return win_error("scroll","INVALID_ARGS","Scroll amount must be between 1 and 1000") }
+    let deadline: u64 = monotonic_ms()+timed_ref_budget(options.timeout)
+    let property: str = "{\"direction\":\"${direction}\",\"amount\":${amount},\"deadline\":${deadline}}"
+    win_resolve(session,"scroll",options.token,property,headed,mut refs)
+}
+
+pub fn win_axis_error(vertical: i32) -> str {
+    let axis: str = if vertical != 0i32 { "vertical" } else { "horizontal" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"The ${axis} axis is not scrollable\",\"details\":{\"kind\":\"axis_not_scrollable\",\"axis\":\"${axis}\"},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn win_scroll_stop(plan: WindowsScroll, done: u64, code: str, reason: str, uncertain: bool) -> str {
+    if done == 0u64 && !uncertain { return win_error("scroll",code,reason) }
+    let requested: u64 = plan.amount
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll\",\"error\":{\"code\":\"${code}\",\"message\":\"ScrollPattern.Scroll stopped after ${done} of ${requested} requested scroll steps\",\"platform_detail\":\"${reason}\",\"details\":{\"action_may_have_completed\":true,\"completed_steps\":${done},\"requested_steps\":${requested}},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"suggestion\":\"Inspect the current scroll position before deciding whether to retry.\"}}"
+}
+
+pub fn win_axis_position(pattern: Ptr, vertical: i32) -> f64 {
+    let position: f64 = -1.0
+    let status: i32 = if vertical != 0i32 { fd_scroll_y(pattern,mut position) } else { fd_scroll_x(pattern,mut position) }
+    if status == 0i32 { position } else { -1.0 }
+}
+
+pub fn win_directional_steps(walk: WinWalk, window: Ptr, pattern: Ptr, plan: WindowsScroll, mut refs: References) -> str {
+    let element: Ptr = Ptr.from_u64(walk.target)
+    let code: i32 = 0i32
+    let enabled: i32 = 0i32
+    if fd_scroll_axis(pattern,plan.vertical,mut enabled) != 0i32 || enabled == 0i32 { return win_axis_error(plan.vertical) }
+    let before: f64 = win_axis_position(pattern,plan.vertical)
+    let frame: ScrollFrame = scroll_frame(element,walk.buffer)
+    let owner: u32 = win_owner(window)
+    if fd_role(element,mut code) != 0i32 { return win_error("scroll","STALE_REF","Refresh the scroll target") }
+    let done: u64 = 0u64
+    while done < plan.amount {
+        let pid: i32 = 0i32
+        if fd_element_pid(element,mut pid) != 0i32 || pid <= 0i32 || pid.to_u32() != owner || win_owner(window) != owner || IsIconic(window) != 0i32
+            || !win_target_matches(element,walk,code) || win_session(walk.read.session,"",mut refs) != walk.read.record {
+            return win_scroll_stop(plan,done,"STALE_REF","The scroll target changed",false)
+        }
+        if !walk.read.headed && GetForegroundWindow().to_u64() != window.to_u64() {
+            let name: u64 = 0u64
+            let status: i32 = fd_framework(element,mut name)
+            let framework: str = win_fold(uia_string(name,walk.buffer))
+            if status != 0i32 || framework == "" || framework == "wpf" {
+                return win_scroll_stop(plan,done,"POLICY_DENIED","This viewport may activate its window. Use --headed only with permission.",false)
+            }
+        }
+        if monotonic_ms() >= plan.deadline { return win_scroll_stop(plan,done,"TIMEOUT","Scroll deadline expired",false) }
+        if fd_scroll_step(pattern,plan.vertical,plan.forward) != 0i32 {
+            return win_scroll_stop(plan,done,"ACTION_FAILED","UI Automation could not confirm the scroll step",true)
+        }
+        done = done+1u64
+    }
+    let after: f64 = win_axis_position(pattern,plan.vertical)
+    let last: ScrollFrame = scroll_frame(element,walk.buffer)
+    let moved: bool = scroll_has_area(frame) && scroll_has_area(last) && (frame.left != last.left || frame.right != last.right || frame.top != last.top || frame.bottom != last.bottom)
+    let verified: bool = moved || (before >= 0.0 && after >= 0.0 && before != after)
+    let step: str = choice_step("ScrollPattern.Scroll",false,verified)
+    let delivery: str = if verified { "delivered_verified" } else { "delivered_unverified" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"scroll\",\"data\":{\"action\":\"scroll\",\"steps\":[${step}],\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn win_directional(walk: WinWalk, window: Ptr, mut refs: References) -> str {
+    let input: str = walk.read.property
+    let direction: str = decode_target(member(input,"direction"))
+    let plan: WindowsScroll = WindowsScroll {
+        amount: decimal_digits(member(input,"amount")), deadline: decimal_digits(member(input,"deadline")),
+        vertical: if direction == "up" || direction == "down" { 1i32 } else { 0i32 },
+        forward: if direction == "down" || direction == "right" { 1i32 } else { 0i32 },
+    }
+    let pattern: u64 = 0u64
+    let result: str = win_error("scroll","ACTION_FAILED","ScrollPattern is not available on this element")
+    if fd_scroll_pattern(Ptr.from_u64(walk.target),mut pattern) == 0i32 && pattern != 0u64 {
+        result = win_directional_steps(walk,window,Ptr.from_u64(pattern),plan,mut refs)
+    }
+    uia_release(pattern)
+    result
+}

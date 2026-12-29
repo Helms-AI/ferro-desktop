@@ -1,0 +1,89 @@
+namespace desktop;
+
+pub struct ScrollOptions {
+    pub token: str,
+    pub direction: str,
+    pub amount: str,
+    pub timeout: str,
+}
+
+pub fn scroll_options() -> ScrollOptions {
+    ScrollOptions { token:"", direction:"", amount:"", timeout:"" }
+}
+
+pub fn scroll_option(mut options: ScrollOptions, key: str, value: str) -> bool {
+    if value == "" { return false }
+    if key == "ref_id" && options.token == "" { options.token = value }
+    else if key == "direction" && options.direction == "" { options.direction = value }
+    else if key == "timeout_ms" && options.timeout == "" && valid_action_timeout(value) { options.timeout = value }
+    else if key == "amount" && options.amount == "" && value.len() <= 10u64 && digits_end(value,0u64) == value.len() && decimal_digits(value) <= 4294967295u64 { options.amount = value }
+    else { return false }
+    true
+}
+
+pub fn scroll_input(direction: str, amount: u64, timeout: u64) -> str {
+    let name: str = quoted(direction)
+    "{\"direction\":${name},\"amount\":${amount},\"timeout_ms\":${timeout}}"
+}
+
+pub fn scroll_direction(options: ScrollOptions) -> str {
+    let direction: str = if options.direction == "" { "down" } else { options.direction }
+    if direction == "up" || direction == "down" || direction == "left" || direction == "right" { return direction }
+    ""
+}
+
+pub fn scroll_amount(options: ScrollOptions) -> u64 {
+    if options.amount == "" { 3u64 } else { decimal_digits(options.amount) }
+}
+
+pub fn parse_scroll_cli(start: u64, limit: u64, mut options: ScrollOptions) -> bool {
+    let i: u64 = start
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i+1u64
+        if fragment(arg,0u64,2u64) != "--" {
+            if !scroll_option(mut options,"ref_id",arg) { return false }
+            continue
+        }
+        let split: u64 = 2u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split+1u64 }
+        let key: str = fragment(arg,2u64,split)
+        if key == "timeout-ms" { key = "timeout_ms" }
+        else if key != "direction" && key != "amount" { return false }
+        let value: str = ""
+        if split == arg.len() {
+            if i == limit { return false }
+            value = std.sys.Env.raw_arg(i)
+            i = i+1u64
+        } else { value = fragment(arg,split+1u64,arg.len()) }
+        if !scroll_option(mut options,key,value) { return false }
+    }
+    options.token != ""
+}
+
+pub fn parse_scroll_rpc(args: str, mut options: ScrollOptions) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(args,1u64)
+    while pos < args.len() && args.byte(pos) == 34u8 {
+        let end: u64 = string_end(args,pos)
+        let key: str = decode_target(fragment(args,pos,end))
+        let start: u64 = whitespace(args,whitespace(args,end)+1u64)
+        let stop: u64 = value_end(args,start,0u64)
+        let value: str = fragment(args,start,stop)
+        if key == "ref_id" || key == "direction" {
+            if args.byte(start) != 34u8 { return false }
+            value = decode_target(value)
+        }
+        if !scroll_option(mut options,key,value) { return false }
+        pos = whitespace(args,stop)
+        if pos == args.len()-1u64 { break }
+        pos = whitespace(args,pos+1u64)
+    }
+    options.token != ""
+}
+
+pub fn directional_schema() -> str {
+    let direction: str = "{\"default\":\"down\",\"description\":\"Direction: up, down, left, right\",\"type\":\"string\"}"
+    let amount: str = "{\"default\":3,\"description\":\"Number of scroll units\",\"type\":\"integer\"}"
+    timed_schema_with_options("desktop_scroll","Scroll a referenced area up, down, left or right using accessibility",",\"direction\":${direction},\"amount\":${amount}")
+}

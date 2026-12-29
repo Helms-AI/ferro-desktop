@@ -814,7 +814,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.49.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.50.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -855,6 +855,9 @@ class Windows(unittest.TestCase):
                 for bad in ({"timeout_ms":-1},{"timeout_ms":"2"},{"extra":True}):
                     invalid_scroll = json.dumps({"name":"desktop_scroll_to","arguments":{"ref_id":match["ref_id"],**bad}})
                     self.assertEqual(json.loads(call("tools/call",invalid_scroll))["error"]["code"],-32602)
+                for bad in ({"amount":-1},{"amount":True},{"direction":2},{"amount":"3"},{"timeout_ms":1.5},{"unknown":1}):
+                    invalid = json.dumps({"name":"desktop_scroll","arguments":{"ref_id":match["ref_id"],**bad}})
+                    self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
                 monitor = json.dumps({"name":"desktop_list_displays","arguments":{}})
                 self.assertEqual(json.loads(call("tools/call",monitor))["result"]["structuredContent"],
                                  json.loads(self.cli(self.pin,"list-displays")))
@@ -977,7 +980,9 @@ class ScrollViewer(unittest.TestCase):
                         found = subprocess.run([*prefix,"find",*scope,"--name","Records viewport","--exact","--first"],
                                                capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
                         self.assertEqual(found.returncode,0,found.stdout[:400])
-                        return str(json.loads(found.stdout)["data"]["match"]["ref_id"])
+                        ref = json.loads(found.stdout)["data"]["match"]["ref_id"]
+                        self.assertIsInstance(ref,str,found.stdout[:400])
+                        return str(ref)
 
                     token = target()
                     for flags,code in ((["--direction","right"],"ACTION_FAILED"),(["--direction=left"],"ACTION_FAILED"),
@@ -996,7 +1001,7 @@ class ScrollViewer(unittest.TestCase):
                         self.assertEqual(json.loads(blocked.stdout)["error"]["code"],"POLICY_DENIED")
                     self.assertEqual(user.GetForegroundWindow(),focus)
                     self.assertEqual(wait_for("Ferro viewport ready")["id"],window["id"])
-                    for direction,state in (("down","moving"),("up","ready"),("up","ready")):
+                    for direction,state,edge in (("down","moving",False),("up","ready",False),("up","ready",True)):
                         token = target()
                         if binary==Windows.binary and direction=="up":
                             request = json.dumps({"id":1,"jsonrpc":"2.0","method":"tools/call","params":{
@@ -1017,6 +1022,10 @@ class ScrollViewer(unittest.TestCase):
                         self.assertEqual(receipt["action"],"scroll")
                         self.assertEqual(receipt["steps"][0]["label"],"ScrollPattern.Scroll")
                         self.assertEqual(receipt["disposition"]["retry"],"unsafe")
+                        self.assertEqual(receipt["steps"][0]["mechanism"],"semantic_api")
+                        self.assertEqual(receipt["steps"][0]["verified"],not edge,receipt)
+                        self.assertEqual(receipt["disposition"]["delivery"],
+                                         "delivered_unverified" if edge else "delivered_verified",receipt)
                         self.assertEqual(wait_for("Ferro viewport "+state)["id"],window["id"])
                         after = wintypes.POINT()
                         self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
