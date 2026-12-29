@@ -1,0 +1,117 @@
+"""Exercise Firefox ESR with an offline profile inside ci/test-firefox.sh."""
+import json
+from pathlib import Path
+import subprocess
+import time
+import unittest
+from typing import TypedDict
+
+class Element(TypedDict, total=False):
+    role: str
+    name: str
+    ref_id: str
+    available_actions: list[str]
+    children: list["Element"]
+
+def named(node: Element, name: str) -> Element:
+    if node.get("name") == name:
+        return node
+    for child in node.get("children", []):
+        found = named(child, name)
+        if found:
+            return found
+    return {}
+
+def any_page_control(node: Element, ref: str, page: bool = False) -> bool:
+    page = page or (node.get("role") == "webarea" and node.get("name") == "Catalog")
+    if node.get("ref_id") == ref:
+        return page
+    return any(any_page_control(child,ref,page) for child in node.get("children",[]))
+
+def x11(*args: str) -> str:
+    return subprocess.check_output(["xdotool", *args], text=True, timeout=4).strip()
+
+class Firefox(unittest.TestCase):
+    def launch(self, *args: str) -> None:
+        process = subprocess.Popen(args, stdout=subprocess.DEVNULL)
+        self.addCleanup(process.wait, timeout=6)
+        self.addCleanup(process.terminate)
+
+    def wait_title(self, title: str) -> None:
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            windows = subprocess.run(["xdotool","search","--onlyvisible","--name","^"+title+" — Mozilla Firefox$"],capture_output=True,timeout=3)
+            if windows.returncode == 0 and windows.stdout.strip():
+                return
+            time.sleep(.1)
+        self.fail("missing Firefox title " + title)
+
+    def exercise(self, binary: str, name: str, role: str, title: str) -> None:
+        self.launch("firefox-esr","--no-remote","--profile","/tmp/profile",
+                    Path("tests/fixtures/firefox.html").resolve().as_uri())
+        self.wait_title("Catalog")
+        self.launch("xmessage","-title","Focus witness","-geometry","160x80+800+600","Keep focus")
+        guard = x11("search","--sync","--onlyvisible","--name","^Focus witness$")
+        x11("windowactivate","--sync",guard)
+        pointer = x11("getmouselocation","--shell")
+        prefix = [binary,"--session","catalog"]
+        raw = subprocess.check_output([*prefix,"snapshot","--app","firefox-esr"],text=True,timeout=12)
+        self.assertNotIn("private-test-marker",raw)
+        root: Element = json.loads(raw)["data"]["tree"]
+        control = named(root,name)
+        self.assertEqual(control.get("role"),role)
+        self.assertIn("Click",control.get("available_actions",[]))
+        self.assertTrue(any_page_control(root,ref=control["ref_id"]))
+        ref = control["ref_id"]
+        read = subprocess.check_output([*prefix,"get",ref,"--property","role"],timeout=10)
+        self.assertEqual(json.loads(read)["data"]["value"],role)
+        if binary == "./ferro-desktop":
+            locked = named(root,"Locked")
+            self.assertIn("ref_id",locked)
+            denied = subprocess.run([*prefix,"click",locked["ref_id"]],stdout=subprocess.PIPE,timeout=10)
+            self.assertEqual(json.loads(denied.stdout)["error"]["code"],"ELEMENT_DISABLED")
+        if role == "button" and binary == "./ferro-desktop":
+            request = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                "params":{"name":"desktop_click","arguments":{"ref_id":ref}}})
+            response = subprocess.check_output([*prefix,"mcp"],input=request+"\n",text=True,timeout=10)
+            self.assertTrue(json.loads(response)["result"]["structuredContent"]["ok"],response[:240])
+        else:
+            response = subprocess.check_output([*prefix,"click",ref],text=True,timeout=10)
+            self.assertTrue(json.loads(response)["ok"])
+        self.wait_title(title+" 1")
+        self.assertEqual(x11("getactivewindow"),guard)
+        self.assertEqual(x11("getmouselocation","--shell"),pointer)
+
+    def setUp(self) -> None:
+        import tempfile
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        profile = Path("profile")
+        profile.symlink_to(directory.name)
+        self.addCleanup(profile.unlink)
+        (profile/"user.js").write_text('user_pref("accessibility.force_disabled", -1);\n'
+            'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+            'user_pref("browser.aboutwelcome.enabled", false);\n'
+            'user_pref("startup.homepage_welcome_url", "");\n'
+            'user_pref("startup.homepage_welcome_url.additional", "");\n'
+            'user_pref("browser.newtab.preload", false);\n'
+            'user_pref("browser.newtabpage.enabled", false);\n'
+            'user_pref("browser.startup.firstrunSkipsHomepage", true);\n'
+            'user_pref("browser.startup.homepage_override.mstone", "ignore");\n')
+
+    def test_link(self) -> None:
+        self.exercise("./ferro-desktop","Open receipt","link","Receipt")
+
+    def test_button(self) -> None:
+        self.exercise("./ferro-desktop","Save order","button","Saved")
+
+    @unittest.skipUnless(Path("agent-desktop").exists(),"requires pinned agent-desktop")
+    def test_reference_link(self) -> None:
+        self.exercise("./agent-desktop","Open receipt","link","Receipt")
+
+    @unittest.skipUnless(Path("agent-desktop").exists(),"requires pinned agent-desktop")
+    def test_reference_button(self) -> None:
+        self.exercise("./agent-desktop","Save order","button","Saved")
+
+if __name__ == "__main__":
+    unittest.main()

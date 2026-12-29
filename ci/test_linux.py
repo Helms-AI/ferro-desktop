@@ -60,6 +60,8 @@ class LinuxDesktop(unittest.TestCase):
         self.assertFalse(any(p["may_capture_pixels"] for p in catalog["commands"]))
         self.assertIn("AT-SPI",self.cli("snapshot","--help"))
         self.assertIn("ferro-desktop click",pages["desktop_click"]["usage"])
+        self.assertIn("link",self.cli("click","--help"))
+        self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
         self.assertEqual(len(pages),9)
         for tool in ("desktop_focus","desktop_set_value","desktop_clear"):

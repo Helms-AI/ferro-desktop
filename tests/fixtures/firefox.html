@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Catalog</title>
+<a href="#receipt" onclick="count('Receipt')">Open receipt</a>
+<button onclick="count('Saved')">Save order</button>
+<button disabled onclick="count('Unexpected')">Locked</button>
+<input aria-label="First name">
+<input type="password" value="private-test-marker">
+<script>
+let deliveries = 0
+function count(label) {
+  document.title = label + ' ' + (++deliveries)
+}
+</script>

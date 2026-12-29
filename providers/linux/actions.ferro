@@ -68,7 +68,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let identity: str = "${raw}:${title}"
     let field: bool = raw == "text" || raw == "entry"
     if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
-        || (!field && raw != "push button") || identity != Ptr.to_str(label) {
+        || (!field && !linux_button(raw) && raw != "link") || identity != Ptr.to_str(label) {
         return linux_failure(command, "STALE_REF", "The target changed")
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -81,7 +81,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     if command == "is" {
         return linux_check(token, input, enabled, visible, editable, focused)
     }
-    if command == "get" { return linux_get(obj, token, input, title, field) }
+    if command == "get" { return linux_get(obj, token, input, title, raw) }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
     if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }
     if command == "focus" { return linux_focus(obj, headed, focused) }
@@ -89,8 +89,8 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
         if !editable { return linux_failure(command, "ACTION_NOT_SUPPORTED", "An editable field is required") }
         return linux_write(obj, command, input)
     }
-    if command != "click" || field { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A button is required") }
-    let route: i32 = linux_click_index(obj)
+    if command != "click" || field { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A button or link is required") }
+    let route: i32 = linux_click_index(obj, raw, false)
     if route < 0i32 { return linux_failure(command, "ACTION_NOT_SUPPORTED", "No accessible click action") }
     let action: Ptr = atspi_accessible_get_action_iface(obj)
     if action.is_null() { return linux_failure(command, "STALE_REF", "Action unavailable") }

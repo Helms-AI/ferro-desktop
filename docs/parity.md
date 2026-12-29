@@ -410,3 +410,19 @@ caught a zero timestamp passing the age check before 15 minutes of uptime.
 Restoration now rejects missing and zero timestamps independently of uptime.
 The cache test also exercises a future timestamp and, when uptime permits,
 a positive timestamp at least 15 minutes old.
+
+## 0.23.0 · Linux ARM64 Firefox ESR
+
+The [Firefox comparison](../ci/test_firefox.py) runs an offline [local page](../tests/fixtures/firefox.html) in a fresh profile per case. A separate X11 window holds focus. A CLI snapshot locates the page by its webarea and the target by name. The CLI reads the role, invokes a link or passes the button reference to MCP. The page updates the native window title with its event count. The tests check that result, active X11 window and pointer location, rejection of a disabled button and absence of a password marker in Ferro snapshots. The optional pinned CLI cases independently check the link and button, role and page outcomes.
+
+Run `sh ci/linux-package.sh`, then `sh ci/test-firefox.sh`. For a comparison run `sh ci/test-linux-pin.sh .build/linux-artifact` with the launcher installed next to the ELF and pass `.build/linux-artifact .build/linux-pin/agent-desktop` to the Firefox script. The reference CLI is only used for tests.
+
+Firefox can initially report zero link actions. The first link gets one extra read after 25 ms if needed. No action is replayed. A changing toolbar, tab or page can invalidate the complete snapshot. Tests use an offline profile with welcome pages and new-tab preloading disabled. This verifies AT-SPI activation on Firefox ESR under X11. Chromium, Cua browser sessions and CDP, browser overlays, Wayland and multi-window routing remain unverified here.
+
+On macOS, the interrupted 0.23.0 regression run reported errors in
+`Events.test_surface` and `Windows.test_cli_and_mcp_properties` before
+writing tracebacks. Both passed in isolation on the same clean build.
+A fresh run passed all 147 tests with unchanged timeouts. The initial cause
+remains unknown. On Linux, five consecutive offline comparison runs passed
+both Firefox cases for each CLI, followed by another paired pass on the
+0.23.0 package.

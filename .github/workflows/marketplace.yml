@@ -19,6 +19,8 @@ jobs:
           persist-credentials: false
       - name: Run ci/test_linux.py against the packaged Linux runtime
         run: sh ci/linux-package.sh
+      - name: Exercise Firefox ESR links and buttons in an offline X11 session
+        run: sh ci/test-firefox.sh
       - uses: actions/upload-artifact@v7
         with:
           name: linux-aarch64

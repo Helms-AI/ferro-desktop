@@ -154,17 +154,31 @@ extern fn atspi_accessible_get_action_iface(obj: Ptr) -> Ptr
 extern fn atspi_action_get_n_actions(obj: Ptr, error: Ptr) -> i32
 extern fn atspi_action_get_action_name(obj: Ptr, index: i32, error: Ptr) -> Ptr
 
-pub struct LinuxWalk { pub id: str, pub refs: u64, pub nodes: u64, pub complete: bool, pub targets: Ptr, pub labels: Ptr }
+pub struct LinuxWalk { pub id: str, pub refs: u64, pub nodes: u64, pub complete: bool, pub checked_link: bool, pub targets: Ptr, pub labels: Ptr }
 
-pub fn linux_click_index(obj: Ptr) -> i32 {
+pub fn linux_button(raw: str) -> bool {
+    raw == "push button" || raw == "button"
+}
+
+pub fn linux_click_index(obj: Ptr, raw: str, first_link: bool) -> i32 {
     let action: Ptr = atspi_accessible_get_action_iface(obj)
     if action.is_null() { return -1i32 }
     let count: i32 = atspi_action_get_n_actions(action, Ptr.null())
+    // Firefox can populate the first link's action list after registration.
+    // Spend at most one extra read per walk. Never retry action delivery.
+    if count == 0i32 && first_link {
+        g_usleep(25000u64)
+        atspi_accessible_clear_cache(obj)
+        count = atspi_action_get_n_actions(action, Ptr.null())
+    }
     let i: i32 = 0i32
     let found: i32 = -1i32
     while i < count && i < 64i32 {
         let name: str = take_text(atspi_action_get_action_name(action, i, Ptr.null()))
         if name == "click" { found = i; break }
+        if found < 0i32 && ((raw == "link" && name == "jump") || (linux_button(raw) && name == "press")) {
+            found = i
+        }
         i = i + 1i32
     }
     g_object_unref(action)
@@ -177,7 +191,8 @@ pub fn linux_node(obj: Ptr, depth: u64, mut walk: LinuxWalk) -> str {
     let role: str = raw
     if raw == "password text" { role = "textfield" }
     if raw == "frame" { role = "window" }
-    if raw == "push button" { role = "button" }
+    if linux_button(raw) { role = "button" }
+    if raw == "document web" { role = "webarea" }
     if raw == "filler" || raw == "panel" { role = "group" }
     let label: str = quoted(take_text(atspi_accessible_get_name(obj, Ptr.null())))
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -194,7 +209,8 @@ pub fn linux_node(obj: Ptr, depth: u64, mut walk: LinuxWalk) -> str {
         g_object_unref(states)
     }
     let actions: str = ""
-    if role == "button" && linux_click_index(obj) >= 0i32 { actions = "\"Click\"" }
+    if (role == "button" || role == "link") && linux_click_index(obj, raw, role == "link" && !walk.checked_link) >= 0i32 { actions = "\"Click\"" }
+    if role == "link" { walk.checked_link = true }
     if role == "textfield" && raw != "password text" && editable { actions = "\"SetValue\"" }
     if actions != "" {
         if focusable { actions.push(",\"SetFocus\"") }
@@ -232,7 +248,7 @@ pub fn linux_tree(app: Ptr, name: str, mut refs: References) -> str {
     if window.is_null() { return linux_failure("snapshot", "WINDOW_NOT_FOUND", "The window disappeared") }
     let seed: u32 = g_random_int()
     let id: str = "s100${seed}"
-    let walk: LinuxWalk = LinuxWalk { id: id, refs: 0u64, nodes: 0u64, complete: true, targets: Ptr.null(), labels: Ptr.null() }
+    let walk: LinuxWalk = LinuxWalk { id: id, refs: 0u64, nodes: 0u64, complete: true, checked_link: false, targets: Ptr.null(), labels: Ptr.null() }
     let title: str = quoted(take_text(atspi_accessible_get_name(window, Ptr.null())))
     let wid: str = quoted(linux_window_id(window))
     let tree: str = linux_node(window, 0u64, mut walk)
