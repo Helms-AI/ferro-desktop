@@ -31,7 +31,7 @@ The [embedded interface inventory](embedded-surfaces.md) compares pinned C decla
 - [ ] `is`
 - [ ] `screenshot`
 - [ ] `list-displays` — single-display macOS CLI, MCP and C evidence below.
-- [ ] `list-surfaces`
+- [ ] `list-surfaces` — named macOS app, context menu, selected menu, alert, sheet, popover, empty results and recovery tested. See 0.16.0 below.
 - [ ] `open-system-surface`
 
 ### Interaction
@@ -330,3 +330,15 @@ Run `python3 -B ci/test_status.py` after building both local artifacts. With the
 Version, storage path, suggestions and supported surfaces reflect the Ferro provider. Only window observations are advertised. Tracing, artifact manifests, richer platform error payloads, exact diagnostic strings, behavior under cache corruption and other platforms require further work.
 
 The first standalone 0.15.0 regression run hit the five-second harness timeout in one WebKit expand call. Three isolated repeats and the full 121-test rerun passed on the unchanged build. The cause of the initial delay remains unverified.
+
+## macOS accessibility surfaces in 0.16.0
+
+[AppKit fixtures](../tests/fixtures/Surfaces.swift) expose a deterministic accessibility hierarchy in an inactive application. [Protocol tests](../tests/test_surfaces.py) cover CLI and MCP results, exact case-insensitive names, bundle identifiers, rejected partial names and duplicate processes. The selected menu takes precedence over the context menu. The focused window and its immediate children follow. A separate two-window fixture with no menu or dialog returned empty lists from both CLIs.
+
+Run `python3 -B ci/test_surface_inventory.py` with the local pinned agent binaries to compare both CLIs and both libraries against the same fixture. The C caller checks null arguments, PID validation, bounds, field values and borrowed records surviving adapter destruction. Without a checkout of the references, it tests the standalone Ferro library with its own header.
+
+Run `python3 -B ci/test_surface_failures.py` for a disposable provider that fails a read after a menu has been collected. The tests check re-acquisition, repeated invalidation, transient failure, permission denial and clearing thread-local details. The [LLVM adapter](../providers/macos/ax_timeout.ll) narrows the timeout for the macOS float ABI. The production observation and routing logic is in Ferro.
+
+Remaining evidence includes focused-app fallback on an isolated desktop, live tracking menus, process replacement during an AX call, partial large arrays, exact timeout behavior and other operating systems. Surface inventory is distinct from taking a rooted snapshot of a menu.
+
+The final schema build initially timed out on a WebKit checkbox response and returned STALE_REF on a post-edit read. Three isolated repeats of both tests and a full 124-test rerun passed without changing assertions, timeouts or binaries. The original cause is unverified.

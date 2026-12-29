@@ -32,6 +32,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
     let mouse: str = "{\"name\":\"desktop_mouse_move\",\"description\":\"Move the physical pointer with a visible screen glow. Requires --headed mcp. Prefer accessible refs.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"xy\":{\"type\":\"string\",\"description\":\"Global point X,Y from the primary display top left\"}},\"required\":[\"xy\"],\"additionalProperties\":false}}"
     let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
+    let surfaces: str = tool_schema("desktop_list_surfaces", "List open accessibility menus, alerts, sheets and popovers for one application", "{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"}}", false)
     let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
     let wait: str = wait_schema()
@@ -49,7 +50,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${health},${permissions},${apps},${windows},${displays},${mouse},${capture},${snapshot},${find},${wait},${get},${state},${clear},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
+    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${displays},${mouse},${capture},${snapshot},${find},${wait},${get},${state},${clear},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -87,12 +88,13 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         }
         return tool_result(request, status_envelope(request.session, request.session == "", refs))
     }
+    let surfaces_requested: bool = name == "\"desktop_list_surfaces\""
     let operation: Operation = Operation.Version
     if name == "\"desktop_permissions\"" { operation = Operation.Permissions }
     else if name == "\"desktop_list_displays\"" { operation = Operation.ListDisplays }
     else if name == "\"desktop_list_apps\"" { operation = Operation.ListApps }
     else if name == "\"desktop_list_windows\"" { operation = Operation.ListWindows }
-    else if name != "\"desktop_version\"" { return rpc_error(request.id, 32602u32, "Unknown tool") }
+    else if !surfaces_requested && name != "\"desktop_version\"" { return rpc_error(request.id, 32602u32, "Unknown tool") }
     let args: str = member(params, "arguments")
     let query: str = ""
     if args != "" && args != "null" {
@@ -101,7 +103,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if first != args.len() - 1u64 {
             let app: str = member(args, "app")
             let start: u64 = whitespace(args, whitespace(args, string_end(args, first)) + 1u64)
-            if (name != "\"desktop_list_apps\"" && name != "\"desktop_list_windows\"") || app.len() < 2u64 || app.byte(0u64) != 34u8 || whitespace(args, start + app.len()) != args.len() - 1u64 {
+            if (!surfaces_requested && name != "\"desktop_list_apps\"" && name != "\"desktop_list_windows\"") || app.len() < 2u64 || app.byte(0u64) != 34u8 || whitespace(args, start + app.len()) != args.len() - 1u64 {
                 return rpc_error(request.id, 32602u32, "Invalid arguments")
             }
             query = decode_target(app)
@@ -109,6 +111,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         }
     }
     if name == "\"desktop_list_windows\"" && query == "" { return rpc_error(request.id, 32602u32, "App required") }
+    if surfaces_requested { return tool_result(request, surface_report(query)) }
     tool_result(request, operation_result(operation, query))
 }
 

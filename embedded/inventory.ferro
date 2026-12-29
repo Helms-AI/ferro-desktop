@@ -154,3 +154,54 @@ pub fn ad_list_apps(adapter: Ptr, out: Ptr) -> i32 {
 pub fn ad_list_windows_exact(adapter: Ptr, filter: Ptr, focused: bool, out: Ptr) -> i32 {
     inventory_call(InventoryKind.Windows, adapter, filter, focused, out)
 }
+
+pub struct AbiSurface {
+    pub version: u32, pub size: u32, pub id: Ptr,
+    pub kind: Ptr, pub title: Ptr, pub count: i64, pub unclassified: Ptr,
+}
+
+@link_name("memmove")
+extern fn store_surface(bytes: Ptr, mut row: AbiSurface, length: u64) -> Ptr
+
+pub fn ad_exact_surface_info_size() -> u64 { 48u64 }
+
+pub fn export_surface(records: Ptr, row: SurfaceRow) -> bool {
+    if row.id.len() > 1048576u64 || row.title.len() > 1048576u64 { return false }
+    let kind: u64 = 49u64 + row.id.len()
+    let title: u64 = kind + row.kind.len() + 1u64
+    let data: Ptr = inventory_storage(title + row.title.len() + 1u64)
+    if data.is_null() { return false }
+    let bytes: Ptr = CFDataGetMutableBytePtr(data)
+    let record: AbiSurface = AbiSurface {
+        version: 2u32, size: 48u32, id: store_label(bytes, 48u64, row.id),
+        kind: store_label(bytes, kind, row.kind),
+        title: if row.titled { store_label(bytes, title, row.title) } else { Ptr.null() },
+        count: row.items, unclassified: Ptr.null(),
+    }
+    let _ = store_surface(bytes, mut record, 48u64)
+    publish_record(records, data)
+    true
+}
+
+pub fn ad_exact_surface_list_count(list: Ptr) -> u32 { inventory_count(list) }
+pub fn ad_exact_surface_list_get(list: Ptr, index: u32) -> Ptr { inventory_item(list, index) }
+pub fn ad_exact_surface_list_free(list: Ptr) { if !list.is_null() { CFRelease(list) } }
+
+pub fn ad_list_surfaces_exact(adapter: Ptr, pid: u32, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "out is null") }
+    output_pointer(out, Ptr.null())
+    if access_adapter(HandleAction.Check, adapter, Ptr.null()).is_null() { return abi_error(-10i32, "Invalid adapter") }
+    if pid == 0u32 { return abi_error(-10i32, "surface pid must be positive") }
+    let records: Ptr = class_call("NSMutableArray", "array")
+    if records.is_null() { return abi_error(-12i32, "Could not allocate surface list") }
+    let read: SurfaceRead = surface_reader(records)
+    let response: str = surface_query("", pid, mut read)
+    if read.status == -3i32 { return abi_error(read.status, "surface pid did not identify a live application instance") }
+    if read.status != 0i32 {
+        let error: str = member(response, "error")
+        return abi_details(read.status, decode_target(member(error, "message")),
+            decode_target(member(error, "suggestion")), member(error, "details"))
+    }
+    output_pointer(out, CFRetain(records))
+    0i32
+}

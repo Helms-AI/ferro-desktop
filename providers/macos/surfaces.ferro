@@ -1,0 +1,341 @@
+namespace desktop;
+
+extern fn CFAutorelease(object: Ptr) -> Ptr
+extern fn fd_ax_timeout(element: Ptr, timeout: f64) -> i32
+
+pub struct SurfaceRead {
+    pub deadline: u64,
+    pub status: i32,
+    pub native: i32,
+    pub attribute: str,
+    pub reacquired: bool,
+    pub records: Ptr,
+    pub rows: str,
+    pub count: u64,
+}
+
+pub struct SurfaceRow {
+    pub id: str,
+    pub kind: str,
+    pub title: str,
+    pub titled: bool,
+    pub items: i64,
+}
+
+// Borrow validated values until the observation's autorelease pool drains.
+// Missing attributes are normal. A failed read must not certify absence.
+pub fn surface_attr(node: Ptr, key: str, expected: u64, mut read: SurfaceRead) -> Ptr {
+    if node.is_null() || read.status != 0i32 { return Ptr.null() }
+    if monotonic_ms() >= read.deadline { read.status = -9i32; return Ptr.null() }
+    let slot: str = buffer_of(8u64)
+    let timeout: i32 = fd_ax_timeout(node, 0.5)
+    if timeout != 0i32 {
+        read.attribute = key
+        read.native = timeout
+        read.status = -16i32
+        return Ptr.null()
+    }
+    let status: i32 = AXUIElementCopyAttributeValue(node, ns_string(key), slot.as_cstr())
+    if status == -25205i32 || status == -25212i32 || status == -25208i32 { return Ptr.null() }
+    if status != 0i32 {
+        read.attribute = key
+        read.native = status
+        read.status = if status == -25211i32 { -1i32 } else if status == -25204i32 { -9i32 } else { -16i32 }
+        return Ptr.null()
+    }
+    let value: Ptr = Ptr.from_u64(little_word(slot, 0u64))
+    if value.is_null() { return Ptr.null() }
+    let _ = CFAutorelease(value)
+    if CFGetTypeID(value) != expected { read.status = -16i32; return Ptr.null() }
+    if expected == CFArrayGetTypeID() && CFArrayGetCount(value) > 4096i64 {
+        read.status = -16i32
+        return Ptr.null()
+    }
+    value
+}
+
+pub fn surface_text(node: Ptr, key: str, mut read: SurfaceRead) -> str {
+    native_text(surface_attr(node, key, CFStringGetTypeID(), mut read))
+}
+
+pub fn surface_count(array: Ptr) -> i64 {
+    if array.is_null() { return 0i64 }
+    CFArrayGetCount(array)
+}
+
+pub fn surface_item(array: Ptr, index: i64, mut read: SurfaceRead) -> Ptr {
+    let node: Ptr = CFArrayGetValueAtIndex(array, index)
+    if node.is_null() || CFGetTypeID(node) != AXUIElementGetTypeID() {
+        read.status = -16i32
+        return Ptr.null()
+    }
+    node
+}
+
+pub fn surface_add(node: Ptr, id: str, kind: str, mut read: SurfaceRead) {
+    let text: Ptr = surface_attr(node, "AXTitle", CFStringGetTypeID(), mut read)
+    if text.is_null() { text = surface_attr(node, "AXDescription", CFStringGetTypeID(), mut read) }
+    let items: i64 = -1i64
+    if kind == "menu" || kind == "context_menu" {
+        items = surface_count(surface_attr(node, "AXChildren", CFArrayGetTypeID(), mut read))
+    }
+    if read.status != 0i32 { return }
+    let title: str = native_text(text)
+    let row: SurfaceRow = SurfaceRow { id: id, kind: kind, title: title, titled: !text.is_null(), items: items }
+    if !read.records.is_null() {
+        if !export_surface(read.records, row) { read.status = -12i32; return }
+    } else {
+        if read.count != 0u64 { read.rows.push(",") }
+        read.rows.push("{\"id\":\"${id}\",\"type\":\"${kind}\"")
+        if row.titled { read.rows.push(",\"title\":"); read.rows.push(quoted(title)) }
+        if items >= 0i64 { read.rows.push(",\"item_count\":${items}") }
+        read.rows.push_byte(125u8)
+    }
+    read.count = read.count + 1u64
+}
+
+pub fn window_surface(node: Ptr, path: str, mut read: SurfaceRead) {
+    let role: str = surface_text(node, "AXRole", mut read)
+    let sub: str = surface_text(node, "AXSubrole", mut read)
+    if sub == "AXDialog" || sub == "AXAlert" { surface_add(node, path, "alert", mut read) }
+    else if sub == "AXSheet" || sub == "AXPopover" {
+        surface_add(node, path, if sub == "AXSheet" { "sheet" } else { "popover" }, mut read)
+    } else if role == "AXSheet" || role == "AXPopover" {
+        surface_add(node, path, if role == "AXSheet" { "sheet" } else { "popover" }, mut read)
+    }
+}
+
+pub fn selected_menus(app: Ptr, mut read: SurfaceRead) {
+    let bar: Ptr = surface_attr(app, "AXMenuBar", AXUIElementGetTypeID(), mut read)
+    if bar.is_null() { return }
+    if surface_text(bar, "AXRole", mut read) != "AXMenuBar" { read.status = -16i32; return }
+    let items: Ptr = surface_attr(bar, "AXChildren", CFArrayGetTypeID(), mut read)
+    let i: i64 = 0i64
+    while i < surface_count(items) && read.status == 0i32 {
+        let item: Ptr = surface_item(items, i, mut read)
+        if surface_text(item, "AXRole", mut read) == "AXMenuBarItem" {
+            let flag: Ptr = surface_attr(item, "AXSelected", CFBooleanGetTypeID(), mut read)
+            if !flag.is_null() && CFBooleanGetValue(flag) != 0u8 {
+                let children: Ptr = surface_attr(item, "AXChildren", CFArrayGetTypeID(), mut read)
+                let j: i64 = 0i64
+                while j < surface_count(children) && read.status == 0i32 {
+                    let menu: Ptr = surface_item(children, j, mut read)
+                    if surface_text(menu, "AXRole", mut read) == "AXMenu" {
+                        surface_add(menu, "app/menubar/children/${i}/children/${j}", "menu", mut read)
+                    }
+                    j = j + 1i64
+                }
+            }
+        }
+        i = i + 1i64
+    }
+}
+
+pub fn visible_menu(node: Ptr, role: str, mut read: SurfaceRead) -> bool {
+    if role != "AXMenu" { return false }
+    let flag: Ptr = surface_attr(node, "AXVisible", CFBooleanGetTypeID(), mut read)
+    flag.is_null() || CFBooleanGetValue(flag) != 0u8
+}
+
+// Search in breadth-first order. Menu bar descendants may represent closed menus.
+pub fn nested_menu(root: Ptr, source: str, mut read: SurfaceRead) {
+    if root.is_null() { return }
+    let queue: Ptr = class_call("NSMutableArray", "array")
+    let append: Ptr = selector("addObject:")
+    append_object(queue, append, root)
+    append_object(queue, append, ns_string(source))
+    let pos: i64 = 0i64
+    while pos < CFArrayGetCount(queue) && read.status == 0i32 {
+        if pos >= 4096i64 { read.status = -16i32; return }
+        let node: Ptr = CFArrayGetValueAtIndex(queue, pos)
+        let path: str = native_text(CFArrayGetValueAtIndex(queue, pos + 1i64))
+        pos = pos + 2i64
+        let role: str = surface_text(node, "AXRole", mut read)
+        if role == "AXMenuBar" { continue }
+        if visible_menu(node, role, mut read) {
+            surface_add(node, path, "context_menu", mut read)
+            return
+        }
+        let children: Ptr = surface_attr(node, "AXChildren", CFArrayGetTypeID(), mut read)
+        let i: i64 = 0i64
+        while i < surface_count(children) && CFArrayGetCount(queue) <= 4096i64 {
+            let child: Ptr = surface_item(children, i, mut read)
+            if child.is_null() { return }
+            append_object(queue, append, child)
+            append_object(queue, append, ns_string("${path}/children/${i}"))
+            i = i + 1i64
+        }
+    }
+}
+
+pub fn context_menus(app: Ptr, mut read: SurfaceRead) {
+    let menus: Ptr = surface_attr(app, "AXMenus", CFArrayGetTypeID(), mut read)
+    let i: i64 = 0i64
+    while i < surface_count(menus) && read.status == 0i32 {
+        let menu: Ptr = surface_item(menus, i, mut read)
+        let role: str = surface_text(menu, "AXRole", mut read)
+        if visible_menu(menu, role, mut read) { surface_add(menu, "app/menus/${i}", "context_menu", mut read); return }
+        i = i + 1i64
+    }
+    let focus: Ptr = surface_attr(app, "AXFocusedUIElement", AXUIElementGetTypeID(), mut read)
+    nested_menu(focus, "app/focused-element", mut read)
+    if read.count > 0u64 { return }
+    let children: Ptr = surface_attr(app, "AXChildren", CFArrayGetTypeID(), mut read)
+    i = 0i64
+    while i < surface_count(children) && read.count == 0u64 && read.status == 0i32 {
+        let child: Ptr = surface_item(children, i, mut read)
+        nested_menu(child, "app/children/${i}", mut read)
+        i = i + 1i64
+    }
+}
+
+pub fn surface_attempt(pid: i32, instance: str, mut read: SurfaceRead) {
+    if AXIsProcessTrusted() == 0u8 { read.status = -1i32; return }
+    if instance == "" || process_instance(pid) != instance { read.status = -6i32; return }
+    let app: Ptr = AXUIElementCreateApplication(pid)
+    if app.is_null() { read.status = -16i32; return }
+    selected_menus(app, mut read)
+    if read.count == 0u64 { context_menus(app, mut read) }
+    let window: Ptr = surface_attr(app, "AXFocusedWindow", AXUIElementGetTypeID(), mut read)
+    if !window.is_null() {
+        window_surface(window, "focused-window", mut read)
+        let children: Ptr = surface_attr(window, "AXChildren", CFArrayGetTypeID(), mut read)
+        let index: i64 = 0i64
+        while index < surface_count(children) && read.status == 0i32 {
+            let child: Ptr = surface_item(children, index, mut read)
+            window_surface(child, "focused-window/children/${index}", mut read)
+            index = index + 1i64
+        }
+    }
+    CFRelease(app)
+    if monotonic_ms() >= read.deadline { read.status = -9i32 }
+    if process_instance(pid) != instance { read.status = -6i32 }
+}
+
+pub fn observe_surfaces(pid: i32, instance: str, mut read: SurfaceRead) {
+    while true {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        surface_attempt(pid, instance, mut read)
+        objc_autoreleasePoolPop(pool)
+        if read.status == -6i32 || monotonic_ms() >= read.deadline { return }
+        if read.native == -25202i32 && !read.reacquired {
+            read.reacquired = true
+        } else if read.native == -25204i32 {
+            pause_ms(25u64)
+            if monotonic_ms() >= read.deadline { return }
+        } else { return }
+        // Discard the previous attempt before publishing any records.
+        if !read.records.is_null() { perform_void(read.records, selector("removeAllObjects")) }
+        read.status = 0i32
+        read.native = 0i32
+        read.attribute = ""
+        read.rows = ""
+        read.count = 0u64
+    }
+}
+
+pub fn surface_read_error(read: SurfaceRead) -> str {
+    let code: str = if read.status == -1i32 { "PERM_DENIED" } else if read.status == -9i32 { "TIMEOUT" } else { "APP_UNRESPONSIVE" }
+    let key: str = read.attribute
+    let native: i32 = read.native
+    let retry: str = if native == -25204i32 { "true" } else { "false" }
+    let extra: str = if read.reacquired && native == -25202i32 { ",\"menu_root_reacquired\":true" } else { "" }
+    let details: str = "{\"attribute\":\"${key}\",\"ax_error\":${native},\"kind\":\"surface_read\",\"complete\":false,\"retryable\":${retry}${extra}}"
+    surface_failure(code, "Accessibility surface read failed for ${key}", ",\"details\":${details},\"suggestion\":\"Retry after the application finishes updating its accessibility surfaces\"")
+}
+
+pub fn surface_reader(records: Ptr) -> SurfaceRead {
+    SurfaceRead { deadline: monotonic_ms() + 5000u64, status: 0i32, native: 0i32, attribute: "", reacquired: false, records: records, rows: "", count: 0u64 }
+}
+
+pub fn surface_failure(code: str, reason: str, extra: str) -> str {
+    let message: str = quoted(reason)
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"list-surfaces\",\"error\":{\"code\":\"${code}\",\"message\":${message}${extra},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+// Select only a unique live process. A C caller supplies its PID, while a
+// named request can match either the display name or bundle identifier.
+pub fn surface_query(query: str, requested: u32, mut read: SurfaceRead) -> str {
+    let workspace: Ptr = refreshed_workspace()
+    let focus: bool = requested == 0u32 && query == ""
+    let target: u32 = requested
+    if focus {
+        let active: Ptr = send_object(workspace, selector("frontmostApplication"))
+        target = send_pid(active, selector("processIdentifier")).to_u32()
+        if target == 0u32 {
+            read.status = -3i32
+            return surface_failure("APP_NOT_FOUND", "No focused application was found when --app was omitted", "")
+        }
+    }
+    let apps: Ptr = send_object(workspace, selector("runningApplications"))
+    let filter: Ptr = ns_string(query)
+    let equal: Ptr = selector("caseInsensitiveCompare:")
+    let matches: u64 = 0u64
+    let pid: i32 = 0i32
+    let instance: str = ""
+    let pids: str = ""
+    let summaries: str = ""
+    let index: i64 = 0i64
+    while index < surface_count(apps) {
+        let app: Ptr = CFArrayGetValueAtIndex(apps, index)
+        index = index + 1i64
+        let policy: i64 = send_integer(app, selector("activationPolicy"))
+        if policy != 0i64 && policy != 1i64 { continue }
+        let candidate: i32 = send_pid(app, selector("processIdentifier"))
+        if candidate <= 0i32 || (target != 0u32 && candidate.to_u32() != target) { continue }
+        let name: Ptr = send_object(app, selector("localizedName"))
+        let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
+        if name.is_null() { continue }
+        if target == 0u32 && send_compare(name, equal, filter) != 0i64 && (bundle.is_null() || send_compare(bundle, equal, filter) != 0i64) { continue }
+        pid = candidate
+        instance = process_instance(pid)
+        if instance == "" {
+            read.status = -16i32
+            return surface_failure("APP_UNRESPONSIVE", "Could not verify application process identity", "")
+        }
+        if matches > 0u64 { pids.push(", ") }
+        pids.push("${pid}")
+        if matches < 10u64 {
+            let title: str = quoted(native_text(name))
+            if matches > 0u64 { summaries.push(",") }
+            summaries.push("{\"name\":${title},\"pid\":${pid},\"process_instance\":\"${instance}\"}")
+        }
+        matches = matches + 1u64
+    }
+    if matches == 0u64 {
+        read.status = -3i32
+        return surface_failure("APP_NOT_FOUND", "Application '${query}' was not found with exact process identity", ",\"suggestion\":\"Application name as reported by list-apps\"")
+    }
+    if matches > 1u64 {
+        read.status = -15i32
+        let truncated: str = if matches > 10u64 { "true" } else { "false" }
+        let hint: str = quoted("${matches} running instances match (pids [${pids}]); this command selects a process by name and has no pid or instance flag to disambiguate")
+        let extra: str = ",\"suggestion\":${hint},\"details\":{\"candidate_count\":${matches},\"candidate_pids\":[${pids}],\"candidate_summaries_truncated\":${truncated},\"candidates\":[${summaries}]}"
+        return surface_failure("AMBIGUOUS_TARGET", "Multiple application instances matched '${query}'", extra)
+    }
+    if focus && AXIsProcessTrusted() != 0u8 {
+        let root: Ptr = AXUIElementCreateApplication(pid)
+        let window: Ptr = surface_attr(root, "AXFocusedWindow", AXUIElementGetTypeID(), mut read)
+        if !root.is_null() { CFRelease(root) }
+        if window.is_null() && read.status == 0i32 {
+            read.status = -3i32
+            return surface_failure("APP_NOT_FOUND", "No focused application was found when --app was omitted", "")
+        }
+    }
+    if read.status == 0i32 { observe_surfaces(pid, instance, mut read) }
+    if read.native != 0i32 && read.status != -6i32 { return surface_read_error(read) }
+    if read.status == -1i32 { return surface_failure("PERM_DENIED", "Accessibility permission not granted", "") }
+    if read.status == -6i32 { return surface_failure("STALE_REF", "Application changed during observation", "") }
+    if read.status == -9i32 { return surface_failure("TIMEOUT", "Surface observation exceeded its deadline", "") }
+    if read.status != 0i32 { return surface_failure("APP_UNRESPONSIVE", "Accessibility surface read was incomplete", "") }
+    let rows: str = read.rows
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-surfaces\",\"data\":{\"pid\":${pid},\"surfaces\":[${rows}]}}"
+}
+
+pub fn surface_report(query: str) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let read: SurfaceRead = surface_reader(Ptr.null())
+    let result: str = surface_query(query, 0u32, mut read)
+    objc_autoreleasePoolPop(pool)
+    result
+}

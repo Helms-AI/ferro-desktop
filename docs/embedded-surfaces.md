@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-38 of 89 declared names exported.
+43 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -36,10 +36,10 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_drag_params_size` | `size_t (void)` | absent | absent |
 | `ad_element_state_size` | `size_t (void)` | absent | absent |
 | `ad_exact_ref_entry_size` | `size_t (void)` | absent | absent |
-| `ad_exact_surface_info_size` | `size_t (void)` | absent | absent |
-| `ad_exact_surface_list_count` | `uint32_t (const struct AdExactSurfaceList *)` | absent | absent |
-| `ad_exact_surface_list_free` | `void (struct AdExactSurfaceList *)` | absent | absent |
-| `ad_exact_surface_list_get` | `const struct AdExactSurfaceInfo *(const struct AdExactSurfaceList *, uint32_t)` | absent | absent |
+| `ad_exact_surface_info_size` | `size_t (void)` | same spelling | exported |
+| `ad_exact_surface_list_count` | `uint32_t (const struct AdExactSurfaceList *)` | same spelling | exported |
+| `ad_exact_surface_list_free` | `void (struct AdExactSurfaceList *)` | same spelling | exported |
+| `ad_exact_surface_list_get` | `const struct AdExactSurfaceInfo *(const struct AdExactSurfaceList *, uint32_t)` | same spelling | exported |
 | `ad_exact_window_info_size` | `size_t (void)` | same spelling | exported |
 | `ad_exact_window_list_count` | `uint32_t (const struct AdExactWindowList *)` | same spelling | exported |
 | `ad_exact_window_list_free` | `void (struct AdExactWindowList *)` | same spelling | exported |
@@ -77,7 +77,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_list_apps` | `AdResult (const struct AdAdapter *, struct AdAppList **)` | same spelling | exported |
 | `ad_list_displays` | `AdResult (const struct AdAdapter *, struct AdDisplayList **)` | same spelling | exported |
 | `ad_list_notifications` | `AdResult (const struct AdAdapter *, const struct AdNotificationFilter *, struct AdNotificationList **)` | absent | absent |
-| `ad_list_surfaces_exact` | `AdResult (const struct AdAdapter *, uint32_t, struct AdExactSurfaceList **)` | absent | absent |
+| `ad_list_surfaces_exact` | `AdResult (const struct AdAdapter *, uint32_t, struct AdExactSurfaceList **)` | same spelling | exported |
 | `ad_list_windows_exact` | `AdResult (const struct AdAdapter *, const char *, _Bool, struct AdExactWindowList **)` | same spelling | exported |
 | `ad_mouse_event` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *)` | absent | absent |
 | `ad_mouse_event_with_modifiers` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *, const int32_t *, uint32_t)` | absent | absent |

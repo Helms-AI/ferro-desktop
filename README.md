@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 28 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -74,6 +74,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `version` | `desktop_version` | Product version and build target |
 | `status` | `desktop_status` | Current grants, platform, supported surfaces and latest snapshot metadata for this session |
 | `permissions` | `desktop_permissions` | Accessibility, screen recording and System Events automation preflight without prompting |
+| `list-surfaces [--app NAME]` | `desktop_list_surfaces` | Inspect menus, sheets, popovers and alerts without opening or selecting them |
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
@@ -150,7 +151,7 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 38 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 43 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications and visible windows. Pass an exact app name or bundle ID to limit window metadata. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
 
@@ -260,3 +261,11 @@ Pass the following options to `cua_driver_session_create_v1`, then use the retur
 ```
 
 The label cannot authorize a call. Keep the session handle private to the host. Expiry denies further work and keeps the label reserved until `cua_driver_session_destroy_v1`. Sessions support the three inventory queries only. Explicit policy files, capability manifests, bounded and unrestricted modes remain unsupported here.
+
+### Observe transient accessibility surfaces
+
+Use `ferro-desktop list-surfaces --app "$APP"` with the exact app name or bundle ID. Omitting the filter uses the focused application. With MCP, pass `{"app":"TextEdit"}` to `desktop_list_surfaces` for an authorized TextEdit target. A name shared by multiple processes returns `AMBIGUOUS_TARGET`.
+
+Each row has a path ID, type and optional title. Menus also report an item count. IDs describe the observed hierarchy and can change when the UI changes. They cannot be passed to click. If the read fails, treat the presence of a menu or dialog as unknown.
+
+Embedded callers can use `ad_list_surfaces_exact` with the target PID. [The C client](tests/fixtures/surfaces.c) shows the borrowed row lifetime. The list must be released even if its count is zero.

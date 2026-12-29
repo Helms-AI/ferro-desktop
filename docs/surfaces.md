@@ -198,7 +198,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | different schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | absent |
-| `desktop_list_surfaces` | `app` | — | `0f55919f846e` | absent |
+| `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | different schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | absent |
 | `desktop_minimize` | `app`, `window_id` | — | `855eed88057f` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-28 advertised tools.
+29 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -390,6 +390,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_is` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_list_apps` | `app` | — | `3b5023abf9aa` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
+| `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
 | `desktop_list_windows` | `app*` | — | `83c66b39593c` | same schema |
 | `desktop_mouse_move` | `xy*` | — | `d28213b7a7e0` | same schema |
 | `desktop_permissions` | — | — | `99334726611c` | same schema |

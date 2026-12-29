@@ -53,11 +53,16 @@ pub fn abi_error_text(slots: Ptr, key: str, value: str) {
 }
 
 pub fn abi_diagnostic(code: i32, message: str, suggestion: str) -> i32 {
+    abi_details(code, message, suggestion, "")
+}
+
+pub fn abi_details(code: i32, message: str, suggestion: str, details: str) -> i32 {
     let pool: Ptr = objc_autoreleasePoolPush()
     let slots: Ptr = error_slots()
     put(slots, "ai.helms.ferro-desktop.error", pid_number(code))
     abi_error_text(slots, "ai.helms.ferro-desktop.message", message)
     abi_error_text(slots, "ai.helms.ferro-desktop.suggestion", suggestion)
+    abi_error_text(slots, "ai.helms.ferro-desktop.details", details)
     objc_autoreleasePoolPop(pool)
     code
 }

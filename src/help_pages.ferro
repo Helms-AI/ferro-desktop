@@ -55,6 +55,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Requires Screen Recording. No selector captures the entire primary display. A file write can overwrite an existing file. Confirm scope first.",
         }
     }
+    if tool == "desktop_list_surfaces" {
+        return HelpPage {
+            path: "list-surfaces", usage: "ferro-desktop list-surfaces [--app NAME]",
+            options: "Prefer --app with an exact name or bundle ID from list-apps. Without --app, inspect the focused application. Multiple matching processes cause AMBIGUOUS_TARGET.",
+            argv: "[\"ferro-desktop\",\"list-surfaces\",\"--app\",\"\$APP\"]",
+            output: "data.pid and data.surfaces contain the target PID and open menus, sheets, alerts and popovers. Each entry has id and type, with optional title and item_count. IDs are observation paths, not ref_id values. Read again after a UI change.",
+            effects: "Read-only Accessibility query. Does not activate the app, open menus, capture pixels or move the pointer. Treat incomplete reads as unknown.",
+        }
+    }
     if tool == "desktop_list_apps" {
         return HelpPage {
             path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]",

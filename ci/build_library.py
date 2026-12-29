@@ -45,6 +45,11 @@ EXPORTS: dict[str, str] = {
     "ad_image_buffer_format": "i32 (ptr)",
     "ad_image_buffer_scale_factor": "double (ptr)",
     "ad_image_buffer_free": "void (ptr)",
+    "ad_exact_surface_info_size": "i64 ()",
+    "ad_list_surfaces_exact": "i32 (ptr, i32, ptr)",
+    "ad_exact_surface_list_count": "i32 (ptr)",
+    "ad_exact_surface_list_get": "ptr (ptr, i32)",
+    "ad_exact_surface_list_free": "void (ptr)",
     "ad_status": "i32 (ptr, ptr)",
     "ad_check_permissions": "i32 (ptr)",
     "ad_exact_window_info_size": "i64 ()",
@@ -123,7 +128,7 @@ def build() -> None:
         name = "libferro_desktop.dylib"
         subprocess.run(["clang", "-target", "arm64-apple-macosx15.0.0", "-dynamiclib", "-O2",
                         "-Wl,-dead_strip", "-Wl,-exported_symbols_list," + str(exports),
-                        "-install_name", "@rpath/" + name, module, "-framework", "CoreGraphics",
+                        "-install_name", "@rpath/" + name, module, ROOT / "providers/macos/ax_timeout.ll", "-framework", "CoreGraphics",
                         "-framework", "CoreFoundation", "-framework", "AppKit", "-framework",
                         "ApplicationServices", "-framework", "ImageIO", "-lsqlite3", "-o", stage / name], check=True)
         (stage / name).replace(BUILD / name)

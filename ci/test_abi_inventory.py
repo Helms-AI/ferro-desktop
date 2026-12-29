@@ -14,7 +14,8 @@ class EmbeddedInventory(unittest.TestCase):
         self.assertEqual(sum(line.startswith("| `cua_") for line in rows), 15)
         self.assertEqual(len({line.split("|")[1] for line in rows}), 104)
         for symbol in ("ad_list_displays", "ad_version", "ad_screenshot_window_exact", "ad_list_apps",
-                       "ad_status", "ad_check_permissions", "ad_display_info_size", "ad_exact_window_info_size",
+                       "ad_list_surfaces_exact", "ad_exact_surface_list_count", "ad_exact_surface_list_get",
+                       "ad_exact_surface_list_free", "ad_exact_surface_info_size", "ad_status", "ad_check_permissions", "ad_display_info_size", "ad_exact_window_info_size",
                        "ad_last_error_suggestion", "ad_last_error_details", "ad_last_error_platform_detail",
                        "ad_last_error_delivery_semantics", "ad_list_windows_exact", "ad_init", "ad_abi_version", "cua_driver_invoke_v1",
                        "cua_driver_abi_is_compatible_v1", "cua_driver_session_create_v1",
