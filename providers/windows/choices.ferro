@@ -49,9 +49,30 @@ pub fn win_choice_ready(walk: WinWalk, element: Ptr, mut refs: References) -> bo
     win_target_matches(element,walk,50002i32) && fd_enabled(element,mut enabled) == 0i32 && enabled != 0i32 && fd_offscreen(element,mut hidden) == 0i32 && hidden == 0i32 && win_session(walk.read.session,"",mut refs) == walk.read.record
 }
 
-// A native automatic checkbox handles BM_CLICK itself, including its
-// normal parent notification. Never retry through UIA after a send.
-pub fn win_choice_send(walk: WinWalk, element: Ptr, pattern: Ptr) -> str {
+extern fn GetParent(child: Ptr) -> Ptr
+extern fn GetDlgCtrlID(child: Ptr) -> i32
+extern fn GetDlgItem(parent: Ptr, id: i32) -> Ptr
+
+// Both TogglePattern and BM_CLICK activate stock background buttons.
+// Match the automatic button cycle and notify its direct parent once.
+// Never try another delivery route after updating the control.
+pub fn win_button_change(child: Ptr, kind: i32, pattern: Ptr, state: str) -> str {
+    let owner: Ptr = GetParent(child)
+    let id: i32 = GetDlgCtrlID(child)
+    if owner.is_null() || id <= 0i32 || id > 65535i32 || win_owner(owner) != win_owner(child) || GetDlgItem(owner,id).to_u64() != child.to_u64() { return "" }
+    let next: u64 = 0u64
+    if state == "0" { next = 1u64 }
+    else if state == "1" && kind == 6i32 { next = 2u64 }
+    let result: u64 = 0u64
+    // BM_GETCHECK, BM_SETCHECK, WM_COMMAND with BN_CLICKED.
+    if SendMessageTimeoutW(child,240u32,0u64,Ptr.null(),34u32,500u32,mut result) == 0i64 || result != decimal_digits(state) { return "" }
+    if SendMessageTimeoutW(child,241u32,next,Ptr.null(),34u32,500u32,mut result) == 0i64 { return "" }
+    if win_toggle_state(pattern) != "${next}" || GetParent(child).to_u64() != owner.to_u64() || GetDlgItem(owner,id).to_u64() != child.to_u64() { return "" }
+    if SendMessageTimeoutW(owner,273u32,id.to_u64(),child,34u32,500u32,mut result) == 0i64 { return "" }
+    "BM_SETCHECK + BN_CLICKED"
+}
+
+pub fn win_choice_send(walk: WinWalk, element: Ptr, pattern: Ptr, state: str) -> str {
     let handle: u64 = 0u64
     if fd_hwnd(element,mut handle) == 0i32 && handle != 0u64 {
         let child: Ptr = Ptr.from_u64(handle)
@@ -63,9 +84,7 @@ pub fn win_choice_send(walk: WinWalk, element: Ptr, pattern: Ptr) -> str {
             let wid: str = walk.query.window
             let parent: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
             if (style & 134217728i32) != 0i32 || IsChild(parent,child) == 0i32 || win_owner(child) != decimal_digits(member(walk.read.record,"pid")).to_u32() { return "" }
-            let reply: u64 = 0u64
-            if SendMessageTimeoutW(child,245u32,0u64,Ptr.null(),34u32,1000u32,mut reply) == 0i64 { return "" }
-            return "BM_CLICK"
+            return win_button_change(child,kind,pattern,state)
         }
     }
     if fd_toggle(pattern) != 0i32 { return "" }
@@ -86,7 +105,7 @@ pub fn win_advance(walk: WinWalk, element: Ptr, pattern: Ptr, mut refs: Referenc
         if state == desired {
             return win_choice_receipt(command,element,state,choice_step("AlreadyInState",true,true),true)
         }
-        let route: str = win_choice_send(walk,element,pattern)
+        let route: str = win_choice_send(walk,element,pattern,state)
         if route == "" { return choice_failure(command,true) }
         let after: str = win_transition(pattern,state)
         if after == "" || !win_choice_ready(walk,element,mut refs) || win_toggle_state(pattern) != after {
