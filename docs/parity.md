@@ -833,3 +833,17 @@ document content during this scan.
 
 These tests leave ordering, hidden applications, custom nested popovers,
 menu decorations, and exact timing and error equivalence unverified.
+
+## 0.41.0 · Linux X11 display inventory
+
+`ci/test_linux.py` exercises the CLI and MCP on Linux ARM64. In the paired
+suite, compare the entire JSON response with agent-desktop v1.3.1 in a
+private Xvfb session, including the `unix:` alias, a missing Wayland socket
+with and without X11, an unset display and a missing X server. Xvfb has
+one monitor without an explicit primary, exercising the primary fallback.
+
+The Linux binary links libX11.so.6 and libXrandr.so.2. Monitor listing
+requires RandR 1.5. Scale is the X11 default of 1. Native Wayland and
+Mutter scaling remain open. Socket existence does not prove reachability.
+Refused connections, stale socket files, disconnected servers, request
+deadlines and multiple physical monitors still need comparison.

@@ -7,7 +7,7 @@
     },
     "linux-aarch64": {
       "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro", "providers/common/disclosure.ferro", "src/search.ferro", "src/wait_core.ferro", "providers/common/wait.ferro", "providers/common/events.ferro", "providers/common/surfaces.ferro", "providers/common/inventory.ferro"],
-      "link_flags": ["-latspi", "-lgobject-2.0", "-lglib-2.0"]
+      "link_flags": ["-latspi", "-l:libXrandr.so.2", "-l:libX11.so.6", "-lgobject-2.0", "-lglib-2.0"]
     },
     "macos-arm64": {
       "sources": ["providers/macos/permissions.ferro", "providers/macos/apps.ferro", "providers/macos/surfaces.ferro", "providers/macos/feedback.ferro", "providers/macos/windows.ferro", "providers/macos/snapshot.ferro", "providers/macos/window_tree.ferro", "providers/macos/references.ferro", "providers/macos/cache.ferro", "providers/macos/properties.ferro", "providers/macos/find.ferro", "providers/macos/time.ferro", "providers/macos/wait.ferro", "providers/macos/events.ferro", "providers/macos/choices.ferro", "providers/macos/disclosure.ferro", "providers/macos/inventory.ferro", "providers/macos/launchers.ferro", "providers/macos/displays.ferro", "providers/macos/capture.ferro", "embedded/abi.ferro", "embedded/snapshot.ferro", "embedded/wait.ferro", "embedded/actions.ferro", "embedded/cua.ferro", "embedded/async.ferro", "embedded/session.ferro", "embedded/inventory.ferro", "embedded/image.ferro"],

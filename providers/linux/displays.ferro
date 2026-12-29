@@ -1,0 +1,108 @@
+namespace desktop;
+
+extern fn g_file_test(path: Ptr, test: i32) -> i32
+extern fn XOpenDisplay(name: Ptr) -> Ptr
+extern fn XDefaultRootWindow(display: Ptr) -> u64
+extern fn XRRGetMonitors(display: Ptr, root: u64, active: i32, mut count: i32) -> Ptr
+extern fn XRRFreeMonitors(monitors: Ptr)
+extern fn XGetAtomName(display: Ptr, atom: u64) -> Ptr
+extern fn XFree(data: Ptr) -> i32
+extern fn XCloseDisplay(display: Ptr) -> i32
+extern fn strcmp(left: Ptr, right: Ptr) -> i32
+
+pub fn display_unavailable(reason: str, detail: str, message: str, suggestion: str) -> str {
+    let msg: str = quoted(message)
+    let info: str = quoted(detail)
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"list-displays\",\"error\":{\"code\":\"PLATFORM_NOT_SUPPORTED\",\"message\":${msg},\"suggestion\":\"${suggestion}\",\"details\":{\"detail\":${info},\"display_unavailable\":\"${reason}\",\"retryable\":false},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+// RandR XRRMonitorInfo on Linux LP64 has a 56-byte stride. Xlib owns both
+// the monitor array and the individual name buffers.
+pub fn monitor_at(base: Ptr, index: i32) -> Ptr {
+    Ptr.from_u64(base.to_u64()+index.to_u64()*56u64)
+}
+
+pub fn monitor_rows(display: Ptr, base: Ptr, count: i32) -> str {
+    if base.is_null() || count < 1i32 || count > 256i32 { return "" }
+    let i: i32 = 0i32
+    let fallback: bool = true
+    while i < count {
+        if rect_part(monitor_at(base,i),8u64) != 0i64 { fallback = false }
+        i = i+1i32
+    }
+    let rows: str = ""
+    i = 0i32
+    while i < count {
+        let monitor: Ptr = monitor_at(base,i)
+        let raw: Ptr = XGetAtomName(display,stat_field(monitor,0u64,8u64))
+        if raw.is_null() { return "" }
+        let name: str = Ptr.to_str(raw)
+        let _ = XFree(raw)
+        let id: str = quoted(name)
+        let x: i64 = rect_part(monitor,20u64)
+        let y: i64 = rect_part(monitor,24u64)
+        let width: i64 = rect_part(monitor,28u64)
+        let height: i64 = rect_part(monitor,32u64)
+        if width <= 0i64 || height <= 0i64 || name == "" { return "" }
+        let primary: bool = rect_part(monitor,8u64) != 0i64 || (fallback && i == 0i32)
+        let flag: str = if primary { "true" } else { "false" }
+        let row: str = "{\"id\":${id},\"is_primary\":${flag},\"bounds\":{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}},\"scale\":1.0}"
+        let offset: u64 = 0u64
+        while offset < rows.len() {
+            let end: u64 = value_end(rows,offset,0u64)
+            if end <= offset { return "" }
+            let current: str = fragment(rows,offset,end)
+            let other: bool = member(current,"is_primary") == "true"
+            if primary && !other { break }
+            if primary == other && strcmp(name.as_cstr(),decode_target(member(current,"id")).as_cstr()) < 0i32 { break }
+            offset = end+1u64
+        }
+        if offset < rows.len() {
+            let left: str = fragment(rows,0u64,offset)
+            let right: str = fragment(rows,offset,rows.len())
+            rows = "${left}${row},${right}"
+        } else {
+            if rows != "" { rows.push(",") }
+            rows.push(row)
+        }
+        i = i+1i32
+    }
+    rows
+}
+
+pub fn missing_server(variable: str, name: str) -> str {
+    let detail: str = "${variable}=${name} names a server that is not running"
+    display_unavailable("missing",detail,"The session's display server is not running: ${detail}","Start the display server, or correct DISPLAY and WAYLAND_DISPLAY")
+}
+
+pub fn wayland_present(name: str) -> bool {
+    if name == "" { return false }
+    let path: str = name
+    if name.byte(0u64) != 47u8 {
+        let dir: str = std.sys.Env.var("XDG_RUNTIME_DIR")
+        if dir == "" { return false }
+        path = "${dir}/${name}"
+    }
+    g_file_test(path.as_cstr(),16i32) != 0i32
+}
+
+pub fn linux_displays() -> str {
+    let name: str = std.sys.Env.var("DISPLAY")
+    let wayland: str = std.sys.Env.var("WAYLAND_DISPLAY")
+    if wayland_present(wayland) {
+        return display_unavailable("wayland","","Wayland logical display enumeration is unavailable","Use an X11 desktop session")
+    }
+    if name == "" {
+        if wayland != "" { return missing_server("WAYLAND_DISPLAY",wayland) }
+        return display_unavailable("not_configured","","No display server is configured in this session","Run inside a desktop session with DISPLAY or WAYLAND_DISPLAY set")
+    }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    if display.is_null() { return missing_server("DISPLAY",name) }
+    let count: i32 = 0i32
+    let monitors: Ptr = XRRGetMonitors(display,XDefaultRootWindow(display),1i32,mut count)
+    let rows: str = monitor_rows(display,monitors,count)
+    if !monitors.is_null() { XRRFreeMonitors(monitors) }
+    let _ = XCloseDisplay(display)
+    if rows == "" { return display_unavailable("unreadable","","Cannot read active RandR monitors","Check the X11 display configuration") }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-displays\",\"data\":[${rows}]}"
+}

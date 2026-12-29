@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.40.0" }
+pub fn product_version() -> str { "0.41.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")

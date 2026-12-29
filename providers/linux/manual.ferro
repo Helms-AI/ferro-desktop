@@ -27,6 +27,9 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_list_apps" {
         return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Optional case-insensitive substring. Omit to list registered applications.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "data.apps lists names, PIDs, process instances and presentation.", effects: "Reads the current AT-SPI registry and process metadata. No input." }
     }
+    if tool == "desktop_list_displays" {
+        return HelpPage { path: "list-displays", usage: "ferro-desktop list-displays", options: "No arguments. Requires X11 with RandR 1.5. Native Wayland is unsupported.", argv: "[\"ferro-desktop\",\"list-displays\"]", output: "data[] lists id, is_primary, bounds in virtual desktop pixels and scale (default 1). Primary first, then ID. Refresh after display changes.", effects: "Reads monitor geometry without capturing pixels or changing focus." }
+    }
     if tool == "desktop_list_surfaces" { return inventory_help() }
     if tool == "desktop_list_windows" {
         return HelpPage { path: "list-windows", usage: "ferro-desktop list-windows [--app NAME]", options: "Use the exact application name or omit it for all accessible windows.", argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"\$APP\"]", output: "Inspect each data row's app_name, title, pid, id, is_focused and bounds. Pass id to snapshot or find with --window-id. Refresh after a window closes.", effects: "Reads AT-SPI titles and geometry without changing focus or moving the pointer." }
