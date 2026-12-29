@@ -1087,3 +1087,16 @@ Tests also cover MCP validation, Wayland refusal, persistent idle screen
 feedback, cleanup and rechecking the wheel receiver. The screen rim uses
 the X11 root geometry at startup. Hot-plug, independent X screens,
 extended buttons, physical hardware and Cua parity remain unverified.
+
+## 0.53.1 · macOS visible feedback timing
+
+During 0.53.0 packaging, a CLI highlight on a busy Mac showed its panel for
+4.87 seconds. The CLI now counts the minimum from arrival at the first
+target. MCP keeps its screen rim through idle periods and measures the
+remaining hold at EOF from the latest arrival. A local diagnostic injected
+850 ms of setup latency into an isolated test build and observed the
+actual overlay. Timing still depends on the display server and scheduler.
+
+On this host both 0.52.0 and 0.53.0 sometimes exhausted a 250 ms wait
+restoring the saved reference before the first observation. The timeout
+reported null last_observed. This is still an open timing limitation.
