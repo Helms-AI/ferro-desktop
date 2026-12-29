@@ -106,22 +106,22 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `libs/cua-driver/rust/include/cua_driver_abi.h` at `529243667397abaec5f178035920cc041aed98c6`
 
-0 of 15 declared names exported.
+12 of 15 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
-| `cua_driver_abi_is_compatible_v1` | `_Bool (uint16_t, uint16_t)` | absent | absent |
-| `cua_driver_abi_version_v1` | `CuaDriverStatus (CuaDriverAbiVersion *)` | absent | absent |
-| `cua_driver_buffer_free_v1` | `void (CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_create_v1` | `CuaDriverStatus (const uint8_t *, size_t, CuaDriverHandle **, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_destroy_v1` | `void (CuaDriverHandle **)` | absent | absent |
-| `cua_driver_invoke_v1` | `CuaDriverStatus (CuaDriverHandle *, const uint8_t *, size_t, const uint8_t *, size_t, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_is_available_v1` | `CuaDriverStatus (CuaDriverHandle *, _Bool *, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_list_tools_json_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverBuffer *, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_metadata_json_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverBuffer *, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_operation_cancel_v1` | `void (CuaDriverOperation *)` | absent | absent |
-| `cua_driver_operation_release_v1` | `void (CuaDriverOperation **)` | absent | absent |
+| `cua_driver_abi_is_compatible_v1` | `_Bool (uint16_t, uint16_t)` | same spelling | exported |
+| `cua_driver_abi_version_v1` | `CuaDriverStatus (CuaDriverAbiVersion *)` | same spelling | exported |
+| `cua_driver_buffer_free_v1` | `void (CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_create_v1` | `CuaDriverStatus (const uint8_t *, size_t, CuaDriverHandle **, CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_destroy_v1` | `void (CuaDriverHandle **)` | same spelling | exported |
+| `cua_driver_invoke_v1` | `CuaDriverStatus (CuaDriverHandle *, const uint8_t *, size_t, const uint8_t *, size_t, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_is_available_v1` | `CuaDriverStatus (CuaDriverHandle *, _Bool *, CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_list_tools_json_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverBuffer *, CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_metadata_json_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverBuffer *, CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_operation_cancel_v1` | `void (CuaDriverOperation *)` | same spelling | exported |
+| `cua_driver_operation_release_v1` | `void (CuaDriverOperation **)` | same spelling | exported |
 | `cua_driver_session_create_v1` | `CuaDriverStatus (CuaDriverHandle *, const uint8_t *, size_t, CuaDriverSessionHandle **, CuaDriverBuffer *)` | absent | absent |
 | `cua_driver_session_destroy_v1` | `void (CuaDriverSessionHandle **)` | absent | absent |
 | `cua_driver_session_invoke_v1` | `CuaDriverStatus (CuaDriverSessionHandle *, const uint8_t *, size_t, const uint8_t *, size_t, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_shutdown_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | absent | absent |
+| `cua_driver_shutdown_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | same spelling | exported |

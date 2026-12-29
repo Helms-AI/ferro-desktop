@@ -18,5 +18,5 @@ tar xzf ".build/release/$archive" -C .build/release ferro
 .build/release/ferro build --plugger plugger.lock src -o plugin/runtime/ferro-desktop
 python3 -B ci/build_library.py
 mkdir -p plugin/include
-cp embedded/agent_desktop.h plugin/include/
+cp embedded/agent_desktop.h embedded/cua_driver_abi.h plugin/include/
 cp .build/libferro_desktop.dylib plugin/runtime/

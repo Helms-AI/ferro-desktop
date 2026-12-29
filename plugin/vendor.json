@@ -4,7 +4,7 @@
   "output": [
     ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin",
     "plugin.json", ".mcp.json", "mcp.json", "mcp_config.json",
-    "runtime/ferro-desktop", "runtime/libferro_desktop.dylib", "include/agent_desktop.h",
+    "runtime/ferro-desktop", "runtime/libferro_desktop.dylib", "include/agent_desktop.h", "include/cua_driver_abi.h",
     "skills", "README.md"
   ]
 }

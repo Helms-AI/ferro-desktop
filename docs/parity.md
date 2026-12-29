@@ -308,3 +308,9 @@ checks 64 app-list and missing-owner cycles after warmup.
 Open cases include global window ordering, minimized windows, ambiguous
 titles, changes during enumeration, concurrent adapter destruction and
 other platforms. A matching major does not imply a complete symbol set.
+
+## Embedded Cua inventory in 0.13.0
+
+Run `python3 -B ci/test_cua_sdk.py` after building the CLI and library. With the pinned headers and a debug SDK at `.build/cua-pin/libs/cua-driver/rust/target/debug/libcua_driver_sdk.dylib`, this compiles the same two C callers against both libraries. A standalone checkout exercises the packaged subset with Ferro's header only.
+
+The callers exercise ABI negotiation, default creation, invalid arguments, metadata, tool discovery, independent handles and owned buffers. The asynchronous display metadata check compares the response with MCP, mutates caller arguments after submission, releases a handle before callback, races cancellation and checks post-shutdown rejection. The Darwin arm64 callback adapter passes large structs indirectly. Cancellation may lose to work that already started. Tests do not establish exhaustive concurrent scheduling, exact diagnostics, support for explicit options, delegated sessions or any other platform. Only three read-only inventory tools are exposed.

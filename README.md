@@ -147,9 +147,9 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 ## Embedded C interface
 
-Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public header. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
+Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 30 functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 30 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications and visible windows. Pass an exact app name or bundle ID to limit window metadata. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
 
@@ -237,3 +237,9 @@ Physical movement requires explicit consent and a host started with
 physical movement. Use `list-displays` to check global point coordinates.
 The target display glows during the move. Check the returned disposition
 before continuing. Never repeat an uncertain delivery automatically.
+
+### Cua Driver inventory client
+
+Use [cua_driver_abi.h](embedded/cua_driver_abi.h) with the same macOS arm64 library. See the [driver lifecycle](tests/fixtures/cua_sdk.c) and [asynchronous caller](tests/fixtures/cua_async.c). Create a driver with empty options. The embedded catalog offers `list_apps`, `list_windows` and `get_desktop_state` with explicit `metadata_only` set to `display` or `pointer`. An accepted request copies its inputs. Keep the callback context alive until completion, free both returned buffers and release the operation handle separately. Cancellation is best effort. Wait for shutdown completion before unloading the library and drain all outstanding callbacks first.
+
+This subset exports 12 of 15 pinned Cua names. Trusted sessions, explicit authorization options and control actions are unavailable through this interface.

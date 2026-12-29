@@ -44,10 +44,13 @@ def declarations(path: Path, prefix: str) -> dict[str, str]:
 
 
 def report() -> str:
-    header = ROOT / "plugin/include/agent_desktop.h"
-    if header.read_bytes() != (ROOT / "embedded/agent_desktop.h").read_bytes():
-        raise ValueError("Rebuild the plugin to update its header")
-    local = declarations(header, "")
+    local: dict[str, str] = {}
+    for contract in REFERENCES:
+        name = Path(contract.header).name
+        header = ROOT / "plugin/include" / name
+        if header.read_bytes() != (ROOT / "embedded" / name).read_bytes():
+            raise ValueError(f"Rebuild the plugin to update {name}")
+        local.update(declarations(header, ""))
     binary = ROOT / "plugin/runtime/libferro_desktop.dylib"
     symbols = subprocess.check_output(["nm", "-gUj", binary], text=True).splitlines()
     exports = {symbol[1:] for symbol in symbols if symbol.startswith(("_ad_", "_cua_"))}

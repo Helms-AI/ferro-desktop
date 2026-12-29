@@ -1,0 +1,89 @@
+namespace desktop;
+
+extern fn fd_queue(task: Ptr)
+extern fn fd_complete(callback: Ptr, context: Ptr, status: i32, mut result: SdkBuffer, mut error: SdkBuffer)
+
+pub fn sdk_enqueue(driver: Ptr, name: str, raw: str, callback: Ptr, context: Ptr, out: Ptr) -> i32 {
+    let task: Ptr = new_map()
+    put(task, "driver", driver)
+    put(task, "name", ns_string(name))
+    put(task, "arguments", ns_string(raw))
+    put(task, "callback", sdk_number(callback.to_u64()))
+    put(task, "context", sdk_number(context.to_u64()))
+    put(task, "state", new_map())
+    output_pointer(out, sdk_access("operation", SdkAccess.Issue, Ptr.null(), task))
+    fd_queue(CFRetain(task))
+    0i32
+}
+
+pub fn sdk_required(driver: Ptr, callback: Ptr, out: Ptr, error: Ptr) -> i32 {
+    sdk_clear(error)
+    if driver.is_null() { return sdk_write(error, "handle must not be null", 2i32) }
+    if callback.is_null() { return sdk_write(error, "callback must not be null", 2i32) }
+    if out.is_null() { return sdk_write(error, "out_operation must not be null", 2i32) }
+    output_pointer(out, Ptr.null())
+    0i32
+}
+
+pub fn cua_driver_invoke_v1(token: Ptr, tool: Ptr, size: u64, args: Ptr, length: u64, callback: Ptr, context: Ptr, out: Ptr, error: Ptr) -> i32 {
+    let driver: Ptr = sdk_driver(token)
+    let status: i32 = sdk_required(driver, callback, out, error)
+    if status != 0i32 { return status }
+    if size != 0u64 && tool.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
+    let name: str = sdk_input(tool, size)
+    if name == "" { return sdk_write(error, "expected a nonempty UTF-8 tool name", 1i32) }
+    if length != 0u64 && args.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
+    let raw: str = sdk_input(args, length)
+    if !sdk_object(raw) { return sdk_write(error, "expected a JSON arguments object", 1i32) }
+    sdk_enqueue(driver, name, raw, callback, context, out)
+}
+
+pub fn cua_driver_shutdown_v1(token: Ptr, callback: Ptr, context: Ptr, out: Ptr, error: Ptr) -> i32 {
+    let driver: Ptr = sdk_driver(token)
+    let status: i32 = sdk_required(driver, callback, out, error)
+    if status != 0i32 { return status }
+    sdk_enqueue(driver, "", "", callback, context, out)
+}
+
+pub fn cua_driver_operation_release_v1(slot: Ptr) { sdk_remove("operation", slot) }
+
+pub fn cua_driver_operation_cancel_v1(token: Ptr) {
+    let task: Ptr = sdk_access("operation", SdkAccess.Lookup, token, Ptr.null())
+    if task.is_null() { return }
+    let state: Ptr = dictionary_value(task, "state")
+    let _ = objc_sync_enter(state)
+    put(state, "cancelled", pid_number(1i32))
+    let _ = objc_sync_exit(state)
+}
+
+pub fn sdk_pointer(task: Ptr, key: str) -> Ptr {
+    Ptr.from_u64(send_integer(dictionary_value(task, key), selector("longLongValue")).to_u64())
+}
+
+pub fn sdk_inventory(name: str, raw: str) -> str {
+    if name != "list_apps" && name != "list_windows" && name != "get_desktop_state" {
+        return inventory_wire(discovery_failure("invoke", "unknown_tool", "Unsupported inventory tool"))
+    }
+    inventory_wire(discover_inventory(name, raw))
+}
+
+pub fn fd_worker(task: Ptr) {
+    let driver: Ptr = dictionary_value(task, "driver")
+    let name: str = native_text(dictionary_value(task, "name"))
+    let raw: str = native_text(dictionary_value(task, "arguments"))
+    let state: Ptr = dictionary_value(task, "state")
+    let _ = objc_sync_enter(driver)
+    let active: bool = sdk_running(driver)
+    let _ = objc_sync_enter(state)
+    let cancelled: bool = !dictionary_value(state, "cancelled").is_null()
+    let _ = objc_sync_exit(state)
+    if !cancelled && name == "" { put(driver, "shutdown", pid_number(1i32)) }
+    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_inventory(name, raw) }
+    let _ = objc_sync_exit(driver)
+    let status: i32 = if cancelled { 5i32 } else if !active { 4i32 } else { 0i32 }
+    let result: SdkBuffer = if status == 0i32 { sdk_bytes(data) } else { sdk_empty() }
+    let error: SdkBuffer = if cancelled { sdk_bytes("Cua Driver operation was cancelled") }
+        else if !active { sdk_bytes("the Cua Driver SDK has been shut down") } else { sdk_empty() }
+    fd_complete(sdk_pointer(task, "callback"), sdk_pointer(task, "context"), status, mut result, mut error)
+    CFRelease(task)
+}

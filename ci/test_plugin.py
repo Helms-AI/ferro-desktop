@@ -43,6 +43,7 @@ class Package(unittest.TestCase):
             self.assertTrue(os.access(binary, os.X_OK))
             self.assertTrue((root / "runtime/libferro_desktop.dylib").is_file())
             self.assertTrue((root / "include/agent_desktop.h").is_file())
+            self.assertTrue((root / "include/cua_driver_abi.h").is_file())
             self.assertFalse((root / "deps").exists())
             self.assertFalse((root / "src").exists())
             version = json.loads(subprocess.check_output([binary, "version"], cwd=root))["data"]["version"]
@@ -52,6 +53,11 @@ class Package(unittest.TestCase):
                             "-Xlinker", "-rpath", "-Xlinker", root / "runtime", "-o", probe], check=True)
             output = subprocess.check_output([probe, "--version"], text=True, timeout=5)
             self.assertEqual(json.loads(output)["data"]["version"], version)
+            subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", root / "include",
+                            ROOT / "tests/fixtures/cua_sdk.c", root / "runtime/libferro_desktop.dylib",
+                            "-Xlinker", "-rpath", "-Xlinker", root / "runtime", "-o", probe], check=True)
+            metadata = subprocess.check_output([probe], text=True, timeout=5).splitlines()[1]
+            self.assertEqual(json.loads(metadata)["driver_version"], version)
             self.assertIn("desktop_snapshot", (root / "skills/ferro-desktop/SKILL.md").read_text())
             for client in ("", ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin"):
                 manifest = json.loads((root / client / "plugin.json").read_text())

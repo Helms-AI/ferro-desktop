@@ -8,6 +8,18 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".build"
 EXPORTS: dict[str, str] = {
+    "cua_driver_invoke_v1": "i32 (ptr, ptr, i64, ptr, i64, ptr, ptr, ptr, ptr)",
+    "cua_driver_shutdown_v1": "i32 (ptr, ptr, ptr, ptr, ptr)",
+    "cua_driver_operation_cancel_v1": "void (ptr)",
+    "cua_driver_operation_release_v1": "void (ptr)",
+    "cua_driver_abi_version_v1": "i32 (ptr)",
+    "cua_driver_abi_is_compatible_v1": "i1 (i16, i16)",
+    "cua_driver_buffer_free_v1": "void (ptr)",
+    "cua_driver_create_v1": "i32 (ptr, i64, ptr, ptr)",
+    "cua_driver_destroy_v1": "void (ptr)",
+    "cua_driver_is_available_v1": "i32 (ptr, ptr, ptr)",
+    "cua_driver_metadata_json_v1": "i32 (ptr, ptr, ptr)",
+    "cua_driver_list_tools_json_v1": "i32 (ptr, ptr, ptr)",
     "ad_abi_version": "i32 ()",
     "ad_init": "i32 (i32)",
     "ad_list_apps": "i32 (ptr, ptr)",
@@ -62,7 +74,7 @@ def scope_strings(module: str) -> str:
 
 def link_exports(module: str) -> str:
     wrappers: list[str] = []
-    for name, expected in EXPORTS.items():
+    for name, expected in {**EXPORTS, "fd_worker": "void (ptr)"}.items():
         matches = re.findall(r"^define internal (\w+) (@fn_\d+_" + name + r")\(([^)]*)\) nounwind \{", module, re.M)
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one Ferro definition for {name}")
@@ -73,11 +85,16 @@ def link_exports(module: str) -> str:
         assign = "" if result == "void" else "%value = "
         returned = "void" if result == "void" else f"{result} %value"
         wrappers.append(f"""define {result} @{name}({args}) nounwind {{
-  %boundary = load ptr, ptr @fd_buffers, align 8
+  %pool = call ptr @objc_autoreleasePoolPush()\n  %boundary = load ptr, ptr @fd_buffers, align 8
   {assign}call {result} {symbol}({args})
   call void @fd_restore(ptr %boundary)
-  ret {returned}
+  call void @objc_autoreleasePoolPop(ptr %pool)\n  ret {returned}
 }}""")
+    for declaration in ("declare void @fd_queue(ptr)", "declare void @fd_complete(ptr, ptr, i32, ptr, ptr)"):
+        if declaration not in module:
+            raise ValueError(f"Unexpected callback ABI for {declaration}")
+        module = module.replace(declaration, "")
+    module += (ROOT / "embedded/async.ll").read_text()
     return scope_strings(module) + "\n" + "\n".join(wrappers) + "\n"
 
 

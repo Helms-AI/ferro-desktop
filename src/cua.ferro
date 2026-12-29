@@ -136,14 +136,20 @@ pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: Refere
     let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", request.session, request.session != "", mut refs, mut image) }
         else if tool == "click" || tool == "set_value" { token_action(tool, raw, request.session, request.session != "", refs) }
         else { discover_inventory(tool, if raw == "" { "{}" } else { raw }) }
-    let data: str = result.structured
-    let text: str = quoted(result.content)
     if !image.is_null() {
+        let data: str = result.structured
+        let text: str = quoted(result.content)
         let tail: str = ",{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}}"
         return image_response(request, image, "", tail)
     }
+    rpc_result(request, inventory_wire(result))
+}
+
+pub fn inventory_wire(result: DiscoveryResult) -> str {
+    let data: str = result.structured
+    let text: str = quoted(result.content)
     let extra: str = if result.failed { ",\"isError\":true" } else { "" }
-    rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}${extra}}")
+    "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}${extra}}"
 }
 
 extern fn isatty(fd: i32) -> i32

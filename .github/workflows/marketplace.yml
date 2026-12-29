@@ -24,6 +24,7 @@ jobs:
       - name: Check CLI help against live MCP schemas
         run: |
           cp plugin/runtime/ferro-desktop .build/ferro-desktop
+          python3 -B ci/test_cua_sdk.py -k test_driver
           python3 -B -m unittest discover -s tests -p test_help.py
           python3 -B -m unittest discover -s tests -p test_disclosure.py -k DisclosureProtocol
           python3 -B -m unittest discover -s tests -p test_feedback.py -k requires_host_opt_in

@@ -1,0 +1,176 @@
+namespace desktop;
+
+pub struct SdkBuffer { pub data: Ptr, pub length: u64, pub capacity: u64 }
+
+@link_name("memmove")
+extern fn sdk_store(out: Ptr, mut value: SdkBuffer, size: u64) -> Ptr
+extern fn getpid() -> i32
+
+pub fn cua_driver_abi_version_v1(out: Ptr) -> i32 {
+    if out.is_null() { return 2i32 }
+    let size: u32 = 12u32
+    let version: u32 = 65537u32
+    let zero: u32 = 0u32
+    let _ = write_id(out, mut size, 4u64)
+    let _ = write_id(address_at(out, 4u64), mut version, 4u64)
+    let _ = write_id(address_at(out, 8u64), mut zero, 4u64)
+    0i32
+}
+
+pub fn cua_driver_abi_is_compatible_v1(major: u16, minor: u16) -> bool {
+    major == 1u16 && minor <= 1u16
+}
+
+pub fn sdk_empty() -> SdkBuffer {
+    SdkBuffer { data: Ptr.null(), length: 0u64, capacity: 0u64 }
+}
+
+pub fn sdk_clear(out: Ptr) {
+    if !out.is_null() {
+        let blank: SdkBuffer = sdk_empty()
+        let _ = sdk_store(out, mut blank, 24u64)
+    }
+}
+
+pub fn cua_driver_buffer_free_v1(buffer: Ptr) {
+    if buffer.is_null() { return }
+    let data: Ptr = Ptr.from_u64(abi_field(buffer, 0u64, 8u64))
+    if !data.is_null() && abi_field(buffer, 16u64, 8u64) > 0u64 { CFAllocatorDeallocate(Ptr.null(), data) }
+    sdk_clear(buffer)
+}
+
+pub fn sdk_bytes(text: str) -> SdkBuffer {
+    let length: u64 = text.len()
+    if length == 0u64 { return sdk_empty() }
+    let data: Ptr = CFAllocatorAllocate(Ptr.null(), length.to_i64(), 0u64)
+    if data.is_null() { return sdk_empty() }
+    let _ = copy_bytes(data, text.as_cstr(), length)
+    SdkBuffer { data: data, length: length, capacity: length }
+}
+
+pub fn sdk_write(out: Ptr, text: str, status: i32) -> i32 {
+    if !out.is_null() {
+        let buffer: SdkBuffer = sdk_bytes(text)
+        let _ = sdk_store(out, mut buffer, 24u64)
+        if text != "" && buffer.data.is_null() { return 6i32 }
+    }
+    status
+}
+
+// Cua uses counted bytes, including for input with no terminating NUL.
+pub fn sdk_input(bytes: Ptr, length: u64) -> str {
+    if bytes.is_null() || length == 0u64 || length > 16777216u64 { return "" }
+    if strnlen(bytes, length) != length { return "" }
+    let text: Ptr = CFStringCreateWithBytes(Ptr.null(), bytes, length.to_i64(), 134217984u32, 0u8)
+    if text.is_null() { return "" }
+    let value: str = native_text(text)
+    CFRelease(text)
+    value
+}
+
+pub fn sdk_number(value: u64) -> Ptr {
+    unsigned_number(objc_getClass("NSNumber".as_cstr()), selector("numberWithUnsignedLongLong:"), value)
+}
+
+// Tokens are distinct from adapter handles. The registry keeps objects
+// alive until removal. A lookup borrows a retained object for one ABI call.
+pub enum SdkAccess { Issue, Lookup, Remove }
+
+pub fn sdk_access(kind: str, action: SdkAccess, token: Ptr, object: Ptr) -> Ptr {
+    let host: Ptr = class_call("NSProcessInfo", "processInfo")
+    let key: Ptr = selector("ferroDesktopCuaRegistryV1")
+    let _ = objc_sync_enter(host)
+    let map: Ptr = objc_getAssociatedObject(host, key)
+    if map.is_null() {
+        map = new_map()
+        objc_setAssociatedObject(host, key, map, 1u64)
+    }
+    let number: u64 = token.to_u64()
+    let result: Ptr = Ptr.null()
+    match action {
+        .Issue => {
+            let id: u64 = send_integer(dictionary_value(map, "next"), selector("longLongValue")).to_u64() + 1u64
+            put(map, "next", sdk_number(id))
+            number = id + 4294967296u64
+            put(map, "${kind}-${number}", object)
+            result = Ptr.from_u64(number)
+        },
+        .Lookup => {
+            let item: Ptr = dictionary_value(map, "${kind}-${number}")
+            if !item.is_null() { result = send_object(CFRetain(item), selector("autorelease")) }
+        },
+        .Remove => { append_object(map, selector("removeObjectForKey:"), ns_string("${kind}-${number}")) },
+    }
+    let _ = objc_sync_exit(host)
+    result
+}
+
+pub fn sdk_remove(kind: str, slot: Ptr) {
+    if slot.is_null() { return }
+    let token: Ptr = Ptr.from_u64(abi_field(slot, 0u64, 8u64))
+    output_pointer(slot, Ptr.null())
+    if !token.is_null() { let _ = sdk_access(kind, SdkAccess.Remove, token, Ptr.null()) }
+}
+
+pub fn sdk_driver(token: Ptr) -> Ptr {
+    sdk_access("driver", SdkAccess.Lookup, token, Ptr.null())
+}
+
+pub fn sdk_running(driver: Ptr) -> bool {
+    let _ = objc_sync_enter(driver)
+    let active: bool = dictionary_value(driver, "shutdown").is_null()
+    let _ = objc_sync_exit(driver)
+    active
+}
+
+pub fn sdk_object(raw: str) -> bool {
+    let start: u64 = whitespace(raw, 0u64)
+    start < raw.len() && raw.byte(start) == 123u8 && whitespace(raw, value_end(raw, start, 0u64)) == raw.len()
+}
+
+pub fn cua_driver_create_v1(options: Ptr, length: u64, out: Ptr, error: Ptr) -> i32 {
+    sdk_clear(error)
+    if out.is_null() { return sdk_write(error, "out_handle must not be null", 2i32) }
+    output_pointer(out, Ptr.null())
+    if length != 0u64 {
+        if options.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
+        let raw: str = sdk_input(options, length)
+        if !sdk_object(raw) || raw.byte(whitespace(raw, whitespace(raw, 0u64) + 1u64)) != 125u8 {
+            return sdk_write(error, "invalid driver options JSON: expected an empty object", 1i32)
+        }
+    }
+    let driver: Ptr = new_map()
+    output_pointer(out, sdk_access("driver", SdkAccess.Issue, Ptr.null(), driver))
+    0i32
+}
+
+pub fn cua_driver_destroy_v1(slot: Ptr) { sdk_remove("driver", slot) }
+
+pub fn cua_driver_is_available_v1(token: Ptr, out: Ptr, error: Ptr) -> i32 {
+    sdk_clear(error)
+    let driver: Ptr = sdk_driver(token)
+    if driver.is_null() { return sdk_write(error, "driver handle must not be null", 2i32) }
+    if out.is_null() { return sdk_write(error, "out_available must not be null", 2i32) }
+    let flag: u32 = if sdk_running(driver) { 1u32 } else { 0u32 }
+    let _ = write_id(out, mut flag, 1u64)
+    0i32
+}
+
+pub fn sdk_metadata() -> str {
+    let version: str = product_version()
+    let pid: i32 = getpid()
+    "{\"driver_version\":\"${version}\",\"contract_version\":\"0.12.0\",\"tools_list_schema_version\":\"1\",\"capability_version\":\"1\",\"mcp_protocol_version\":\"2025-06-18\",\"pid\":${pid},\"embedded\":true,\"host_bundle_id\":null}"
+}
+
+pub fn sdk_read(token: Ptr, out: Ptr, error: Ptr, tools: bool) -> i32 {
+    sdk_clear(error)
+    let driver: Ptr = sdk_driver(token)
+    if driver.is_null() { return sdk_write(error, "driver handle must not be null", 2i32) }
+    if !sdk_running(driver) { return sdk_write(error, "the Cua Driver SDK has been shut down", 4i32) }
+    if out.is_null() { return sdk_write(error, "out_json must not be null", 2i32) }
+    let result: str = if tools { cua_read_catalog() } else { sdk_metadata() }
+    sdk_write(out, result, 0i32)
+}
+
+pub fn cua_driver_metadata_json_v1(token: Ptr, out: Ptr, error: Ptr) -> i32 { sdk_read(token, out, error, false) }
+pub fn cua_driver_list_tools_json_v1(token: Ptr, out: Ptr, error: Ptr) -> i32 { sdk_read(token, out, error, true) }

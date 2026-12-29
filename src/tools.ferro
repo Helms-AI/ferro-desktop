@@ -9,13 +9,23 @@ pub fn observation_schema(name: str, description: str, properties: str) -> str {
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false,\"oneOf\":[{\"required\":[\"app\"]},{\"required\":[\"root\"]}],\"dependencies\":{\"window_id\":[\"app\"]}}}"
 }
 
-pub fn tool_catalog(legacy: bool) -> str {
+pub fn cua_read_tools() -> str {
     let windows_tool: str = cua_window_schema()
     let apps_tool: str = cua_app_schema()
     let metadata: str = metadata_schema()
+    "${windows_tool},${apps_tool},${metadata}"
+}
+
+pub fn cua_read_catalog() -> str {
+    let tools: str = cua_read_tools()
+    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools}]}"
+}
+
+pub fn tool_catalog(legacy: bool) -> str {
+    let read_tools: str = cua_read_tools()
     let frame: str = frame_schema()
     let actions: str = token_catalog()
-    let cua: str = "${windows_tool},${apps_tool},${metadata},${frame},${actions}"
+    let cua: str = "${read_tools},${frame},${actions}"
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
