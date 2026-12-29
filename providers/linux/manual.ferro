@@ -20,6 +20,7 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_wait" { return wait_help() }
     if tool == "desktop_version" {
         return HelpPage { path: "version", usage: "ferro-desktop version", options: "Also accepts --version.", argv: "[\"ferro-desktop\",\"version\"]", output: "Read data.version, data.os and data.target.", effects: "Offline. No desktop access." }
     }

@@ -575,7 +575,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.35.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.36.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -705,6 +705,9 @@ class Browser(unittest.TestCase):
                 self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
                 for binary in (Windows.pin,Windows.binary):
                     with self.subTest(driver=binary.name):
+                        waited = subprocess.run([binary,"wait","--app",edge.name,"--window","Catalog","--timeout","3500"],capture_output=True,timeout=10)
+                        self.assertEqual(waited.returncode,0,waited.stdout[:400])
+                        self.assertEqual(json.loads(waited.stdout)["data"]["window"]["id"],window["id"])
                         raw = subprocess.run([binary,"snapshot",*scope,"--include-bounds","--max-depth","40"],
                                              capture_output=True,timeout=18)
                         self.assertNotIn(b"private-test-marker",raw.stdout)

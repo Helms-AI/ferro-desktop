@@ -742,3 +742,19 @@ path, index, role and name. Old stored signatures require a fresh snapshot.
 Outstanding cases include popup-only controls, controls with only a
 directional AT-SPI verb, Windows Invoke fallback, simultaneous replacement,
 full surface and auto-wait metadata, and exact timing under contention.
+
+## 0.36.0 · Windows and Linux waits
+
+The CLI and MCP share duration, window substring and accessible text waits.
+Windows uses UI Automation and Linux uses AT-SPI. Each poll reads into a
+temporary session. Only a successful text condition commits the new tree.
+An exact count requires a complete traversal. A timeout reports text length
+and leaves earlier references intact. Platform calls already in progress
+can extend beyond the polling deadline.
+
+The native suites check delays, case-insensitive titles, positive and zero
+counts, timeout privacy and live reference reuse. GTK changes a label after
+a delay. Firefox compares a link wait with the pin, and Edge compares the
+window identity returned by a title wait. These cases do not establish
+parity for multiple windows, every text normalization rule, element
+predicates, actionability, menu transitions or lifecycle events.

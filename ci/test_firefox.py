@@ -67,6 +67,13 @@ class Firefox(unittest.TestCase):
         self.assertFalse(browser["is_focused"])
         self.assertTrue(browser["visible"])
         scope = ["--app","firefox-esr","--window-id",browser["id"]]
+        if role == "link":
+            waited = subprocess.run([*prefix,"wait","--app","firefox-esr","--text",name,"--timeout","3500"],capture_output=True,timeout=10)
+            self.assertEqual(waited.returncode,0,waited.stdout[:400])
+            result = json.loads(waited.stdout)["data"]
+            self.assertTrue(result["found"])
+            self.assertEqual(result["role"],role)
+            self.assertTrue(result["ref"].startswith("@"+result["snapshot_id"]+":e"))
         raw = subprocess.check_output([*prefix,"snapshot",*scope,"--include-bounds"],text=True,timeout=12)
         self.assertEqual(json.loads(raw)["data"]["window"]["id"],browser["id"])
         self.assertNotIn("private-test-marker",raw)

@@ -32,6 +32,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName == "test_wait": flags = ["--delay"]
         if self._testMethodName.startswith("test_shape"): flags = ["--shape"]
         self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
@@ -93,6 +94,10 @@ class LinuxDesktop(unittest.TestCase):
         ref = reply["data"]["ref"]
         self.assertIn("error",json.loads(self.invoke(client,"wait",ms=True)))
         self.assertTrue(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        self.assertFalse(json.loads(self.invoke(client,"click",ref_id=ref))["result"]["isError"])
+        changed = json.loads(self.invoke(client,"wait",app=app,text="Updated",timeout=2500))["result"]["structuredContent"]["data"]
+        self.assertGreaterEqual(changed["elapsed_ms"],100)
+        self.assertNotEqual(changed["ref"],ref)
 
     def test_disclosure(self) -> None:
         self.disclosure_run(str(self.bin))

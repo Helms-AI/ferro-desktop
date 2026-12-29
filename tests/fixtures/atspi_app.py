@@ -11,7 +11,10 @@ box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 window.add(box)
 def clicked(control: Gtk.Button) -> None:
     print(control.get_label(), flush=True)
-    control.set_label("Updated")
+    if "--delay" in sys.argv:
+        GLib.timeout_add(600,lambda: control.set_label("Updated"))
+    else:
+        control.set_label("Updated")
 
 for name in ("Search café", "Unavailable"):
     button = Gtk.Button(label=name)
