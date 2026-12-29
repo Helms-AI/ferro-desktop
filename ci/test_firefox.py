@@ -74,12 +74,21 @@ class Firefox(unittest.TestCase):
             self.assertTrue(result["found"])
             self.assertEqual(result["role"],role)
             self.assertTrue(result["ref"].startswith("@"+result["snapshot_id"]+":e"))
-        raw = subprocess.check_output([*prefix,"snapshot",*scope,"--include-bounds"],text=True,timeout=12)
-        self.assertEqual(json.loads(raw)["data"]["window"]["id"],browser["id"])
-        self.assertNotIn("private-test-marker",raw)
-        root: Element = json.loads(raw)["data"]["tree"]
-        control = named(root,name)
-        self.assertEqual(control.get("role"),role)
+        # Text can be exposed before Firefox publishes component extents.
+        # Refresh observations only. Never retry an action.
+        layout_deadline = time.monotonic() + 4
+        while True:
+            raw = subprocess.check_output([*prefix,"snapshot",*scope,"--include-bounds"],text=True,timeout=12)
+            self.assertEqual(json.loads(raw)["data"]["window"]["id"],browser["id"])
+            self.assertNotIn("private-test-marker",raw)
+            root: Element = json.loads(raw)["data"]["tree"]
+            control = named(root,name)
+            self.assertEqual(control.get("role"),role)
+            if "bounds" in control:
+                break
+            if time.monotonic() >= layout_deadline:
+                self.fail(f"Firefox did not publish bounds for {role} {name}")
+            time.sleep(.1)
         self.assertGreater(control["bounds"]["width"],0)
         self.assertGreater(control["bounds"]["height"],0)
         if role == "checkbox":
