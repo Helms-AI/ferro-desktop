@@ -13,6 +13,16 @@ if [ ! -f .build/linux-artifact/ferro-desktop-linux-aarch64 ] || [ "${GITHUB_ACT
     sh ci/linux-package.sh
 fi
 install -m 755 .build/linux-artifact/ferro-desktop-linux-aarch64 plugin/runtime/ferro-desktop-linux-aarch64
+windows=ferro-desktop-windows-x86_64.exe
+if [ -f ".build/windows-artifact/$windows" ]; then
+    install -m 755 ".build/windows-artifact/$windows" "plugin/runtime/$windows"
+elif [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "Missing tested Windows x64 artifact" >&2
+    exit 1
+else
+    rm -f "plugin/runtime/$windows"
+    echo "Windows x64 omitted from local build. Supply the matching Windows CI artifact for universal packaging." >&2
+fi
 install -m 755 ci/launch.sh plugin/runtime/ferro-desktop
 python3 -B ci/build_library.py
 mkdir -p plugin/include

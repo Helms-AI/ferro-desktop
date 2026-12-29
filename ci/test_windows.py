@@ -87,6 +87,11 @@ class Windows(unittest.TestCase):
     def test_inventory(self) -> None:
         expected = self.inventory(self.pin)
         self.assertEqual(self.inventory(self.binary), expected)
+        alias = Path(self.app).stem.upper()
+        for binary in (self.pin,self.binary):
+            rows: list[Window] = json.loads(self.cli(binary,"list-windows","--app",alias))["data"]
+            selected = [w for w in rows if w["pid"] == self.fixture.pid]
+            self.assertEqual(sorted(selected,key=lambda w:w["title"]),expected["windows"])
         self.assertEqual(json.loads(self.cli(self.binary,"list-windows","--app","NoSuchFerroWindow.exe"))["data"],[])
         self.assertEqual(subprocess.run([self.binary,"list-apps","--unknown"],timeout=8).returncode,2)
 
@@ -96,7 +101,11 @@ class Windows(unittest.TestCase):
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
-        with subprocess.Popen([self.binary,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+        config = json.loads(Path("plugin/mcp.windows.json").read_text())["mcpServers"]["ferro-desktop"]
+        command = (Path("plugin")/config["command"]).resolve()
+        self.assertEqual(command,self.binary)
+        self.assertEqual(config["args"],["mcp"])
+        with subprocess.Popen([command,*config["args"]],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
             assert proc.stdin and proc.stdout
             def call(method: str, params: str = "{}") -> bytes:
                 assert proc.stdin and proc.stdout
@@ -130,6 +139,12 @@ if __name__ == "__main__":
         for index,item in enumerate((root,tk.Toplevel(root))):
             item.title(sys.argv[2+index])
             item.geometry(f"270x140+{32+index*300}+50")
+        hidden = tk.Toplevel(root)
+        hidden.title("Hidden fixture")
+        hidden.withdraw()
+        palette = tk.Toplevel(root)
+        palette.title("Tool fixture")
+        palette.attributes("-toolwindow",True)
         root.after(300,lambda: print("ready",flush=True))
         root.mainloop()
     else:

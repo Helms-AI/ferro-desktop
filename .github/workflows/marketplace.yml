@@ -65,7 +65,7 @@ jobs:
           retention-days: 7
 
   verify:
-    needs: linux
+    needs: [linux, windows]
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +75,10 @@ jobs:
         with:
           name: linux-aarch64
           path: .build/linux-artifact
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x86_64
+          path: .build/windows-artifact
       - run: sh ci/build-plugin.sh
       - run: python3 -B ci/test_plugin.py
       - run: python3 -B ci/test_embedded_inventory.py -k test_arguments
@@ -110,7 +114,9 @@ jobs:
     uses: Helms-AI/marketplace/.github/workflows/vendor.yml@a503538d19e79e76c2b9bf229e796e29baba36c9
     with:
       plugin-path: plugin
-      prebuild: GH_TOKEN="$NODE_AUTH_TOKEN" gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name linux-aarch64 --dir .build/linux-artifact
+      prebuild: >-
+        GH_TOKEN="$NODE_AUTH_TOKEN" gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name linux-aarch64 --dir .build/linux-artifact &&
+        GH_TOKEN="$NODE_AUTH_TOKEN" gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name windows-x86_64 --dir .build/windows-artifact
       marketplace: Helms-AI/marketplace
       runs-on: '"macos-15"'
     secrets:

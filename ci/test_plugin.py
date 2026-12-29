@@ -95,6 +95,19 @@ class Package(unittest.TestCase):
                 self.assertIn("desktop_status", {tool["name"] for tool in tools["tools"]})
                 self.assertEqual(result["structuredContent"]["data"]["version"], version)
 
+    def test_windows_package(self) -> None:
+        spec: Vendor = json.loads((SOURCE/"vendor.json").read_text())
+        path = "runtime/ferro-desktop-windows-x86_64.exe"
+        self.assertIn(path,spec["output"])
+        self.assertIn("mcp.windows.json",spec["output"])
+        launch: Launch = json.loads((SOURCE/"mcp.windows.json").read_text())["mcpServers"]["ferro-desktop"]
+        self.assertEqual(launch["command"],"./"+path)
+        self.assertEqual(launch["args"],["mcp"])
+        image = (SOURCE/path).read_bytes()
+        self.assertEqual(image[:2],b"MZ")
+        header = int.from_bytes(image[60:64],"little")
+        self.assertEqual(image[header:header+6],b"PE\0\0\x64\x86")
+
     def test_ci_publication(self) -> None:
         path = ROOT / ".github/workflows/marketplace.yml"
         self.assertTrue(path.is_file(), "Missing CI publication workflow")
@@ -103,7 +116,7 @@ class Package(unittest.TestCase):
                          "plugin-path: plugin", "HELMS_MARKETPLACE_APP_PRIVATE_KEY", "macos-15", "needs: verify"):
             self.assertIn(fragment, workflow)
         self.assertNotIn("pull_request_target", workflow)
-        for step in ("ubuntu-24.04-arm","needs: linux","ci/test_linux.py","actions/upload-artifact@","gh run download"):
+        for step in ("ubuntu-24.04-arm","needs: [linux, windows]","ci/test_linux.py","actions/upload-artifact@","gh run download"):
             self.assertIn(step,workflow)
 
 
