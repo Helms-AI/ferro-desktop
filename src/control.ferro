@@ -146,9 +146,13 @@ pub fn activation_receipt(route: str, delivered: bool) -> str {
 }
 
 pub fn timed_ref_schema(name: str, description: str) -> str {
+    timed_schema_with_options(name,description,"")
+}
+
+pub fn timed_schema_with_options(name: str, description: str, extra: str) -> str {
     let ref: str = "{\"description\":\"Qualified ref from snapshot (@<snapshot_id>:eN)\",\"type\":\"string\"}"
     let timeout: str = "{\"default\":5000,\"description\":\"Maximum ref-resolution and transient-actionability wait in milliseconds; terminal failures return immediately\",\"type\":\"integer\"}"
-    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":${ref},\"timeout_ms\":${timeout}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":${ref},\"timeout_ms\":${timeout}${extra}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
 }
 
 pub fn timed_ref_args(start: u64, limit: u64, mut input: ControlArgs) -> bool {

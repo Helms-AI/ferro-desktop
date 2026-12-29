@@ -9,7 +9,7 @@ import unittest
 import uuid
 from test_status import BUILD, ROOT, LIBRARY, PIN, REFERENCE, Fixture, build_fixture, read_event
 from test_browser import reference
-from test_scroll import ready_scroll, scroll_ref
+from test_scroll import ready_scroll, scroll_ref, area_snapshot, offsets
 from test_disclosure import Node, disclosure
 
 
@@ -76,6 +76,31 @@ class ActionABI(unittest.TestCase):
                                                                env=self.env,timeout=10)
                             self.assertEqual(json.loads(observed)["data"]["value"],value)
                     self.assertEqual(read_event(fixture),"fixture://catalog/results?q=Ferro active=false")
+                finally:
+                    fixture.close()
+
+    def test_directional_scroll(self) -> None:
+        app="FerroDirectionABI"
+        bundle=build_fixture(app,"tests/fixtures/Scroll.swift")
+        for header,library in [(PIN,REFERENCE),(ROOT/"embedded",LIBRARY)]:
+            if library==REFERENCE and not (PIN.exists() and REFERENCE.exists()):
+                continue
+            with self.subTest(library=library.name):
+                binary = client(self.stage,header,library)
+                cli = REFERENCE.parent/"agent-desktop" if library==REFERENCE else BUILD/"ferro-desktop"
+                fixture=Fixture(bundle,"--offsets")
+                try:
+                    self.assertEqual(read_event(fixture),"Origin active=false")
+                    token,_ = area_snapshot(cli,app,self.session,self.env)
+                    for direction,position in [(1,(0,.4)),(3,(.4,.4)),(0,(.4,0)),(2,(0,0))]:
+                        raw=subprocess.check_output([binary,self.session,token,"12","3000",str(direction),"4"],
+                                                    env=self.env,text=True,timeout=10)
+                        reply=json.loads(raw)
+                        self.assertTrue(reply["ok"],reply)
+                        self.assertEqual(reply["command"],"execute_by_ref")
+                        self.assertEqual(reply["data"]["action"],"scroll")
+                        self.assertEqual(reply["data"]["disposition"]["delivery"],"delivered_verified")
+                        self.assertEqual(offsets(fixture),position)
                 finally:
                     fixture.close()
 

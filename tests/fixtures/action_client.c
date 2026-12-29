@@ -52,7 +52,10 @@ int main(int argc,char **argv) {
         q=(AdAction){0};
     } else {
         q.kind=atoi(argv[3]);
-        if(argc>5) q.text=argv[5];
+        if(q.kind==AD_ACTION_KIND_SCROLL && argc==7) {
+            q.scroll.direction=atoi(argv[5]);
+            q.scroll.amount=(uint32_t)strtoul(argv[6],NULL,10);
+        } else if(argc>5) q.text=argv[5];
     }
     char *out=NULL;
     AdResult code=argc==2 || !strcmp(argv[4],"default") ? ad_execute_by_ref(a,ref,&q,0,&out)

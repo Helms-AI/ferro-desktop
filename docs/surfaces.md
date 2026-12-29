@@ -224,7 +224,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_sandbox_status` | `name*` | — | `7699707ec284` | absent |
 | `desktop_sandbox_stop` | `name*` | — | `7699707ec284` | absent |
 | `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `8ce15991904b` | different schema |
-| `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | absent |
+| `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | same schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_select` | `ref_id*`, `timeout_ms`, `value*` | — | `498a80a93a31` | absent |
 | `desktop_session_end` | `id` | — | `403e3b47c1e0` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-31 advertised tools.
+32 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -396,6 +396,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_mouse_move` | `xy*` | — | `d28213b7a7e0` | same schema |
 | `desktop_permissions` | — | — | `99334726611c` | same schema |
 | `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `de38341c2c92` | same schema |
+| `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | same schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
 | `desktop_snapshot` | `app`, `compact`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `surface`, `window_id` | — | `a3651e376043` | same schema |

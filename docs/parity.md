@@ -950,3 +950,23 @@ This covers a single foreground page layout. Profile launching, arbitrary
 tab selection, obscured or moving windows and cross-platform visual feedback
 remain outside this evidence. The multi-reference highlight is a Ferro
 extension. Its one-second cadence is subject to accessibility response time.
+
+## 0.47.0 · macOS directional scroll
+
+The AppKit fixture exposes horizontal and vertical scrollers and independently
+reports their normalized positions and application activation state. Run
+`PYTHONPATH=tests python3 -B ci/test_scroll_live.py` with the pinned driver
+staged, then `python3 -B -m unittest discover -s tests -p test_scroll.py` with
+Ferro. The same assertions cover the default three units, one-unit reverse
+movement, both horizontal directions, zero wait, amount bounds, unsupported
+button targets, and an accepted action at the end of the viewport. The latter
+has unverified delivery. The C client in `ci/test_action_abi.py` checks all
+four direction enum values with kind 12 and independently reported offsets.
+
+The macOS implementation supports scroll areas exposing native page actions
+or scrollbars. Writable normalized scrollbars move by one tenth of their
+range per unit, clamped to the endpoints. The provider also tries advertised
+increment, child and page actions. Delivery failures after a partial sequence
+are unsafe to replay. The tests do not establish parity for other roles,
+custom browser containers, every fallback or error detail, physical wheel
+input, Windows or Linux directional scrolling.

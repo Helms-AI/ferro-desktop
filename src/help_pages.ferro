@@ -172,6 +172,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Removes text from a nonsecure field. Confirm the target first.",
         }
     }
+    if tool == "desktop_scroll" {
+        return HelpPage {
+            path: "scroll", usage: "ferro-desktop [--headed] scroll REF [--direction up|down|left|right] [--amount N] [--timeout-ms MS]",
+            options: "Use a scrollarea ref_id advertising Scroll. Default down, 3 units, 5000 ms preflight. Amount is 1 to 1000. Zero timeout checks immediately. MCP uses direction, amount and timeout_ms.",
+            argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"scroll\",\"\$REF\",\"--direction\",\"down\",\"--amount\",\"3\"]",
+            output: "Check data.steps and data.disposition. Refresh the snapshot after unverified delivery. An edge may prevent movement.",
+            effects: "Changes the viewport without physical wheel or cursor input. With --headed the glow stays for at least five seconds.",
+        }
+    }
     if tool == "desktop_scroll_to" {
         return HelpPage {
             path: "scroll-to", usage: "ferro-desktop [--headed] scroll-to REF [--timeout-ms MS]",
@@ -299,7 +308,7 @@ pub fn session_guide() -> str {
 
 pub fn help_mutation(tool: str) -> str {
     let gateway: bool = tool == "call" || tool == "mcp"
-    let mutation: str = if gateway || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let mutation: str = if gateway || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
     mutation
 }
 
