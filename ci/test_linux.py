@@ -30,6 +30,7 @@ class LinuxDesktop(unittest.TestCase):
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
+        if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
         self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
         self.addCleanup(self.app.terminate)
@@ -199,6 +200,72 @@ class LinuxDesktop(unittest.TestCase):
             self.assertTrue(ready.select(2))
             self.assertEqual(self.app.stdout.readline().strip(),"Search café")
 
+    def test_windows_session(self) -> None:
+        app = "FerroLinuxFixture"
+        client = self.rpc("--session","twins")
+        reply = json.loads(self.invoke(client,"list_windows",app=app))["result"]["structuredContent"]
+        windows = reply["data"]
+        self.assertEqual(len(windows),2)
+        self.assertEqual(json.loads(self.cli("list-windows"))["data"],windows)
+        ids = {row["title"]:row["id"] for row in windows}
+        self.assertEqual(len(set(ids.values())),2)
+        peer = ids["Second window"]
+        main = ids['Catalog "A" • café']
+        for item in windows:
+            self.assertEqual(item["pid"],self.app.pid)
+            self.assertTrue(item["accessible"] and item["visible"])
+            self.assertFalse(item["minimized"])
+            self.assertGreater(item["bounds"]["width"],0)
+        snap = json.loads(self.invoke(client,"snapshot",window_id=peer,app=app))["result"]["structuredContent"]["data"]
+        self.assertEqual(snap["window"]["title"],"Second window")
+        scoped = json.loads(self.cli("snapshot","--window-id",main,"--app",app))["data"]
+        self.assertEqual(scoped["window"]["id"],main)
+        selection = json.loads(self.invoke(client,"find",app=app,window_id=peer,role="button",name="Search café",first=True))["result"]["structuredContent"]
+        ref = selection["data"]["match"]["ref_id"]
+        self.assertEqual(selection["data"]["match"]["path"],["window:Second window"])
+        self.assertTrue(json.loads(self.cli("--session","twins","click",ref))["ok"])
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(2))
+            self.assertEqual(self.app.stdout.readline().strip(),"second closed")
+            again = json.loads(self.invoke(client,"click",ref_id=ref))["result"]["structuredContent"]
+            self.assertEqual(again["error"]["code"],"STALE_REF")
+            for command in ("snapshot","find"):
+                failure = subprocess.run([self.bin,command,"--app",app,"--window-id",peer],capture_output=True,timeout=6)
+                self.assertEqual(json.loads(failure.stdout)["error"]["code"],"WINDOW_NOT_FOUND")
+            self.assertFalse(ready.select(.1))
+        remaining, = json.loads(self.cli("list-windows","--app",app))["data"]
+        self.assertEqual(remaining["id"],main)
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_windows_pin(self) -> None:
+        app = "FerroLinuxFixture"
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            def pinned(*args: str) -> str:
+                return subprocess.check_output([os.environ["AGENT_DESKTOP_LINUX"],*args],env=env,text=True,timeout=10)
+            expected = json.loads(pinned("list-windows","--app",app))
+            self.assertEqual(len(expected["data"]),2)
+            self.assertEqual(json.loads(self.cli("list-windows","--app",app)),expected)
+            for row in expected["data"]:
+                args = ["--app",app,"--window-id",row["id"]]
+                self.assertEqual(json.loads(self.cli("snapshot",*args))["data"]["window"],
+                                 json.loads(pinned("snapshot",*args))["data"]["window"])
+                query = ["find",*args,"--role","button","--count"]
+                self.assertEqual(json.loads(self.cli(*query)),json.loads(pinned(*query)))
+            self.assertEqual(json.loads(self.cli("snapshot","--app",app))["data"]["window"],
+                             json.loads(pinned("snapshot","--app",app))["data"]["window"])
+
+    def test_windows_invalid(self) -> None:
+        missing = subprocess.run([self.bin,"list-windows","--app","Absent"],capture_output=True,timeout=6)
+        self.assertEqual(json.loads(missing.stdout)["error"]["code"],"APP_NOT_FOUND")
+        client = self.rpc()
+        for cmd in ("find","snapshot"):
+            for bad in ("","wrong",42):
+                self.assertEqual(json.loads(self.invoke(client,cmd,app="FerroLinuxFixture",window_id=bad))["error"]["code"],-32602)
+        self.assertEqual(json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture",name="x"))["error"]["code"],-32602)
+
     def test_offline_help(self) -> None:
         env = {"PATH":"/usr/bin:/bin"}
         raw = subprocess.check_output([self.bin,"help","--json"],env=env,text=True,timeout=3)
@@ -221,7 +288,10 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),13)
+        self.assertEqual(len(pages),14)
+        self.assertFalse(pages["desktop_list_windows"]["mutates_ui"])
+        for command in ("snapshot","find"):
+            self.assertIn("--window-id",self.cli(command,"--help"))
         self.assertIn("--nth",self.cli("find","--help"))
         self.assertFalse(pages["desktop_find"]["mutates_ui"])
         for action in ("check","uncheck","toggle"):

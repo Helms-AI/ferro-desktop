@@ -11,22 +11,23 @@ pub struct References {
 pub fn empty_refs() -> References { References { root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.25.0" }
+pub fn product_version() -> str { "0.26.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
-    let snap: str = tool_schema("desktop_snapshot", "Read the accessible tree of one Linux application window", "{\"app\":{\"type\":\"string\"}}", true)
+    let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
+    let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let check: str = control_schema("desktop_check", "Set a checkbox on if needed and verify its checked state")
     let uncheck: str = control_schema("desktop_uncheck", "Set a checkbox off if needed and verify its checked state")
     let toggle: str = control_schema("desktop_toggle", "Invert a checkbox once and verify its checked state")
-    let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties(""), true)
+    let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"window_id\":{\"type\":\"string\"},"), true)
     let click: str = control_schema("desktop_click", "Invoke one enabled AT-SPI button or link")
     let focus: str = control_schema("desktop_focus", "Move application keyboard focus with --headed and verify it")
     let write: str = set_value_schema()
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title or role from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked or editable state")
-    "{\"tools\":[${version},${apps},${snap},${find},${click},${check},${uncheck},${toggle},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${snap},${find},${click},${check},${uncheck},${toggle},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -35,8 +36,8 @@ pub fn linux_version() -> str {
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params, "name"))
     let args: str = member(params, "arguments")
-    if name == "desktop_find" {
-        let search: LinuxSearch = LinuxSearch { app: "", filter: no_filter() }
+    if name == "desktop_find" || name == "desktop_snapshot" {
+        let search: LinuxSearch = LinuxSearch { app: "", window: "", finding: name == "desktop_find", filter: no_filter() }
         if !search_rpc(args, mut search) { return rpc_error(request.id, 32602u32, "Invalid search arguments") }
         return tool_result(request, linux_find(search, request.session, mut refs))
     }
@@ -61,24 +62,23 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     if name == "desktop_version" { return tool_result(request, linux_version()) }
     if name == "desktop_list_apps" { return tool_result(request, linux_observe("list-apps", query, mut refs)) }
-    if name == "desktop_snapshot" && query != "" { return tool_result(request, linux_snapshot(query, request.session, mut refs)) }
+    if name == "desktop_list_windows" { return tool_result(request, linux_observe("list-windows", query, mut refs)) }
     rpc_error(request.id, 32602u32, "Unknown tool")
 }
 pub fn linux_arguments(command: str, count: u64, first: u64, session: str, headed: bool, mut refs: References) -> str {
     if (command == "version" || command == "--version") && count == 1u64 { return linux_version() }
     let start: u64 = first + 1u64
-    if command == "find" {
-        let search: LinuxSearch = LinuxSearch { app: "", filter: no_filter() }
+    if command == "find" || command == "snapshot" {
+        let search: LinuxSearch = LinuxSearch { app: "", window: "", finding: command == "find", filter: no_filter() }
         if !search_cli(start, first + count, mut search) { return "" }
         return linux_find(search, session, mut refs)
     }
-    if command == "snapshot" || command == "list-apps" {
+    if command == "list-windows" || command == "list-apps" {
         let query: str = ""
         if count == 3u64 && std.sys.Env.raw_arg(start) == "--app" {
             query = std.sys.Env.raw_arg(start + 1u64)
             if query == "" { return "" }
-        } else if count != 1u64 || command == "snapshot" { return "" }
-        if command == "snapshot" { return linux_snapshot(query, session, mut refs) }
+        } else if count != 1u64 { return "" }
         return linux_observe(command, query, mut refs)
     }
     if !linux_operation(command) || count < 2u64 { return "" }

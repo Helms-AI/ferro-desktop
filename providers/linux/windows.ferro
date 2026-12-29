@@ -1,0 +1,93 @@
+namespace desktop;
+
+extern fn atspi_component_get_extents(component: Ptr, coordinate: i32, error: Ptr) -> Ptr
+
+pub fn linux_window_key(value: str) -> bool {
+    if value.len() < 3u64 || value.len() > 512u64 || fragment(value,0u64,2u64) != "w-" { return false }
+    for i in 2..value.len() {
+        let b: u8 = value.byte(i)
+        if !digit(b) && b != 45u8 && b != 46u8 && b != 95u8 && (b < 65u8 || b > 90u8) && (b < 97u8 || b > 122u8) { return false }
+    }
+    true
+}
+
+// AtspiRect contains four signed, native-endian 32-bit coordinates.
+pub fn rect_part(rect: Ptr, offset: u64) -> i64 {
+    let value: i64 = stat_field(rect, offset, 4u64).to_i64()
+    if value > 2147483647i64 { return value - 4294967296i64 }
+    value
+}
+
+pub fn linux_window_bounds(window: Ptr) -> str {
+    let iface: Ptr = atspi_accessible_get_component_iface(window)
+    if iface.is_null() { return "null" }
+    let rect: Ptr = atspi_component_get_extents(iface, 0i32, Ptr.null())
+    g_object_unref(iface)
+    if rect.is_null() { return "null" }
+    let x: i64 = rect_part(rect, 0u64)
+    let y: i64 = rect_part(rect, 4u64)
+    let width: i64 = rect_part(rect, 8u64)
+    let height: i64 = rect_part(rect, 12u64)
+    g_free(rect)
+    if x == -2147483648i64 || y == -2147483648i64 || width <= 0i64 || height <= 0i64 { return "null" }
+    "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
+}
+
+pub fn linux_window_row(window: Ptr, name: str, pid: u32, instance: str) -> str {
+    atspi_accessible_clear_cache(window)
+    let id: str = linux_window_id(window)
+    if !linux_window_key(id) { return "" }
+    let title: str = quoted(take_text(atspi_accessible_get_name(window, Ptr.null())))
+    let bounds: str = linux_window_bounds(window)
+    let states: Ptr = atspi_accessible_get_state_set(window)
+    if states.is_null() { return "" }
+    let active: str = if atspi_state_set_contains(states,1i32) != 0i32 { "true" } else { "false" }
+    let minimized: str = if atspi_state_set_contains(states,15i32) != 0i32 { "true" } else { "false" }
+    let visible: str = if atspi_state_set_contains(states,30i32) != 0i32 && atspi_state_set_contains(states,25i32) != 0i32 { "true" } else { "false" }
+    g_object_unref(states)
+    let app: str = quoted(name)
+    "{\"accessible\":true,\"app_name\":${app},\"bounds\":${bounds},\"id\":\"${id}\",\"is_focused\":${active},\"minimized\":${minimized},\"pid\":${pid},\"process_instance\":\"${instance}\",\"title\":${title},\"visible\":${visible}}"
+}
+
+pub fn linux_window_rows(app: Ptr, name: str, pid: u32, instance: str) -> str {
+    let count: i32 = atspi_accessible_get_child_count(app, Ptr.null())
+    let rows: str = ""
+    let i: i32 = 0i32
+    while i < count && i < 4096i32 {
+        let window: Ptr = atspi_accessible_get_child_at_index(app,i,Ptr.null())
+        i = i + 1i32
+        if window.is_null() { continue }
+        let row: str = linux_window_row(window, name, pid, instance)
+        g_object_unref(window)
+        if row == "" { continue }
+        if rows == "" { rows = row }
+        else if member(row,"is_focused") == "true" { rows = "${row},${rows}" }
+        else { rows.push(","); rows.push(row) }
+    }
+    rows
+}
+
+pub fn linux_select_window(app: Ptr, count: i32, requested: str) -> Ptr {
+    let chosen: Ptr = Ptr.null()
+    let i: i32 = 0i32
+    while i < count {
+        let window: Ptr = atspi_accessible_get_child_at_index(app,i,Ptr.null())
+        i = i + 1i32
+        if window.is_null() { continue }
+        let selected: bool = false
+        if requested != "" { selected = linux_window_id(window) == requested }
+        else if count == 1i32 { selected = true }
+        else {
+            atspi_accessible_clear_cache(window)
+            let states: Ptr = atspi_accessible_get_state_set(window)
+            if !states.is_null() {
+                selected = atspi_state_set_contains(states,1i32) != 0i32
+                g_object_unref(states)
+            }
+        }
+        if !selected { g_object_unref(window); continue }
+        if !chosen.is_null() { g_object_unref(chosen); g_object_unref(window); return Ptr.null() }
+        chosen = window
+    }
+    chosen
+}

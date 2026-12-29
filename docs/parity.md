@@ -491,3 +491,30 @@ reference installed, plus 147 macOS regressions and the live comparison
 suites. Clean builds used no upstream source. Two local Linux ELF files
 differed only in the compiler-generated ferro_sh_*.ll filename in the
 symbol table. Separate builds are not guaranteed byte-identical.
+
+## 0.26.0 · Linux ARM64 window selection
+
+[Paired GTK tests](../ci/test_linux.py) compare the complete list-windows
+response with the pinned CLI on a shared two-window process under Openbox.
+They verify window IDs, titles, geometry, owner, focus, visibility, explicit
+snapshot and find scopes and the default focused window. Another test starts
+with two identically named buttons, finds one through MCP, uses the CLI to
+close its window and verifies that repeating the reference fails without
+pressing the surviving button. An unknown explicit ID never falls back to
+the foreground window. Cached trees now include the AT-SPI window ID.
+A new observation is required after an upgrade from 0.25.0.
+
+[Firefox ESR tests](../ci/test_firefox.py) select a background browser
+window by ID and verify the desktop focus witness after page actions.
+The provider relies on AT-SPI. Windows without an accessible surface,
+minimized and offscreen states, native compositor reconciliation,
+independent processes with the same name, timeout options, ordering
+across multiple apps and Wayland require further comparisons.
+
+The clean macOS regression run passed 147 tests. The pinned macOS CLI
+exited 1 during one scoped WebKit search before the Ferro observation.
+Three immediate paired repeats passed. A separate surface-dismissed
+comparison timed out in the pin. In three additional probes Ferro reported
+the correct dismissal event and PID each time while the pin timed out once.
+The subsequent complete event comparison passed with unchanged deadlines.
+These runs do not establish timing equivalence under load.

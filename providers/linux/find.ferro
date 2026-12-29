@@ -3,11 +3,12 @@ namespace desktop;
 extern fn atspi_accessible_get_description(obj: Ptr, error: Ptr) -> Ptr
 extern fn atspi_accessible_get_accessible_id(obj: Ptr, error: Ptr) -> Ptr
 
-pub struct LinuxSearch { pub app: str, pub filter: FindOptions }
+pub struct LinuxSearch { pub app: str, pub window: str, pub finding: bool, pub filter: FindOptions }
 
 pub fn search_option(mut search: LinuxSearch, key: str, value: str) -> bool {
     if key == "app" && search.app == "" && value != "" { search.app = value; return true }
-    find_option(mut search.filter, key, value)
+    if key == "window_id" && search.window == "" && linux_window_key(value) { search.window = value; return true }
+    search.finding && find_option(mut search.filter, key, value)
 }
 
 pub fn search_cli(start: u64, end: u64, mut search: LinuxSearch) -> bool {
@@ -16,6 +17,7 @@ pub fn search_cli(start: u64, end: u64, mut search: LinuxSearch) -> bool {
         let flag: str = std.sys.Env.raw_arg(i)
         if fragment(flag, 0u64, 2u64) != "--" { return false }
         let key: str = fragment(flag, 2u64, flag.len())
+        if key == "window-id" { key = "window_id" }
         if key == "native-id" { key = "native_id" }
         i = i + 1u64
         let value: str = "true"
@@ -52,16 +54,17 @@ pub fn search_rpc(args: str, mut search: LinuxSearch) -> bool {
 }
 
 pub fn linux_find(search: LinuxSearch, session: str, mut refs: References) -> str {
+    if !search.finding { return linux_capture("snapshot", search.app, search.window, session, no_filter(), mut refs) }
     let filter: FindOptions = search.filter
     filter.active = true
     // Counting never retires a caller's last interactive tree.
     if filter.selection == "count" {
         let temporary: References = empty_refs()
-        let count: str = linux_query("find", search.app, filter, mut temporary)
+        let count: str = linux_query("find", search.app, search.window, filter, mut temporary)
         close_connection(mut temporary)
         return count
     }
-    linux_capture("find", search.app, session, filter, mut refs)
+    linux_capture("find", search.app, search.window, session, filter, mut refs)
 }
 
 pub fn linux_match(mut matches: Matches, obj: Ptr, role: str, name: str, editable: bool, ref: str, flags: str, path: str) {

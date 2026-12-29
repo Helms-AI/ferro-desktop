@@ -55,7 +55,13 @@ class Firefox(unittest.TestCase):
         x11("windowactivate","--sync",guard)
         pointer = x11("getmouselocation","--shell")
         prefix = [binary,"--session","catalog"]
-        raw = subprocess.check_output([*prefix,"snapshot","--app","firefox-esr"],text=True,timeout=12)
+        listing = json.loads(subprocess.check_output([*prefix,"list-windows","--app","firefox-esr"],timeout=10))
+        browser, = [row for row in listing["data"] if row["title"].startswith("Catalog")]
+        self.assertFalse(browser["is_focused"])
+        self.assertTrue(browser["visible"])
+        scope = ["--app","firefox-esr","--window-id",browser["id"]]
+        raw = subprocess.check_output([*prefix,"snapshot",*scope],text=True,timeout=12)
+        self.assertEqual(json.loads(raw)["data"]["window"]["id"],browser["id"])
         self.assertNotIn("private-test-marker",raw)
         root: Element = json.loads(raw)["data"]["tree"]
         control = named(root,name)
@@ -72,7 +78,7 @@ class Firefox(unittest.TestCase):
             denied = subprocess.run([*prefix,"click",locked["ref_id"]],stdout=subprocess.PIPE,timeout=10)
             self.assertEqual(json.loads(denied.stdout)["error"]["code"],"ELEMENT_DISABLED")
         if role == "link":
-            search = subprocess.run([*prefix,"find","--app","firefox-esr","--role","link","--name",name,"--exact","--first"],capture_output=True,timeout=12)
+            search = subprocess.run([*prefix,"find",*scope,"--role","link","--name",name,"--exact","--first"],capture_output=True,timeout=12)
             self.assertEqual(search.returncode,0,search.stdout[:240])
             self.assertNotIn(b"private-test-marker",search.stdout)
             match = json.loads(search.stdout)["data"]["match"]

@@ -77,10 +77,10 @@ pub fn linux_failure(command: str, code: str, message: str) -> str {
 }
 
 pub fn linux_observe(command: str, query: str, mut refs: References) -> str {
-    linux_query(command, query, no_filter(), mut refs)
+    linux_query(command, query, "", no_filter(), mut refs)
 }
 
-pub fn linux_query(command: str, query: str, filter: FindOptions, mut refs: References) -> str {
+pub fn linux_query(command: str, query: str, requested: str, filter: FindOptions, mut refs: References) -> str {
     if refs.root.is_null() {
         let status: i32 = atspi_init()
         if status == 0i32 || status == 1i32 {
@@ -89,6 +89,7 @@ pub fn linux_query(command: str, query: str, filter: FindOptions, mut refs: Refe
         }
     }
     if refs.root.is_null() { return linux_failure(command, "PERM_DENIED", "No AT-SPI desktop is available") }
+    atspi_accessible_clear_cache(refs.root)
     let count: i32 = atspi_accessible_get_child_count(refs.root, Ptr.null())
     if count < 0i32 || count > 4096i32 { return linux_failure(command, "APP_UNRESPONSIVE", "Could not enumerate accessibility applications") }
     let i: i32 = 0i32
@@ -105,7 +106,15 @@ pub fn linux_query(command: str, query: str, filter: FindOptions, mut refs: Refe
         if name != "" && app_match(name, query, command != "list-apps") {
             let instance: str = linux_instance(pid)
             if pid != 0u32 && instance != "" {
-                if command != "list-apps" {
+                if command == "list-windows" {
+                    matches = matches + 1i32
+                    atspi_accessible_clear_cache(child)
+                    let rows: str = linux_window_rows(child, name, pid, instance)
+                    if rows != "" {
+                        if apps != "" { apps.push(",") }
+                        apps.push(rows)
+                    }
+                } else if command != "list-apps" {
                     matches = matches + 1i32
                     if selected.is_null() { selected = child; selected_name = name; continue }
                 } else {
@@ -121,8 +130,12 @@ pub fn linux_query(command: str, query: str, filter: FindOptions, mut refs: Refe
     if command == "list-apps" {
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-apps\",\"data\":{\"apps\":[${apps}]}}"
     }
+    if command == "list-windows" {
+        if query != "" && matches == 0i32 { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-windows\",\"data\":[${apps}]}"
+    }
     if selected.is_null() { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }
-    let result: str = if matches == 1i32 { linux_tree(selected, selected_name, command, filter, mut refs) } else { linux_failure(command, "AMBIGUOUS_TARGET", "Multiple applications match") }
+    let result: str = if matches == 1i32 { linux_tree(selected, selected_name, command, requested, filter, mut refs) } else { linux_failure(command, "AMBIGUOUS_TARGET", "Multiple applications match") }
     g_object_unref(selected)
     result
 }
@@ -275,12 +288,15 @@ pub fn linux_node(obj: Ptr, depth: u64, path: str, mut walk: LinuxWalk) -> str {
     result
 }
 
-pub fn linux_tree(app: Ptr, name: str, command: str, filter: FindOptions, mut refs: References) -> str {
+pub fn linux_tree(app: Ptr, name: str, command: str, requested: str, filter: FindOptions, mut refs: References) -> str {
+    atspi_accessible_clear_cache(app)
     let count: i32 = atspi_accessible_get_child_count(app, Ptr.null())
-    if count > 1i32 { return linux_failure(command, "AMBIGUOUS_TARGET", "Multiple accessible windows") }
-    if count != 1i32 { return linux_failure(command, "WINDOW_NOT_FOUND", "No accessible window") }
-    let window: Ptr = atspi_accessible_get_child_at_index(app, 0i32, Ptr.null())
-    if window.is_null() { return linux_failure(command, "WINDOW_NOT_FOUND", "The window disappeared") }
+    if count < 0i32 || count > 4096i32 { return linux_failure(command, "APP_UNRESPONSIVE", "Could not enumerate windows") }
+    let window: Ptr = linux_select_window(app, count, requested)
+    if window.is_null() {
+        if requested == "" && count > 1i32 { return linux_failure(command, "AMBIGUOUS_TARGET", "Choose a window with --window-id") }
+        return linux_failure(command, "WINDOW_NOT_FOUND", "Use list-windows to select an accessible window")
+    }
     let seed: u32 = g_random_int()
     let id: str = "s100${seed}"
     let walk: LinuxWalk = LinuxWalk { matches: new_matches(filter), id: id, refs: 0u64, nodes: 0u64, complete: true, checked_link: false, targets: Ptr.null(), labels: Ptr.null() }

@@ -100,23 +100,21 @@ pub fn linux_same_target(refs: References, stored: str, number: u64) -> bool {
 pub fn store_linux_tree(fd: i32, session: str, refs: References) -> bool {
     let id: str = refs.id
     let pid: u32 = atspi_accessible_get_process_id(refs.window, Ptr.null())
+    let window: str = linux_window_id(refs.window)
+    if !linux_window_key(window) { return false }
     let signature: str = linux_signature(refs)
     if pid == 0u32 || signature == "" { return false }
     let now: i64 = g_get_monotonic_time()
     let path: str = session_record(fd, session)
-    let data: str = "{\"id\":\"${id}\",\"pid\":${pid},\"time\":${now},\"signature\":\"${signature}\"}"
+    let data: str = "{\"id\":\"${id}\",\"pid\":${pid},\"window\":\"${window}\",\"time\":${now},\"signature\":\"${signature}\"}"
     g_file_set_contents_full(path.as_cstr(), data.as_cstr(), -1i64, 1i32, 384i32, Ptr.null()) != 0i32
 }
 
-pub fn linux_snapshot(name: str, session: str, mut refs: References) -> str {
-    linux_capture("snapshot", name, session, no_filter(), mut refs)
-}
-
-pub fn linux_capture(command: str, name: str, session: str, filter: FindOptions, mut refs: References) -> str {
-    if session == "" { return linux_query(command, name, filter, mut refs) }
+pub fn linux_capture(command: str, name: str, window: str, session: str, filter: FindOptions, mut refs: References) -> str {
+    if session == "" { return linux_query(command, name, window, filter, mut refs) }
     let fd: i32 = linux_lease(true)
     if fd < 0i32 { return linux_failure(command, "INTERNAL", "Private session storage unavailable or busy") }
-    let result: str = linux_query(command, name, filter, mut refs)
+    let result: str = linux_query(command, name, window, filter, mut refs)
     if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, refs) {
         clear_targets(mut refs)
         result = linux_failure(command, "INTERNAL", "Could not persist snapshot identity")
@@ -151,7 +149,9 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
     let owner: u32 = decimal_digits(pid).to_u32()
     let name: str = linux_app_name(owner)
     if name == "" { return linux_failure(command, "STALE_REF", "The application exited") }
-    let live: str = linux_observe("snapshot", name, mut refs)
+    let window: str = decode_target(member(record,"window"))
+    if !linux_window_key(window) { return linux_failure(command,"STALE_REF","Take a fresh window snapshot") }
+    let live: str = linux_query("snapshot", name, window, no_filter(), mut refs)
     if member(live, "ok") != "true" || refs.id == "" || atspi_accessible_get_process_id(refs.window, Ptr.null()) != owner
         || !linux_same_target(refs, decode_target(member(record, "signature")), number) {
         return linux_failure(command, "STALE_REF", "The window or referenced control changed")
