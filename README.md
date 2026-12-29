@@ -6,14 +6,14 @@ A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro
 
 ## Universal plugin
 
-Install `ferro-desktop@helms-ai` from [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The bundled launcher selects a native runtime for Apple Silicon or Linux ARM64.
+Install `ferro-desktop@ferro` from [Helms-AI/ferro-marketplace](https://github.com/Helms-AI/ferro-marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The bundled launcher selects a native runtime for Apple Silicon or Linux ARM64.
 
 ~~~sh
-codex plugin marketplace add Helms-AI/marketplace
-codex plugin add ferro-desktop@helms-ai
+codex plugin marketplace add Helms-AI/ferro-marketplace
+codex plugin add ferro-desktop@ferro
 ~~~
 
-For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To assemble all three runtimes on Apple Silicon with Docker running, first download the tested Windows artifact from the matching commit with `gh run download RUN_ID -n windows-x86_64 -D .build/windows-artifact`. Then run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
+For Claude Code, use `/plugin marketplace add Helms-AI/ferro-marketplace` followed by `/plugin install ferro-desktop@ferro`. To assemble all three runtimes on Apple Silicon with Docker running, first download the tested Windows artifact from the matching commit with `gh run download RUN_ID -n windows-x86_64 -D .build/windows-artifact`. Then run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
 
 Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
 
