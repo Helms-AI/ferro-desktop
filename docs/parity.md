@@ -404,3 +404,9 @@ on a WebKit field read after an embedded operation in
 [the paired form test](../ci/test_action_abi.py). Ferro passed that run.
 Three consecutive isolated comparisons passed with unchanged deadlines and
 assertions. The cause of the upstream read failure remains undetermined.
+
+[Linux CI on a fresh runner](https://github.com/Helms-AI/ferro-desktop/actions/runs/52450814553)
+caught a zero timestamp passing the age check before 15 minutes of uptime.
+Restoration now rejects missing and zero timestamps independently of uptime.
+The cache test also exercises a future timestamp and, when uptime permits,
+a positive timestamp at least 15 minutes old.

@@ -116,7 +116,7 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
     let stamp: str = member(record, "time")
     let now: u64 = g_get_monotonic_time().to_u64()
     if id == "" || fragment(token, 0u64, prefix.len()) != prefix || pid.len() > 8u64 || digits_end(pid, 0u64) != pid.len()
-        || stamp.len() > 18u64 || digits_end(stamp, 0u64) != stamp.len() || decimal_digits(stamp) > now || now - decimal_digits(stamp) >= 900000000u64 {
+        || stamp == "" || stamp == "0" || stamp.len() > 18u64 || digits_end(stamp, 0u64) != stamp.len() || decimal_digits(stamp) > now || now - decimal_digits(stamp) >= 900000000u64 {
         return linux_failure(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session")
     }
     let owner: u32 = decimal_digits(pid).to_u32()

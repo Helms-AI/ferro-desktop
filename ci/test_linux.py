@@ -207,9 +207,15 @@ class LinuxDesktop(unittest.TestCase):
                 self.assertNotIn(marker,record.read_text())
             original = record.read_text()
             payload = json.loads(original)
-            payload["time"] = 0
-            record.write_text(json.dumps(payload))
-            self.assertEqual(json.loads(run("get",field).stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+            stamp = payload.pop("time")
+            self.assertGreater(stamp,0)
+            invalid = [payload, {**payload,"time":0}, {**payload,"time":stamp+900_000_000}]
+            if stamp > 900_000_000:
+                invalid.append({**payload,"time":stamp-900_000_000})
+            for candidate in invalid:
+                with self.subTest(stamp=candidate.get("time")):
+                    record.write_text(json.dumps(candidate))
+                    self.assertEqual(json.loads(run("get",field).stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
             record.write_text(original)
             record.chmod(0o644)
             self.assertNotEqual(run("clear",field).returncode,0)
