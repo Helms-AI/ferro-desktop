@@ -1,0 +1,283 @@
+namespace desktop;
+
+extern fn CoInitializeEx(reserved: Ptr, mode: u32) -> i32
+extern fn CoUninitialize()
+extern fn SysFreeString(value: Ptr)
+extern fn SysStringLen(value: Ptr) -> u32
+extern fn fd_client(mut out: u64) -> i32
+extern fn fd_walker(client: Ptr, mut out: u64) -> i32
+extern fn fd_root(client: Ptr, window: Ptr, mut out: u64) -> i32
+extern fn fd_child(walker: Ptr, parent: Ptr, mut out: u64) -> i32
+extern fn fd_next(walker: Ptr, current: Ptr, mut out: u64) -> i32
+extern fn fd_role(element: Ptr, mut out: i32) -> i32
+extern fn fd_password(element: Ptr, mut out: i32) -> i32
+extern fn fd_enabled(element: Ptr, mut out: i32) -> i32
+extern fn fd_focused(element: Ptr, mut out: i32) -> i32
+extern fn fd_name(element: Ptr, mut out: u64) -> i32
+extern fn fd_native(element: Ptr, mut out: u64) -> i32
+extern fn fd_kind(element: Ptr, mut out: u64) -> i32
+extern fn fd_description(element: Ptr, mut out: u64) -> i32
+extern fn fd_value_pattern(element: Ptr, mut out: u64) -> i32
+extern fn fd_value(pattern: Ptr, mut out: u64) -> i32
+extern fn fd_rect(element: Ptr, rect: Ptr) -> i32
+extern fn fd_release(value: Ptr) -> u32
+extern fn GetTickCount64() -> u64
+extern fn GetCurrentProcessId() -> u32
+
+pub fn search_window_key(value: str) -> bool {
+    value.len() >= 3u64 && value.len() <= 22u64 && fragment(value,0u64,2u64) == "w-" && digits_end(value,2u64) == value.len()
+}
+
+pub fn win_error(command: str, code: str, message: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn uia_release(address: u64) {
+    if address != 0u64 { let _ = fd_release(Ptr.from_u64(address)) }
+}
+
+pub fn uia_string(address: u64, buffer: Ptr) -> str {
+    if address == 0u64 { return "" }
+    let source: Ptr = Ptr.from_u64(address)
+    let result: str = win_text(source,buffer,SysStringLen(source).to_i32())
+    SysFreeString(source)
+    result
+}
+
+pub fn uia_role(code: i32) -> str {
+    if code == 50000i32 { return "button" }
+    if code == 50002i32 { return "checkbox" }
+    if code == 50003i32 { return "combobox" }
+    if code == 50004i32 { return "textfield" }
+    if code == 50005i32 { return "link" }
+    if code == 50006i32 { return "image" }
+    if code == 50007i32 { return "listitem" }
+    if code == 50008i32 { return "list" }
+    if code == 50009i32 { return "menu" }
+    if code == 50010i32 { return "menubar" }
+    if code == 50011i32 { return "menuitem" }
+    if code == 50013i32 { return "radiobutton" }
+    if code == 50014i32 { return "scrollbar" }
+    if code == 50015i32 { return "slider" }
+    if code == 50018i32 { return "tabgroup" }
+    if code == 50019i32 { return "tab" }
+    if code == 50020i32 { return "statictext" }
+    if code == 50021i32 { return "toolbar" }
+    if code == 50023i32 { return "tree" }
+    if code == 50024i32 { return "treeitem" }
+    if code == 50030i32 { return "document" }
+    if code == 50032i32 { return "window" }
+    if code == 50037i32 { return "titlebar" }
+    if code == 50038i32 { return "separator" }
+    "group"
+}
+
+pub struct WinWalk {
+    pub query: SnapshotQuery,
+    pub walker: Ptr,
+    pub buffer: Ptr,
+    pub id: str,
+    pub visited: u64,
+    pub count: u64,
+    pub complete: bool,
+    pub matches: Matches,
+    pub deadline: u64,
+}
+
+pub fn win_matches(actual: str, expected: str, exact: bool) -> bool {
+    if expected == "" { return true }
+    let folded: str = win_fold(actual)
+    if exact { return folded == win_fold(expected) }
+    folded.contains(win_fold(expected))
+}
+
+pub fn uia_match(mut walk: WinWalk, element: Ptr, role: str, name: str, native: str, flags: str, token: str, path: str, secure: bool) {
+    let filter: FindOptions = walk.matches.options
+    if !win_matches(role,filter.role,true) || !win_matches(name,filter.name,filter.exact) { return }
+    if filter.native_id != "" && native != filter.native_id { return }
+    let description: str = ""
+    if !secure && (filter.description != "" || filter.text != "") {
+        let help: u64 = 0u64
+        let _ = fd_description(element,mut help)
+        description = uia_string(help,walk.buffer)
+    }
+    if !win_matches(description,filter.description,filter.exact) { return }
+    let value: str = "null"
+    let plain: str = ""
+    if !secure && role == "textfield" && (filter.selection != "count" || filter.value != "" || filter.text != "") {
+        let pattern: u64 = 0u64
+        let check: i32 = 1i32
+        if fd_value_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 && fd_password(element,mut check) >= 0i32 && check == 0i32 {
+            let text: u64 = 0u64
+            let hr: i32 = fd_value(Ptr.from_u64(pattern),mut text)
+            plain = uia_string(text,walk.buffer)
+            if hr >= 0i32 { value = quoted(plain) }
+        }
+        uia_release(pattern)
+    }
+    if !win_matches(plain,filter.value,filter.exact) { return }
+    if !win_matches(name,filter.text,false) && !win_matches(plain,filter.text,false) && !win_matches(description,filter.text,false) { return }
+    if !select_match(mut walk.matches) { return }
+    let ref: str = if token == "" { "null" } else { quoted(token) }
+    let active: str = if token == "" { "false" } else { "true" }
+    let label: str = if name == "" { "null" } else { quoted(name) }
+    append_match(mut walk.matches,"{\"role\":\"${role}\",\"name\":${label},\"value\":${value},\"ref_id\":${ref},\"interactive\":${active},\"path\":[${path}],\"states\":[${flags}]}")
+}
+
+pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
+    walk.visited = walk.visited + 1u64
+    let code: i32 = 0i32
+    let password: i32 = 1i32
+    if fd_role(element,mut code) < 0i32 || fd_password(element,mut password) < 0i32 {
+        walk.complete = false
+        return ""
+    }
+    let secure: bool = password != 0i32
+    let role: str = uia_role(code)
+    let text: u64 = 0u64
+    let native_id: u64 = 0u64
+    let kind: u64 = 0u64
+    if !secure { let _ = fd_name(element,mut text) }
+    let _ = fd_native(element,mut native_id)
+    let _ = fd_kind(element,mut kind)
+    let name: str = uia_string(text,walk.buffer)
+    let native: str = uia_string(native_id,walk.buffer)
+    let description: str = uia_string(kind,walk.buffer)
+    let result: str = "{\"role\":\"${role}\""
+    if name != "" { let label: str = quoted(name); result.push(",\"name\":${label}") }
+    if native != "" { let value: str = quoted(native); result.push(",\"native_id\":{\"kind\":\"automation_id\",\"value\":${value}}") }
+    if description != "" { let value: str = quoted(description); result.push(",\"role_description\":${value}") }
+    let flags: str = ""
+    let enabled: i32 = 0i32
+    let focused: i32 = 0i32
+    if secure { flags = "\"secure\"" }
+    else {
+        if fd_enabled(element,mut enabled) >= 0i32 && enabled == 0i32 { flags = "\"disabled\"" }
+        if fd_focused(element,mut focused) >= 0i32 && focused != 0i32 {
+            if flags != "" { flags.push(",") }
+            flags.push("\"focused\"")
+        }
+    }
+    if flags != "" { result.push(",\"states\":[${flags}]") }
+    let compact: bool = walk.query.view.compact == "true" && role == "group" && name == "" && native == "" && flags == ""
+    let rect: str = ""
+    if (compact || walk.query.bounds == "true") && fd_rect(element,walk.buffer) >= 0i32 {
+        rect = win_bounds(walk.buffer)
+        if rect != "" && walk.query.bounds == "true" { result.push(",\"bounds\":${rect}") }
+    }
+    let token: str = ""
+    if !secure && (role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "tab") {
+        walk.count = walk.count + 1u64
+        let n: u64 = walk.count
+        let id: str = walk.id
+        token = "@${id}:e${n}"
+        result.push(",\"ref_id\":\"${token}\"")
+    }
+    let next_path: str = ""
+    if walk.query.filter.active {
+        uia_match(mut walk,element,role,name,native,flags,token,path,secure)
+        let part: str = quoted(if name == "" { role } else { "${role}:${name}" })
+        next_path = if path == "" { part } else { "${path},${part}" }
+    }
+    let cut: bool = !walk.query.filter.active && (depth >= walk.query.depth || (walk.query.view.skeleton == "true" && depth >= 3u64))
+    let children: str = ""
+    let count: u64 = 0u64
+    let child: u64 = 0u64
+    if !secure && fd_child(walk.walker,element,mut child) < 0i32 { walk.complete = false }
+    while child != 0u64 && walk.complete {
+        if depth >= 50u64 || walk.visited >= 2048u64 || count >= 2048u64 || GetTickCount64() >= walk.deadline {
+            walk.complete = false
+            break
+        }
+        count = count + 1u64
+        let current: Ptr = Ptr.from_u64(child)
+        if !cut {
+            let subtree: str = uia_node(mut walk,current,depth+1u64,next_path)
+            if !walk.query.filter.active && subtree != "" {
+                if children != "" { children.push(",") }
+                children.push(subtree)
+            }
+        }
+        let next: u64 = 0u64
+        if walk.complete && fd_next(walk.walker,current,mut next) < 0i32 { walk.complete = false }
+        uia_release(child)
+        child = next
+    }
+    uia_release(child)
+    if walk.query.filter.active { return "" }
+    if cut && count > 0u64 { result.push(",\"children_count\":${count}") }
+    if compact && depth > 0u64 && rect == "" && count == 1u64 && children != "" { return children }
+    if depth > 0u64 && walk.query.view.interactive == "true" && children == "" && !secure && token == "" && !(cut && count > 0u64) { return "" }
+    if children != "" { result.push(",\"children\":[${children}]") }
+    result.push("}")
+    result
+}
+
+pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, walker: Ptr, root: Ptr) -> str {
+    let process: u32 = GetCurrentProcessId()
+    let ticks: u64 = GetTickCount64()
+    let id: str = "s${process}t${ticks}"
+    let buffer: Ptr = LocalAlloc(0u32,131072u64)
+    if buffer.is_null() { return win_error(command,"ACTION_FAILED","Unable to allocate a text buffer") }
+    let walk: WinWalk = WinWalk { query: query, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
+    let tree: str = uia_node(mut walk,root,0u64,"")
+    let _ = LocalFree(buffer)
+    let pid: u32 = win_owner(window)
+    if pid != decimal_digits(member(row,"pid")).to_u32() { return win_error(command,"WINDOW_NOT_FOUND","Window owner changed") }
+    let handle: Ptr = OpenProcess(4096u32,0i32,pid)
+    if handle.is_null() { return win_error(command,"WINDOW_NOT_FOUND","Process exited") }
+    let instance: str = win_instance(handle)
+    let _ = win_close(handle)
+    if instance != decode_target(member(row,"process_instance")) { return win_error(command,"WINDOW_NOT_FOUND","Process changed") }
+    if query.filter.active {
+        if !walk.complete { return win_error(command,"ACTION_FAILED","Incomplete UI Automation search") }
+        return find_envelope(walk.matches,id,true)
+    }
+    if tree == "" { return win_error(command,"ACTION_FAILED","Unable to observe the root element") }
+    let complete: str = if walk.complete { "true" } else { "false" }
+    let total: u64 = walk.count
+    let label: str = member(row,"app_name")
+    let wid: str = member(row,"id")
+    let title: str = member(row,"title")
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"snapshot\",\"data\":{\"snapshot_id\":\"${id}\",\"app\":${label},\"window\":{\"id\":${wid},\"title\":${title}},\"complete\":${complete},\"ref_count\":${total},\"tree\":${tree}}}"
+}
+
+pub fn win_search(query: SnapshotQuery) -> str {
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
+    let rows: str = enumerate_windows("list-windows",query.app)
+    if rows == "" { return win_error(command,"ACTION_FAILED","Refresh the window inventory") }
+    if rows == "[]" { return win_error(command,"APP_NOT_FOUND","No matching application") }
+    let pos: u64 = 1u64
+    let count: u64 = 0u64
+    let selected: str = ""
+    while pos < rows.len() - 1u64 {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos { return win_error(command,"ACTION_FAILED","Invalid window inventory") }
+        let row: str = fragment(rows,pos,end)
+        count = count + 1u64
+        if query.window == "" {
+            if count == 1u64 || member(row,"is_focused") == "true" { selected = row }
+        } else if decode_target(member(row,"id")) == query.window { selected = row; break }
+        pos = end+1u64
+    }
+    if selected == "" { return win_error(command,"WINDOW_NOT_FOUND","Choose an ID from list-windows") }
+    if query.window == "" && count > 1u64 && member(selected,"is_focused") != "true" {
+        return win_error(command,"AMBIGUOUS_TARGET","Choose a window with --window-id")
+    }
+    let wid: str = decode_target(member(selected,"id"))
+    let window: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+    if CoInitializeEx(Ptr.null(),0u32) < 0i32 { return win_error(command,"ACTION_FAILED","Cannot initialize COM") }
+    let client: u64 = 0u64
+    let walker: u64 = 0u64
+    let root: u64 = 0u64
+    let result: str = win_error(command,"ACTION_FAILED","UI Automation could not open the selected window")
+    if fd_client(mut client) >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
+        && fd_root(Ptr.from_u64(client),window,mut root) >= 0i32 && root != 0u64 {
+        result = uia_capture(query,command,selected,window,Ptr.from_u64(walker),Ptr.from_u64(root))
+    }
+    uia_release(root)
+    uia_release(walker)
+    uia_release(client)
+    CoUninitialize()
+    result
+}

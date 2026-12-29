@@ -3,57 +3,7 @@ namespace desktop;
 extern fn atspi_accessible_get_description(obj: Ptr, error: Ptr) -> Ptr
 extern fn atspi_accessible_get_accessible_id(obj: Ptr, error: Ptr) -> Ptr
 
-pub fn search_option(mut search: SnapshotQuery, key: str, value: str) -> bool {
-    if key == "app" && search.app == "" && value != "" { search.app = value; return true }
-    if key == "window_id" && search.window == "" && linux_window_key(value) { search.window = value; return true }
-    if !search.filter.active { return view_option(mut search, key, value) }
-    find_option(mut search.filter, key, value)
-}
-
-pub fn search_cli(start: u64, end: u64, mut search: SnapshotQuery) -> bool {
-    let i: u64 = start
-    while i < end {
-        let flag: str = std.sys.Env.raw_arg(i)
-        if flag != "-i" && fragment(flag, 0u64, 2u64) != "--" { return false }
-        let key: str = fragment(flag, 2u64, flag.len())
-        if key == "window-id" { key = "window_id" }
-        if key == "include-bounds" { key = "include_bounds" }
-        if key == "interactive-only" || flag == "-i" { key = "interactive_only" }
-        if key == "max-depth" { key = "max_depth" }
-        if key == "native-id" { key = "native_id" }
-        i = i + 1u64
-        let value: str = "true"
-        if !find_flag(key) && !snapshot_switch(key) {
-            if i == end { return false }
-            value = std.sys.Env.raw_arg(i)
-            i = i + 1u64
-        }
-        if !search_option(mut search, key, value) { return false }
-    }
-    search.app != ""
-}
-
-pub fn search_rpc(args: str, mut search: SnapshotQuery) -> bool {
-    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
-    let pos: u64 = whitespace(args, 1u64)
-    while pos < args.len() && args.byte(pos) == 34u8 {
-        let end: u64 = string_end(args, pos)
-        let key: str = decode_target(fragment(args, pos, end))
-        let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
-        let stop: u64 = value_end(args, start, 0u64)
-        let raw: str = fragment(args, start, stop)
-        let value: str = raw
-        if !find_flag(key) && key != "limit" && key != "nth" && !snapshot_switch(key) && key != "max_depth" {
-            if raw.byte(0u64) != 34u8 { return false }
-            value = decode_target(raw)
-        }
-        if !search_option(mut search, key, value) { return false }
-        pos = whitespace(args, stop)
-        if pos == args.len() - 1u64 { break }
-        pos = whitespace(args, pos + 1u64)
-    }
-    search.app != ""
-}
+pub fn search_window_key(value: str) -> bool { linux_window_key(value) }
 
 pub fn linux_find(search: SnapshotQuery, session: str, mut refs: References) -> str {
     if !search.filter.active { return linux_capture("snapshot", search.app, search.window, session, search, mut refs) }

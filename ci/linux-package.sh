@@ -15,7 +15,7 @@ docker build --platform linux/arm64 -t ferro-desktop-test:local - <ci/linux.Dock
 stage=$(mktemp -d .build/linux-test.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 export COPYFILE_DISABLE=1
-tar -cf "$stage/input.tar" src providers/linux plugger.lock ci/test_linux.py ci/build-linux.sh ci/launch.sh \
+tar -cf "$stage/input.tar" src providers/linux providers/common plugger.lock ci/test_linux.py ci/build-linux.sh ci/launch.sh \
     tests/fixtures/atspi_app.py .build/linux-release/ferro
 docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-only --user 1000:1000 \
     --tmpfs /tmp:rw,exec,size=256m -e HOME=/tmp -w /tmp ferro-desktop-test:local sh -ec '

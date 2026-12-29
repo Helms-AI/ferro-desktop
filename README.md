@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 discovery.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 inspection.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -31,11 +31,23 @@ For a native Windows MCP client, use `mcp.windows.json` with the plugin
 directory as the working directory. If your client uses a different working
 directory, set the command to the absolute path of the executable with
 `mcp` as its single argument. The default shell launchers target macOS and
-Linux. The Windows server exposes `desktop_version`, `desktop_list_apps` and
-`desktop_list_windows`. Confirm the PID, process instance and title before
-selecting a target. Enumeration reads window metadata without moving the
-pointer or changing focus. Windows UI Automation, browser actions, capture,
-input and embedded libraries remain outstanding.
+Linux. On Windows, start with `desktop_list_apps` and `desktop_list_windows`.
+Confirm the executable name, PID, process instance, title and window ID.
+Pass `app` and `window_id` to `desktop_snapshot` or `desktop_find`.
+
+~~~powershell
+$driver = ".\runtime\ferro-desktop-windows-x86_64.exe"
+& $driver snapshot --app msedge.exe --window-id $windowId --include-bounds --max-depth 40
+& $driver find --app msedge.exe --window-id $windowId --role link --name "Open receipt" --exact --first
+~~~
+
+Set `$windowId` to the verified ID before running these examples. UI Automation
+reads accessible controls in one window. Inspect `data.complete` and increase
+the depth if the tree stops before the page. Prefer role and name together
+when a link and its text have the same name. Use `--count` to disambiguate
+matches. Searching can read non-password field contents. Reference IDs are
+local to the observation. Windows actions, capture and embedded libraries
+remain outstanding.
 
 ## Linux ARM64
 

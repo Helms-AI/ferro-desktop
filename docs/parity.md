@@ -590,3 +590,31 @@ failures, hung windows, high DPI, multiple displays, window churn,
 timeouts, UI Automation, browser controls, input and embedded APIs.
 Use the Windows-specific MCP configuration for native Windows clients.
 Automatic Windows selection by the default POSIX manifests is unverified.
+
+## 0.30.0 · Windows x64 accessibility observation
+
+The CLI and MCP server share the Linux and Windows option parser and
+the same typed snapshot and find contracts. The Windows SDK adapter
+forwards COM interface calls. Ferro selects the window, walks the raw UI
+Automation view, filters results, formats the tree, bounds traversal and
+rechecks the process owner. The native fixture uses a separate process
+with an active window message loop. Tests compare the button rectangle,
+secure and disabled states, focus, pointer, window isolation and exact
+name matching with the v1.3.1 CLI. The test password is synthetic.
+
+The local HTML fixture runs in a disposable Edge profile with renderer
+accessibility enabled. An initial Control View walk omitted the text child
+of the link. The paired regression requires a link with a static text
+descendant, a button, a checkbox, positive bounds, a disabled control,
+a document and a secure input. The same link must be found by name, with
+the foreground window and pointer unchanged. No browser debugging port
+or screen recording is used.
+
+Remaining work includes the full role and action vocabulary, reference
+reuse across requests, equivalent depth and layout semantics, Unicode
+filtering, provider timeouts and denial cases. IDs label a single
+observation. Windows does not yet resolve them for actions. The traversal
+budget is cooperative and cannot interrupt a blocked COM call. Secure
+elements omit names, values and references even when the pin supplies
+an ID. Browser coverage does not establish parity in ordinary profiles,
+other engines or cross-origin frames.

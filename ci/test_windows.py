@@ -5,6 +5,8 @@ from ctypes import wintypes
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import time
 import tkinter as tk
 import unittest
 from typing import TypedDict
@@ -14,6 +16,13 @@ class Rectangle(TypedDict):
     y: int
     width: int
     height: int
+
+class Node(TypedDict, total=False):
+    role: str
+    name: str
+    states: list[str]
+    bounds: Rectangle
+    children: list["Node"]
 
 class Window(TypedDict):
     id: str
@@ -95,9 +104,62 @@ class Windows(unittest.TestCase):
         self.assertEqual(json.loads(self.cli(self.binary,"list-windows","--app","NoSuchFerroWindow.exe"))["data"],[])
         self.assertEqual(subprocess.run([self.binary,"list-apps","--unknown"],timeout=8).returncode,2)
 
+    def target(self) -> str:
+        windows = self.inventory(self.pin)["windows"]
+        return next(w["id"] for w in windows if w["title"]==self.names[0])
+
+    def check_tree(self, raw: str, target: str) -> Rectangle:
+        self.assertNotIn("secret-fixture",raw)
+        self.assertNotIn("Other window",raw)
+        data = json.loads(raw)["data"]
+        self.assertTrue(data["complete"])
+        self.assertEqual(data["window"]["id"],target)
+        tree: Node = data["tree"]
+        def flatten(node: Node) -> list[Node]:
+            return [node]+[item for child in node.get("children",[]) for item in flatten(child)]
+        rows = flatten(tree)
+        button, = [n for n in rows if n.get("name")=="Save order"]
+        self.assertEqual(button["role"],"button")
+        self.assertGreater(button["bounds"]["height"],0)
+        self.assertTrue(any("disabled" in n.get("states",[]) for n in rows if n.get("name")=="Unavailable"))
+        secure, = [n for n in rows if "secure" in n.get("states",[])]
+        self.assertNotIn("value",secure)
+        return button["bounds"]
+
+    def test_snapshot(self) -> None:
+        target = self.target()
+        args = ["snapshot","--app",self.app,"--window-id",target,"--include-bounds"]
+        pin = self.cli(self.pin,*args)
+        expected = self.check_tree(pin,target)
+        actual = self.cli(self.binary,*args)
+        self.assertEqual(self.check_tree(actual,target),expected)
+        top = json.loads(self.cli(self.binary,*args,"--max-depth","0"))["data"]["tree"]
+        self.assertGreater(top["children_count"],0)
+        self.assertNotIn("children",top)
+        short = self.cli(self.binary,*args,"--compact","-i","--skeleton")
+        self.assertIn("Save order",short)
+        self.assertNotIn("Passive status",short)
+        self.assertNotIn("secret-fixture",short)
+        for flag in ("-1","51","1x"):
+            self.assertEqual(subprocess.run([self.binary,*args,"--max-depth",flag],capture_output=True,timeout=8).returncode,2)
+        missing = subprocess.run([self.binary,"snapshot","--app","MissingUIA.exe","--window-id",target],capture_output=True,timeout=8)
+        self.assertEqual(json.loads(missing.stdout)["error"]["code"],"APP_NOT_FOUND")
+
+    def test_find(self) -> None:
+        args = ["find","--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            found = json.loads(self.cli(binary,*args,"--name","Save order","--exact","--first"))["data"]["match"]
+            self.assertEqual(found["role"],"button")
+            self.assertEqual(found["name"],"Save order")
+            self.assertTrue(found["interactive"])
+            self.assertEqual(json.loads(self.cli(binary,*args,"--name","Other window","--count"))["data"]["count"],0)
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--native-id","100","--count"))["data"]["count"],1)
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--value","secret-fixture","--count"))["data"]["count"],0)
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--name","ORDER","--count"))["data"]["count"],1)
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.29.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.30.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -118,7 +180,18 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find"})
+                target = self.target()
+                scope = {"app":self.app,"window_id":target}
+                query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
+                snap = json.loads(call("tools/call",query))["result"]["structuredContent"]
+                self.check_tree(json.dumps(snap),target)
+                query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
+                match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
+                self.assertEqual(match["name"],"Save order")
+                for options in ({"include_bounds":"true"},{"max_depth":True},{"window_id":"w--1"},{"unknown":False}):
+                    query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,**options}})
+                    self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
                 for command in ("list-apps","list-windows"):
                     name = "desktop_"+command.replace("-","_")
                     query = json.dumps({"name":name,"arguments":{"app":self.app}})
@@ -133,12 +206,88 @@ class Windows(unittest.TestCase):
                 proc.wait(timeout=6)
         self.assertEqual(proc.returncode,0)
 
+
+class Browser(unittest.TestCase):
+    def test_edge_accessibility(self) -> None:
+        edge = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+        self.assertTrue(edge.is_file())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+            page = Path("tests/fixtures/firefox.html").resolve().as_uri()
+            process = subprocess.Popen([edge,"--user-data-dir="+profile,"--no-first-run","--disable-sync",
+                                        "--disable-background-networking","--disable-default-apps",
+                                        "--force-renderer-accessibility","--app="+page])
+            try:
+                deadline = time.monotonic()+20
+                window: Window | None = None
+                while time.monotonic()<deadline:
+                    rows: list[Window] = json.loads(subprocess.check_output(
+                        [Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
+                    window = next((w for w in rows if w["pid"]==process.pid and "Catalog" in w["title"]),None)
+                    if window:
+                        break
+                    time.sleep(.25)
+                if window is None:
+                    self.fail("Edge did not open the local Catalog fixture")
+                scope = ["--app",edge.name,"--window-id",window["id"]]
+                user = ctypes.WinDLL("user32")
+                user.GetForegroundWindow.restype = ctypes.c_void_p
+                focus = user.GetForegroundWindow()
+                before = wintypes.POINT()
+                self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
+                for binary in (Windows.pin,Windows.binary):
+                    with self.subTest(driver=binary.name):
+                        raw = subprocess.run([binary,"snapshot",*scope,"--include-bounds","--max-depth","40"],
+                                             capture_output=True,timeout=18)
+                        self.assertNotIn(b"private-test-marker",raw.stdout)
+                        self.assertEqual(raw.returncode,0,raw.stdout[:350])
+                        tree: Node = json.loads(raw.stdout)["data"]["tree"]
+                        def collect(node: Node) -> list[Node]:
+                            return [node]+[child for item in node.get("children",[]) for child in collect(item)]
+                        nodes = collect(tree)
+                        for name,role in (("Open receipt","link"),("Save order","button"),("Send updates","checkbox")):
+                            matches = [n for n in nodes if n.get("name")==name and n["role"]==role]
+                            self.assertEqual(len(matches),1,(name,role))
+                            if role == "link":
+                                descendants = collect(matches[0])[1:]
+                                self.assertEqual([n["role"] for n in descendants if n.get("name")==name],["statictext"])
+                            self.assertGreater(matches[0]["bounds"]["width"],0)
+                        self.assertTrue(any(n["role"]=="document" and n.get("name")=="Catalog" for n in nodes))
+                        self.assertTrue(any("secure" in n.get("states",[]) for n in nodes))
+                        self.assertTrue(any("disabled" in n.get("states",[]) for n in nodes if n.get("name")=="Locked"))
+                        result = subprocess.run([binary,"find",*scope,"--name","Open receipt","--exact","--first"],
+                                                capture_output=True,timeout=18)
+                        self.assertEqual(result.returncode,0,result.stdout[:300])
+                        self.assertNotIn(b"private-test-marker",result.stdout)
+                        found = json.loads(result.stdout)["data"]["match"]
+                        self.assertEqual(found["role"],"link")
+                        self.assertTrue(found["interactive"])
+                        self.assertEqual(user.GetForegroundWindow(),focus)
+                        after = wintypes.POINT()
+                        self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                        self.assertEqual((before.x,before.y),(after.x,after.y))
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                process.wait(timeout=10)
+
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
         root = tk.Tk()
         for index,item in enumerate((root,tk.Toplevel(root))):
             item.title(sys.argv[2+index])
             item.geometry(f"270x140+{32+index*300}+50")
+            item.update_idletasks()
+            create = ctypes.WinDLL("user32").CreateWindowExW
+            create.restype = wintypes.HWND
+            create.argtypes = [wintypes.DWORD,wintypes.LPCWSTR,wintypes.LPCWSTR,wintypes.DWORD,
+                               ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_int,wintypes.HWND,
+                               wintypes.HMENU,wintypes.HINSTANCE,ctypes.c_void_p]
+            controls = [("BUTTON","Save order" if index==0 else "Other window",0),
+                        ("BUTTON","Unavailable",0x08000000),("STATIC","Passive status",0),
+                        ("EDIT","secret-fixture",0x20)]
+            for row,(kind,label,style) in enumerate(controls):
+                if not create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None):
+                    raise ctypes.WinError()
         hidden = tk.Toplevel(root)
         hidden.title("Hidden fixture")
         hidden.withdraw()
