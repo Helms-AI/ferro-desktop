@@ -59,13 +59,15 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
         let token: str = register_reference(element, name, role, location, mut walk)
         return ",\"ref_id\":\"${token}\""
     }
-    if !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
+    let scrollable: bool = role == "scrollarea" && walk.projection.format == "" && scroll_capable(element)
+    if !scrollable && !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     let token: str = register_reference(element, name, role, location, mut walk)
     if walk.projection.format != "" { return token }
     if role == "group" && !disclosure { return ",\"ref_id\":\"${token}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
-    if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
+    if scrollable { actions = "\"Scroll\"" }
+    else if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
     else if role == "link" { actions = "\"Click\"" }
     else if subrole == "" && role != "disclosure" { actions.push(",\"SetFocus\"") }
     if choice_role(role) {

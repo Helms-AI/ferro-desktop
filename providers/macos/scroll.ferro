@@ -36,31 +36,50 @@ pub fn page_action(target: ScreenRect, view: ScreenRect) -> str {
     ""
 }
 
-pub fn move_scrollbar(area: Ptr, action: str) -> i32 {
+pub fn scrollbar_position(bar: Ptr) -> f64 {
+    let number: Ptr = ax_copy(bar,"AXValue",CFNumberGetTypeID())
+    if number.is_null() { return -1.0 }
+    let value: f64 = strtod(native_text(send_object(number,selector("stringValue"))).as_cstr(),Ptr.null())
+    CFRelease(number)
+    value
+}
+
+pub fn adjust_bar(bar: Ptr, forward: bool, delta: f64, mut verified: bool) -> i32 {
+    let writable: u8 = 0u8
+    let attr: Ptr = ns_string("AXValue")
+    if AXUIElementIsAttributeSettable(bar,attr,mut writable) != 0i32 || writable == 0u8 { return -25206i32 }
+    let current: f64 = scrollbar_position(bar)
+    if current < 0.0 || current > 1.0 { return -25206i32 }
+    let next: f64 = if forward { current+delta } else { current-delta }
+    if next > 1.0 { next = 1.0 }
+    if next < 0.0 { next = 0.0 }
+    if next == current { return -25206i32 }
+    let value: Ptr = boxed_double(objc_getClass("NSNumber".as_cstr()),selector("numberWithDouble:"),next)
+    let status: i32 = AXUIElementSetAttributeValue(bar,attr,value)
+    if status == 0i32 {
+        let after: f64 = scrollbar_position(bar)
+        verified = after >= 0.0 && after <= 1.0 && ((forward && after > current) || (!forward && after < current))
+    }
+    status
+}
+
+pub fn scroll_bar(area: Ptr, action: str) -> Ptr {
     let vertical: bool = action == "AXScrollDownByPage" || action == "AXScrollUpByPage"
-    let forward: bool = action == "AXScrollDownByPage" || action == "AXScrollRightByPage"
     let key: str = if vertical { "AXVerticalScrollBar" } else { "AXHorizontalScrollBar" }
-    let bar: Ptr = ax_copy(area,key,AXUIElementGetTypeID())
+    ax_copy(area,key,AXUIElementGetTypeID())
+}
+
+pub fn scroll_forward(action: str) -> bool {
+    action == "AXScrollDownByPage" || action == "AXScrollRightByPage"
+}
+
+pub fn move_scrollbar(area: Ptr, action: str) -> i32 {
+    let bar: Ptr = scroll_bar(area,action)
     if !bar.is_null() {
-        let writable: u8 = 0u8
-        let attr: Ptr = ns_string("AXValue")
-        if AXUIElementIsAttributeSettable(bar,attr,mut writable) == 0i32 && writable != 0u8 {
-            let number: Ptr = ax_copy(bar,"AXValue",CFNumberGetTypeID())
-            if !number.is_null() {
-                let current: f64 = strtod(native_text(send_object(number,selector("stringValue"))).as_cstr(),Ptr.null())
-                CFRelease(number)
-                let next: f64 = if forward { current+0.25 } else { current-0.25 }
-                if next > 1.0 { next = 1.0 }
-                if next < 0.0 { next = 0.0 }
-                if current >= 0.0 && current <= 1.0 && next != current {
-                    let value: Ptr = boxed_double(objc_getClass("NSNumber".as_cstr()),selector("numberWithDouble:"),next)
-                    let status: i32 = AXUIElementSetAttributeValue(bar,attr,value)
-                    CFRelease(bar)
-                    return status
-                }
-            }
-        }
+        let verified: bool = false
+        let status: i32 = adjust_bar(bar,scroll_forward(action),0.25,mut verified)
         CFRelease(bar)
+        if status != -25206i32 { return status }
     }
     if matches_text(tree_actions(area),quoted(action),false) { return AXUIElementPerformAction(area,ns_string(action)) }
     return -25206i32
@@ -116,4 +135,94 @@ pub fn mac_scroll(refs: References, element: Ptr) -> str {
         }
     }
     scroll_unverified(sent)
+}
+
+pub fn scroll_capable(element: Ptr) -> bool {
+    let actions: str = tree_actions(element)
+    if matches_text(actions,"\"AXScrollDownByPage\"",false) || matches_text(actions,"\"AXScrollUpByPage\"",false) || matches_text(actions,"\"AXScrollRightByPage\"",false) || matches_text(actions,"\"AXScrollLeftByPage\"",false) { return true }
+    let bar: Ptr = ax_copy(element,"AXVerticalScrollBar",AXUIElementGetTypeID())
+    if bar.is_null() { bar = ax_copy(element,"AXHorizontalScrollBar",AXUIElementGetTypeID()) }
+    if bar.is_null() { return false }
+    CFRelease(bar)
+    true
+}
+
+pub fn scroll_delivery(verified: bool) -> str {
+    let delivery: str = if verified { "delivered_verified" } else { "delivered_unverified" }
+    let step: str = choice_step("Scroll",false,verified)
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"scroll\",\"data\":{\"action\":\"scroll\",\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"},\"steps\":[${step}]}}"
+}
+
+pub fn scroll_repeated(refs: References, element: Ptr, control: Ptr, action: str, amount: u64) -> str {
+    let count: u64 = 0u64
+    let check_at: u64 = 0u64
+    while count < amount {
+        let now: u64 = monotonic_ms()
+        let valid: bool = true
+        if now >= check_at {
+            valid = same_window(refs,element)
+            check_at = now+100u64
+        }
+        if !valid || AXUIElementPerformAction(control,ns_string(action)) != 0i32 {
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm all scroll units\",\"details\":{\"completed\":${count},\"requested\":${amount}},\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+        }
+        count = count+1u64
+    }
+    scroll_delivery(false)
+}
+
+pub fn scroll_child(refs: References, area: Ptr, bar: Ptr, forward: bool, amount: u64) -> str {
+    let children: Ptr = ax_copy(bar,"AXChildren",CFArrayGetTypeID())
+    if children.is_null() { return "" }
+    let page: str = if forward { "AXIncrementPage" } else { "AXDecrementPage" }
+    let arrow: str = if forward { "AXIncrementArrow" } else { "AXDecrementArrow" }
+    let result: str = ""
+    let index: i64 = 0i64
+    while index < CFArrayGetCount(children) {
+        let item: Ptr = CFArrayGetValueAtIndex(children,index)
+        index = index+1i64
+        let role: str = ax_text(item,"AXSubrole")
+        if (role == page || role == arrow) && matches_text(tree_actions(item),quoted("AXPress"),false) {
+            result = scroll_repeated(refs,area,item,"AXPress",amount)
+            break
+        }
+    }
+    CFRelease(children)
+    result
+}
+
+pub fn scroll_units(refs: References, area: Ptr, action: str, amount: u64) -> str {
+    let bar: Ptr = scroll_bar(area,action)
+    if !bar.is_null() {
+        let forward: bool = scroll_forward(action)
+        let increment: str = if forward { "AXIncrement" } else { "AXDecrement" }
+        if matches_text(tree_actions(bar),quoted(increment),false) {
+            let result: str = scroll_repeated(refs,area,bar,increment,amount)
+            CFRelease(bar)
+            return result
+        }
+        let verified: bool = false
+        let status: i32 = adjust_bar(bar,forward,amount.to_f64()*0.1,mut verified)
+        let child: str = if status == -25206i32 { scroll_child(refs,area,bar,forward,amount) } else { "" }
+        CFRelease(bar)
+        if child != "" { return child }
+        if status == 0i32 { return scroll_delivery(verified) }
+        if status != -25206i32 {
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Scrollbar write unconfirmed\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+        }
+    }
+    if matches_text(tree_actions(area),quoted(action),false) { return scroll_repeated(refs,area,area,action,amount) }
+    reference_error("scroll","ACTION_NOT_SUPPORTED","No accessible scroll mechanism in this direction")
+}
+
+pub fn directional_scroll(refs: References, area: Ptr, role: str, input: str) -> str {
+    if role != "scrollarea" || !scroll_capable(area) { return reference_error("scroll","ACTION_NOT_SUPPORTED","Target does not advertise Scroll") }
+    let amount: u64 = decimal_digits(member(input,"amount"))
+    if amount < 1u64 || amount > 1000u64 { return reference_error("scroll","INVALID_ARGS","Scroll amount must be between 1 and 1000") }
+    let direction: str = decode_target(member(input,"direction"))
+    let action: str = if direction == "down" { "AXScrollDownByPage" } else if direction == "up" { "AXScrollUpByPage" } else if direction == "left" { "AXScrollLeftByPage" } else { "AXScrollRightByPage" }
+    let overlay: Ptr = control_feedback(refs.owner,area)
+    let result: str = scroll_units(refs,area,action,amount)
+    finish_feedback(overlay)
+    result
 }

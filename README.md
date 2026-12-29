@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 31 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 32 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -123,6 +123,15 @@ without arguments. Inspect `data[]` for monitor IDs, primary status,
 physical pixel bounds and scale (effective DPI divided by 96). Origins
 can be negative. Refresh the list after a monitor or scale change.
 The command reads geometry without capturing the screen.
+
+To scroll by an amount on macOS, choose a `scrollarea` reference that
+advertises `Scroll`. Run `scroll REF --direction down --amount 3` or call
+`desktop_scroll` with `ref_id` and optional `direction`, `amount` and
+`timeout_ms`. Directions are up, down, left and right. Defaults are down,
+three units and 5000 ms of preflight. Use 1 to 1000 units. The embedded
+action is `AD_ACTION_KIND_SCROLL` with `scroll.direction` and `scroll.amount`.
+At a viewport edge the action may be accepted without observed movement.
+If delivery is unverified, inspect fresh bounds before deciding to retry.
 
 On macOS, use `scroll-to REF --timeout-ms 3000` or call
 `desktop_scroll_to` with `ref_id` and optional `timeout_ms` in the same
@@ -330,6 +339,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `check REF` | `desktop_check` | Check a checkbox or switch once if needed and verify |
 | `uncheck REF` | `desktop_uncheck` | Clear the checked state if needed and verify |
 | `--headed highlight REF [REF ...]` | `desktop_highlight` | Point out visible controls in sequence without activating them |
+| `scroll REF [--direction DIR] [--amount N] [--timeout-ms MS]` | `desktop_scroll` | Scroll a referenced area using accessibility |
 | `scroll-to REF [--timeout-ms MS]` | `desktop_scroll_to` | Reveal a referenced control and verify its position |
 | `expand REF [--timeout-ms MS]` | `desktop_expand` | Open a disclosure and verify its expanded state |
 | `collapse REF [--timeout-ms MS]` | `desktop_collapse` | Close a disclosure and verify its collapsed state |

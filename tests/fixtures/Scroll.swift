@@ -13,7 +13,14 @@ final class Catalog: NSView {
     }
 
     @objc func changed(_ notification: Notification) {
-        recordVisibility()
+        if CommandLine.arguments.last == "--offsets" {
+            let scroll = enclosingScrollView
+            let x = scroll?.horizontalScroller?.doubleValue ?? -1
+            let y = scroll?.verticalScroller?.doubleValue ?? -1
+            FileHandle.standardOutput.write(Data("\(x) \(y) active=\(NSApp.isActive)\n".utf8))
+        } else {
+            recordVisibility()
+        }
     }
 }
 
