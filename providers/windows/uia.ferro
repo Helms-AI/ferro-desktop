@@ -127,6 +127,20 @@ pub fn uia_match(mut walk: WinWalk, element: Ptr, role: str, name: str, native: 
     append_match(mut walk.matches,"{\"role\":\"${role}\",\"name\":${label},\"value\":${value},\"ref_id\":${ref},\"interactive\":${active},\"path\":[${path}],\"states\":[${flags}]}")
 }
 
+pub fn win_target_matches(element: Ptr, walk: WinWalk, expected: i32) -> bool {
+    let password: i32 = 1i32
+    let code: i32 = 0i32
+    if fd_password(element,mut password) != 0i32 || password != 0i32 || fd_role(element,mut code) != 0i32 || code != expected { return false }
+    let runtime: str = runtime_identity(element)
+    let text: u64 = 0u64
+    let automation: u64 = 0u64
+    let named: i32 = fd_name(element,mut text)
+    let identified: i32 = fd_native(element,mut automation)
+    let label: str = quoted(uia_string(text,walk.buffer))
+    let native: str = quoted(uia_string(automation,walk.buffer))
+    runtime != "" && named == 0i32 && identified == 0i32 && win_digest("[\"${runtime}\",${code},${label},${native}]",walk.buffer) == walk.read.signature
+}
+
 pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     walk.visited = walk.visited + 1u64
     let code: i32 = 0i32
@@ -161,6 +175,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
             flags.push("\"focused\"")
         }
     }
+    if role == "checkbox" && !secure { win_checked_flag(mut flags,element) }
     if flags != "" { result.push(",\"states\":[${flags}]") }
     let compact: bool = walk.query.view.compact == "true" && role == "group" && name == "" && native == "" && flags == ""
     let rect: str = ""
@@ -178,7 +193,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
         if walk.read.command != "" {
             if walk.read.signature == signature {
                 if walk.reply != "" { walk.complete = false; return "" }
-                if win_edit(walk.read.command) {
+                if win_edit(walk.read.command) || choice_command(walk.read.command) {
                     let _ = fd_retain(element)
                     walk.target = element.to_u64()
                     walk.reply = "pending"
@@ -264,6 +279,7 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
         if walk.reply == "" || !walk.complete || win_session(read.session,"",mut refs) != read.record {
             return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
         }
+        if walk.target != 0u64 && choice_command(command) { return win_choice(walk,mut refs) }
         if walk.target != 0u64 { return win_write(walk,mut refs) }
         return walk.reply
     }

@@ -77,8 +77,17 @@ provider can focus the field. No typing or clipboard fallback is used.
 Check `data.disposition.delivery` and verify the application outcome
 separately. A matching field value cannot confirm that the app saved
 the change. If delivery is uncertain, inspect the field before deciding
-whether another action is appropriate. Windows pointer input, keyboard
-input, screen capture and embedded libraries remain outstanding.
+whether another action is appropriate. For a visible, enabled checkbox, inspect
+`is REF --property checked` and confirm `data.applicable`. Choose
+`check REF` or `uncheck REF` for an explicit target. Use `toggle REF`
+only when inversion is intended. MCP accepts `ref_id` on `desktop_check`,
+`desktop_uncheck` and `desktop_toggle`. Use the same session throughout.
+
+Read `data.post_state`, `data.steps` and `data.disposition`. An already
+satisfied request skips delivery. Three-state controls can produce two
+application events. Refresh state after a failure and never replay an
+uncertain toggle. Windows pointer input, keyboard input, screen capture
+and embedded libraries remain outstanding.
 
 ## Linux ARM64
 
