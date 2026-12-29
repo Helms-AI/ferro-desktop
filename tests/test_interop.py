@@ -45,7 +45,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.18.0",
+                "version": "0.19.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -129,7 +129,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.18.0"})
+                             {"name": "ferro-desktop", "version": "0.19.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -163,7 +163,7 @@ class Interop(unittest.TestCase):
 """
         catalog, reply = [json.loads(line)["result"] for line in run_driver("mcp", stdin=stream).splitlines()]
         tool = next(t for t in catalog["tools"] if t["name"] == "desktop_wait")
-        self.assertEqual(set(tool["inputSchema"]["properties"]), {"ms", "app", "window", "text", "count", "timeout"})
+        self.assertEqual(set(tool["inputSchema"]["properties"]), {"ms", "app", "window", "text", "count", "timeout", "element", "predicate", "value", "action", "menu", "menu_closed", "event", "window_id"})
         self.assertEqual(reply["structuredContent"], expected)
 
     def test_wait_invalid_combinations(self) -> None:

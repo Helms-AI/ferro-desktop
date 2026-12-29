@@ -1,6 +1,23 @@
 namespace desktop;
 
+pub struct ElementCondition {
+    pub token: str,
+    pub predicate: str,
+    pub action: str,
+    pub expected: str,
+    pub supplied: bool,
+}
+
+pub struct EventFilter {
+    pub kind: str,
+    pub window: str,
+}
+
 pub struct WaitQuery {
+    pub event: EventFilter,
+    pub element: ElementCondition,
+    pub menu: str,
+    pub closed: str,
     pub app: str,
     pub text: str,
     pub window: str,
@@ -10,20 +27,37 @@ pub struct WaitQuery {
 }
 
 pub fn new_wait() -> WaitQuery {
-    WaitQuery { app: "", text: "", window: "", duration: "", count: "", timeout: "" }
+    WaitQuery { event: EventFilter { kind: "", window: "" }, element: ElementCondition { token: "", predicate: "", action: "", expected: "", supplied: false }, menu: "", closed: "", app: "", text: "", window: "", duration: "", count: "", timeout: "" }
 }
 
 pub fn wait_schema() -> str {
     let number: str = "{\"type\":\"integer\",\"minimum\":0,\"maximum\":999999999}"
     let text: str = "{\"type\":\"string\",\"minLength\":1}"
-    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text}}"
-    tool_schema("desktop_wait", "Pause for ms or wait for window or text in an app, optionally requiring an exact text count", props, false)
+    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text},\"element\":${text},\"predicate\":{\"type\":\"string\",\"enum\":[\"exists\",\"enabled\",\"visible\",\"actionable\",\"value\"]},\"value\":{\"type\":\"string\"},\"action\":{\"type\":\"string\",\"enum\":[\"click\",\"type\",\"set-value\",\"clear\"]},\"menu\":{\"type\":\"boolean\"},\"menu_closed\":{\"type\":\"boolean\"},\"event\":{\"type\":\"string\",\"enum\":[\"window-opened\",\"window-closed\",\"app-launched\",\"app-terminated\",\"focus-changed\",\"surface-appeared\",\"surface-dismissed\"]},\"window_id\":${text}}"
+    tool_schema("desktop_wait", "Wait for a duration, text count, window title, menu state, lifecycle event or live element predicate without sending input", props, false)
 }
 
 pub fn wait_option(mut q: WaitQuery, key: str, value: str) -> bool {
+    if key == "value" && !q.element.supplied {
+        q.element.expected = value
+        q.element.supplied = true
+        return true
+    }
     if value == "" { return false }
+    if key == "menu" || key == "menu_closed" {
+        if value != "true" && value != "false" { return false }
+        if key == "menu" && q.menu == "" { q.menu = value }
+        else if key == "menu_closed" && q.closed == "" { q.closed = value }
+        else { return false }
+        return true
+    }
     if key == "app" && q.app == "" { q.app = value }
     else if key == "window" && q.window == "" { q.window = value }
+    else if key == "event" && q.event.kind == "" { q.event.kind = value }
+    else if key == "window_id" && q.event.window == "" { q.event.window = value }
+    else if key == "element" && q.element.token == "" { q.element.token = value }
+    else if key == "action" && q.element.action == "" { q.element.action = value }
+    else if key == "predicate" && q.element.predicate == "" { q.element.predicate = value }
     else if key == "text" && q.text == "" { q.text = value }
     else {
         if value.len() > 9u64 || digits_end(value, 0u64) != value.len() { return false }
@@ -35,7 +69,44 @@ pub fn wait_option(mut q: WaitQuery, key: str, value: str) -> bool {
     true
 }
 
+pub fn valid_element_condition(condition: ElementCondition) -> bool {
+    let token: str = condition.token
+    let i: u64 = 2u64
+    if fragment(token, 0u64, 2u64) != "@s" { return false }
+    while i < token.len() && token.byte(i) != 58u8 {
+        let b: u8 = token.byte(i)
+        if !digit(b) && (b < 97u8 || b > 122u8) { return false }
+        i = i + 1u64
+    }
+    if i < 6u64 || i > 15u64 || i + 2u64 >= token.len() || fragment(token, i, i + 2u64) != ":e" || token.byte(i + 2u64) == 48u8 || digits_end(token, i + 2u64) != token.len() { return false }
+    let kind: str = condition.predicate
+    let action: str = condition.action
+    if kind == "value" { return condition.supplied && action == "" }
+    if condition.supplied { return false }
+    if kind == "actionable" {
+        return action == "" || action == "click" || action == "type" || action == "set-value" || action == "clear"
+    }
+    action == "" && (kind == "" || kind == "exists" || kind == "enabled" || kind == "visible")
+}
+
 pub fn valid_wait(q: WaitQuery) -> bool {
+    let menu: bool = q.menu == "true" || q.closed == "true"
+    let event: str = q.event.kind
+    if event != "" {
+        if menu || q.element.token != "" || q.element.predicate != "" || q.element.supplied || q.element.action != "" || q.duration != "" || q.count != "" || q.text != "" { return false }
+        if event == "window-opened" || event == "window-closed" || event == "focus-changed" { return true }
+        if q.event.window != "" || q.window != "" { return false }
+        if event == "surface-appeared" || event == "surface-dismissed" { return q.app != "" }
+        return event == "app-launched" || event == "app-terminated"
+    }
+    if q.event.window != "" { return false }
+    if q.element.token != "" {
+        return !menu && q.text == "" && q.window == "" && q.duration == "" && q.count == "" && valid_element_condition(q.element)
+    }
+    if q.element.action != "" || q.element.predicate != "" || q.element.supplied { return false }
+    if menu {
+        return q.menu != q.closed && q.duration == "" && q.text == "" && q.window == "" && q.count == ""
+    }
     if q.duration != "" { return q.app == "" && q.text == "" && q.window == "" && q.count == "" && q.timeout == "" }
     if q.app == "" { return false }
     if q.text != "" { return q.window == "" }
@@ -52,7 +123,7 @@ pub fn parse_wait(args: str, mut q: WaitQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if key == "app" || key == "text" || key == "window" {
+        if key == "event" || key == "window_id" || key == "app" || key == "text" || key == "window" || key == "element" || key == "value" || key == "predicate" || key == "action" {
             if args.byte(start) != 34u8 { return false }
             value = decode_target(raw)
         }
@@ -73,14 +144,22 @@ pub fn wait_cli(start: u64, limit: u64, session: str) -> u8 {
             if !wait_option(mut q, "ms", flag) { break }
             i = i + 1u64
         } else {
+            if flag == "--menu" || flag == "--menu-closed" {
+                let option: str = if flag == "--menu" { "menu" } else { "menu_closed" }
+                if !wait_option(mut q, option, "true") { break }
+                i = i + 1u64
+                continue
+            }
             if i + 1u64 >= limit { break }
             let key: str = fragment(flag, 2u64, flag.len())
-            if key == "ms" || !wait_option(mut q, key, std.sys.Env.raw_arg(i + 1u64)) { break }
+            if key == "window_id" { break }
+            if key == "window-id" { key = "window_id" }
+            if key == "ms" || key == "menu_closed" || !wait_option(mut q, key, std.sys.Env.raw_arg(i + 1u64)) { break }
             i = i + 2u64
         }
     }
     if i != limit || !valid_wait(q) {
-        return print_result(reference_error("wait", "INVALID_ARGS", "Provide milliseconds or an app with text or window title"))
+        return print_result(reference_error("wait", "INVALID_ARGS", "Choose one duration, element, window, text or menu condition"))
     }
     let refs: References = empty_refs()
     let result: str = wait_result(q, mut refs, session, true)
@@ -120,8 +199,13 @@ pub fn wait_timeout(q: WaitQuery, timeout: u64, last: str, observed: str) -> str
     if observed != "" { fields.push(",\"last_observed\":${observed}") }
     if last != "" { fields.push(",\"last_error\":${last}") }
     let details: str = "{\"kind\":\"wait_timeout\",\"timeout_ms\":${timeout},${fields}}"
+    timed_out_wait(message, details)
+}
+
+pub fn timed_out_wait(reason: str, details: str) -> str {
+    let message: str = quoted(reason)
     let recovery: str = "{\"strategy\":\"inspect_state_then_retry_original\",\"retryable\":true,\"requires_fresh_snapshot\":true,\"retry_after_ms\":250}"
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"${message}\",\"suggestion\":\"The target application may be busy or unresponsive\",\"recovery\":${recovery},\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":{\"code\":\"TIMEOUT\",\"message\":${message},\"suggestion\":\"The target application may be busy or unresponsive\",\"recovery\":${recovery},\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
 pub fn matching_window(rows: str, title: str) -> str {
@@ -151,6 +235,9 @@ pub fn wait_result(q: WaitQuery, mut refs: References, session: str, persist: bo
         return wait_success("{\"waited_ms\":${duration}}")
     }
     let timeout: u64 = if q.timeout == "" { 30000u64 } else { decimal_digits(q.timeout) }
+    if q.event.kind != "" { return await_event(q, timeout) }
+    if q.element.token != "" { return await_element(q.element, timeout, refs, session, persist) }
+    if q.menu == "true" || q.closed == "true" { return await_menu(q.app, q.menu == "true", timeout) }
     let start: u64 = monotonic_ms()
     let last: str = ""
     let observed: str = ""

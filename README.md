@@ -88,7 +88,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `call list_windows JSON` | `list_windows` | Cua-style numeric window IDs, bounds and visible stacking order |
 | `snapshot --app NAME [--window-id ID] [--surface KIND] [--max-depth N] [--include-bounds]` | `desktop_snapshot` | A selected surface, up to 2,048 accessibility nodes and depth 50 (default 10) |
 | `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
-| `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause, wait for a window title or wait for accessible text |
+| `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause or observe text, window titles, menu state, element predicates and lifecycle events |
 | `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
 | `is REF [--property KEY]` | `desktop_is` | Check visible (default), enabled, focused, selected, expanded or checked when applicable |
 | `focus REF` | `desktop_focus` | Set accessibility focus and verify the focused flag |
@@ -151,7 +151,7 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 44 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 46 agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications and visible windows. Pass an exact app name or bundle ID to limit window metadata. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
 
@@ -160,6 +160,10 @@ Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications 
 Create a named adapter with `ad_adapter_create_with_session`. Call `ad_snapshot` with a UTF-8 app name, a surface constant, logical depth from 0 to 50, and two booleans for interactive-only and compact views. A null app uses the frontmost application. For deliberate targeting use an explicit name. [The snapshot client](tests/fixtures/snapshot_client.c) demonstrates the calling convention.
 
 Initialize the output pointer to null and release every non-null result with `ad_free_string`, including error envelopes. Invalid ABI arguments leave the output null. Read thread-local diagnostics on the calling thread. A successful capture updates `ad_status`. A subsequent CLI `get` can use its qualified reference in the same session. Check `complete` before treating a missing node as evidence of absence.
+
+### Wait from C
+
+Verify `ad_wait_args_size() == sizeof(AdWaitArgs)` before passing a zero-initialized record to `ad_wait`. Choose one mode. For a condition, set `scope.timeout_ms` explicitly. For a delay set both `mode.pause.present` and `mode.pause.value`. A qualified element reference must belong to the adapter session. The [C client](tests/fixtures/wait_client.c) shows how to handle allocated command errors and invalid argument failures. Call `ad_free_string` on every non-null result. Event waits are available through CLI and MCP. Notification waits remain unsupported.
 
 ## Cua application and window queries
 
@@ -218,6 +222,17 @@ Start with `ferro-desktop --session demo snapshot --app "$APP" --skeleton -i`. R
 Structural groups can remain visible without consuming logical depth. The underlying walk still stops at 50 raw levels or 2,048 nodes. Secure fields never receive a reference.
 
 ## Wait for an observable result
+
+For a control that becomes available after a page loads, use its existing reference. Check `data.observed` before issuing an action.
+
+~~~sh
+ferro-desktop --session demo wait --element "$REF" --predicate enabled --timeout 3000
+ferro-desktop --session demo wait --element "$REF" --predicate actionable --action set-value
+ferro-desktop wait --app "$APP" --menu-closed --timeout 2000
+ferro-desktop wait --app "$APP" --event window-opened --window "Export"
+~~~
+
+Start an event wait before the triggering change. A window event uses an exact title or ID filter. A standalone window wait accepts a substring. A disappearance with `target_unresolved: true` means the app was already missing at the initial observation. Event polling can miss changes shorter than the interval. Supply an explicit application to keep the observation scoped.
 
 After submitting a form, wait for text on the destination page. For example, the WebKit test waits for a link and passes the returned `data.ref` directly to `desktop_click`.
 

@@ -28,6 +28,9 @@ jobs:
           python3 -B ci/test_status.py -k test_client
           python3 -B ci/test_status_denied.py
           python3 -B ci/test_snapshot_abi.py -k test_arguments
+          python3 -B ci/test_wait_abi.py -k test_arguments
+          python3 -B -m unittest discover -s tests -p test_conditions.py -k WaitProtocol
+          python3 -B -m unittest discover -s tests -p test_interop.py -k test_wait_duration_and_schema -k test_wait_invalid_combinations
           python3 -B -m unittest discover -s tests -p test_snapshot_surfaces.py -k SnapshotSurfaceProtocol
           python3 -B ci/test_surface_inventory.py -k test_arguments
           python3 -B -m unittest discover -s tests -p test_surfaces.py -k SurfaceProtocol

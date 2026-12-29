@@ -1,0 +1,216 @@
+namespace desktop;
+
+// Keep one identity map per wait. Values are the event payload captured
+// alongside the corresponding identity, so a close keeps its original title.
+pub struct SignalSample {
+    pub records: Ptr,
+    pub apps: u64,
+    pub windows: u64,
+    pub surfaces: u64,
+    pub focused: str,
+    pub owner: WindowSelection,
+    pub failure: str,
+}
+
+pub fn event_kind_name(token: str) -> str {
+    if token == "window-opened" { return "window_opened" }
+    if token == "window-closed" { return "window_closed" }
+    if token == "app-launched" { return "app_launched" }
+    if token == "app-terminated" { return "app_terminated" }
+    if token == "surface-appeared" { return "surface_appeared" }
+    if token == "surface-dismissed" { return "surface_dismissed" }
+    "focus_changed_window"
+}
+
+pub fn surface_event(token: str) -> bool {
+    token == "surface-appeared" || token == "surface-dismissed"
+}
+
+pub fn event_apps(q: WaitQuery, pinned: WindowSelection, mut sample: SignalSample) {
+    let workspace: Ptr = refreshed_workspace()
+    let apps: Ptr = send_object(workspace, selector("runningApplications"))
+    let filter: Ptr = ns_string(q.app)
+    let equal: Ptr = selector("caseInsensitiveCompare:")
+    let pos: i64 = 0i64
+    while pos < surface_count(apps) {
+        let app: Ptr = CFArrayGetValueAtIndex(apps, pos)
+        pos = pos + 1i64
+        let policy: i64 = send_integer(app, selector("activationPolicy"))
+        if policy != 0i64 && policy != 1i64 { continue }
+        let pid: i32 = send_pid(app, selector("processIdentifier"))
+        if pid <= 0i32 || (pinned.pid != 0i32 && pinned.pid != pid) { continue }
+        let name: Ptr = send_object(app, selector("localizedName"))
+        if name.is_null() { continue }
+        if q.app != "" && send_compare(name, equal, filter) != 0i64 {
+            let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
+            if bundle.is_null() || send_compare(bundle, equal, filter) != 0i64 { continue }
+        }
+        let instance: str = process_instance(pid)
+        if instance == "" || (pinned.pid != 0i32 && pinned.instance != instance) { continue }
+        let label: str = native_text(name)
+        sample.owner.app = label
+        sample.owner.pid = pid
+        sample.owner.instance = instance
+        sample.apps = sample.apps + 1u64
+        if q.event.kind == "app-launched" || q.event.kind == "app-terminated" {
+            let title: str = quoted(label)
+            put(sample.records, "${pid}/${instance}", ns_string(",\"app\":${title},\"pid\":${pid}"))
+        }
+    }
+    if q.app != "" && sample.apps > 1u64 && q.event.kind != "app-launched" {
+        sample.failure = reference_error("wait", "AMBIGUOUS_TARGET", "Multiple application instances match")
+    }
+}
+
+pub fn event_windows(q: WaitQuery, mut sample: SignalSample) {
+    if sample.apps == 0u64 { return }
+    let sink: InventorySink = text_inventory()
+    let owner: WindowSelection = no_selection()
+    let rows: str = collect_windows(q.app, false, "", mut owner, mut sink)
+    if sink.failed {
+        sample.failure = reference_error("wait", "APP_UNRESPONSIVE", "Could not enumerate windows")
+        return
+    }
+    let pos: u64 = 1u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let end: u64 = value_end(rows, pos, 0u64)
+        let row: str = fragment(rows, pos, end)
+        pos = end + 1u64
+        let pid: str = member(row, "pid")
+        let instance: str = decode_target(member(row, "process_instance"))
+        if q.app != "" && instance != sample.owner.instance { continue }
+        sample.windows = sample.windows + 1u64
+        if q.event.kind != "window-opened" && q.event.kind != "window-closed" && q.event.kind != "focus-changed" { continue }
+        let id: str = member(row, "id")
+        let title: str = member(row, "title")
+        let name: str = member(row, "app_name")
+        let key: str = "${pid}/${instance}/${id}"
+        if member(row, "is_focused") == "true" { sample.focused = key }
+        if q.event.window != "" && q.event.window != decode_target(id) { continue }
+        if q.window != "" && q.window != decode_target(title) { continue }
+        put(sample.records, key, ns_string(",\"window_id\":${id},\"title\":${title},\"app\":${name},\"pid\":${pid}"))
+    }
+}
+
+pub fn event_surfaces(q: WaitQuery, deadline: u64, mut sample: SignalSample) {
+    if sample.apps != 1u64 || q.app == "" || AXIsProcessTrusted() == 0u8 {
+        if surface_event(q.event.kind) && AXIsProcessTrusted() == 0u8 {
+            sample.failure = reference_error("wait", "PERM_DENIED", "Accessibility permission required")
+        }
+        return
+    }
+    let read: SurfaceRead = surface_reader(Ptr.null())
+    read.deadline = deadline
+    let pid: i32 = sample.owner.pid
+    let instance: str = sample.owner.instance
+    observe_surfaces(pid, instance, mut read)
+    if read.status != 0i32 {
+        if surface_event(q.event.kind) { sample.failure = reference_error("wait", "APP_UNRESPONSIVE", "Surface observation did not complete") }
+        return
+    }
+    sample.surfaces = read.count
+    if !surface_event(q.event.kind) { return }
+    let rows: str = read.rows
+    let pos: u64 = 0u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let end: u64 = value_end(rows, pos, 0u64)
+        let row: str = fragment(rows, pos, end)
+        pos = end + 1u64
+        let id: str = member(row, "id")
+        let kind: str = member(row, "type")
+        if kind == "\"context_menu\"" { kind = "\"menu\"" }
+        let title: str = member(row, "title")
+        let extra: str = if title == "" { "" } else { ",\"title\":${title}" }
+        let app: str = quoted(sample.owner.app)
+        put(sample.records, "${pid}/${instance}/${id}/${kind}", ns_string(",\"app\":${app},\"pid\":${pid},\"surface\":${kind}${extra}"))
+    }
+}
+
+pub fn sample_events(q: WaitQuery, pinned: WindowSelection, deadline: u64, initial: bool) -> SignalSample {
+    let sample: SignalSample = SignalSample { records: new_map(), owner: no_selection(), focused: "", apps: 0u64, windows: 0u64, surfaces: 0u64, failure: "" }
+    event_apps(q, pinned, mut sample)
+    if sample.failure != "" { return sample }
+    let event: str = q.event.kind
+    if initial || event == "window-opened" || event == "window-closed" || event == "focus-changed" { event_windows(q, mut sample) }
+    if initial || surface_event(event) { event_surfaces(q, deadline, mut sample) }
+    sample
+}
+
+pub fn changed_event(q: WaitQuery, seen: Ptr, current: SignalSample, baseline_focus: str, closing: bool) -> str {
+    if q.event.kind == "focus-changed" {
+        if baseline_focus == current.focused { return "" }
+        if current.focused == "" && q.window == "" && q.event.window == "" { return "{}" }
+        return native_text(dictionary_value(current.records, current.focused))
+    }
+    let source: Ptr = if closing { seen } else { current.records }
+    let other: Ptr = if closing { current.records } else { seen }
+    let keys: Ptr = send_object(source, selector("allKeys"))
+    let i: i64 = 0i64
+    while i < surface_count(keys) {
+        let key: str = native_text(CFArrayGetValueAtIndex(keys, i))
+        i = i + 1i64
+        if !dictionary_value(other, key).is_null() { continue }
+        if q.event.kind == "app-terminated" {
+            let split: u64 = digits_end(key, 0u64)
+            let pid: i32 = decimal_digits(fragment(key, 0u64, split)).to_i32()
+            if process_instance(pid) == fragment(key, split + 1u64, key.len()) { continue }
+        }
+        return native_text(dictionary_value(source, key))
+    }
+    if closing { append_object(seen, selector("addEntriesFromDictionary:"), current.records) }
+    ""
+}
+
+pub fn await_event(q: WaitQuery, timeout: u64) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = event_loop(q, timeout)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn event_loop(q: WaitQuery, timeout: u64) -> str {
+    let start: u64 = monotonic_ms()
+    let deadline: u64 = start + timeout
+    let token: str = q.event.kind
+    let kind: str = event_kind_name(token)
+    let closing: bool = token == "window-closed" || token == "app-terminated" || token == "surface-dismissed"
+    let counts: str = "null"
+    let pinned: WindowSelection = no_selection()
+    let seen: Ptr = new_map()
+    let focus: str = ""
+    while monotonic_ms() < deadline {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let sample: SignalSample = sample_events(q, pinned, deadline, counts == "null")
+        if monotonic_ms() >= deadline { objc_autoreleasePoolPop(pool); break }
+        if sample.failure != "" { objc_autoreleasePoolPop(pool); return sample.failure }
+        let elapsed: u64 = monotonic_ms() - start
+        if counts == "null" {
+            let apps: u64 = sample.apps
+            let windows: u64 = sample.windows
+            let surfaces: u64 = sample.surfaces
+            counts = "{\"apps\":${apps},\"windows\":${windows},\"surfaces\":${surfaces}}"
+            if q.app != "" && apps == 0u64 && closing {
+                let name: str = quoted(q.app)
+                let extra: str = if surface_event(token) { ",\"surface\":\"window\"" } else { "" }
+                objc_autoreleasePoolPop(pool)
+                return wait_success("{\"found\":true,\"target_unresolved\":true,\"event\":{\"kind\":\"${kind}\",\"app\":${name}${extra}},\"elapsed_ms\":${elapsed}}")
+            }
+            if q.app != "" && token != "app-launched" { pinned = sample.owner }
+            focus = sample.focused
+            append_object(seen, selector("addEntriesFromDictionary:"), sample.records)
+        } else {
+            let fields: str = changed_event(q, seen, sample, focus, closing)
+            if fields != "" {
+                let suffix: str = if fields == "{}" { "" } else { fields }
+                let answer: str = wait_success("{\"found\":true,\"event\":{\"kind\":\"${kind}\"${suffix}},\"elapsed_ms\":${elapsed}}")
+                objc_autoreleasePoolPop(pool)
+                return answer
+            }
+        }
+        objc_autoreleasePoolPop(pool)
+        wait_pause(start, timeout)
+    }
+    let app: str = if q.app == "" { "null" } else { quoted(q.app) }
+    let details: str = "{\"kind\":\"wait_timeout\",\"predicate\":\"event\",\"event\":\"${token}\",\"app\":${app},\"timeout_ms\":${timeout},\"baseline_counts\":${counts}}"
+    timed_out_wait("Event '${token}' did not occur within ${timeout}ms", details)
+}

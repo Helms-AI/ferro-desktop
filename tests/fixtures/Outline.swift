@@ -28,8 +28,39 @@ struct Outline {
         let second = group("Sections", in: first)
         let third = group("Archived", in: second)
         let fourth = group("Manuals", in: third)
-        fourth.addSubview(NSButton(title: "Open manual", target: nil, action: nil))
+        let button = NSButton(title: "Open manual", target: nil, action: nil)
+        fourth.addSubview(button)
+        if CommandLine.arguments.contains("--enable-later") {
+            button.isEnabled = false
+            let flag = URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
+                .appendingPathComponent("enable")
+            Task { @MainActor in
+                while !FileManager.default.fileExists(atPath: flag.path) {
+                    do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+                }
+                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                button.isEnabled = true
+                FileHandle.standardOutput.write(Data("enabled active=\(app.isActive)\n".utf8))
+            }
+        }
         content.addSubview(NSTextField(labelWithString: "Reading progress"))
+        if CommandLine.arguments.contains("--event-window") {
+            let dir = URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
+            let extra = NSWindow(contentRect: NSRect(x: 460, y: 150, width: 280, height: 100),
+                                 styleMask: [.titled], backing: .buffered, defer: false)
+            extra.title = "New • café"
+            extra.animationBehavior = .none
+            Task { @MainActor in
+                for event in ["show", "hide"] {
+                    while !FileManager.default.fileExists(atPath: dir.appendingPathComponent(event).path) {
+                        do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+                    }
+                    if event == "show" { extra.orderBack(nil) } else { extra.orderOut(nil) }
+                    let label = event == "show" ? "shown" : "hidden"
+                    FileHandle.standardOutput.write(Data("\(label) active=\(app.isActive)\n".utf8))
+                }
+            }
+        }
         window.orderBack(nil)
         FileHandle.standardOutput.write(Data("ready active=\(app.isActive)\n".utf8))
         app.run()

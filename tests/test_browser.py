@@ -432,3 +432,35 @@ class Browser(unittest.TestCase):
                 branch = json.loads(run_driver(*session, "snapshot", "--root", token))["data"]["tree"]
                 self.assertEqual(branch["role"], role)
                 self.assertTrue(branch["children"])
+
+    def test_element_waits(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        ref = reference(tree,"textfield","Search catalog")
+        for predicate in ("exists","visible","enabled"):
+            data = json.loads(self.call("desktop_wait",element=ref,predicate=predicate,timeout=3000))["data"]
+            self.assertEqual(data["ref"],ref)
+            self.assertTrue(data["observed"][predicate])
+        blank = self.call("desktop_wait",element=ref,predicate="value",value="",timeout=3000)
+        self.assertTrue(json.loads(blank)["data"]["observed"]["matched"])
+        for action in ("clear","set-value","type"):
+            result = self.call("desktop_wait",element=ref,predicate="actionable",action=action,timeout=3000)
+            self.assertTrue(json.loads(result)["data"]["observed"]["actionable"])
+        self.call("desktop_focus",ref_id=ref)
+        self.call("desktop_set_value",ref_id=ref,value="café")
+        raw = self.call("desktop_wait",element=ref,predicate="value",value="café",timeout=3000)
+        self.assertNotIn("café",raw)
+        self.assertEqual(json.loads(raw)["data"]["observed"],
+                         {"expected_chars":4,"value_chars":4,"matched":True,"value_present":True})
+        assert self.server.stdin
+        for predicate, options, code in [("value",{"value":"do-not-echo"},"TIMEOUT"),
+                                         ("actionable",{"action":"set-value"},"ACTION_NOT_SUPPORTED")]:
+            token = ref if predicate == "value" else reference(tree,"button","Search")
+            request = {"jsonrpc":"2.0","method":"tools/call","id":81,"params":{"name":"desktop_wait",
+                       "arguments":{"element":token,"predicate":predicate,"timeout":500,**options}}}
+            self.server.stdin.write(json.dumps(request)+"\n")
+            self.server.stdin.flush()
+            reply = read_event(self.server)
+            for private in ("do-not-echo","café"):
+                self.assertNotIn(private,reply)
+            self.assertEqual(json.loads(reply)["result"]["structuredContent"]["error"]["code"],code)
+        self.assertEqual(json.loads(self.call("desktop_get",ref_id=ref,property="value"))["data"]["value"],"café")

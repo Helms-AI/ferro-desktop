@@ -1,0 +1,154 @@
+namespace desktop;
+
+pub struct WaitObservation {
+    pub ready: bool,
+    pub evidence: str,
+    pub failure: str,
+}
+
+pub fn wait_pause(start: u64, limit: u64) {
+    let used: u64 = monotonic_ms() - start
+    if used < limit {
+        let left: u64 = limit - used
+        pause_ms(if left > 50u64 { 50u64 } else { left })
+    }
+}
+
+pub fn await_menu(app: str, open: bool, timeout: u64) -> str {
+    let start: u64 = monotonic_ms()
+    let deadline: u64 = start + timeout
+    let lookup: SurfaceRead = surface_reader(Ptr.null())
+    lookup.owner_only = true
+    let failure: str = surface_query(app, 0u32, mut lookup)
+    if failure != "" {
+        let error: str = member(failure, "error")
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":${error}}"
+    }
+    let pid: i32 = lookup.owner.pid
+    while monotonic_ms() < deadline {
+        if AXIsProcessTrusted() == 0u8 { return reference_error("wait", "PERM_DENIED", "Accessibility permission required") }
+        if process_instance(pid) != lookup.owner.instance { return reference_error("wait", "STALE_REF", "The application changed") }
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let read: SurfaceRead = surface_reader(Ptr.null())
+        read.deadline = deadline
+        let present: bool = !application_root(pid, "menu", mut read).is_null()
+        objc_autoreleasePoolPop(pool)
+        if read.status == -1i32 { return reference_error("wait", "PERM_DENIED", "Accessibility permission required") }
+        if read.status == 0i32 && present == open && process_instance(pid) == lookup.owner.instance {
+            let elapsed: u64 = monotonic_ms() - start
+            if elapsed < timeout { return wait_success("{\"found\":true,\"elapsed_ms\":${elapsed}}") }
+        }
+        wait_pause(start, timeout)
+    }
+    timed_out_wait("Menu condition did not match within ${timeout}ms", "{\"kind\":\"wait_timeout\",\"predicate\":\"menu\",\"timeout_ms\":${timeout}}")
+}
+
+pub fn predicate_visible(element: Ptr, refs: References) -> bool {
+    if ax_flag(element, "AXHidden") == 1i32 || ax_flag(element, "AXOffscreen") == 1i32 { return false }
+    let frame: ScreenRect = ax_frame(element)
+    if frame.width <= 0.0 || frame.height <= 0.0 { return false }
+    application_menu(refs.surface) || overlap(frame, ax_frame(refs.root)) > 0.0
+}
+
+pub fn condition_check(name: str, satisfied: bool) -> str {
+    let status: str = if satisfied { "pass" } else { "fail" }
+    "{\"check\":\"${name}\",\"status\":\"${status}\"}"
+}
+
+pub fn actionable_observation(target: Target, action: str, refs: References) -> WaitObservation {
+    let node: Ptr = target.element
+    let edit: bool = action != "" && action != "click"
+    let enabled: bool = ax_flag(node, "AXEnabled") == 1i32
+    let visible: bool = predicate_visible(node, refs)
+    let writable: u8 = 0u8
+    let supported: bool = false
+    let checks: str = condition_check("visible", visible)
+    checks.push(",")
+    checks.push(condition_check("enabled", enabled))
+    if edit {
+        supported = target.role == "textfield" && AXUIElementIsAttributeSettable(node, ns_string("AXValue"), mut writable) == 0i32 && writable != 0u8
+        checks.push(",")
+        checks.push(condition_check("editable", supported))
+    } else {
+        supported = matches_text(tree_actions(node), "\"AXPress\"", false)
+    }
+    checks.push(",")
+    checks.push(condition_check("supported_action", supported))
+    let allowed: bool = !application_menu(refs.surface)
+    checks.push(",")
+    checks.push(condition_check("policy", allowed))
+    let ready: bool = visible && enabled && supported && allowed
+    let passed: str = if ready { "true" } else { "false" }
+    let report: str = "{\"actionable\":${passed},\"checks\":[${checks}]}"
+    let error: str = ""
+    if !allowed || (!supported && enabled) {
+        error = "{\"version\":\"2.6\",\"ok\":false,\"command\":\"wait\",\"error\":{\"code\":\"ACTION_NOT_SUPPORTED\",\"message\":\"Target does not support this action\",\"details\":${report},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    }
+    WaitObservation { ready: ready, evidence: report, failure: error }
+}
+
+pub fn read_condition(target: Target, condition: ElementCondition, refs: References) -> WaitObservation {
+    let kind: str = condition.predicate
+    let node: Ptr = target.element
+    if kind == "actionable" { return actionable_observation(target, condition.action, refs) }
+    if kind == "value" {
+        let text: Ptr = ax_copy(node, "AXValue", CFStringGetTypeID())
+        let current: str = if choice_role(target.role) { choice_value(node) } else { native_text(text) }
+        let present: bool = !text.is_null() || current != ""
+        if !text.is_null() { CFRelease(text) }
+        let ready: bool = present && current == condition.expected
+        let matched: str = if ready { "true" } else { "false" }
+        let has: str = if present { "true" } else { "false" }
+        let expected: u64 = scalar_count(condition.expected)
+        let length: u64 = scalar_count(current)
+        let chars: str = if present { "${length}" } else { "null" }
+        let data: str = "{\"matched\":${matched},\"value_present\":${has},\"value_chars\":${chars},\"expected_chars\":${expected}}"
+        return WaitObservation { ready: ready, evidence: data, failure: "" }
+    }
+    if kind == "enabled" || kind == "visible" {
+        let flag: i32 = if kind == "enabled" { ax_flag(node, "AXEnabled") } else if predicate_visible(node, refs) { 1i32 } else { 0i32 }
+        let result: str = if flag == 1i32 { "true" } else if flag == 0i32 { "false" } else { "null" }
+        let applicable: str = if flag < 0i32 { "false" } else { "true" }
+        return WaitObservation { ready: flag == 1i32, evidence: "{\"${kind}\":${result},\"applicable\":${applicable}}", failure: "" }
+    }
+    WaitObservation { ready: true, evidence: "{\"exists\":true}", failure: "" }
+}
+
+pub fn await_element(condition: ElementCondition, timeout: u64, live: References, session: str, persist: bool) -> str {
+    let start: u64 = monotonic_ms()
+    let token: str = condition.token
+    let saved: References = empty_refs()
+    let refs: References = live
+    let current: str = live.id
+    if persist && (current == "" || fragment(token, 0u64, current.len() + 3u64) != "@${current}:e") {
+        let error: str = load_refs("wait", token, session, mut saved)
+        if error != "" { discard(mut saved); return error }
+        refs = saved
+    }
+    let result: str = poll_condition(condition, start, timeout, refs)
+    discard(mut saved)
+    result
+}
+
+pub fn poll_condition(condition: ElementCondition, start: u64, timeout: u64, refs: References) -> str {
+    let kind: str = if condition.predicate == "" { "exists" } else { condition.predicate }
+    let token: str = condition.token
+    let last: str = "null"
+    while monotonic_ms() - start < timeout {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let target: Target = empty_target()
+        let failure: str = resolve_target(refs, "wait", token, mut target)
+        if failure != "" { objc_autoreleasePoolPop(pool); return failure }
+        let observation: WaitObservation = read_condition(target, condition, refs)
+        objc_autoreleasePoolPop(pool)
+        if observation.failure != "" { return observation.failure }
+        last = observation.evidence
+        let elapsed: u64 = monotonic_ms() - start
+        if observation.ready && elapsed < timeout {
+            return wait_success("{\"found\":true,\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"observed\":${last},\"elapsed_ms\":${elapsed}}")
+        }
+        wait_pause(start, timeout)
+    }
+    let details: str = "{\"kind\":\"wait_timeout\",\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"timeout_ms\":${timeout},\"last_observed\":${last}}"
+    timed_out_wait("Element ${token} did not satisfy predicate '${kind}' within ${timeout}ms", details)
+}
