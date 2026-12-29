@@ -766,7 +766,6 @@ class Windows(unittest.TestCase):
             with self.subTest(driver=binary.name):
                 ref = json.loads(self.cli(binary,"find",*scope,"--name","Save order","--first"))["data"]["match"]["ref_id"]
                 proc = subprocess.run([binary,"scroll-to",ref,"--timeout-ms=1500"],capture_output=True,timeout=10)
-                print("scroll receipt",binary.name,proc.stdout[:620],flush=True)
                 self.assertEqual(proc.returncode,1,proc.stderr[:120])
                 error = json.loads(proc.stdout)["error"]
                 self.assertEqual(error["code"],"ACTION_FAILED")
@@ -803,10 +802,11 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.43.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.44.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
+        self.assertIn("--timeout-ms",self.cli(self.binary,"scroll-to","--help"))
         config = json.loads(Path("plugin/mcp.windows.json").read_text())["mcpServers"]["ferro-desktop"]
         command = (Path("plugin")/config["command"]).resolve()
         self.assertEqual(command,self.binary)
@@ -1073,12 +1073,12 @@ class Browser(unittest.TestCase):
                                 reply = json.loads(raw_reply)["result"]["structuredContent"]
                             else:
                                 result = subprocess.run([*prefix,"scroll-to",ref,"--timeout-ms","3000"],capture_output=True,timeout=16)
-                                print("edge scroll",binary.name,result.stdout[:640],flush=True)
                                 self.assertEqual(result.returncode,0,result.stdout[:350])
                                 reply = json.loads(result.stdout)
                             self.assertTrue(reply["ok"],reply)
                             self.assertEqual(reply["data"]["disposition"],{"delivery":"delivered_verified","retry":"unsafe"})
-                            self.assertTrue(reply["data"]["steps"][0]["verified"])
+                            self.assertEqual(reply["data"]["steps"],[{"label":"ScrollItemPattern.ScrollIntoView",
+                                "mechanism":"semantic_api","outcome":"succeeded","verified":True}])
                             verify_page(expected)
             finally:
                 if process.poll() is None:

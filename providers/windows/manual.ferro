@@ -2,7 +2,7 @@ namespace desktop;
 pub fn manual_platform() -> str { "windows-x86_64" }
 pub fn help_alias(tool: str, topic: str) -> bool { tool == topic }
 pub fn help_pixels(tool: str) -> str { "false" }
-pub fn help_mutation(tool: str) -> str { if win_mutation(control_command(quoted(tool))) || tool == "mcp" { "true" } else { "false" } }
+pub fn help_mutation(tool: str) -> str { if win_mutation(portable_control(tool)) || tool == "mcp" { "true" } else { "false" } }
 pub fn extra_manual(mut book: Manual) {}
 pub fn session_guide() -> str {
     "Use --session NAME before the command or set FERRO_DESKTOP_SESSION to share CLI and MCP references. Names are case-sensitive and use 1–64 letters, digits, underscores or hyphens. Unnamed MCP connections are isolated. CLI uses a default session. The latest complete snapshot or non-count search replaces earlier IDs. Cross-process identity records expire after 15 minutes and use volatile current-user registry storage."
@@ -12,7 +12,10 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_wait" { return wait_help() }
-    let command: str = control_command(quoted(tool))
+    let command: str = portable_control(tool)
+    if command == "scroll-to" {
+        return HelpPage { path: "scroll-to", usage: "ferro-desktop scroll-to REF [--timeout-ms MS]", options: "Use a qualified reference from find or snapshot. MCP accepts ref_id and timeout_ms. Bounds preflight defaults to 5000 ms. Zero checks immediately.", argv: "[\"ferro-desktop\",\"scroll-to\",\"\$REF\",\"--timeout-ms\",\"3000\"]", output: "Check data.steps and data.disposition. Missing ScrollItemPattern can return ACTION_FAILED. Refresh bounds before acting. Verification may take another second.", effects: "Requests ScrollIntoView once via UI Automation. No clicks, wheel input or focus request. Inspect the page before retrying an unverified delivery." }
+    }
     if disclosure_command(command) { return disclosure_help(command) }
     if choice_command(command) {
         return HelpPage { path: command, usage: "ferro-desktop ${command} REF", options: "Select an enabled, visible checkbox. Use is REF --property checked before acting. Prefer check or uncheck for a known target state.", argv: "[\"ferro-desktop\",\"${command}\",\"\$REF\"]", output: "Read data.post_state and data.disposition. A missing checked state in a successful post_state means off.", effects: "UI Automation can trigger application events. A three-state control may advance twice after an observed change. Never replay toggle or an uncertain delivery." }

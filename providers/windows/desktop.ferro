@@ -1,8 +1,9 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.43.0" }
+pub fn product_version() -> str { "0.44.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
+    let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal one referenced Windows control through UI Automation and verify its visibility")
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
     let focus: str = control_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
     let delay: str = wait_schema()
@@ -21,7 +22,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -43,7 +44,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, element, event, text or window condition") }
         return tool_result(request,portable_wait(q,request.session,mut refs))
     }
-    let op: str = control_command(quoted(name))
+    let op: str = portable_control(name)
     if op == "get" || op == "is" || win_mutation(op) {
         let input: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
         if !parse_control(op,member(params,"arguments"),mut input) { return rpc_error(request.id,32602u32,"Invalid reference arguments") }
@@ -113,7 +114,7 @@ pub fn main() -> u8 {
         search.filter.active = command == "find"
         if !search_cli(start,count,mut search) { return help_error() }
         response = win_search(search,recording(session),mut refs)
-    } else if disclosure_command(command) {
+    } else if disclosure_command(command) || command == "scroll-to" {
         let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
         if !timed_ref_args(start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
         response = win_resolve(session,command,args.token,args.value,headed,mut refs)

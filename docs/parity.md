@@ -886,3 +886,18 @@ Open cases include scrollbar value fallback, minimized or hidden windows,
 compositor differences, detailed wait telemetry, action leases and complete
 deadline equivalence. Timeout applies to bounds preflight. Verification
 can take another second. The operation does not inject wheel input.
+
+## 0.44.0 · Windows UI Automation scroll-to
+
+The Windows provider resolves qualified references through its existing
+session and identity checks. It uses ScrollItemPattern once and checks
+visibility against a scroll ancestor or the window. Linux and Windows
+share request parsing, timeout and delivery receipts.
+
+The disposable Edge test in `ci/test_windows.py` reveals opposite ends of
+a nested scroll area, first with the pin and then with Ferro. It checks
+the page's IntersectionObserver report, foreground window and pointer.
+The Ferro path transfers a CLI find result to MCP and uses CLI on the way
+back. A separate Tk control exercises unsupported delivery. Open cases
+include fallback via ancestor scroll patterns, unavailable UI Automation
+providers, long-running calls, minimized windows and exact wait telemetry.

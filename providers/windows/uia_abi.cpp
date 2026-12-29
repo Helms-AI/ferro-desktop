@@ -161,3 +161,18 @@ extern "C" BOOL fd_monitors(HMONITOR* handles, DWORD capacity, DWORD* count) {
     *count = buffer.count;
     return ok;
 }
+
+extern "C" {
+HRESULT fd_scroll_item(IUIAutomationElement* element, IUIAutomationScrollItemPattern** result) {
+    return element->GetCurrentPatternAs(UIA_ScrollItemPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_scroll_into_view(IUIAutomationScrollItemPattern* pattern) {
+    return pattern->ScrollIntoView();
+}
+HRESULT fd_scroll_pattern(IUIAutomationElement* element, IUIAutomationScrollPattern** result) {
+    return element->GetCurrentPatternAs(UIA_ScrollPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_parent(IUIAutomationTreeWalker* walker, IUIAutomationElement* child, IUIAutomationElement** parent) {
+    return walker->GetParentElement(child, parent);
+}
+}

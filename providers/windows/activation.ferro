@@ -10,7 +10,7 @@ extern fn fd_default_name(pattern: Ptr, mut name: u64) -> i32
 extern fn fd_default_action(pattern: Ptr) -> i32
 
 pub fn win_mutation(command: str) -> bool {
-    disclosure_command(command) || command == "click" || command == "focus" || win_edit(command) || choice_command(command)
+    command == "scroll-to" || disclosure_command(command) || command == "click" || command == "focus" || win_edit(command) || choice_command(command)
 }
 
 pub fn win_focus_matches(client: Ptr, element: Ptr) -> bool {

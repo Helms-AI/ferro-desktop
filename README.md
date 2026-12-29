@@ -124,6 +124,14 @@ physical pixel bounds and scale (effective DPI divided by 96). Origins
 can be negative. Refresh the list after a monitor or scale change.
 The command reads geometry without capturing the screen.
 
+On Windows, use `scroll-to REF --timeout-ms 3000` or call
+`desktop_scroll_to` with `ref_id` and optional `timeout_ms`. Use the same
+named session as the original snapshot or search. Check `data.steps` and
+`data.disposition`. This path calls UI Automation ScrollIntoView, which
+requires a ScrollItemPattern on the control. For unsupported controls
+inspect the containing view. Refresh bounds after any scroll, and inspect
+the page before retrying if the result is uncertain.
+
 On Linux, reveal a control with `scroll-to REF --timeout-ms 2500` or call
 `desktop_scroll_to` with `ref_id` and optional `timeout_ms`. Obtain a
 qualified reference from `snapshot` or `find`. Use the same named session
