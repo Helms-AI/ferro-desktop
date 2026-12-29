@@ -132,3 +132,10 @@ pub fn choice_failure(command: str, uncertain: bool) -> str {
     let delivery: str = if uncertain { "delivery_uncertain" } else { "delivered_unverified" }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Requested checked state unconfirmed\",\"details\":{\"postcondition_satisfied\":false,\"verification\":\"requested_checked_state_not_observed\"},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
 }
+
+pub fn activation_receipt(route: str, delivered: bool) -> str {
+    if !delivered {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Activation delivery unconfirmed\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"steps\":[{\"label\":\"${route}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}],\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+}

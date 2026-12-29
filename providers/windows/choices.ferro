@@ -44,9 +44,7 @@ pub fn win_transition(pattern: Ptr, before: str) -> str {
 }
 
 pub fn win_choice_ready(walk: WinWalk, element: Ptr, mut refs: References) -> bool {
-    let enabled: i32 = 0i32
-    let hidden: i32 = 1i32
-    win_target_matches(element,walk,50002i32) && fd_enabled(element,mut enabled) == 0i32 && enabled != 0i32 && fd_offscreen(element,mut hidden) == 0i32 && hidden == 0i32 && win_session(walk.read.session,"",mut refs) == walk.read.record
+    win_activation_ready(walk,element,50002i32,mut refs)
 }
 
 extern fn GetParent(child: Ptr) -> Ptr
