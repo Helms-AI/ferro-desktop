@@ -19,13 +19,16 @@ Pushes to main verify a clean package and call the marketplace vendor workflow w
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. The isolated verification environment uses Ubuntu 24.04 ARM64. The CLI supports version, help, list-apps, snapshot and mcp. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. The isolated verification environment uses Ubuntu 24.04 ARM64. The CLI and MCP server expose nine operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop snapshot --app NAME` with the exact name of an application that has one accessible window.
-3. To interact, use `desktop_snapshot` over MCP. Confirm the window and the button's label and state. Pass the returned `ref_id` to `desktop_click` on that same connection and inspect a fresh snapshot for the result.
+3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
+4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
 
-Linux CLI snapshots are read-only. The Linux runtime has no pointer, screen capture, named session sharing, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
+The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, timestamp and identity digest. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
+
+The Linux runtime has no physical pointer control, screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
 
 For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests.
 

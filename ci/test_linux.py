@@ -28,7 +28,8 @@ class LinuxDesktop(unittest.TestCase):
             subprocess.run(["sh","ci/build-linux.sh",cls.bin],check=True,timeout=40)
 
     def setUp(self) -> None:
-        self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py"],stdout=subprocess.PIPE,text=True)
+        flags = ["--form"] if self._testMethodName.startswith("test_form") else []
+        self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
         self.addCleanup(self.app.terminate)
         assert self.app.stdout
@@ -58,7 +59,15 @@ class LinuxDesktop(unittest.TestCase):
         self.assertFalse(pages["desktop_snapshot"]["mutates_ui"])
         self.assertFalse(any(p["may_capture_pixels"] for p in catalog["commands"]))
         self.assertIn("AT-SPI",self.cli("snapshot","--help"))
-        self.assertIn("MCP only",pages["desktop_click"]["usage"])
+        self.assertIn("ferro-desktop click",pages["desktop_click"]["usage"])
+        self.assertIn("--session",catalog["session"])
+        self.assertEqual(len(pages),9)
+        for tool in ("desktop_focus","desktop_set_value","desktop_clear"):
+            self.assertTrue(pages[tool]["mutates_ui"])
+        for tool in ("desktop_get","desktop_is"):
+            self.assertFalse(pages[tool]["mutates_ui"])
+        self.assertIn("--headed",self.cli("focus","--help"))
+        self.assertIn("value",self.cli("set-value","--help"))
         self.assertIn("unsafe",catalog["retry"])
 
     def test_no_bus(self) -> None:
@@ -96,6 +105,180 @@ class LinuxDesktop(unittest.TestCase):
         catalog, result = map(json.loads,raw.splitlines())
         self.assertIn("desktop_list_apps",[t["name"] for t in catalog["result"]["tools"]])
         self.assertEqual(result["result"]["structuredContent"],apps)
+
+    def rpc(self,*flags: str) -> subprocess.Popen[str]:
+        client = subprocess.Popen([self.bin,*flags,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        self.addCleanup(client.communicate,timeout=5)
+        self.addCleanup(client.terminate)
+        return client
+
+    def invoke(self,client: subprocess.Popen[str],tool: str,**values: str) -> str:
+        assert client.stdin and client.stdout
+        frame = {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"desktop_"+tool,"arguments":values}}
+        client.stdin.write(json.dumps(frame)+"\n")
+        client.stdin.flush()
+        with selectors.DefaultSelector() as ready:
+            ready.register(client.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(5))
+        line = client.stdout.readline()
+        self.assertNotIn("never-return-this",line)
+        self.assertTrue(line)
+        return line
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_form_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            for binary in (os.environ["AGENT_DESKTOP_LINUX"],str(self.bin)):
+                with self.subTest(driver=Path(binary).name):
+                    def run(*args: str,code: int=0) -> str:
+                        proc = subprocess.run([binary,*args],env=env,capture_output=True,text=True,timeout=8)
+                        self.assertEqual(proc.returncode,code,proc.stdout[:160])
+                        self.assertNotIn("never-return-this",proc.stdout)
+                        return proc.stdout
+                    tree = json.loads(run("snapshot","--app","FerroLinuxFixture"))["data"]["tree"]
+                    field = tree["children"][0]["children"][2]
+                    self.assertEqual(field["role"],"textfield")
+                    self.assertIn("SetValue",field["available_actions"])
+                    self.assertIn("SetFocus",field["available_actions"])
+                    token = field["ref_id"]
+                    self.assertEqual(json.loads(run("focus",token,code=1))["error"]["code"],"POLICY_DENIED")
+                    for command,text in (("set-value","é 🌳"),("clear","")):
+                        args = [text] if text else []
+                        action = json.loads(run(command,token,*args))["data"]
+                        self.assertEqual(action["steps"][0]["label"],"EditableText.SetTextContents")
+                        self.assertEqual(action["disposition"]["delivery"],"delivered_verified")
+                        self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],text)
+                        self.assertFalse(json.loads(run("is",token,"--property","focused"))["data"]["result"])
+                    self.assertTrue(json.loads(run("--headed","focus",token))["ok"])
+                    self.assertTrue(json.loads(run("is",token,"--property","focused"))["data"]["result"])
+                    button = tree["children"][0]["children"][0]["ref_id"]
+                    self.assertTrue(json.loads(run("--headed","focus",button))["ok"])
+
+    def test_form_session(self) -> None:
+        name = "forms_"+str(self.app.pid)
+        session = ("--session",name)
+        snap = ("snapshot","--app","FerroLinuxFixture")
+        prefix = "@"+json.loads(self.cli(*session,*snap))["data"]["snapshot_id"]+":e"
+        field = prefix+"3"
+        self.assertEqual(json.loads(self.cli(*session,"get",field))["data"]["value"],"Initial")
+        client = self.rpc(*session)
+        other = self.rpc("--session","other")
+        for isolated in [other,self.rpc()]:
+            error = json.loads(self.invoke(isolated,"set_value",ref_id=field,value="incorrect"))["result"]
+            self.assertEqual(error["structuredContent"]["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        value = "Café 🎈"
+        result = json.loads(self.invoke(client,"set_value",ref_id=field,value=value))["result"]
+        self.assertFalse(result["isError"],result)
+        self.assertEqual(json.loads(self.cli("get",field,"--property","value",*session))["data"]["value"],value)
+        tree = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]["data"]
+        new = "@"+tree["snapshot_id"]+":e3"
+        self.assertNotEqual(new,field)
+        rejected = subprocess.run([self.bin,*session,"clear",field],capture_output=True,text=True,timeout=6)
+        self.assertEqual(json.loads(rejected.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        for cmd in (["clear",new],["set-value",new,"--help"]):
+            self.assertTrue(json.loads(self.cli(*session,*cmd))["ok"])
+        self.assertEqual(json.loads(self.invoke(client,"get",ref_id=new))["result"]["structuredContent"]["data"]["value"],"--help")
+        newer = json.loads(self.cli(*session,*snap))["data"]["snapshot_id"]
+        refused = json.loads(self.invoke(client,"clear",ref_id=new))["result"]
+        self.assertEqual(refused["structuredContent"]["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        button = "@"+newer+":e1"
+        self.assertTrue(json.loads(self.cli(*session,"click",button))["ok"])
+        again = subprocess.run([self.bin,*session,"click",button],capture_output=True,text=True,timeout=6)
+        self.assertEqual(json.loads(again.stdout)["error"]["code"],"STALE_REF")
+        invalid = subprocess.run([self.bin,"--session","../escape",*snap],capture_output=True,timeout=6)
+        self.assertEqual(invalid.returncode,2)
+
+    def test_form_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"XDG_CACHE_HOME":home,"FERRO_DESKTOP_SESSION":"test_cache"}
+            def run(*args: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run([self.bin,*args],capture_output=True,env=env,text=True,timeout=8)
+            snap = run("snapshot","--app","FerroLinuxFixture")
+            self.assertEqual(snap.returncode,0)
+            field = "@"+json.loads(snap.stdout)["data"]["snapshot_id"]+":e3"
+            self.assertEqual(run("set-value",field,"sensitive marker").returncode,0)
+            records = list(Path(home).glob("ferro-desktop/*.json"))
+            self.assertEqual(len(records),1)
+            record, = records
+            self.assertEqual(record.stat().st_mode & 0o777,0o600)
+            self.assertEqual(record.parent.stat().st_mode & 0o777,0o700)
+            for marker in ("Initial","sensitive marker","Private field","Query","never-return-this"):
+                self.assertNotIn(marker,record.read_text())
+            original = record.read_text()
+            payload = json.loads(original)
+            payload["time"] = 0
+            record.write_text(json.dumps(payload))
+            self.assertEqual(json.loads(run("get",field).stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+            record.write_text(original)
+            record.chmod(0o644)
+            self.assertNotEqual(run("clear",field).returncode,0)
+            record.unlink()
+            other = Path(home)/"target"
+            other.write_text(original)
+            record.symlink_to(other)
+            self.assertNotEqual(run("get",field).returncode,0)
+            self.assertEqual(other.read_text(),original)
+
+    def test_form_mask(self) -> None:
+        client = self.rpc()
+        tree = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]["data"]
+        ref = "@"+tree["snapshot_id"]+":e3"
+        failure = json.loads(self.invoke(client,"set_value",ref_id=ref,value="mask-request"))["result"]
+        self.assertTrue(failure["isError"])
+        self.assertEqual(failure["structuredContent"]["error"]["disposition"]["retry"],"unsafe")
+        for tool in ("get","clear"):
+            outcome = json.loads(self.invoke(client,tool,ref_id=ref))["result"]["structuredContent"]
+            self.assertEqual(outcome["error"]["code"],"STALE_REF")
+
+    def test_form_semantic(self) -> None:
+        client = self.rpc()
+        def call(tool: str,**values: str) -> str:
+            line = self.invoke(client,tool,**values)
+            self.assertIn("structuredContent",line,line[:280])
+            return json.dumps(json.loads(line)["result"]["structuredContent"])
+        data = json.loads(call("snapshot",app="FerroLinuxFixture"))["data"]
+        controls = data["tree"]["children"][0]["children"]
+        field,locked,secure = controls[2:]
+        self.assertEqual((field["role"],field["name"]),("textfield","Query"))
+        self.assertIn("SetValue",field["available_actions"])
+        self.assertNotIn("SetValue",locked.get("available_actions",[]))
+        self.assertNotIn("ref_id",secure)
+        ref = field["ref_id"]
+        before = json.loads(call("is",ref_id=ref,property="focused"))["data"]["result"]
+        self.assertFalse(before)
+        denied = json.loads(call("focus",ref_id=ref))["error"]
+        self.assertEqual(denied["code"],"POLICY_DENIED")
+        self.assertTrue(denied["details"]["foreground_effect"])
+        self.assertEqual(json.loads(call("get",ref_id=ref,property="value"))["data"]["value"],"Initial")
+        self.assertEqual(json.loads(call("set_value",ref_id=controls[0]["ref_id"],value="wrong"))["error"]["code"],"ACTION_NOT_SUPPORTED")
+        for tool,expected in [("set_value","Café 🎈"),("clear","")]:
+            line = call(tool,ref_id=ref,**({"value":expected} if tool=="set_value" else {}))
+            self.assertNotIn("Caf",line)
+            result = json.loads(line)["data"]
+            self.assertEqual(result["disposition"],{"delivery":"delivered_verified","retry":"unsafe"})
+            self.assertEqual(result["details"]["verification_scope"],"element_value")
+            self.assertEqual(result["steps"][0]["label"],"EditableText.SetTextContents")
+            self.assertEqual(json.loads(call("get",ref_id=ref,property="value"))["data"]["value"],expected)
+            self.assertEqual(json.loads(call("is",ref_id=ref,property="focused"))["data"]["result"],before)
+            assert self.app.stdout
+            with selectors.DefaultSelector() as ready:
+                ready.register(self.app.stdout,selectors.EVENT_READ)
+                self.assertTrue(ready.select(3))
+                self.assertEqual(self.app.stdout.readline().strip(),"value="+expected)
+        for invalid in [{"ref_id":ref},{"ref_id":ref,"value":"a\x00b"},{"ref_id":ref,"value":"x","extra":"x"}]:
+            self.assertEqual(json.loads(self.invoke(client,"set_value",**invalid))["error"]["code"],-32602)
+
+    @unittest.skipUnless(os.environ.get("FERRO_TEST_WM") or os.environ.get("AGENT_DESKTOP_LINUX"),"Needs an active window in the private Openbox session")
+    def test_form_headed(self) -> None:
+        client = self.rpc("--headed")
+        snap = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        ref = snap["data"]["tree"]["children"][0]["children"][2]["ref_id"]
+        for expected in ("delivered_verified","not_delivered"):
+            response = json.loads(self.invoke(client,"focus",ref_id=ref))["result"]["structuredContent"]
+            self.assertEqual(response["data"]["disposition"]["delivery"],expected)
+            state = json.loads(self.invoke(client,"is",ref_id=ref,property="focused"))["result"]["structuredContent"]
+            self.assertTrue(state["data"]["result"])
 
     def test_click(self) -> None:
         client = subprocess.Popen([self.bin,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)

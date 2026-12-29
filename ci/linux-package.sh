@@ -24,7 +24,7 @@ docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-o
     export FERRO_TEST_RUNTIME="/tmp/Plugin Space/ferro-desktop"
     sh ci/build-linux.sh "$FERRO_TEST_RUNTIME-linux-aarch64" >&2
     install -m 755 ci/launch.sh "$FERRO_TEST_RUNTIME"
-    dbus-run-session -- xvfb-run -a python3 -B ci/test_linux.py -v >&2
+    FERRO_TEST_WM=1 dbus-run-session -- xvfb-run -a sh -ec "openbox >/dev/null 2>&1 & sleep .35; python3 -B ci/test_linux.py -v" >&2
     cat "$FERRO_TEST_RUNTIME-linux-aarch64"
 ' <"$stage/input.tar" >"$stage/elf"
 chmod 755 "$stage/elf"

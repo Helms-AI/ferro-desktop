@@ -13,17 +13,13 @@ fi
 printf '%s  %s\n' "$digest" ".build/linux-pin/$archive" | shasum -a 256 -c -
 tar xzf ".build/linux-pin/$archive" -C .build/linux-pin agent-desktop
 docker build --platform linux/arm64 -t ferro-desktop-test:local - <ci/linux.Dockerfile
-docker build --platform linux/arm64 -t ferro-desktop-wm:local - <<'DOCKER'
-FROM ferro-desktop-test:local
-RUN apt-get update && apt-get install -y --no-install-recommends openbox && rm -rf /var/lib/apt/lists/*
-DOCKER
 stage=$(mktemp -d .build/paired.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 export COPYFILE_DISABLE=1
 tar -cf "$stage/payload.tar" .build/linux-pin/agent-desktop ci/test_linux.py tests/fixtures/atspi_app.py \
     -C "$runtime" ferro-desktop ferro-desktop-linux-aarch64
 docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-only --user 1000:1000 \
-    --tmpfs /tmp:rw,exec,size=256m -e HOME=/tmp -w /tmp ferro-desktop-wm:local sh -ec '
+    --tmpfs /tmp:rw,exec,size=256m -e HOME=/tmp -w /tmp ferro-desktop-test:local sh -ec '
     tar --warning=no-unknown-keyword -xf -
     export FERRO_TEST_RUNTIME=/tmp/ferro-desktop
     export AGENT_DESKTOP_LINUX=/tmp/.build/linux-pin/agent-desktop

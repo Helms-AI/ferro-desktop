@@ -180,23 +180,31 @@ pub fn linux_node(obj: Ptr, depth: u64, mut walk: LinuxWalk) -> str {
     if raw == "push button" { role = "button" }
     if raw == "filler" || raw == "panel" { role = "group" }
     let label: str = quoted(take_text(atspi_accessible_get_name(obj, Ptr.null())))
+    let states: Ptr = atspi_accessible_get_state_set(obj)
+    let editable: bool = !states.is_null() && atspi_state_set_contains(states, 7i32) != 0i32
+    let focusable: bool = !states.is_null() && atspi_state_set_contains(states, 11i32) != 0i32
+    if raw == "text" || raw == "entry" { role = if editable { "textfield" } else { "document" } }
     let kind: str = quoted(role)
     let result: str = "{\"role\":${kind}"
     if label != "\"\"" { result.push(",\"name\":${label}") }
-    let states: Ptr = atspi_accessible_get_state_set(obj)
     if !states.is_null() {
         if raw == "password text" { result.push(",\"states\":[\"secure\"]") }
         else if atspi_state_set_contains(states, 8i32) == 0i32 { result.push(",\"states\":[\"disabled\"]") }
-        else if role == "button" && atspi_state_set_contains(states, 12i32) != 0i32 { result.push(",\"states\":[\"focused\"]") }
+        else if focusable && atspi_state_set_contains(states, 12i32) != 0i32 { result.push(",\"states\":[\"focused\"]") }
         g_object_unref(states)
     }
-    if role == "button" && linux_click_index(obj) >= 0i32 {
+    let actions: str = ""
+    if role == "button" && linux_click_index(obj) >= 0i32 { actions = "\"Click\"" }
+    if role == "textfield" && raw != "password text" && editable { actions = "\"SetValue\"" }
+    if actions != "" {
+        if focusable { actions.push(",\"SetFocus\"") }
+        let identity: str = "${raw}:${label}"
         walk.targets = g_list_prepend(walk.targets, g_object_ref(obj))
-        walk.labels = g_list_prepend(walk.labels, g_strdup(label.as_cstr()))
+        walk.labels = g_list_prepend(walk.labels, g_strdup(identity.as_cstr()))
         walk.refs = walk.refs + 1u64
         let n: u64 = walk.refs
         let id: str = walk.id
-        result.push(",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[\"Click\"]")
+        result.push(",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[${actions}]")
     }
     let count: i32 = if raw == "password text" { 0i32 } else { atspi_accessible_get_child_count(obj, Ptr.null()) }
     if count < 0i32 || raw == "" { walk.complete = false }

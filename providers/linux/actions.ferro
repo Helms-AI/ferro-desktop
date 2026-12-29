@@ -43,38 +43,57 @@ pub fn same_linux_window(obj: Ptr, window: Ptr) -> bool {
     false
 }
 
-pub fn linux_click(refs: References, token: str) -> str {
+pub fn linux_operation(command: str) -> bool {
+    command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
+}
+
+pub fn linux_control(refs: References, command: str, token: str, input: str, headed: bool) -> str {
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if id == "" || fragment(token, 0u64, prefix.len()) != prefix {
-        return linux_failure("click", "SNAPSHOT_NOT_FOUND", "Use this connection's latest complete snapshot")
+        return linux_failure(command, "SNAPSHOT_NOT_FOUND", "Use this connection's latest complete snapshot")
     }
     let digits: str = fragment(token, prefix.len(), token.len())
     if digits.len() == 0u64 || digits.len() > 4u64 || digits.byte(0u64) == 48u8 || digits_end(digits, 0u64) != digits.len() {
-        return linux_failure("click", "INVALID_ARGS", "Invalid element number")
+        return linux_failure(command, "INVALID_ARGS", "Invalid element number")
     }
     let index: u32 = decimal_digits(digits).to_u32() - 1u32
     let obj: Ptr = g_list_nth_data(refs.targets, index)
     let label: Ptr = g_list_nth_data(refs.labels, index)
-    if obj.is_null() || label.is_null() { return linux_failure("click", "STALE_REF", "Unknown element") }
+    if obj.is_null() || label.is_null() { return linux_failure(command, "STALE_REF", "Unknown element") }
     atspi_accessible_clear_cache(obj)
     let pid: u32 = atspi_accessible_get_process_id(obj, Ptr.null())
+    let raw: str = take_text(atspi_accessible_get_role_name(obj, Ptr.null()))
+    let title: str = quoted(take_text(atspi_accessible_get_name(obj, Ptr.null())))
+    let identity: str = "${raw}:${title}"
+    let field: bool = raw == "text" || raw == "entry"
     if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
-        || take_text(atspi_accessible_get_role_name(obj, Ptr.null())) != "push button"
-        || quoted(take_text(atspi_accessible_get_name(obj, Ptr.null()))) != Ptr.to_str(label) {
-        return linux_failure("click", "STALE_REF", "The target changed")
+        || (!field && raw != "push button") || identity != Ptr.to_str(label) {
+        return linux_failure(command, "STALE_REF", "The target changed")
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
-    if states.is_null() { return linux_failure("click", "STALE_REF", "Could not read live state") }
+    if states.is_null() { return linux_failure(command, "STALE_REF", "Could not read live state") }
     let enabled: bool = atspi_state_set_contains(states, 8i32) != 0i32
     let visible: bool = atspi_state_set_contains(states, 25i32) != 0i32 && atspi_state_set_contains(states, 30i32) != 0i32
+    let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
+    let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
     g_object_unref(states)
-    if !enabled { return linux_failure("click", "ELEMENT_DISABLED", "The control is disabled") }
-    if !visible { return linux_failure("click", "ACTION_FAILED", "The control is not visible") }
+    if command == "is" {
+        return linux_check(token, input, enabled, visible, editable, focused)
+    }
+    if command == "get" { return linux_get(obj, token, input, title, field) }
+    if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
+    if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }
+    if command == "focus" { return linux_focus(obj, headed, focused) }
+    if command == "set-value" || command == "clear" {
+        if !editable { return linux_failure(command, "ACTION_NOT_SUPPORTED", "An editable field is required") }
+        return linux_write(obj, command, input)
+    }
+    if command != "click" || field { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A button is required") }
     let route: i32 = linux_click_index(obj)
-    if route < 0i32 { return linux_failure("click", "ACTION_NOT_SUPPORTED", "No accessible click action") }
+    if route < 0i32 { return linux_failure(command, "ACTION_NOT_SUPPORTED", "No accessible click action") }
     let action: Ptr = atspi_accessible_get_action_iface(obj)
-    if action.is_null() { return linux_failure("click", "STALE_REF", "Action unavailable") }
+    if action.is_null() { return linux_failure(command, "STALE_REF", "Action unavailable") }
     let delivered: i32 = atspi_action_do_action(action, route, Ptr.null())
     g_object_unref(action)
     if delivered == 0i32 {

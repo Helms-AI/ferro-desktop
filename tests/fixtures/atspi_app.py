@@ -1,4 +1,5 @@
 """Disposable GTK application on an isolated test bus."""
+import sys
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
@@ -17,6 +18,23 @@ for name in ("Search café", "Unavailable"):
     button.set_sensitive(name != "Unavailable")
     button.connect("clicked", clicked)
     box.add(button)
+if "--form" in sys.argv:
+    entry = Gtk.Entry()
+    entry.get_accessible().set_name("Query")
+    entry.set_text("Initial")
+    def changed(field: Gtk.Entry) -> None:
+        if field.get_text()=="mask-request":
+            field.set_visibility(False)
+            field.set_text("never-return-this")
+            return
+        if field.get_visibility():
+            print("value="+field.get_text(),flush=True)
+    entry.connect("changed",changed)
+    box.add(entry)
+    locked = Gtk.Entry()
+    locked.set_editable(False)
+    locked.get_accessible().set_name("Read only")
+    box.add(locked)
 password = Gtk.Entry()
 password.set_visibility(False)
 password.set_text("never-return-this")

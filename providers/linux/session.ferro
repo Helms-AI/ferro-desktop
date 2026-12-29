@@ -1,0 +1,144 @@
+namespace desktop;
+
+extern fn g_get_user_cache_dir() -> Ptr
+extern fn g_mkdir_with_parents(name: Ptr, mode: i32) -> i32
+extern fn g_compute_checksum_for_string(kind: i32, value: Ptr, length: i64) -> Ptr
+extern fn g_file_set_contents_full(name: Ptr, data: Ptr, length: i64, flags: i32, mode: i32, error: Ptr) -> i32
+extern fn g_malloc0(size: u64) -> Ptr
+extern fn statx(dir: i32, name: Ptr, flags: i32, mask: u32, buf: Ptr) -> i32
+extern fn geteuid() -> u32
+extern fn g_close(fd: i32, error: Ptr) -> i32
+extern fn flock(fd: i32, operation: i32) -> i32
+extern fn openat(dir: i32, name: Ptr, flags: i32, mode: i32) -> i32
+
+pub fn stat_field(buf: Ptr, offset: u64, size: u64) -> u64 {
+    let value: u64 = 0u64
+    let _ = linux_word(mut value, Ptr.from_u64(buf.to_u64() + offset), size)
+    value
+}
+
+// Linux statx has a fixed-width layout across architectures. Inspect open
+// objects with AT_EMPTY_PATH. Never follow a record or directory symlink.
+pub fn private_object(fd: i32, directory: bool) -> bool {
+    let buf: Ptr = g_malloc0(256u64)
+    let status: i32 = statx(fd, "".as_cstr(), 4096i32, 2047u32, buf)
+    let mode: u64 = if directory { 16832u64 } else { 33152u64 }
+    let valid: bool = status == 0i32 && stat_field(buf, 20u64, 4u64) == geteuid().to_u64()
+        && stat_field(buf, 28u64, 2u64) == mode
+        && (directory || (stat_field(buf, 16u64, 4u64) == 1u64 && stat_field(buf, 40u64, 8u64) <= 1024u64))
+    g_free(buf)
+    valid
+}
+
+pub fn linux_lease(create: bool) -> i32 {
+    let root: str = Ptr.to_str(g_get_user_cache_dir())
+    if root.len() == 0u64 || root.byte(0u64) != 47u8 { return -1i32 }
+    let path: str = "${root}/ferro-desktop"
+    if create && g_mkdir_with_parents(path.as_cstr(), 448i32) != 0i32 { return -1i32 }
+    let fd: i32 = openat(-100i32, path.as_cstr(), 573440i32, 0i32)
+    if fd < 0i32 { return -1i32 }
+    if !private_object(fd, true) || flock(fd, 6i32) != 0i32 {
+        let _ = g_close(fd, Ptr.null())
+        return -1i32
+    }
+    fd
+}
+
+pub fn linux_digest(material: str) -> str {
+    take_text(g_compute_checksum_for_string(2i32, material.as_cstr(), -1i64))
+}
+
+pub fn session_record(fd: i32, session: str) -> str {
+    let key: str = linux_digest(session)
+    "/proc/self/fd/${fd}/${key}.json"
+}
+
+// Bind indices to the whole observed address sequence, label, role, owner,
+// window and title. Field contents and transient focus never enter the index.
+pub fn linux_signature(refs: References) -> str {
+    let instance: str = refs.instance
+    let window: str = linux_window_id(refs.window)
+    if instance == "" || window == "" { return "" }
+    let title: str = quoted(take_text(atspi_accessible_get_name(refs.window, Ptr.null())))
+    let data: str = "${instance}:${window}:${title}"
+    let i: u32 = 0u32
+    loop {
+        let obj: Ptr = g_list_nth_data(refs.targets, i)
+        if obj.is_null() { break }
+        let address: str = linux_window_id(obj)
+        if address == "" { return "" }
+        let identity: str = quoted(Ptr.to_str(g_list_nth_data(refs.labels, i)))
+        data.push("\n${address}:${identity}")
+        i = i + 1u32
+    }
+    linux_digest(data)
+}
+
+pub fn store_linux_tree(fd: i32, session: str, refs: References) -> bool {
+    let id: str = refs.id
+    let pid: u32 = atspi_accessible_get_process_id(refs.window, Ptr.null())
+    let signature: str = linux_signature(refs)
+    if pid == 0u32 || signature == "" { return false }
+    let now: i64 = g_get_monotonic_time()
+    let path: str = session_record(fd, session)
+    let data: str = "{\"id\":\"${id}\",\"pid\":${pid},\"time\":${now},\"signature\":\"${signature}\"}"
+    g_file_set_contents_full(path.as_cstr(), data.as_cstr(), -1i64, 1i32, 384i32, Ptr.null()) != 0i32
+}
+
+pub fn linux_snapshot(name: str, session: str, mut refs: References) -> str {
+    if session == "" { return linux_observe("snapshot", name, mut refs) }
+    let fd: i32 = linux_lease(true)
+    if fd < 0i32 { return linux_failure("snapshot", "INTERNAL", "Private session storage unavailable or busy") }
+    let result: str = linux_observe("snapshot", name, mut refs)
+    if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, refs) {
+        clear_targets(mut refs)
+        result = linux_failure("snapshot", "INTERNAL", "Could not persist snapshot identity")
+    }
+    let _ = g_close(fd, Ptr.null())
+    result
+}
+
+pub fn load_linux_record(fd: i32, session: str) -> str {
+    let path: str = session_record(fd, session)
+    // O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK
+    let file: i32 = openat(-100i32, path.as_cstr(), 559104i32, 0i32)
+    if file < 0i32 { return "" }
+    let data: str = if private_object(file, false) { linux_read("/proc/self/fd/${file}") } else { "" }
+    let _ = g_close(file, Ptr.null())
+    if data.len() < 2u64 || value_end(data, 0u64, 0u64) != data.len() { return "" }
+    data
+}
+
+pub fn linux_restore(record: str, command: str, token: str, mut refs: References) -> str {
+    let id: str = decode_target(member(record, "id"))
+    let prefix: str = "@${id}:e"
+    let pid: str = member(record, "pid")
+    let stamp: str = member(record, "time")
+    let now: u64 = g_get_monotonic_time().to_u64()
+    if id == "" || fragment(token, 0u64, prefix.len()) != prefix || pid.len() > 8u64 || digits_end(pid, 0u64) != pid.len()
+        || stamp.len() > 18u64 || digits_end(stamp, 0u64) != stamp.len() || decimal_digits(stamp) > now || now - decimal_digits(stamp) >= 900000000u64 {
+        return linux_failure(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session")
+    }
+    let owner: u32 = decimal_digits(pid).to_u32()
+    let name: str = linux_app_name(owner)
+    if name == "" { return linux_failure(command, "STALE_REF", "The application exited") }
+    let live: str = linux_observe("snapshot", name, mut refs)
+    if member(live, "ok") != "true" || refs.id == "" || atspi_accessible_get_process_id(refs.window, Ptr.null()) != owner
+        || linux_signature(refs) != decode_target(member(record, "signature")) {
+        return linux_failure(command, "STALE_REF", "The window or controls changed")
+    }
+    refs.id = id
+    ""
+}
+
+pub fn linux_dispatch(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
+    if session == "" { return linux_control(refs, command, token, input, headed) }
+    let fd: i32 = linux_lease(false)
+    if fd < 0i32 { return linux_failure(command, "SNAPSHOT_NOT_FOUND", "No available private snapshot for this session") }
+    let saved: References = empty_refs()
+    let failure: str = linux_restore(load_linux_record(fd, session), command, token, mut saved)
+    let result: str = if failure == "" { linux_control(saved, command, token, input, headed) } else { failure }
+    close_connection(mut saved)
+    let _ = g_close(fd, Ptr.null())
+    result
+}

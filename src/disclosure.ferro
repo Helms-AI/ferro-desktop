@@ -1,17 +1,9 @@
 namespace desktop;
 
-pub fn disclosure_command(command: str) -> bool {
-    command == "expand" || command == "collapse"
-}
-
 pub fn disclosure_schema(name: str, description: str) -> str {
     let ref: str = "{\"description\":\"Qualified ref from snapshot (@<snapshot_id>:eN)\",\"type\":\"string\"}"
     let timeout: str = "{\"default\":5000,\"description\":\"Maximum ref-resolution and transient-actionability wait in milliseconds; terminal failures return immediately\",\"type\":\"integer\"}"
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":${ref},\"timeout_ms\":${timeout}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
-}
-
-pub fn valid_action_timeout(value: str) -> bool {
-    value.len() > 0u64 && value.len() <= 9u64 && digits_end(value, 0u64) == value.len()
 }
 
 pub fn disclosure_cli(command: str, start: u64, limit: u64, session: str) -> u8 {

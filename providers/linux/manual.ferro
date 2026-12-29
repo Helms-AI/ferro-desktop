@@ -4,17 +4,17 @@ pub fn manual_platform() -> str { "linux-aarch64" }
 pub fn help_alias(tool: str, topic: str) -> bool { tool == topic }
 pub fn help_pixels(tool: str) -> str { "false" }
 pub fn help_mutation(tool: str) -> str {
-    if tool == "desktop_click" || tool == "mcp" { return "true" }
+    if tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
     "false"
 }
 pub fn extra_manual(mut book: Manual) {}
 pub fn session_guide() -> str {
-    "References belong to the latest complete snapshot in the same MCP connection. A new tree replaces that connection's targets. CLI snapshots are read-only."
+    "Use --session NAME or FERRO_DESKTOP_SESSION for CLI and MCP interoperability. Use 1–64 letters, digits, underscores or hyphens. The newest complete snapshot replaces earlier references. Saved identities expire after 15 minutes. Without a name, CLI commands use the default CLI cache and MCP references stay on one connection."
 }
 pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: str) {
     std.sys.Stdio.write_out("Ferro Desktop ${version}  ·  Linux ARM64\n")
     if book.topic == "" {
-        std.sys.Stdio.write_out("\nUsage\n  ferro-desktop COMMAND [ARGS]\n  ferro-desktop help [COMMAND] [--json]\n  ferro-desktop help --all\n\nUse list-apps to find an AT-SPI name, then snapshot --app NAME. To act, run mcp and take a new snapshot on that connection. Use desktop_click only on an authorized button and inspect a fresh tree for the result.\n\nCommands\n")
+        std.sys.Stdio.write_out("\nUsage\n  ferro-desktop [--session NAME] [--headed] COMMAND [ARGS]\n  ferro-desktop help [COMMAND] [--json]\n  ferro-desktop help --all\n\nUse list-apps to find an AT-SPI name, then snapshot --app NAME. Choose a ref_id from a complete tree. Use get and is to verify outcomes. Prefer set-value without changing focus. Only pass --headed for an authorized focus change.\n\nCommands\n")
     }
     std.sys.Stdio.write_out("${body}\nSessions\n${sessions}\n\nOutput and recovery\nCheck ok and error.code on stdout. For MCP inspect result.isError and structuredContent. ${retry}\nExit codes    0 success    1 operation failed    2 usage error\n")
 }
@@ -27,10 +27,25 @@ pub fn help_page(tool: str) -> HelpPage {
         return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Optional case-insensitive substring. Omit to list registered applications.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "data.apps lists names, PIDs, process instances and presentation.", effects: "Reads the current AT-SPI registry and process metadata. No input." }
     }
     if tool == "desktop_snapshot" {
-        return HelpPage { path: "snapshot", usage: "ferro-desktop snapshot --app NAME", options: "Use an exact application name with one accessible window. Traversal stops at 50 levels or 2048 nodes.", argv: "[\"ferro-desktop\",\"snapshot\",\"--app\",\"\$APP\"]", output: "Check data.complete and inspect data.window and data.tree. Use ref_id only from a complete MCP result.", effects: "Reads AT-SPI names, roles and actions. No pixels or text values. Replaces in-memory MCP references." }
+        return HelpPage { path: "snapshot", usage: "ferro-desktop snapshot --app NAME", options: "Use an exact application name with one accessible window. Traversal stops at 50 levels or 2048 nodes.", argv: "[\"ferro-desktop\",\"snapshot\",\"--app\",\"\$APP\"]", output: "Check data.complete and inspect data.window and data.tree. Use ref_id only from a complete result.", effects: "Reads AT-SPI names, roles and actions. No pixels or text values. Stores identity data for CLI and named sessions. Anonymous MCP uses memory only." }
     }
     if tool == "desktop_click" {
-        return HelpPage { path: "desktop_click", usage: "MCP only. Send desktop_click with ref_id through tools/call.", options: "Use a button reference from desktop_snapshot in this connection.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "Inspect data.disposition and verify the effect on a fresh snapshot.", effects: "Invokes the visible enabled button once through AT-SPI. Never automatically retry an uncertain result." }
+        return HelpPage { path: "click", usage: "ferro-desktop click REF", options: "Choose a visible, enabled button from the latest snapshot.", argv: "[\"ferro-desktop\",\"click\",\"\$REF\"]", output: "Inspect data.disposition. Read a new tree to confirm the result.", effects: "Invokes the AT-SPI button action once. Never automatically retry uncertain delivery." }
     }
-    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line on stdin.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "One JSON response per request. Use tools/list for schemas.", effects: "Only explicit tool calls access the desktop. Closing stdin releases targets." }
+    if tool == "desktop_get" {
+        return HelpPage { path: "get", usage: "ferro-desktop get REF [--property KEY]", options: "Choose text (default), value, title or role.", argv: "[\"ferro-desktop\",\"get\",\"\$REF\",\"--property\",\"role\"]", output: "Read data.value. For editable fields, text and value return the live contents.", effects: "Read-only. Request field values only when authorized. Password fields have no reference." }
+    }
+    if tool == "desktop_is" {
+        return HelpPage { path: "is", usage: "ferro-desktop is REF [--property KEY]", options: "Choose visible (default), enabled, editable or focused.", argv: "[\"ferro-desktop\",\"is\",\"\$REF\",\"--property\",\"enabled\"]", output: "Check data.applicable and data.result.", effects: "Reads current AT-SPI states without changing focus." }
+    }
+    if tool == "desktop_focus" {
+        return HelpPage { path: "focus", usage: "ferro-desktop --headed focus REF", options: "Start MCP with --headed mcp to enable focus changes. Default policy returns POLICY_DENIED.", argv: "[\"ferro-desktop\",\"--headed\",\"focus\",\"\$REF\"]", output: "Inspect data.disposition. A focused control requires no delivery.", effects: "Changes application keyboard focus. Obtain authorization first. No synthetic input." }
+    }
+    if tool == "desktop_set_value" {
+        return HelpPage { path: "set-value", usage: "ferro-desktop set-value REF VALUE", options: "Pass value as one literal argument, up to 262144 UTF-8 bytes. Do not put secrets in arguments.", argv: "[\"ferro-desktop\",\"set-value\",\"\$REF\",\"sample\"]", output: "Verifies the element value without echoing it. Application commit is unverified.", effects: "Replaces the editable AT-SPI field contents without changing focus or the clipboard." }
+    }
+    if tool == "desktop_clear" {
+        return HelpPage { path: "clear", usage: "ferro-desktop clear REF", options: "Requires an editable field. No value argument.", argv: "[\"ferro-desktop\",\"clear\",\"\$REF\"]", output: "Reports verified delivery only after observing an empty field.", effects: "Removes existing field contents. No clipboard access or focus change." }
+    }
+    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line on stdin.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "One JSON response per request. Use tools/list for schemas.", effects: "Only explicit tool calls access the desktop. Closing stdin releases live handles. Named snapshots remain available until replacement or expiry." }
 }

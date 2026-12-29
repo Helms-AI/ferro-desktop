@@ -390,3 +390,17 @@ Unverified or missing areas include browser engines, Wayland compositor routes, 
 During the first macOS standalone run, test_late_enable timed out with null last_observed. The 250 ms budget includes resolving the saved reference. The pinned implementation can also report null when the deadline precedes the first sample. Three isolated reruns on the same binary observed the disabled state and passed. The fixture deadline and assertion remain unchanged.
 
 The final clean macOS rerun passed all 147 tests. A separate live WebKit comparison initially got 11 of 16 elements for a filtered tree. Two of three immediate repeats passed and one had a truncation mismatch at depth one. Default-budget tree completeness under load remains unverified.
+
+## 0.22.0 · Linux ARM64 form controls and CLI interoperability
+
+[Linux tests](../ci/test_linux.py) exercise button and text-field references, get, is, focus, set-value and clear through the shared control parser. The private GTK fixture reports actual value changes. The paired Openbox test runs both CLIs against the same field to compare focus denial, Unicode replacement, clearing, action labels, delivery, field readback and focused state. The precise error messages, timing details and returned post-state differ. Ferro avoids echoing the input in mutation responses and omits password references. Mutations verify the accessible value and do not confirm application-level commit.
+
+CLI and named MCP clients re-observe the single matching window under a nonblocking directory lock. A changed process, AT-SPI address, role, label or window invalidates the target. The cache test verifies ownership-mode requirements, symlink refusal, expiry and omission of plaintext field data. Cross-client tests exercise both directions, anonymous isolation, mismatched names, replacement and stale controls. The test for an entry switching to password mode checks that delivery is marked unsafe to repeat and subsequent reads and edits fail.
+
+Remaining Linux gaps include multiple window selection, writable roles beyond simple text entries, rich text, synthesized input, browser-specific behavior, overlay feedback, native window corroboration, multi-session contention reporting, Cua routes and the embedded API. No Windows execution evidence is claimed.
+
+During 0.22.0 macOS verification the pinned agent-desktop CLI exited 1 once
+on a WebKit field read after an embedded operation in
+[the paired form test](../ci/test_action_abi.py). Ferro passed that run.
+Three consecutive isolated comparisons passed with unchanged deadlines and
+assertions. The cause of the upstream read failure remains undetermined.

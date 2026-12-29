@@ -1,0 +1,99 @@
+namespace desktop;
+
+extern fn atspi_accessible_get_component_iface(obj: Ptr) -> Ptr
+extern fn atspi_component_grab_focus(component: Ptr, error: Ptr) -> i32
+extern fn atspi_accessible_get_editable_text_iface(obj: Ptr) -> Ptr
+extern fn atspi_editable_text_set_text_contents(edit: Ptr, text: Ptr, error: Ptr) -> i32
+extern fn atspi_accessible_get_text_iface(obj: Ptr) -> Ptr
+extern fn atspi_text_get_character_count(text: Ptr, error: Ptr) -> i32
+extern fn atspi_text_get_text(text: Ptr, start: i32, end: i32, error: Ptr) -> Ptr
+extern fn g_usleep(micros: u64)
+extern fn g_get_monotonic_time() -> i64
+
+pub fn linux_check(token: str, input: str, enabled: bool, visible: bool, editable: bool, focused: bool) -> str {
+    let key: str = if input == "" { "visible" } else { input }
+    let result: bool = visible
+    if key == "enabled" { result = enabled }
+    else if key == "editable" { result = editable }
+    else if key == "focused" { result = focused }
+    else if key != "visible" { return linux_failure("is", "INVALID_ARGS", "Unknown state") }
+    let value: str = if result { "true" } else { "false" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"result\":${value},\"applicable\":true}}"
+}
+
+// A missing AT-SPI result differs from an observed empty string.
+pub fn linux_text(obj: Ptr) -> str {
+    atspi_accessible_clear_cache(obj)
+    let raw: str = take_text(atspi_accessible_get_role_name(obj, Ptr.null()))
+    if raw != "text" && raw != "entry" { return "" }
+    let iface: Ptr = atspi_accessible_get_text_iface(obj)
+    if iface.is_null() { return "" }
+    let size: i32 = atspi_text_get_character_count(iface, Ptr.null())
+    let text: Ptr = Ptr.null()
+    if size >= 0i32 && size <= 262144i32 { text = atspi_text_get_text(iface, 0i32, size, Ptr.null()) }
+    g_object_unref(iface)
+    if text.is_null() { return "" }
+    quoted(take_text(text))
+}
+
+pub fn linux_get(obj: Ptr, token: str, input: str, title: str, field: bool) -> str {
+    let key: str = if input == "" { "text" } else { input }
+    let value: str = title
+    if key == "role" { value = if field { "\"textfield\"" } else { "\"button\"" } }
+    else if key == "text" || key == "value" {
+        if field { value = linux_text(obj) }
+        else if key == "value" { value = "null" }
+    } else if key != "title" { return linux_failure("get", "INVALID_ARGS", "Unknown property") }
+    if value == "" { return linux_failure("get", "ACTION_FAILED", "Could not read a bounded value") }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}}}"
+}
+
+pub fn linux_delivery(command: str, label: str, verified: bool, same: bool) -> str {
+    if !verified {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify delivery\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+    }
+    let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
+    let outcome: str = if same { "skipped" } else { "succeeded" }
+    let extra: str = if command == "focus" { "" } else { ",\"details\":{\"verification_scope\":\"element_value\",\"application_commit\":\"not_verified\"}" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":${disposition},\"steps\":[{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":true}]${extra}}}"
+}
+
+pub fn linux_focus(obj: Ptr, headed: bool, focused: bool) -> str {
+    if !headed {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"POLICY_DENIED\",\"message\":\"Keyboard focus requires --headed\",\"details\":{\"foreground_effect\":true},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    }
+    if focused { return linux_delivery("focus", "AlreadyInState", true, true) }
+    let component: Ptr = atspi_accessible_get_component_iface(obj)
+    if component.is_null() { return linux_failure("focus", "ACTION_NOT_SUPPORTED", "No component interface") }
+    let sent: i32 = atspi_component_grab_focus(component, Ptr.null())
+    g_object_unref(component)
+    let deadline: i64 = g_get_monotonic_time() + 500000i64
+    let consecutive: u64 = 0u64
+    while sent != 0i32 && g_get_monotonic_time() < deadline {
+        atspi_accessible_clear_cache(obj)
+        let states: Ptr = atspi_accessible_get_state_set(obj)
+        if states.is_null() { break }
+        let active: bool = atspi_state_set_contains(states, 12i32) != 0i32
+        g_object_unref(states)
+        consecutive = if active { consecutive + 1u64 } else { 0u64 }
+        if consecutive == 2u64 { break }
+        g_usleep(10000u64)
+    }
+    linux_delivery("focus", "Component.GrabFocus", consecutive == 2u64, false)
+}
+
+pub fn linux_write(obj: Ptr, command: str, input: str) -> str {
+    if input.len() > 262144u64 { return linux_failure(command, "INVALID_ARGS", "Value exceeds 262144 bytes") }
+    let edit: Ptr = atspi_accessible_get_editable_text_iface(obj)
+    if edit.is_null() { return linux_failure(command, "ACTION_NOT_SUPPORTED", "No editable text interface") }
+    let sent: i32 = atspi_editable_text_set_text_contents(edit, input.as_cstr(), Ptr.null())
+    g_object_unref(edit)
+    let deadline: i64 = g_get_monotonic_time() + 500000i64
+    let expected: str = quoted(input)
+    let verified: bool = false
+    while sent != 0i32 && g_get_monotonic_time() < deadline {
+        if linux_text(obj) == expected { verified = true; break }
+        g_usleep(10000u64)
+    }
+    linux_delivery(command, "EditableText.SetTextContents", verified, false)
+}
