@@ -336,6 +336,20 @@ class Windows(unittest.TestCase):
                     else:
                         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
+    def test_checkbox_reverted_by_app(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id","112","--first"))["data"]["match"]["ref_id"]
+        proc = subprocess.run([self.binary,"check",ref],capture_output=True,timeout=10)
+        self.assertEqual(proc.returncode,1)
+        error = json.loads(proc.stdout)["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED")
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+        self.assertFalse(json.loads(self.cli(self.binary,"is",ref,"--property","checked"))["data"]["result"])
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"events\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(int(self.fixture.stdout.readline()),1)
+
     def test_checkbox_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","ELEMENT_DISABLED")):
@@ -582,7 +596,7 @@ if __name__ == "__main__":
         second = tk.Toplevel(root)
         for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x405+{32+index*300}+50")
+            item.geometry(f"270x428+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -594,7 +608,7 @@ if __name__ == "__main__":
                         ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0),
                         ("EDIT","Disabled",0x08000000),("EDIT","Locked",0x800),
                         ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
-                        ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6)]
+                        ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6),("BUTTON","Revert",3)]
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
@@ -605,7 +619,9 @@ if __name__ == "__main__":
                     field = hwnd
                 if row==8 and index==0:
                     checkbox = hwnd
-                if row>=10 and index==0:
+                if row==12 and index==0:
+                    revert = hwnd
+                if row in (10,11) and index==0:
                     mixed[str(100+row).encode()] = hwnd
                     ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(hwnd),0xF1,2,0)
         # Count BN_CLICKED notifications at the parent, independently of UIA.
@@ -619,6 +635,9 @@ if __name__ == "__main__":
         def notify(window: int, message: int, param: int, child: int, ident: int, data: int) -> int:
             if message==0x111 and param==108 and child==checkbox:
                 events.append(child)
+            if message==0x111 and param==112 and child==revert:
+                events.append(child)
+                ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(child),0xF1,0,0)
             return int(common.DefSubclassProc(window,message,param,child))
         if not common.SetWindowSubclass(wintypes.HWND(root.winfo_id()),notify,1,0):
             raise ctypes.WinError()

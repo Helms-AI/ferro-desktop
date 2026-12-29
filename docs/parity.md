@@ -664,3 +664,26 @@ the field value only. Never automatically retry an uncertain result.
 covered the stock control and Edge inspection. Browser and custom provider
 edits, concurrent replacement during a provider call, complete upstream
 error parity and the remaining Windows actions still require verification.
+
+## 0.33.0 · Windows checkbox controls
+
+Windows x64 offers twelve MCP operations and matching CLI commands.
+The [Windows fixture comparison](https://github.com/Helms-AI/ferro-desktop/actions/runs/52480762828/job/162354604997)
+checks the pinned CLI and Ferro against the same Win32 and Edge controls.
+The native fixture reads BM_GETCHECK and counts BN_CLICKED at the parent.
+The browser fixture counts DOM change events in the title of a local page.
+A repeated check must skip delivery. The three-state comparison verifies
+two steps from mixed to checked and from checked to off. The intermediate
+step cannot claim the final state.
+
+Both UIA Toggle and BM_CLICK activated the native background window during
+development. For stock automatic checkboxes, Ferro verifies the class,
+style, owner, child, control ID and live state before using BM_SETCHECK
+and notifying the direct parent. It verifies the resulting UIA state.
+Edge uses TogglePattern. No physical pointer or keyboard input is required.
+Custom providers may change focus. State readback cannot guarantee that
+the application committed its changes.
+
+Invoke-only fallback, provider-specific timing, concurrent writers and the
+full upstream lease and error metadata remain open. This evidence concerns
+checkboxes and does not establish parity for other actions or platforms.
