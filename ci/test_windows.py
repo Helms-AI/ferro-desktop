@@ -273,6 +273,73 @@ class Windows(unittest.TestCase):
                 self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
             winreg.DeleteValue(cache,key)
 
+    def action_count(self) -> int:
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"events\n")
+        self.fixture.stdin.flush()
+        return int(self.fixture.stdout.readline())
+
+    def test_button(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for index,binary in enumerate((self.pin,self.binary)):
+            with self.subTest(driver=binary.name):
+                ref = json.loads(self.cli(binary,"find",*scope,"--native-id","100","--first"))["data"]["match"]["ref_id"]
+                data = json.loads(self.cli(binary,"click",ref))["data"]
+                self.assertEqual(data["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+                self.assertFalse(data["steps"][-1]["verified"])
+                self.assertEqual(self.action_count(),index+1)
+                if binary == self.pin:
+                    self.foreground = self.user.GetForegroundWindow()
+                self.assertEqual(self.user.GetForegroundWindow(),self.foreground)
+                self.assertEqual(self.pointer_position(),self.pointer)
+
+    def test_click_rejections(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        def locate(key: str) -> str:
+            return str(json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"])
+        old = locate("100")
+        for key,code in (("101","ELEMENT_DISABLED"),("105","ACTION_NOT_SUPPORTED"),("old","SNAPSHOT_NOT_FOUND")):
+            result = subprocess.run([self.binary,"click",old if key=="old" else locate(key)],capture_output=True,timeout=10)
+            self.assertEqual(result.returncode,1)
+            error = json.loads(result.stdout)["error"]
+            self.assertEqual(error["code"],code)
+            self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertEqual(self.action_count(),0)
+
+    def test_focus_policy(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary,key in ((self.pin,"105"),(self.binary,"100")):
+            with self.subTest(driver=binary.name):
+                ref = json.loads(self.cli(binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
+                denied = subprocess.run([binary,"focus",ref],capture_output=True,timeout=10)
+                self.assertEqual(denied.returncode,1,denied.stderr[:180])
+                self.assertEqual(json.loads(denied.stdout)["error"]["code"],"POLICY_DENIED")
+                self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+                result = json.loads(self.cli(binary,"--headed","focus",ref))["data"]
+                self.foreground = self.user.GetForegroundWindow()
+                self.assertTrue(result["steps"][-1]["verified"])
+                self.assertTrue(json.loads(self.cli(binary,"is",ref,"--property","focused"))["data"]["result"])
+                self.assertEqual(self.action_count(),0)
+
+    def test_headed_mcp(self) -> None:
+        session = ["--session","focusCase"]
+        ref = json.loads(self.cli(self.binary,*session,"find","--app",self.app,"--window-id",self.target(),
+                                 "--native-id","105","--first"))["data"]["match"]["ref_id"]
+        def frame(args: dict[str,str|bool]) -> bytes:
+            return (json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                "name":"desktop_focus","arguments":args}})+"\n").encode()
+        query = frame({"ref_id":ref})
+        raw = subprocess.check_output([self.binary,*session,"mcp"],input=frame({"ref_id":ref,"headed":True})+query,timeout=12)
+        bad,denied = [json.loads(line) for line in raw.splitlines()]
+        self.assertEqual(bad["error"]["code"],-32602)
+        self.assertEqual(denied["result"]["structuredContent"]["error"]["code"],"POLICY_DENIED")
+        self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+        raw = subprocess.check_output([self.binary,*session,"--headed","mcp"],input=query,timeout=12)
+        self.foreground = self.user.GetForegroundWindow()
+        self.assertFalse(json.loads(raw)["result"]["isError"],raw[:300])
+        self.assertTrue(json.loads(self.cli(self.binary,*session,"is",ref,"--property","focused"))["data"]["result"])
+        self.assertEqual(self.action_count(),0)
+
     def native_checked(self) -> int:
         assert self.fixture.stdin and self.fixture.stdout
         self.fixture.stdin.write(b"checked\n")
@@ -416,7 +483,7 @@ class Windows(unittest.TestCase):
     def test_help_references(self) -> None:
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertIn("--session",manual["session"])
-        for action in ("desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle"):
+        for action in ("desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus"):
             page, = [page for page in manual["commands"] if page["mcp_tool"]==action]
             self.assertTrue(page["mutates_ui"])
         for command,props in (("get",("bounds","states","title","text","value","role")),
@@ -450,7 +517,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus"})
                 target = self.target()
                 scope = {"app":self.app,"window_id":target}
                 query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
@@ -460,6 +527,10 @@ class Windows(unittest.TestCase):
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
                 self.assertEqual(match["name"],"Save order")
                 current = match["ref_id"]
+                query = json.dumps({"name":"desktop_click","arguments":{"ref_id":current}})
+                delivery = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
+                self.assertEqual(delivery["disposition"]["delivery"],"delivered_unverified")
+                self.assertEqual(self.action_count(),1)
                 for tool,prop,expected in (("get","role","button"),("is","enabled",True)):
                     query = json.dumps({"name":"desktop_"+tool,"arguments":{"ref_id":current,"property":prop}})
                     data = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
@@ -584,6 +655,25 @@ class Browser(unittest.TestCase):
                             self.assertEqual(user.GetForegroundWindow(),focus)
                             self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
                             self.assertEqual((before.x,before.y),(after.x,after.y))
+                for binary,start in ((Windows.pin,4),(Windows.binary,6)):
+                    with self.subTest(click_driver=binary.name):
+                        for name,expected in (("Save order",f"Saved {start+1}"),("Open receipt",f"Receipt {start+2}")):
+                            query = [binary,"find",*scope,"--name",name,"--exact","--first"]
+                            ref = json.loads(subprocess.check_output(query,timeout=18))["data"]["match"]["ref_id"]
+                            result = subprocess.run([binary,"click",ref],capture_output=True,timeout=18)
+                            self.assertEqual(result.returncode,0,result.stdout[:350])
+                            self.assertEqual(json.loads(result.stdout)["data"]["disposition"]["retry"],"unsafe")
+                            until = time.monotonic()+3
+                            while True:
+                                observed = json.loads(subprocess.check_output([Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
+                                title = next(w["title"] for w in observed if w["id"]==window["id"])
+                                if expected in title or time.monotonic()>until:
+                                    break
+                                time.sleep(.05)
+                            self.assertIn(expected,title)
+                            self.assertEqual(user.GetForegroundWindow(),focus)
+                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                            self.assertEqual((before.x,before.y),(after.x,after.y))
             finally:
                 if process.poll() is None:
                     process.terminate()
@@ -633,6 +723,8 @@ if __name__ == "__main__":
         events: list[int] = []
         @callback_type
         def notify(window: int, message: int, param: int, child: int, ident: int, data: int) -> int:
+            if message==0x111 and param==100 and child==save:
+                events.append(child)
             if message==0x111 and param==108 and child==checkbox:
                 events.append(child)
             if message==0x111 and param==112 and child==revert:
