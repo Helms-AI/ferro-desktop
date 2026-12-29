@@ -1,0 +1,108 @@
+namespace desktop;
+
+pub fn highlight_ids(raw: str) -> Ptr {
+    if raw.len() < 3u64 || raw.byte(0u64) != 91u8 { return Ptr.null() }
+    let items: Ptr = class_call("NSMutableArray","array")
+    let i: u64 = whitespace(raw,1u64)
+    while i < raw.len() && raw.byte(i) == 34u8 {
+        if CFArrayGetCount(items) >= 32i64 { return Ptr.null() }
+        let end: u64 = string_end(raw,i)
+        let token: str = decode_target(fragment(raw,i,end))
+        if token.len() < 2u64 || token.len() > 32u64 || token.byte(0u64) != 64u8 { return Ptr.null() }
+        append_object(items,selector("addObject:"),ns_string(token))
+        i = whitespace(raw,end)
+        if i == raw.len()-1u64 && raw.byte(i) == 93u8 { return items }
+        if i >= raw.len() || raw.byte(i) != 44u8 { break }
+        i = whitespace(raw,i+1u64)
+    }
+    Ptr.null()
+}
+
+pub fn highlight_call(request: RequestContext, args: str, refs: References) -> str {
+    let invalid: str = rpc_error(request.id,32602u32,"Expected only ref_ids containing 1 to 32 qualified references")
+    let ids: str = member(args,"ref_ids")
+    if ids == "" { return invalid }
+    let start: u64 = whitespace(args,1u64)
+    let end: u64 = string_end(args,start)
+    if decode_target(fragment(args,start,end)) != "ref_ids" { return invalid }
+    let value: u64 = whitespace(args,whitespace(args,end)+1u64)
+    if whitespace(args,value+ids.len()) != args.len()-1u64 || highlight_ids(ids).is_null() { return invalid }
+    tool_result(request,highlight(ids,request.session,refs,request.headed))
+}
+
+pub fn highlight(raw: str, session: str, refs: References, headed: bool) -> str {
+    if !headed { return reference_error("highlight","POLICY_DENIED","Use --headed to show a visible highlight") }
+    let ids: Ptr = highlight_ids(raw)
+    if ids.is_null() { return reference_error("highlight","INVALID_ARGS","Expected 1 to 32 qualified references") }
+    let first: str = native_text(CFArrayGetValueAtIndex(ids,0i64))
+    let key: str = refs.id
+    let prefix: str = "@${key}:e"
+    if key != "" && fragment(first,0u64,prefix.len()) == prefix { return highlight_refs(ids,refs) }
+    let loaded: References = empty_refs()
+    let error: str = load_refs("highlight",first,session,mut loaded)
+    if error != "" { return error }
+    let result: str = highlight_refs(ids,loaded)
+    discard(mut loaded)
+    result
+}
+
+pub fn highlight_target(ids: Ptr, index: i64, refs: References, mut location: FeedbackLocation) -> str {
+    let target: Target = empty_target()
+    let token: str = native_text(CFArrayGetValueAtIndex(ids,index))
+    let error: str = resolve_target(refs,"highlight",token,mut target)
+    if error != "" { return error }
+    if !predicate_visible(target.element,refs) || !feedback_location(refs.owner,target.element,mut location) {
+        return reference_error("highlight","ACTION_FAILED","Target is outside the visible area")
+    }
+    ""
+}
+
+pub fn highlight_refs(ids: Ptr, refs: References) -> str {
+    let count: i64 = CFArrayGetCount(ids)
+    let position: FeedbackLocation = blank_location()
+    let index: i64 = 0i64
+    while index < count {
+        let error: str = highlight_target(ids,index,refs,mut position)
+        if error != "" { return error }
+        index = index+1i64
+    }
+    let panel: Ptr = Ptr.null()
+    let origin: FeedbackLocation = blank_location()
+    let started: u64 = 0u64
+    index = 0i64
+    while index < count {
+        let error: str = highlight_target(ids,index,refs,mut position)
+        if error != "" {
+            close_feedback(panel)
+            return error
+        }
+        if index == 0i64 {
+            origin = position
+            panel = show_feedback(position.area,position.point,position.window)
+            if panel.is_null() || send_flag(panel,selector("isVisible")) == 0u8 {
+                close_feedback(panel)
+                return reference_error("highlight","ACTION_FAILED","Cannot show the overlay")
+            }
+            started = monotonic_ms()
+        } else {
+            if origin.area.x != position.area.x || origin.area.y != position.area.y || origin.area.width != position.area.width || origin.area.height != position.area.height {
+                close_feedback(panel)
+                return reference_error("highlight","STALE_REF","Viewport changed")
+            }
+            let view: Ptr = send_object(class_call("NSView","alloc"),selector("init"))
+            set_rect(view,selector("setFrame:"),ScreenRect { x: 0.0, y: 0.0, width: position.area.width, height: position.area.height })
+            draw_feedback(view,position.area,position.point)
+            set_object(panel,selector("setContentView:"),view)
+            perform_void(view,selector("release"))
+            perform_void(panel,selector("display"))
+            perform_void(objc_getClass("CATransaction".as_cstr()),selector("flush"))
+        }
+        index = index+1i64
+        let until: u64 = started+index.to_u64()*1000u64
+        if index == count && index < 5i64 { until = started+5000u64 }
+        let now: u64 = monotonic_ms()
+        if until > now { pause_ms(until-now) }
+    }
+    close_feedback(panel)
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"highlight\",\"data\":{\"highlighted\":${count}}}"
+}

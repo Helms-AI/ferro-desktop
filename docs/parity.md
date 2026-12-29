@@ -930,3 +930,23 @@ Scrollbar adjustments are bounded to ten steps. Very long documents,
 oversized targets, partially clipped elements, inert providers and physical
 wheel fallback remain outside verified parity. A failed delivery check is
 unsafe to retry automatically.
+
+## 0.46.0 · Headed macOS feedback and Chrome window selection
+
+Window resolution and reference revalidation use the native window ID
+within the selected process. Chrome can append a profile name to AXTitle
+while Quartz reports only the document title. The macOS build uses the
+private ApplicationServices symbol `_AXUIElementGetWindow`, which may
+change with macOS. It still requires Accessibility approval.
+
+The WebKit profile fixture intentionally reports different window titles.
+It verifies a real form submission after non-activating highlights, measures
+the overlay lifetime, checks the rim, halo and viewport size, and checks
+cleanup. The physical mouse test substitutes an isolated event provider.
+A live Chrome check followed the Projects link on helms.ai and then
+highlighted nine project names without activating them. The recorded page
+border remained visible in all 90 frames sampled over nine seconds.
+This covers a single foreground page layout. Profile launching, arbitrary
+tab selection, obscured or moving windows and cross-platform visual feedback
+remain outside this evidence. The multi-reference highlight is a Ferro
+extension. Its one-second cadence is subject to accessibility response time.

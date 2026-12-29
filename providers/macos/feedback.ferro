@@ -92,9 +92,26 @@ pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr
     panel
 }
 
+pub fn headed_settings() -> Ptr {
+    send_object(class_call("NSThread","currentThread"),selector("threadDictionary"))
+}
+
+pub fn enable_headed_feedback() {
+    map_set(headed_settings(),selector("setObject:forKey:"),ns_string("yes"),ns_string("ferro.desktop.headed"))
+}
+
 pub fn finish_feedback(panel: Ptr) {
     if panel.is_null() { return }
-    pause_ms(420u64)
+    if dictionary_value(headed_settings(),"ferro.desktop.headed").is_null() {
+        pause_ms(420u64)
+    } else {
+        pause_ms(5000u64)
+    }
+    close_feedback(panel)
+}
+
+pub fn close_feedback(panel: Ptr) {
+    if panel.is_null() { return }
     set_object(panel, selector("orderOut:"), Ptr.null())
     perform_void(panel, selector("close"))
     perform_void(objc_getClass("CATransaction".as_cstr()), selector("flush"))
@@ -109,11 +126,17 @@ pub fn frame_from_bounds(rect: str) -> ScreenRect {
     ScreenRect { x: strtod(member(rect, "x").as_cstr(), Ptr.null()), y: strtod(member(rect, "y").as_cstr(), Ptr.null()), width: strtod(member(rect, "width").as_cstr(), Ptr.null()), height: strtod(member(rect, "height").as_cstr(), Ptr.null()) }
 }
 
-pub fn control_feedback(owner: WindowSelection, element: Ptr) -> Ptr {
-    if owner.window.len() < 3u64 { return Ptr.null() }
+pub struct FeedbackLocation {
+    pub area: ScreenRect,
+    pub point: ScreenPoint,
+    pub window: i64,
+}
+
+pub fn feedback_location(owner: WindowSelection, element: Ptr, mut location: FeedbackLocation) -> bool {
+    if owner.window.len() < 3u64 { return false }
     let number: u64 = decimal_digits(fragment(owner.window, 2u64, owner.window.len()))
     let info: Captured = empty_capture()
-    if !inspect_window(number.to_u32(), mut info) || info.owner.pid != owner.pid { return Ptr.null() }
+    if !inspect_window(number.to_u32(), mut info) || info.owner.pid != owner.pid { return false }
     let area: ScreenRect = info.bounds
     let target: ScreenRect = ax_frame(element)
     let node: Ptr = CFRetain(element)
@@ -132,6 +155,20 @@ pub fn control_feedback(owner: WindowSelection, element: Ptr) -> Ptr {
     }
     if !node.is_null() { CFRelease(node) }
     let visible: ScreenRect = CGRectIntersection(area, target)
-    if visible.width <= 0.0 || visible.height <= 0.0 { return Ptr.null() }
-    show_feedback(area, ScreenPoint { x: visible.x + visible.width / 2.0, y: visible.y + visible.height / 2.0 }, number.to_i64())
+    if visible.width <= 0.0 || visible.height <= 0.0 { return false }
+    location.area = area
+    location.point = ScreenPoint { x: visible.x + visible.width / 2.0, y: visible.y + visible.height / 2.0 }
+    location.window = number.to_i64()
+    true
+}
+
+pub fn blank_location() -> FeedbackLocation {
+    FeedbackLocation { area: ScreenRect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, point: ScreenPoint { x: 0.0, y: 0.0 }, window: 0i64 }
+}
+
+pub fn control_feedback(owner: WindowSelection, element: Ptr) -> Ptr {
+    let location: FeedbackLocation = blank_location()
+    if !feedback_location(owner,element,mut location) { return Ptr.null() }
+    show_feedback(location.area,location.point,location.window)
+
 }

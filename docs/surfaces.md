@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-30 advertised tools.
+31 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -387,6 +387,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `text`, `value`, `window_id` | — | `98dea3d6e1bd` | same schema |
 | `desktop_focus` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
+| `desktop_highlight` | `ref_ids*` | — | `fa9459cccdf1` | same schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_list_apps` | `app` | — | `3b5023abf9aa` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |

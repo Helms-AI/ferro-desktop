@@ -81,7 +81,7 @@ pub fn same_window(refs: References, element: Ptr) -> bool {
     if current.matches != 1u64 || current.pid != owner.pid || current.instance != owner.instance || current.title != owner.title { return false }
     let windows: Ptr = window_elements(owner.pid)
     if windows.is_null() { return false }
-    let root: Ptr = unique_window(windows, owner.title)
+    let root: Ptr = unique_window(windows, owner.window)
     let same: bool = !root.is_null() && CFEqual(root, refs.root) != 0u8
     CFRelease(windows)
     if !same { return false }

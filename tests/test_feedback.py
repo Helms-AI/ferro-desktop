@@ -49,10 +49,66 @@ class Feedback(unittest.TestCase):
 
     def watch(self, pid: int, fixture: int, name: str) -> subprocess.Popen[str]:
         preview = [str(Path(".build", name + ".png"))] if os.getenv("FERRO_TEST_PREVIEW") else []
-        return subprocess.Popen([".build/indicator", str(pid), str(fixture), *preview], stdout=subprocess.PIPE, text=True)
+        return subprocess.Popen([".build/indicator", str(pid), str(fixture), *preview], stdout=subprocess.PIPE, text=True,
+                                env={**os.environ,"MINIMUM_GLOW": "1" if name in {"Profile","Mouse"} else "0"})
 
     def test_page_glow(self) -> None:
         self.check_action("Browser", "textfield", "Search catalog", 600, 380)
+
+    def test_profile_page_glow(self) -> None:
+        app = "FerroProfileBrowser"
+        fixture = Fixture(build_fixture(app,"tests/fixtures/Browser.swift"),"--profile-title")
+        self.addCleanup(fixture.close)
+        read_event(fixture)
+        prefix = [BINARY,"--session","profile-glow"]
+        windows = json.loads(subprocess.check_output([*prefix,"list-windows","--app",app]))["data"]
+        self.assertEqual(len(windows),1)
+        self.assertEqual(windows[0]["title"],"Ferro local browser")
+        for _ in range(30):
+            snapshot = subprocess.run([*prefix,"snapshot","--app",app,"--window-id",windows[0]["id"]],
+                                      capture_output=True,timeout=8)
+            self.assertEqual(snapshot.returncode,0,snapshot.stdout[:300])
+            ref = reference(json.loads(snapshot.stdout)["data"]["tree"],"button","Search")
+            if ref:
+                break
+            time.sleep(.05)
+        self.assertTrue(ref)
+        field = reference(json.loads(snapshot.stdout)["data"]["tree"],"textfield","Search catalog")
+        self.assertTrue(field)
+        for args in (["focus",field],["set-value",field,"demo"],["scroll-to",ref]):
+            with self.subTest(command=args[0]):
+                result = subprocess.run([*prefix,"--headed",*args],timeout=10,capture_output=True)
+                self.assertEqual(result.returncode,0,result.stdout[:240])
+        self.check_visible_action(prefix,fixture,field,ref,"focus")
+        for headed, expected in [(False,"POLICY_DENIED"),(True,"STALE_REF")]:
+            proc_args = [*prefix,*(["--headed"] if headed else []),"highlight",ref]
+            if headed:
+                proc_args.append(ref.split(":")[0]+":e1999")
+            failure = subprocess.run(proc_args,capture_output=True,timeout=8)
+            self.assertEqual(failure.returncode,1)
+            self.assertEqual(json.loads(failure.stdout)["error"]["code"],expected)
+        for mode in ("cli","mcp","click"):
+            self.check_visible_action(prefix,fixture,field,ref,mode)
+        self.assertEqual(read_event(fixture),"fixture://catalog/results?q=demo active=false")
+
+    def check_visible_action(self, prefix: list[Path | str], fixture: Fixture, field: str, ref: str, mode: str) -> None:
+        args = {"cli":["highlight",field,ref],"mcp":["mcp"],"click":["click",ref],"focus":["focus",field]}[mode]
+        payload = None
+        if mode=="mcp":
+            payload = (json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+                "name":"desktop_highlight","arguments":{"ref_ids":[field,ref]}}})+"\n").encode()
+        with subprocess.Popen([*prefix,"--headed",*args],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+            with self.watch(proc.pid,fixture.pid,"Profile") as watcher:
+                raw,_ = proc.communicate(input=payload,timeout=12)
+                self.assertEqual(proc.returncode,0,raw[:300])
+                if mode in ("cli","mcp"):
+                    data = json.loads(raw)
+                    if mode=="mcp":
+                        data = data["result"]["structuredContent"]
+                    self.assertEqual(data["data"]["highlighted"],2)
+                self.assertEqual(watcher.wait(timeout=8),0,"Browser page glow or cursor missing")
+                assert watcher.stdout
+                self.assertEqual([round(float(x)) for x in watcher.stdout.read().split()],[600,380])
 
     def test_window_glow(self) -> None:
         self.check_action("Choices", "checkbox", "Subscribe", 320, 272)
@@ -80,7 +136,7 @@ class Feedback(unittest.TestCase):
                     server.stdin.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
                         "params":{"name":"desktop_mouse_move","arguments":{"xy":"420,300"}}}) + "\n")
                     server.stdin.flush()
-                    response = json.loads(read_event(server))
+                    response = json.loads(read_event(server,timeout=10))
                     self.assertEqual(watcher.wait(timeout=6), 0)
                     data = json.loads(response["result"]["content"][0]["text"])["data"]
                     self.assertEqual((data["x"], data["y"]), (420, 300))

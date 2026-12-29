@@ -5,7 +5,9 @@ typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged
 let capture = unsafeBitCast(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage"), to: Capture.self)
 let args = CommandLine.arguments
 guard let driver = Int(args[1]), let fixture = Int(args[2]) else { exit(2) }
-let until = Date().addingTimeInterval(3)
+let minimum = ProcessInfo.processInfo.environment["MINIMUM_GLOW"] == "1"
+var firstSeen: Date?
+let until = Date().addingTimeInterval(minimum ? 10 : 3)
 var tracked: UInt32?
 while Date() < until {
     guard let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] else { exit(3) }
@@ -13,7 +15,10 @@ while Date() < until {
         rows.first { $0[kCGWindowOwnerPID as String] as? Int == pid &&
             ($0[kCGWindowAlpha as String] as? Double ?? 0) > 0 }?[kCGWindowNumber as String] as? UInt32
     }
-    if let tracked, !rows.contains(where: { $0[kCGWindowNumber as String] as? UInt32 == tracked }) { exit(0) }
+    if let tracked, !rows.contains(where: { $0[kCGWindowNumber as String] as? UInt32 == tracked }) {
+        if minimum, let firstSeen, Date().timeIntervalSince(firstSeen) < 4.8 { exit(6) }
+        exit(0)
+    }
     if let id = owned(driver) {
         if tracked == nil, let overlay = capture(.null, 8, id, 17)?.takeRetainedValue() {
             let pixels = NSBitmapImageRep(cgImage: overlay)
@@ -41,6 +46,7 @@ while Date() < until {
                         guard let data = image.tiffRepresentation, let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else { exit(4) }
                         try png.write(to: URL(fileURLWithPath: args[3]))
                     }
+                    firstSeen = Date()
                     tracked = id
                 }
             }

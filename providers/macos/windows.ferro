@@ -46,22 +46,22 @@ pub fn window_elements(pid: i32) -> Ptr {
     elements
 }
 
-// A duplicate title is not sufficient evidence to bind a window.
-pub fn unique_window(elements: Ptr, title: str) -> Ptr {
-    if elements.is_null() || title == "" { return Ptr.null() }
+// Chrome adds profile information only to AXTitle. Match the native ID
+// within the selected process, including on lease revalidation.
+@link_name("_AXUIElementGetWindow")
+extern fn ax_window_number(element: Ptr, mut number: u32) -> i32
+
+pub fn unique_window(elements: Ptr, window: str) -> Ptr {
+    if elements.is_null() || window.len() < 3u64 { return Ptr.null() }
     let index: i64 = 0i64
     let count: i64 = CFArrayGetCount(elements)
     let match_ptr: Ptr = Ptr.null()
     while index < count {
         let item: Ptr = CFArrayGetValueAtIndex(elements, index)
-        let label: Ptr = ax_copy(item, "AXTitle", CFStringGetTypeID())
-        if !label.is_null() {
-            let name: str = native_text(label)
-            CFRelease(label)
-            if name == title {
-                if !match_ptr.is_null() { return Ptr.null() }
-                match_ptr = item
-            }
+        let number: u32 = 0u32
+        if ax_window_number(item, mut number) == 0i32 && number != 0u32 && window == "w-${number}" {
+            if !match_ptr.is_null() { return Ptr.null() }
+            match_ptr = item
         }
         index = index + 1i64
     }
@@ -87,7 +87,7 @@ pub fn float_json(text: str) -> str {
 pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance: str, active: bool, mut sink: InventorySink) -> str {
     let number: i64 = send_integer(dictionary_value(info, "kCGWindowNumber"), selector("integerValue"))
     let title: str = native_text(dictionary_value(info, "kCGWindowName"))
-    let element: Ptr = unique_window(elements, title)
+    let element: Ptr = unique_window(elements, "w-${number}")
     let accessible: bool = !element.is_null()
     let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
     let focused: bool = false

@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 30 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 31 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -329,6 +329,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `clear REF` | `desktop_clear` | Empty a field and verify its value |
 | `check REF` | `desktop_check` | Check a checkbox or switch once if needed and verify |
 | `uncheck REF` | `desktop_uncheck` | Clear the checked state if needed and verify |
+| `--headed highlight REF [REF ...]` | `desktop_highlight` | Point out visible controls in sequence without activating them |
 | `scroll-to REF [--timeout-ms MS]` | `desktop_scroll_to` | Reveal a referenced control and verify its position |
 | `expand REF [--timeout-ms MS]` | `desktop_expand` | Open a disclosure and verify its expanded state |
 | `collapse REF [--timeout-ms MS]` | `desktop_collapse` | Close a disclosure and verify its collapsed state |
@@ -499,11 +500,21 @@ A per-user SQLite transaction in a separate empty database serializes Ferro muta
 
 ## Visible control
 
-On macOS, accessibility actions briefly outline the target window and mark
-the control with a cursor halo. Web content uses the accessible page area
-clipped to its window. A covered window stays behind other apps. Read-only
-queries leave the screen alone. Feedback is per action and requires visible
-bounds and a main-thread AppKit host.
+On macOS, use `--headed` before `click`, `focus`, `set-value` or `scroll-to`
+for a visible demonstration. A blue outline and cursor halo mark the
+target for at least five seconds. The command waits for that interval.
+Web content uses the page bounds clipped to its window. A covered window
+stays behind other apps. Feedback requires visible bounds and a main-thread
+AppKit host. Background actions keep their short indicator.
+
+To point out controls without opening them, take one snapshot of the
+intended window and pass 1 to 32 visible references in order. For example,
+run `ferro-desktop --session tour --headed highlight "$FIRST" "$SECOND"`.
+With `--headed mcp`, call `desktop_highlight` with `ref_ids` as a string
+array. The halo visits one target per second inside one continuous border.
+Short sequences hold the last target until five seconds have elapsed.
+Allow extra time for accessibility resolution. Highlighting sends no
+clicks, key events or scrolls and leaves the physical pointer alone.
 
 Physical movement requires explicit consent and a host started with
 `--headed mouse-move --xy X,Y` or `--headed mcp`. The default plugin denies
