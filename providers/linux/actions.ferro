@@ -77,21 +77,17 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
     if states.is_null() { return linux_failure(command, "STALE_REF", "Could not read live state") }
+    let checked: str = if raw == "check box" { linux_checked(states) } else { "" }
+    if command == "is" || command == "get" {
+        let result: str = if command == "is" { linux_check(token, input, states, field, checked) } else { linux_get(obj, token, input, title, raw, states) }
+        g_object_unref(states)
+        return result
+    }
     let enabled: bool = atspi_state_set_contains(states, 8i32) != 0i32
     let visible: bool = atspi_state_set_contains(states, 25i32) != 0i32 && atspi_state_set_contains(states, 30i32) != 0i32
     let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
     let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
-    let checked: str = if raw == "check box" { linux_checked(states) } else { "" }
     g_object_unref(states)
-    if command == "is" && input == "checked" {
-        let applicable: str = if checked == "" || checked == "2" { "false" } else { "true" }
-        let value: str = if checked == "1" { "true" } else { "false" }
-        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"property\":\"checked\",\"ref\":\"${token}\",\"result\":${value},\"applicable\":${applicable}}}"
-    }
-    if command == "is" {
-        return linux_check(token, input, enabled, visible, editable, focused)
-    }
-    if command == "get" { return linux_get(obj, token, input, title, raw) }
     if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
     if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }

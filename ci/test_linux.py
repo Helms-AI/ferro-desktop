@@ -57,11 +57,18 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(row["role"],"checkbox")
             self.assertIn("Click",row["available_actions"])
             target = row["ref_id"]
+            disabled = next(n for n in children if n.get("name")=="Unavailable choice")["ref_id"]
+            self.assertEqual(json.loads(run("get",disabled,"--property","states"))["data"],
+                             {"ref":disabled,"property":"states","value":["disabled","checked"]})
+            for prop,applicable in [("selected",True),("expanded",False)]:
+                self.assertEqual(json.loads(run("is",target,"--property",prop))["data"],
+                                 {"ref":target,"property":prop,"applicable":applicable,"result":False})
             for command,expected,changed in [("check",True,True),("check",True,False),("toggle",False,True),("uncheck",False,False)]:
                 receipt = json.loads(run(command,target))["data"]
                 self.assertEqual(receipt["details"]["verification_scope"],"element_state")
                 self.assertEqual("checked" in receipt["post_state"].get("states",[]),expected)
                 self.assertEqual(receipt["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
+                self.assertEqual("checked" in json.loads(run("get",target,"--property","states"))["data"]["value"],expected)
                 state = json.loads(run("is",target,"--property","checked"))["data"]
                 self.assertTrue(state["applicable"])
                 self.assertIs(state["result"],expected)
@@ -107,8 +114,15 @@ class LinuxDesktop(unittest.TestCase):
         disabled = next(n for n in controls if n.get("name")=="Unavailable choice")
         self.assertEqual(set(disabled["states"]),{"disabled","checked"})
         ref = refs["Remember"]
+        for prop,applicable in [("selected",True),("expanded",False)]:
+            self.assertEqual(json.loads(call("is",ref_id=ref,property=prop))["data"],
+                             {"ref":ref,"property":prop,"applicable":applicable,"result":False})
+        rect = json.loads(call("get",ref_id=ref,property="bounds"))["data"]
+        self.assertTrue(rect["live"])
+        self.assertGreater(rect["value"]["height"],0)
         for tool,value in [("check",True),("uncheck",False),("toggle",True)]:
             self.assertEqual(json.loads(call(tool,ref_id=ref))["data"]["details"]["verification_scope"],"element_state")
+            self.assertEqual("checked" in json.loads(call("get",ref_id=ref,property="states"))["data"]["value"],value)
             self.assertIs(json.loads(call("is",ref_id=ref,property="checked"))["data"]["result"],value)
 
     def compare_find(self,binary: str) -> None:
@@ -359,6 +373,9 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
         self.assertEqual(len(pages),14)
+        for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
+            for prop in props:
+                self.assertIn(prop,self.cli(command,"--help"))
         for field in ("compact","interactive_only","skeleton","include_bounds","max_depth"):
             self.assertIn(field,live["desktop_snapshot"]["properties"])
             self.assertIn("--"+field.replace("_","-"),self.cli("snapshot","--help"))

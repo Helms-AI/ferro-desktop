@@ -10,15 +10,49 @@ extern fn atspi_text_get_text(text: Ptr, start: i32, end: i32, error: Ptr) -> Pt
 extern fn g_usleep(micros: u64)
 extern fn g_get_monotonic_time() -> i64
 
-pub fn linux_check(token: str, input: str, enabled: bool, visible: bool, editable: bool, focused: bool) -> str {
+pub fn linux_state_flag(mut flags: str, name: str) {
+    if flags != "" { flags.push(",") }
+    flags.push(quoted(name))
+}
+
+pub fn linux_state_flags(states: Ptr, raw: str) -> str {
+    if states.is_null() { return "" }
+    if raw == "password text" { return "\"secure\"" }
+    let flags: str = ""
+    if atspi_state_set_contains(states, 8i32) == 0i32 { linux_state_flag(mut flags, "disabled") }
+    if atspi_state_set_contains(states, 11i32) != 0i32 && atspi_state_set_contains(states, 12i32) != 0i32 {
+        linux_state_flag(mut flags, "focused")
+    }
+    if atspi_state_set_contains(states, 23i32) != 0i32 { linux_state_flag(mut flags, "selected") }
+    if atspi_state_set_contains(states, 10i32) != 0i32 { linux_state_flag(mut flags, "expanded") }
+    if raw == "check box" {
+        let checked: str = linux_checked(states)
+        if checked == "1" { linux_state_flag(mut flags, "checked") }
+        if checked == "2" { linux_state_flag(mut flags, "indeterminate") }
+    }
+    flags
+}
+
+pub fn linux_check(token: str, input: str, states: Ptr, field: bool, checked: str) -> str {
     let key: str = if input == "" { "visible" } else { input }
-    let result: bool = visible
-    if key == "enabled" { result = enabled }
-    else if key == "editable" { result = editable }
-    else if key == "focused" { result = focused }
-    else if key != "visible" { return linux_failure("is", "INVALID_ARGS", "Unknown state") }
+    let result: bool = false
+    let applicable: str = "true"
+    if key == "enabled" { result = atspi_state_set_contains(states, 8i32) != 0i32 }
+    else if key == "visible" { result = atspi_state_set_contains(states, 25i32) != 0i32 && atspi_state_set_contains(states, 30i32) != 0i32 }
+    else if key == "editable" { result = field && atspi_state_set_contains(states, 7i32) != 0i32 }
+    else if key == "focused" { result = atspi_state_set_contains(states, 12i32) != 0i32 }
+    else if key == "selected" { result = atspi_state_set_contains(states, 23i32) != 0i32 }
+    else if key == "expanded" {
+        result = atspi_state_set_contains(states, 10i32) != 0i32
+        if !result && atspi_state_set_contains(states, 9i32) == 0i32 { applicable = "false" }
+    }
+    else if key == "checked" {
+        result = checked == "1"
+        if checked == "" || checked == "2" { applicable = "false" }
+    }
+    else { return linux_failure("is", "INVALID_ARGS", "Unknown state") }
     let value: str = if result { "true" } else { "false" }
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"result\":${value},\"applicable\":true}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"result\":${value},\"applicable\":${applicable}}}"
 }
 
 // A missing AT-SPI result differs from an observed empty string.
@@ -36,11 +70,20 @@ pub fn linux_text(obj: Ptr) -> str {
     quoted(take_text(text))
 }
 
-pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str) -> str {
+pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states: Ptr) -> str {
     let field: bool = raw == "text" || raw == "entry"
     let key: str = if input == "" { "text" } else { input }
     let value: str = title
-    if key == "role" && linux_group(raw) { value = quoted("group") }
+    let extra: str = ""
+    if key == "bounds" {
+        value = linux_window_bounds(obj)
+        extra = if value == "null" { ",\"live\":false" } else { ",\"live\":true" }
+    }
+    else if key == "states" {
+        let flags: str = linux_state_flags(states, raw)
+        value = "[${flags}]"
+    }
+    else if key == "role" && linux_group(raw) { value = quoted("group") }
     else if key == "role" && raw == "check box" { value = quoted("checkbox") }
     else if key == "role" && raw == "link" { value = quoted(raw) }
     else if key == "role" { value = if field { "\"textfield\"" } else { "\"button\"" } }
@@ -49,7 +92,7 @@ pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str) -> str 
         else if key == "value" { value = "null" }
     } else if key != "title" { return linux_failure("get", "INVALID_ARGS", "Unknown property") }
     if value == "" { return linux_failure("get", "ACTION_FAILED", "Could not read a bounded value") }
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}${extra}}}"
 }
 
 pub fn linux_delivery(command: str, label: str, verified: bool, same: bool) -> str {

@@ -81,6 +81,12 @@ class Firefox(unittest.TestCase):
             self.assertIn("Click",control.get("available_actions",[]))
         self.assertTrue(any_page_control(root,ref=control["ref_id"]))
         ref = control["ref_id"]
+        if role == "button":
+            disclosure = named(root,"Shipping options")["ref_id"]
+            expanded = json.loads(subprocess.check_output([*prefix,"is",disclosure,"--property","expanded"],timeout=10))["data"]
+            self.assertEqual(expanded,{"ref":disclosure,"property":"expanded","applicable":True,"result":True})
+            states = json.loads(subprocess.check_output([*prefix,"get",disclosure,"--property","states"],timeout=10))["data"]
+            self.assertIn("expanded",states["value"])
         if binary == "./ferro-desktop":
             locked = named(root,"Locked")
             self.assertIn("ref_id",locked)
@@ -94,6 +100,8 @@ class Firefox(unittest.TestCase):
             self.assertEqual(match["name"],name)
             self.assertIn("webarea:Catalog",match["path"])
             ref = match["ref_id"]
+        rect = json.loads(subprocess.check_output([*prefix,"get",ref,"--property","bounds"],timeout=12))["data"]
+        self.assertEqual(rect,{"ref":ref,"property":"bounds","live":True,"value":control["bounds"]})
         read = subprocess.run([*prefix,"get",ref,"--property","role"],capture_output=True,timeout=10)
         self.assertEqual(read.returncode,0,read.stdout[:360])
         self.assertEqual(json.loads(read.stdout)["data"]["value"],role)

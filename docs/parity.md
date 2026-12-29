@@ -542,3 +542,28 @@ A build without either submodule passed 147 macOS regressions, 11 plugin
 and embedded suites, 28 GTK tests and six Firefox cases including the
 paired Linux comparisons. All 14 macOS comparison and inventory suites
 passed. These counts describe the exercised fixtures only.
+
+## 0.28.0 · Linux ARM64 live properties
+
+The pinned CLI advertises six get properties and six is conditions. The
+Linux provider accepts all twelve names and retains its editable condition.
+`get --property bounds` asks the reference's current AT-SPI component for
+screen coordinates. `get --property states` uses the same flag ordering as
+the tree. `is` returns applicability separately from the result.
+
+The GTK tests compare disabled and checked flags in order, reread a checkbox
+after each mutation, and check selection and expansion on a non-expandable
+control. The MCP cases use a connection-local reference. The offline Firefox
+tests compare live link, button and checkbox rectangles against the initial
+snapshot, check a positive aria-expanded disclosure and preserve the focus
+witness and pointer. The Linux comparison uses the v1.3.1 CLI.
+
+The tests do not establish full state vocabulary, positive selection,
+indeterminate checkbox applicability, moving target behavior or fallback to
+saved geometry when a live rectangle is unavailable. Ferro currently reports
+a null rectangle and live=false in that case.
+
+The 0.28.0 clean build without submodules passed 147 macOS regressions
+and 11 plugin and embedded suites. The 14 comparison and inventory suites
+passed. The clean Linux artifact passed all 28 GTK tests and six Firefox
+cases with the pinned executable present.

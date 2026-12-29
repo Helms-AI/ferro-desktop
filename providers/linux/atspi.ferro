@@ -234,23 +234,8 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     let kind: str = quoted(role)
     let result: str = "{\"role\":${kind}"
     if label != "\"\"" { result.push(",\"name\":${label}") }
-    let flags: str = ""
+    let flags: str = linux_state_flags(states, raw)
     if !states.is_null() {
-        if raw == "password text" { flags = "\"secure\"" }
-        else {
-            if atspi_state_set_contains(states, 8i32) == 0i32 { flags = "\"disabled\"" }
-            if focusable && atspi_state_set_contains(states, 12i32) != 0i32 {
-                if flags != "" { flags.push(",") }
-                flags.push("\"focused\"")
-            }
-            if role == "checkbox" {
-                let value: str = linux_checked(states)
-                if value == "1" || value == "2" {
-                    if flags != "" { flags.push(",") }
-                    flags.push(if value == "1" { "\"checked\"" } else { "\"indeterminate\"" })
-                }
-            }
-        }
         if flags != "" { result.push(",\"states\":[${flags}]") }
         g_object_unref(states)
     }

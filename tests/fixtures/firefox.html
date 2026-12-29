@@ -3,6 +3,8 @@
 <title>Catalog</title>
 <a href="#receipt" onclick="count('Receipt')">Open receipt</a>
 <button onclick="count('Saved')">Save order</button>
+<button aria-expanded="true" aria-controls="shipping">Shipping options</button>
+<div id="shipping">Standard delivery</div>
 <button disabled onclick="count('Unexpected')">Locked</button>
 <input aria-label="Send updates" type="checkbox" onchange="count(this.checked ? 'Checked' : 'Unchecked')">
 <input aria-label="First name">

@@ -39,6 +39,12 @@ the control already has that state. Use `toggle REF` only to invert the state.
 Inspect the disposition before further actions. A changed state confirms the
 element value only, not an application save.
 
+To inspect a Linux reference after layout changes, run `get REF --property bounds`.
+Use the screen rectangle only when `data.live` is true. Read current flags with
+`get REF --property states`. For a specific condition, use `is REF --property expanded`
+or `is REF --property selected`. Check `data.applicable` before using `data.result`.
+In MCP, pass the same property and `ref_id` to `desktop_get` or `desktop_is`.
+
 For a shorter Linux tree, try `snapshot --app NAME --max-depth 2 --include-bounds`.
 The window is level 0. Unnamed layout groups can share a level with their children.
 A node with `children_count` has more content. Increase the depth to inspect it.
