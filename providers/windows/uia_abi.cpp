@@ -82,6 +82,26 @@ LSTATUS fd_session_key(HKEY* result) {
 }
 
 extern "C" {
+HRESULT fd_focus(IUIAutomationElement* element) { return element->SetFocus(); }
+HRESULT fd_current_focus(IUIAutomation* client, IUIAutomationElement** result) {
+    return client->GetFocusedElement(result);
+}
+HRESULT fd_same(IUIAutomation* client, IUIAutomationElement* a, IUIAutomationElement* b, BOOL* result) {
+    return client->CompareElements(a, b, result);
+}
+HRESULT fd_invoke_pattern(IUIAutomationElement* element, IUIAutomationInvokePattern** result) {
+    return element->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_invoke(IUIAutomationInvokePattern* pattern) { return pattern->Invoke(); }
+HRESULT fd_legacy_pattern(IUIAutomationElement* element, IUIAutomationLegacyIAccessiblePattern** result) {
+    return element->GetCurrentPatternAs(UIA_LegacyIAccessiblePatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_default_name(IUIAutomationLegacyIAccessiblePattern* pattern, BSTR* result) {
+    return pattern->get_CurrentDefaultAction(result);
+}
+HRESULT fd_default_action(IUIAutomationLegacyIAccessiblePattern* pattern) {
+    return pattern->DoDefaultAction();
+}
 HRESULT fd_toggle_pattern(IUIAutomationElement* element, IUIAutomationTogglePattern** result) {
     return element->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(result));
 }

@@ -104,8 +104,5 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     if action.is_null() { return linux_failure(command, "STALE_REF", "Action unavailable") }
     let delivered: i32 = atspi_action_do_action(action, route, Ptr.null())
     g_object_unref(action)
-    if delivered == 0i32 {
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"AT-SPI delivery unconfirmed\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
-    }
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"steps\":[{\"label\":\"AT-SPI click\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}],\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+    activation_receipt("AT-SPI click",delivered != 0i32)
 }

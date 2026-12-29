@@ -73,6 +73,7 @@ pub fn uia_role(code: i32) -> str {
 
 pub struct WinWalk {
     pub query: SnapshotQuery,
+    pub client: Ptr,
     pub walker: Ptr,
     pub buffer: Ptr,
     pub id: str,
@@ -193,7 +194,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
         if walk.read.command != "" {
             if walk.read.signature == signature {
                 if walk.reply != "" { walk.complete = false; return "" }
-                if win_edit(walk.read.command) || choice_command(walk.read.command) {
+                if win_mutation(walk.read.command) {
                     let _ = fd_retain(element)
                     walk.target = element.to_u64()
                     walk.reply = "pending"
@@ -246,7 +247,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     result
 }
 
-pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, walker: Ptr, root: Ptr, read: WinRead, mut refs: References) -> str {
+pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, client: Ptr, walker: Ptr, root: Ptr, read: WinRead, mut refs: References) -> str {
     let ticks: u64 = GetTickCount64()
     let buffer: Ptr = LocalAlloc(0u32,131072u64)
     if buffer.is_null() { return win_error(command,"ACTION_FAILED","Unable to allocate a text buffer") }
@@ -256,7 +257,7 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, wa
     }
     let nonce: str = win_hex(buffer,16u64)
     let id: str = "s${nonce}"
-    let walk: WinWalk = WinWalk { read: read, keys: "", target: 0u64, reply: "", query: query, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
+    let walk: WinWalk = WinWalk { read: read, keys: "", target: 0u64, reply: "", query: query, client: client, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
     let tree: str = uia_node(mut walk,root,0u64,"")
     let result: str = uia_finish(walk,tree,command,row,window,mut refs)
     uia_release(walk.target)
@@ -279,6 +280,7 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
         if walk.reply == "" || !walk.complete || win_session(read.session,"",mut refs) != read.record {
             return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
         }
+        if walk.target != 0u64 && (command == "focus" || command == "click") { return win_activate(walk,mut refs) }
         if walk.target != 0u64 && choice_command(command) { return win_choice(walk,mut refs) }
         if walk.target != 0u64 { return win_write(walk,mut refs) }
         return walk.reply
@@ -336,7 +338,7 @@ pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> 
     let result: str = win_error(command,"ACTION_FAILED","UI Automation could not open the selected window")
     if fd_client(mut client) >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
         && fd_root(Ptr.from_u64(client),window,mut root) >= 0i32 && root != 0u64 {
-        result = uia_capture(query,command,selected,window,Ptr.from_u64(walker),Ptr.from_u64(root),read,mut refs)
+        result = uia_capture(query,command,selected,window,Ptr.from_u64(client),Ptr.from_u64(walker),Ptr.from_u64(root),read,mut refs)
     }
     uia_release(root)
     uia_release(walker)

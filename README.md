@@ -86,8 +86,20 @@ only when inversion is intended. MCP accepts `ref_id` on `desktop_check`,
 Read `data.post_state`, `data.steps` and `data.disposition`. An already
 satisfied request skips delivery. Three-state controls can produce two
 application events. Refresh state after a failure and never replay an
-uncertain toggle. Windows pointer input, keyboard input, screen capture
-and embedded libraries remain outstanding.
+uncertain toggle.
+
+Use `click REF` or `desktop_click` with `ref_id` on an enabled, visible
+button or link. This requests a semantic action without moving the pointer.
+It can navigate or open a window. A successful call reports
+`delivered_unverified`. Check the resulting title or take a new snapshot
+before continuing. Never automatically replay the action.
+
+Keyboard focus can bring another window forward. With the user's permission,
+run `--session review --headed focus REF` or start the server with
+`--session review --headed mcp` and call `desktop_focus` with `ref_id`.
+The default server denies focus changes. A tool call cannot override the
+process policy. Inspect `data.steps` for verified focus. Windows physical
+pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 

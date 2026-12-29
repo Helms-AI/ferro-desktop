@@ -111,7 +111,8 @@ pub fn save_win_tree(walk: WinWalk, row: str, mut refs: References) -> bool {
     win_session(walk.read.session,data,mut refs) == data
 }
 
-pub fn win_resolve(session: str, command: str, token: str, property: str, mut refs: References) -> str {
+pub fn win_resolve(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
+    if command == "focus" && !headed { return win_error(command,"POLICY_DENIED","Focus can activate a window. Use --headed only with permission.") }
     let data: str = win_session(session,"",mut refs)
     let id: str = decode_target(member(data,"id"))
     let stamp: str = member(data,"time")

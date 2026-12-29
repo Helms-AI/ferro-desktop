@@ -1,0 +1,120 @@
+namespace desktop;
+
+extern fn fd_focus(element: Ptr) -> i32
+extern fn fd_current_focus(client: Ptr, mut focused: u64) -> i32
+extern fn fd_same(client: Ptr, element: Ptr, focused: Ptr, mut same: i32) -> i32
+extern fn fd_invoke_pattern(element: Ptr, mut pattern: u64) -> i32
+extern fn fd_invoke(pattern: Ptr) -> i32
+extern fn fd_legacy_pattern(element: Ptr, mut pattern: u64) -> i32
+extern fn fd_default_name(pattern: Ptr, mut name: u64) -> i32
+extern fn fd_default_action(pattern: Ptr) -> i32
+
+pub fn win_mutation(command: str) -> bool {
+    command == "click" || command == "focus" || win_edit(command) || choice_command(command)
+}
+
+pub fn win_focus_matches(client: Ptr, element: Ptr) -> bool {
+    let current: u64 = 0u64
+    let same: i32 = 0i32
+    let verified: bool = fd_current_focus(client,mut current) == 0i32 && current != 0u64 && fd_same(client,element,Ptr.from_u64(current),mut same) == 0i32 && same != 0i32
+    uia_release(current)
+    verified
+}
+
+pub fn win_focus(walk: WinWalk, element: Ptr) -> str {
+    let verified: bool = false
+    if fd_focus(element) == 0i32 {
+        let limit: u64 = GetTickCount64()+500u64
+        while GetTickCount64() < limit {
+            if win_focus_matches(walk.client,element) { verified = true; break }
+            let _ = SleepEx(20u32,0i32)
+        }
+    }
+    semantic_delivery("focus","UIElement.SetFocus",verified,false)
+}
+
+pub fn win_default_available(pattern: Ptr, buffer: Ptr) -> bool {
+    let address: u64 = 0u64
+    let status: i32 = fd_default_name(pattern,mut address)
+    let label: str = uia_string(address,buffer)
+    status == 0i32 && whitespace(label,0u64) < label.len()
+}
+
+pub fn win_activation_ready(walk: WinWalk, element: Ptr, code: i32, mut refs: References) -> bool {
+    let enabled: i32 = 0i32
+    let hidden: i32 = 1i32
+    win_target_matches(element,walk,code) && fd_enabled(element,mut enabled) == 0i32 && enabled != 0i32 && fd_offscreen(element,mut hidden) == 0i32 && hidden == 0i32 && win_session(walk.read.session,"",mut refs) == walk.read.record
+}
+
+pub fn win_stock_button(element: Ptr, buffer: Ptr, automatic: bool) -> Ptr {
+    let handle: u64 = 0u64
+    if fd_hwnd(element,mut handle) != 0i32 || handle == 0u64 { return Ptr.null() }
+    let child: Ptr = Ptr.from_u64(handle)
+    let name: Ptr = Ptr.from_u64(buffer.to_u64()+65536u64)
+    let length: i32 = GetClassNameW(child,name,256i32)
+    if win_fold(win_text(name,buffer,length)) != "button" { return Ptr.null() }
+    let style: i32 = GetWindowLongW(child,-16i32)
+    if style == 0i32 { return Ptr.null() }
+    let kind: i32 = style & 15i32
+    if automatic && (kind == 3i32 || kind == 6i32) { return child }
+    if !automatic && (kind == 0i32 || kind == 1i32) { return child }
+    Ptr.null()
+}
+
+pub fn win_button_in_window(walk: WinWalk, child: Ptr) -> bool {
+    let wid: str = walk.query.window
+    let parent: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+    let style: i32 = GetWindowLongW(child,-16i32)
+    style != 0i32 && (style & 134217728i32) == 0i32 && IsChild(parent,child) != 0i32 && win_owner(child) == decimal_digits(member(walk.read.record,"pid")).to_u32()
+}
+
+// A stock push button's Invoke can activate its top-level window.
+// Deliver one BN_CLICKED to its validated parent without mouse input.
+pub fn win_push_button(walk: WinWalk, element: Ptr, child: Ptr, mut refs: References) -> str {
+    let owner: Ptr = GetParent(child)
+    let id: i32 = GetDlgCtrlID(child)
+    if !win_activation_ready(walk,element,50000i32,mut refs) || !win_button_in_window(walk,child) || owner.is_null() || win_owner(owner) != win_owner(child) || id <= 0i32 || id > 65535i32 || GetDlgItem(owner,id).to_u64() != child.to_u64() || win_stock_button(element,walk.buffer,false).to_u64() != child.to_u64() {
+        return win_error("click","STALE_REF","Refresh the native button reference")
+    }
+    let result: u64 = 0u64
+    activation_receipt("BN_CLICKED",SendMessageTimeoutW(owner,273u32,id.to_u64(),child,34u32,500u32,mut result) != 0i64)
+}
+
+pub fn win_activate(walk: WinWalk, mut refs: References) -> str {
+    let command: str = walk.read.command
+    let element: Ptr = Ptr.from_u64(walk.target)
+    let code: i32 = 0i32
+    let enabled: i32 = 0i32
+    if fd_role(element,mut code) != 0i32 { return win_error(command,"STALE_REF","Control unavailable") }
+    if fd_enabled(element,mut enabled) != 0i32 || enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Control disabled") }
+    let stale: str = win_error(command,"STALE_REF","Refresh the visible control in the current session")
+    if command == "focus" {
+        if !win_activation_ready(walk,element,code,mut refs) { return stale }
+        return win_focus(walk,element)
+    }
+    if code != 50000i32 && code != 50005i32 { return win_error(command,"ACTION_NOT_SUPPORTED","Choose a button or link") }
+    if code == 50000i32 {
+        let child: Ptr = win_stock_button(element,walk.buffer,false)
+        if !child.is_null() { return win_push_button(walk,element,child,mut refs) }
+    }
+    // Only consult the legacy pattern before delivery. A failed Invoke
+    // can still have side effects and must never cause another action.
+    let address: u64 = 0u64
+    let invoke: bool = fd_invoke_pattern(element,mut address) == 0i32 && address != 0u64
+    if !invoke {
+        uia_release(address)
+        address = 0u64
+        if fd_legacy_pattern(element,mut address) != 0i32 || address == 0u64 || !win_default_available(Ptr.from_u64(address),walk.buffer) {
+            uia_release(address)
+            return win_error(command,"ACTION_NOT_SUPPORTED","No advertised activation action")
+        }
+    }
+    let result: str = stale
+    if win_activation_ready(walk,element,code,mut refs) {
+        let pattern: Ptr = Ptr.from_u64(address)
+        if invoke { result = activation_receipt("InvokePattern.Invoke",fd_invoke(pattern) == 0i32) }
+        else { result = activation_receipt("LegacyIAccessible.DoDefaultAction",fd_default_action(pattern) == 0i32) }
+    }
+    uia_release(address)
+    result
+}
