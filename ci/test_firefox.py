@@ -240,6 +240,51 @@ class Firefox(unittest.TestCase):
             self.assertEqual(x11("getmouselocation","--shell").split("WINDOW=")[0],pointer)
             if control is target: self.wait_title("Policy visible")
 
+    def wheel_page(self, binary: str) -> None:
+        self.launch("firefox-esr","--no-remote","--width","750","--height","630","--profile","/tmp/profile",
+                    Path("tests/fixtures/firefox.html").resolve().as_uri()+"?scroll")
+        self.wait_title("Catalog")
+        window = x11("search","--onlyvisible","--name","^Catalog — Mozilla Firefox$")
+        x11("windowactivate","--sync",window)
+        time.sleep(.4)
+        prefix = [binary,"--session","wheel-page"]
+        until = time.monotonic()+5
+        while True:
+            result = json.loads(subprocess.check_output([*prefix,"find","--app","firefox-esr","--role","webarea",
+                                                        "--name","Catalog","--first"],timeout=12))
+            match = result["data"].get("match")
+            if match or time.monotonic()>=until: break
+            time.sleep(.15)
+        self.assertTrue(match and match.get("ref_id"),result)
+        pointer = x11("getmouselocation","--shell")
+        run = subprocess.run([*prefix,"--headed","scroll",match["ref_id"],"--direction","down","--amount","2"],
+                             timeout=12,capture_output=True)
+        # Firefox ESR under Openbox exposes the webarea but neither driver
+        # can prove the X11 receiver at its center. Check the refusal and a
+        # separately requested AT-SPI action against the actual page.
+        self.assertEqual(run.returncode,1,run.stdout[:480])
+        error = json.loads(run.stdout)["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED",error)
+        self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+        self.assertIs(error["details"]["physical_delivery_started"],False)
+        self.assertEqual(error["details"]["delivered_clicks"],0)
+        self.assertEqual(x11("getmouselocation","--shell"),pointer)
+        found = json.loads(subprocess.check_output([*prefix,"find","--app","firefox-esr","--role","button",
+                                                    "--name","Return policy","--first"],timeout=12))
+        link = found["data"]["match"]["ref_id"]
+        result = subprocess.run([*prefix,"scroll-to",link],capture_output=True,timeout=12)
+        self.assertEqual(result.returncode,0,result.stdout[:420])
+        self.wait_title("Policy visible")
+        self.assertEqual(x11("getmouselocation","--shell"),pointer)
+        self.assertEqual(x11("getwindowfocus"),window)
+
+    def test_wheel(self) -> None:
+        self.wheel_page("./ferro-desktop")
+
+    @unittest.skipUnless(Path("agent-desktop").exists(),"requires pinned agent-desktop")
+    def test_reference_wheel(self) -> None:
+        self.wheel_page("./agent-desktop")
+
     def test_scroll(self) -> None:
         self.scroll_page("./ferro-desktop")
 

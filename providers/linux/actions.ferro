@@ -72,7 +72,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let identity: str = "${raw}:${title}"
     let field: bool = raw == "text" || raw == "entry"
     if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
-        || (!field && !linux_group(raw) && !linux_button(raw) && raw != "link" && raw != "check box" && raw != "toggle button") || identity != Ptr.to_str(label) {
+        || (!field && !wheel_role(raw) && !linux_group(raw) && !linux_button(raw) && raw != "link" && raw != "check box" && raw != "toggle button") || identity != Ptr.to_str(label) {
         return linux_failure(command, "STALE_REF", "The target changed")
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -90,6 +90,8 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
     let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
     g_object_unref(states)
+    if command == "scroll" { return linux_wheel(refs,obj,raw,title,input,headed,enabled && visible) }
+    if wheel_role(raw) && command != "focus" { return linux_failure(command,"ACTION_NOT_SUPPORTED","Use scroll on a viewport") }
     if command == "scroll-to" { return linux_scroll(obj,refs.window,raw,title,timed_ref_budget(input)) }
     if command == "wait" { return linux_probe(obj,raw,input,enabled,visible,editable) }
     if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }

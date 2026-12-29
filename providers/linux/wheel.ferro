@@ -1,0 +1,149 @@
+namespace desktop;
+
+extern fn atspi_component_get_accessible_at_point(component: Ptr, x: i32, y: i32, coordinate: i32, error: Ptr) -> Ptr
+
+pub struct WheelTarget {
+    pub element: Ptr,
+    pub role: str,
+    pub label: str,
+    pub bounds: str,
+    pub frame: str,
+    pub owner: u32,
+    pub x: i32,
+    pub y: i32,
+    pub button: u32,
+    pub amount: u64,
+    pub deadline: u64,
+}
+
+pub fn wheel_schema() -> str {
+    scroll_schema("Move the pointer to an AT-SPI scrollarea and send X11 wheel input. Requires --headed. Inspect the viewport before retrying.")
+}
+
+pub fn wheel_role(raw: str) -> bool {
+    raw == "scroll pane" || raw == "viewport" || raw == "document web" || raw == "document frame"
+        || raw == "list" || raw == "table" || raw == "tree" || raw == "tree table"
+}
+
+pub fn wheel_name(raw: str) -> str {
+    if raw == "scroll pane" { return "scrollarea" }
+    if raw == "viewport" { return "group" }
+    if raw == "document web" { return "webarea" }
+    if raw == "document frame" { return "document" }
+    if raw == "tree" || raw == "tree table" { return "outline" }
+    raw
+}
+
+pub fn wheel_session() -> bool {
+    std.sys.Env.var("XDG_SESSION_TYPE") != "wayland" && std.sys.Env.var("WAYLAND_DISPLAY") == "" && std.sys.Env.var("DISPLAY") != ""
+}
+
+pub fn wheel_capable(obj: Ptr) -> bool {
+    if !wheel_session() { return false }
+    let component: Ptr = atspi_accessible_get_component_iface(obj)
+    if component.is_null() { return false }
+    g_object_unref(component)
+    true
+}
+
+pub fn wheel_request(options: ScrollOptions, session: str, refs: References, headed: bool) -> str {
+    let direction: str = scroll_direction(options)
+    if direction == "" { return linux_failure("scroll","INVALID_ARGS","Unknown direction. Valid: up, down, left, right") }
+    if headed && !wheel_session() { return linux_failure("scroll","PLATFORM_NOT_SUPPORTED","Physical scrolling requires an X11 session") }
+    let amount: u64 = scroll_amount(options)
+    let deadline: u64 = monotonic_ms()+timed_ref_budget(options.timeout)
+    let input: str = "{\"direction\":\"${direction}\",\"amount\":${amount},\"deadline\":${deadline}}"
+    // Named sessions already hold the exclusive interaction lock during restore and dispatch.
+    if session != "" { return linux_dispatch(session,refs,"scroll",options.token,input,headed) }
+    let fd: i32 = linux_lease(true)
+    if fd < 0i32 { return linux_failure("scroll","TIMEOUT","Could not acquire the interaction lease") }
+    let result: str = linux_control(refs,"scroll",options.token,input,headed)
+    let _ = g_close(fd,Ptr.null())
+    result
+}
+
+pub fn wheel_stop(code: str, message: str, sent: u64, moved: bool) -> str {
+    let started: str = if moved { "true" } else { "false" }
+    let delivery: str = if moved { "delivered_unverified" } else { "not_delivered" }
+    let retry: str = if moved { "unsafe" } else { "safe" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"scroll\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"details\":{\"physical_delivery_started\":${started},\"delivered_clicks\":${sent}},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"${retry}\"}}}"
+}
+
+// GTK returns an immediate child for each hit test. Walk only the branch
+// under the proposed point. Unknown or cyclic responses cannot authorize input.
+pub fn wheel_hit(window: Ptr, target: WheelTarget) -> bool {
+    let node: Ptr = g_object_ref(window)
+    for depth in 0..50u64 {
+        let component: Ptr = atspi_accessible_get_component_iface(node)
+        g_object_unref(node)
+        if component.is_null() { return false }
+        node = atspi_component_get_accessible_at_point(component,target.x,target.y,0i32,Ptr.null())
+        g_object_unref(component)
+        if node.is_null() { return false }
+        if node.to_u64() == target.element.to_u64() { g_object_unref(node); return true }
+    }
+    g_object_unref(node)
+    false
+}
+
+pub fn wheel_current(refs: References, target: WheelTarget) -> bool {
+    let obj: Ptr = target.element
+    if !scroll_identity(obj,refs.window,target.role,target.label) || linux_instance(target.owner) != refs.instance { return false }
+    atspi_accessible_clear_cache(refs.window)
+    let states: Ptr = atspi_accessible_get_state_set(refs.window)
+    if states.is_null() { return false }
+    let active: bool = atspi_state_set_contains(states,1i32) != 0i32 && atspi_state_set_contains(states,15i32) == 0i32
+    g_object_unref(states)
+    if !active || linux_window_bounds(refs.window) != target.frame || linux_window_bounds(obj) != target.bounds { return false }
+    wheel_hit(refs.window,target)
+}
+
+pub fn wheel_deliver(display: Ptr, refs: References, target: WheelTarget, mut shown: u64) -> str {
+    let layers: WheelFeedback = WheelFeedback { outer:0u64, middle:0u64, inner:0u64, edge:0u64 }
+    let sent: u64 = 0u64
+    let moved: bool = false
+    while sent < target.amount {
+        if monotonic_ms() >= target.deadline { return wheel_stop("TIMEOUT","Scroll deadline expired",sent,moved) }
+        if !wheel_current(refs,target) { return wheel_stop("ACTION_FAILED","Cannot confirm the visible scroll target",sent,moved) }
+        if !moved {
+            if !wheel_feedback(display,target,mut layers) { return linux_failure("scroll","PLATFORM_NOT_SUPPORTED","X11 feedback requires Shape 1.1 and 24-bit color") }
+        }
+        let result: i32 = wheel_emit(display,target,moved,layers)
+        if result == -1i32 { return wheel_stop("TIMEOUT","Scroll deadline expired",sent,moved) }
+        if result == 0i32 { return wheel_stop("ACTION_FAILED","The X11 receiver or pointer state changed",sent,moved) }
+        if !moved { shown = monotonic_ms() }
+        if result < 0i32 { return wheel_stop("ACTION_FAILED","XTEST could not confirm delivery",sent,true) }
+        if moved { sent = sent+1u64 }
+        moved = true
+        if sent < target.amount { pause_ms(2u64) }
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"scroll\",\"data\":{\"action\":\"scroll\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"XTEST.scroll\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
+}
+
+pub fn linux_wheel(refs: References, obj: Ptr, raw: str, title: str, input: str, headed: bool, available: bool) -> str {
+    if !wheel_role(raw) { return linux_failure("scroll","ACTION_NOT_SUPPORTED","Choose a target that advertises Scroll") }
+    if !headed { return linux_failure("scroll","POLICY_DENIED","Physical wheel input requires --headed before scroll or mcp") }
+    let amount: u64 = decimal_digits(member(input,"amount"))
+    if amount == 0u64 || amount > 1000u64 { return linux_failure("scroll","INVALID_ARGS","Use 1 to 1000 wheel notches") }
+    let deadline: u64 = decimal_digits(member(input,"deadline"))
+    if monotonic_ms() >= deadline { return wheel_stop("TIMEOUT","Scroll deadline expired",0u64,false) }
+    let bounds: str = linux_window_bounds(obj)
+    let frame: str = linux_window_bounds(refs.window)
+    let x: i64 = scroll_origin(bounds,"x")+(scroll_origin(bounds,"width")+1i64)/2i64
+    let y: i64 = scroll_origin(bounds,"y")+(scroll_origin(bounds,"height")+1i64)/2i64
+    if !available || bounds == "null" || frame == "null" || x < 0i64 || y < 0i64 || x > 32767i64 || y > 32767i64 {
+        return wheel_stop("ACTION_FAILED","Expose the scroll target before sending input",0u64,false)
+    }
+    let direction: str = decode_target(member(input,"direction"))
+    let button: u32 = if direction == "up" { 4u32 } else if direction == "down" { 5u32 } else if direction == "left" { 6u32 } else { 7u32 }
+    let target: WheelTarget = WheelTarget { element:obj, role:raw, label:title, bounds:bounds, frame:frame,
+        owner:atspi_accessible_get_process_id(obj,Ptr.null()), x:x.to_i32(), y:y.to_i32(), button:button, amount:amount, deadline:deadline }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    if display.is_null() { return linux_failure("scroll","PLATFORM_NOT_SUPPORTED","X11 display unavailable") }
+    let shown: u64 = 0u64
+    let result: str = if wheel_extension(display) { wheel_deliver(display,refs,target,mut shown) } else { linux_failure("scroll","PLATFORM_NOT_SUPPORTED","XTEST unavailable") }
+    let now: u64 = monotonic_ms()
+    if shown != 0u64 && now < shown+5000u64 { pause_ms(shown+5000u64-now) }
+    let _ = XCloseDisplay(display)
+    result
+}

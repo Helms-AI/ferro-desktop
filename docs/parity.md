@@ -1021,3 +1021,39 @@ multi-step request when the viewport name changes. The fixture does not
 prove behavior under every UIA failure HRESULT, on embedded cross-process
 controls, or in virtualized browser lists. Linux XTEST scrolling and Wayland
 refusal remain separate gaps.
+
+## 0.51.0 · Linux directional scroll
+
+Linux ARM64 now exposes 21 CLI/MCP operations. The reference is
+agent-desktop v1.3.1, in particular the Linux scroll capability table,
+physical target validation and XTEST wheel plan. The shared parser supplies
+direction, amount and timeout. AT-SPI provides the target, bounds and
+hit-test path. The physical route requires an explicitly headed process.
+Wayland and missing-display sessions omit the physical action. A real
+Wayland compositor has not been tested.
+
+Run `sh ci/test-linux-pin.sh plugin/runtime` and
+`sh ci/test-firefox.sh plugin/runtime .build/linux-pin/agent-desktop`.
+These use independent Xvfb displays, private session buses and offline
+containers. The GTK fixture observes actual offsets, wheel counts, pointer
+coordinates and focus in both binaries. Ferro-specific cases cover an
+occluding popup, interruption by pointer displacement, anonymous versus
+named MCP sessions, unsupported targets, malformed arguments, zero budget
+and simulated Wayland inventory. The test samples the X11 border and halo
+through 4.7 seconds, checks at least five seconds elapsed and verifies
+cleanup. A refused delivery to a covered target shows no indicator.
+
+On Firefox ESR in Openbox, the pin returns pointer_hit_unproven for the
+web area. Both binaries refuse physical input without moving the pointer.
+A separate semantic scroll-to reveals the Return policy button, verified
+by IntersectionObserver. This is not evidence of successful physical
+browser scrolling. The test does not assert identical native diagnostics.
+
+Ferro checks the active frame, AT-SPI hit path, X11 frame origin and
+client PID. It checks pointer position and modifiers before each notch.
+The pin groups up to ten notches per burst. Ferro stops on an interrupted
+target and reports partial delivery. The X11 feedback uses input-transparent
+Shape windows and extends the reply time independently of the input deadline.
+Current evidence covers a single 24-bit Xvfb screen with Openbox and GTK,
+not general compositor behavior, multi-monitor layouts, all eligible roles,
+native grabs, mixed-DPI calibration or the full auto-wait telemetry contract.
