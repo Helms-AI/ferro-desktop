@@ -279,15 +279,23 @@ class Windows(unittest.TestCase):
         self.fixture.stdin.flush()
         return int(self.fixture.stdout.readline())
 
+    def wait_for_actions(self, expected: int) -> None:
+        deadline = time.monotonic()+1
+        while self.action_count()<expected and time.monotonic()<deadline:
+            time.sleep(.02)
+        self.assertEqual(self.action_count(),expected)
+        time.sleep(.1)
+        self.assertEqual(self.action_count(),expected)
+
     def test_button(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for index,binary in enumerate((self.pin,self.binary)):
+        for index,binary in enumerate((self.binary,self.pin)):
             with self.subTest(driver=binary.name):
                 ref = json.loads(self.cli(binary,"find",*scope,"--native-id","100","--first"))["data"]["match"]["ref_id"]
                 data = json.loads(self.cli(binary,"click",ref))["data"]
                 self.assertEqual(data["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
                 self.assertFalse(data["steps"][-1]["verified"])
-                self.assertEqual(self.action_count(),index+1)
+                self.wait_for_actions(index+1)
                 if binary == self.pin:
                     self.foreground = self.user.GetForegroundWindow()
                 self.assertEqual(self.user.GetForegroundWindow(),self.foreground)
@@ -304,6 +312,13 @@ class Windows(unittest.TestCase):
             error = json.loads(result.stdout)["error"]
             self.assertEqual(error["code"],code)
             self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        target = locate("100")
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"rename\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"renamed")
+        result = subprocess.run([self.binary,"click",target],capture_output=True,timeout=10)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"],"STALE_REF")
         self.assertEqual(self.action_count(),0)
 
     def test_focus_policy(self) -> None:
@@ -530,7 +545,7 @@ class Windows(unittest.TestCase):
                 query = json.dumps({"name":"desktop_click","arguments":{"ref_id":current}})
                 delivery = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
                 self.assertEqual(delivery["disposition"]["delivery"],"delivered_unverified")
-                self.assertEqual(self.action_count(),1)
+                self.wait_for_actions(1)
                 for tool,prop,expected in (("get","role","button"),("is","enabled",True)):
                     query = json.dumps({"name":"desktop_"+tool,"arguments":{"ref_id":current,"property":prop}})
                     data = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
