@@ -5,6 +5,8 @@ from ctypes import wintypes
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import time
 import tkinter as tk
 import unittest
 from typing import TypedDict
@@ -201,6 +203,66 @@ class Windows(unittest.TestCase):
                 proc.stdin.close()
                 proc.wait(timeout=6)
         self.assertEqual(proc.returncode,0)
+
+
+class Browser(unittest.TestCase):
+    def test_edge_accessibility(self) -> None:
+        edge = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+        self.assertTrue(edge.is_file())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+            page = Path("tests/fixtures/firefox.html").resolve().as_uri()
+            process = subprocess.Popen([edge,"--user-data-dir="+profile,"--no-first-run","--disable-sync",
+                                        "--disable-background-networking","--disable-default-apps",
+                                        "--force-renderer-accessibility","--app="+page])
+            try:
+                deadline = time.monotonic()+20
+                window: Window | None = None
+                while time.monotonic()<deadline:
+                    rows: list[Window] = json.loads(subprocess.check_output(
+                        [Windows.binary,"list-windows","--app",edge.name],timeout=6))["data"]
+                    window = next((w for w in rows if w["pid"]==process.pid and "Catalog" in w["title"]),None)
+                    if window:
+                        break
+                    time.sleep(.25)
+                if window is None:
+                    self.fail("Edge did not open the local Catalog fixture")
+                scope = ["--app",edge.name,"--window-id",window["id"]]
+                user = ctypes.WinDLL("user32")
+                user.GetForegroundWindow.restype = ctypes.c_void_p
+                focus = user.GetForegroundWindow()
+                before = wintypes.POINT()
+                self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
+                for binary in (Windows.pin,Windows.binary):
+                    with self.subTest(driver=binary.name):
+                        raw = subprocess.run([binary,"snapshot",*scope,"--include-bounds","--max-depth","40"],
+                                             capture_output=True,timeout=18)
+                        self.assertNotIn(b"private-test-marker",raw.stdout)
+                        self.assertEqual(raw.returncode,0,raw.stdout[:350])
+                        tree: Node = json.loads(raw.stdout)["data"]["tree"]
+                        def collect(node: Node) -> list[Node]:
+                            return [node]+[child for item in node.get("children",[]) for child in collect(item)]
+                        nodes = collect(tree)
+                        for name,role in (("Open receipt","link"),("Save order","button"),("Send updates","checkbox")):
+                            matches = [n for n in nodes if n.get("name")==name]
+                            self.assertEqual([n["role"] for n in matches],[role])
+                            self.assertGreater(matches[0]["bounds"]["width"],0)
+                        self.assertTrue(any("secure" in n.get("states",[]) for n in nodes))
+                        self.assertTrue(any("disabled" in n.get("states",[]) for n in nodes if n.get("name")=="Locked"))
+                        result = subprocess.run([binary,"find",*scope,"--name","Open receipt","--exact","--first"],
+                                                capture_output=True,timeout=18)
+                        self.assertEqual(result.returncode,0,result.stdout[:300])
+                        self.assertNotIn(b"private-test-marker",result.stdout)
+                        found = json.loads(result.stdout)["data"]["match"]
+                        self.assertEqual(found["role"],"link")
+                        self.assertTrue(found["interactive"])
+                        self.assertEqual(user.GetForegroundWindow(),focus)
+                        after = wintypes.POINT()
+                        self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                        self.assertEqual((before.x,before.y),(after.x,after.y))
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                process.wait(timeout=10)
 
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
