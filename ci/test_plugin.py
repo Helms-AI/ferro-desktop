@@ -109,15 +109,16 @@ class Package(unittest.TestCase):
         self.assertEqual(image[header:header+6],b"PE\0\0\x64\x86")
 
     def test_ci_publication(self) -> None:
-        path = ROOT / ".github/workflows/marketplace.yml"
-        self.assertTrue(path.is_file(), "Missing CI publication workflow")
+        self.assertFalse((ROOT / ".github/workflows/marketplace.yml").exists(), "Legacy marketplace.yml must be removed")
+        path = ROOT / ".github/workflows/ferro.yml"
+        self.assertTrue(path.is_file(), "Missing centralized ferro.yml workflow")
         workflow = path.read_text()
-        for fragment in ("push:", "branches: [main]", "Helms-AI/marketplace/.github/workflows/vendor.yml@",
-                         "plugin-path: plugin", "HELMS_MARKETPLACE_APP_PRIVATE_KEY", "macos-15", "needs: verify"):
+        for fragment in ("push:", "branches: [main]", "Helms-AI/ferro-workflows/.github/workflows/ferro-ci-desktop.yml@",
+                         "marketplace: Helms-AI/ferro-marketplace", "plugin-path: plugin", "secrets: inherit"):
             self.assertIn(fragment, workflow)
         self.assertNotIn("pull_request_target", workflow)
-        for step in ("ubuntu-24.04-arm","needs: [linux, windows]","ci/test_linux.py","actions/upload-artifact@","gh run download"):
-            self.assertIn(step,workflow)
+        self.assertNotIn("\n    steps:", workflow)
+        self.assertNotIn("\n      run:", workflow)
 
 
 if __name__ == "__main__":
