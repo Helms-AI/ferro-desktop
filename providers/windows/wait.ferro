@@ -1,0 +1,15 @@
+namespace desktop;
+
+pub fn monotonic_ms() -> u64 { GetTickCount64() }
+pub fn pause_ms(ms: u64) { let _ = SleepEx(ms.to_u32(),0i32) }
+pub fn title_contains(title: str, query: str) -> bool { win_matches(title,query,false) }
+pub fn wait_failure(code: str) -> str { win_error("wait",code,"Unable to observe or retain the requested accessibility tree") }
+
+pub fn wait_observe(query: SnapshotQuery, window: bool, mut candidate: References) -> str {
+    if window { return observe("list-windows",query.app) }
+    win_search(query,recording(""),mut candidate)
+}
+
+pub fn commit_wait(query: SnapshotQuery, session: str, candidate: References, mut refs: References) -> bool {
+    candidate.record != "" && win_session(session,candidate.record,mut refs) == candidate.record
+}

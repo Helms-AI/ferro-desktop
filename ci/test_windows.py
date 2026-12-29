@@ -95,6 +95,30 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
+    def test_wait(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"close\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"closed")
+        self.foreground = self.user.GetForegroundWindow()
+        binary,app,title,label = self.binary,self.app,self.names[0],"Save order"
+        def run(*args: str) -> str:
+            return subprocess.check_output([binary,*args],timeout=8).decode()
+        self.assertEqual(json.loads(run("wait","2"))["data"],{"waited_ms":2})
+        scope = ("wait","--app",app,"--timeout","2000")
+        self.assertEqual(json.loads(run(*scope,"--window","catalog"))["data"]["window"]["title"],title)
+        found = json.loads(run(*scope,"--text",label,"--count","1"))["data"]
+        self.assertEqual(found["count"],1)
+        self.assertTrue(found["ref"].startswith("@"+found["snapshot_id"]+":e"))
+        for text,count in (("private-missing","1"),(label,"0")):
+            failed = subprocess.run([binary,"wait","--app",app,"--text",text,"--count",count,"--timeout","125"],capture_output=True,timeout=8)
+            self.assertEqual(failed.returncode,1)
+            self.assertNotIn(text.encode(),failed.stdout)
+            self.assertEqual(json.loads(failed.stdout)["error"]["code"],"TIMEOUT")
+        self.assertTrue(json.loads(run("is",found["ref"],"--property","enabled"))["data"]["result"])
+        absent = json.loads(run(*scope,"--text","absent","--count","0"))["data"]
+        self.assertEqual((absent["count"],absent["ref"]),(0,None))
+
     def test_inventory(self) -> None:
         expected = self.inventory(self.pin)
         self.assertEqual(self.inventory(self.binary), expected)
@@ -551,7 +575,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.35.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.36.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -572,7 +596,9 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                delay = json.dumps({"name":"desktop_wait","arguments":{"ms":1}})
+                self.assertEqual(json.loads(call("tools/call",delay))["result"]["structuredContent"]["data"],{"waited_ms":1})
                 target = self.target()
                 scope = {"app":self.app,"window_id":target}
                 query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
@@ -679,6 +705,9 @@ class Browser(unittest.TestCase):
                 self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
                 for binary in (Windows.pin,Windows.binary):
                     with self.subTest(driver=binary.name):
+                        waited = subprocess.run([binary,"wait","--app",edge.name,"--window","Catalog","--timeout","3500"],capture_output=True,timeout=10)
+                        self.assertEqual(waited.returncode,0,waited.stdout[:400])
+                        self.assertEqual(json.loads(waited.stdout)["data"]["window"]["id"],window["id"])
                         raw = subprocess.run([binary,"snapshot",*scope,"--include-bounds","--max-depth","40"],
                                              capture_output=True,timeout=18)
                         self.assertNotIn(b"private-test-marker",raw.stdout)

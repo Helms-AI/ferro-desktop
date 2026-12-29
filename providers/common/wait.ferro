@@ -1,0 +1,80 @@
+namespace desktop;
+
+pub fn wait_schema() -> str {
+    let number: str = "{\"type\":\"integer\",\"minimum\":0,\"maximum\":999999999}"
+    let text: str = "{\"type\":\"string\",\"minLength\":1}"
+    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text}}"
+    tool_schema("desktop_wait","Wait for ms, or supply app with window title or text and optional exact count. Timeout defaults to 30000 ms. Only successful text waits replace references.",props,false)
+}
+
+pub fn portable_condition(q: WaitQuery) -> bool {
+    q.event.kind == "" && q.element.token == "" && q.menu == "" && q.closed == "" && (q.text == "" || normalized_wait_text(q.text) != "")
+}
+
+pub fn wait_help() -> HelpPage {
+    HelpPage { path: "wait", usage: "ferro-desktop wait MS | wait --app NAME (--window TITLE | --text TEXT [--count N]) [--timeout MS]", options: "Use the exact app name. Match a title substring or accessible text. Without --count, require at least one match. Use --count 0 for absence. Timeout defaults to 30000 ms. Zero times out immediately. MCP desktop_wait uses ms for a duration or app, window, text, count and timeout for a condition.", argv: "[\"ferro-desktop\",\"wait\",\"--app\",\"Example\",\"--text\",\"Ready\",\"--timeout\",\"5000\"]", output: "Check ok first. Read data.waited_ms for delays, data.window for titles or data.ref and data.snapshot_id for text. A noninteractive match or zero matches may return null ref.", effects: "No input or focus change. A successful text condition replaces session references. Timeouts preserve prior references." }
+}
+
+pub fn portable_wait(q: WaitQuery, session: str, mut refs: References) -> str {
+    if q.duration != "" {
+        let duration: u64 = decimal_digits(q.duration)
+        pause_ms(duration)
+        return wait_success("{\"waited_ms\":${duration}}")
+    }
+    let timeout: u64 = if q.timeout == "" { 30000u64 } else { decimal_digits(q.timeout) }
+    let start: u64 = monotonic_ms()
+    let last: str = ""
+    let observed: str = ""
+    let query: SnapshotQuery = default_query()
+    query.app = q.app
+    query.filter.active = true
+    query.filter.limit = 1u64
+    query.filter.text = normalized_wait_text(q.text)
+    while monotonic_ms() - start < timeout {
+        let candidate: References = empty_refs()
+        let reply: str = wait_observe(query,q.window != "",mut candidate)
+        if member(reply,"ok") != "true" {
+            last = member(reply,"error")
+            let code: str = decode_target(member(last,"code"))
+            if code != "APP_NOT_FOUND" && code != "WINDOW_NOT_FOUND" {
+                close_connection(mut candidate)
+                return wait_failure(code)
+            }
+        } else {
+            let data: str = member(reply,"data")
+            let elapsed: u64 = monotonic_ms() - start
+            if q.window != "" {
+                let window: str = matching_window(data,q.window)
+                if window != "" {
+                    close_connection(mut candidate)
+                    return wait_success("{\"found\":true,\"elapsed_ms\":${elapsed},\"window\":${window}}")
+                }
+                observed = window_observation(data)
+            } else {
+                let matches: Matches = new_matches(query.filter)
+                matches.total = decimal_digits(member(data,"total_matches"))
+                let found: bool = if q.count == "" { matches.total > 0u64 } else { matches.total == decimal_digits(q.count) }
+                if found {
+                    let id: str = decode_target(member(data,"snapshot_id"))
+                    if matches.total > 0u64 {
+                        let rows: str = member(data,"matches")
+                        let first: str = fragment(rows,1u64,value_end(rows,1u64,0u64))
+                        matches.first_role = member(first,"role")
+                        matches.first_ref = member(first,"ref_id")
+                    }
+                    if !commit_wait(query,session,candidate,mut refs) {
+                        close_connection(mut candidate)
+                        return wait_failure("INTERNAL")
+                    }
+                    return wait_text_success(q,matches,id,elapsed)
+                }
+            }
+        }
+        close_connection(mut candidate)
+        let spent: u64 = monotonic_ms() - start
+        if spent >= timeout { break }
+        let left: u64 = timeout - spent
+        pause_ms(if left > 100u64 { 100u64 } else { left })
+    }
+    wait_timeout(q,timeout,last,observed)
+}

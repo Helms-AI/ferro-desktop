@@ -1,0 +1,30 @@
+namespace desktop;
+
+pub fn monotonic_ms() -> u64 { g_get_monotonic_time().to_u64()/1000u64 }
+pub fn pause_ms(ms: u64) { g_usleep(ms*1000u64) }
+pub fn title_contains(title: str, query: str) -> bool { app_match(title,query,false) }
+pub fn wait_failure(code: str) -> str { linux_failure("wait",code,"Unable to observe or retain the requested accessibility tree") }
+
+pub fn wait_observe(query: SnapshotQuery, window: bool, mut candidate: References) -> str {
+    if window { return linux_observe("list-windows",query.app,mut candidate) }
+    linux_find(query,"",mut candidate)
+}
+
+pub fn commit_wait(query: SnapshotQuery, session: str, candidate: References, mut refs: References) -> bool {
+    if candidate.id == "" { return false }
+    if session != "" {
+        let fd: i32 = linux_lease(true)
+        if fd < 0i32 { return false }
+        let saved: bool = store_linux_tree(fd,session,linux_depth(query),candidate)
+        let _ = g_close(fd,Ptr.null())
+        if !saved { return false }
+    }
+    close_connection(mut refs)
+    refs.root = candidate.root
+    refs.id = candidate.id
+    refs.window = candidate.window
+    refs.instance = candidate.instance
+    refs.targets = candidate.targets
+    refs.labels = candidate.labels
+    true
+}

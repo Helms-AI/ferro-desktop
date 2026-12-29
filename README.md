@@ -111,12 +111,22 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose sixteen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose seventeen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
+
+On Windows and Linux, use `wait 200` for a fixed delay or
+`wait --app NAME --text Ready --timeout 5000` to poll accessible content.
+Add `--count 0` to wait for absence. Use `--window TITLE` instead of
+`--text` for a title substring. In MCP use `desktop_wait` with `ms` or
+with `app`, one of `text` and `window`, optional `timeout` and an optional
+exact `count` for text. A successful text wait replaces session references,
+even for zero matches. Use a non-null `data.ref` from the new snapshot.
+Timeout leaves the previous snapshot in place. Element, menu and event
+waits are currently macOS-only.
 
 Refresh Linux references created before 0.35.0. A page title change
 alone no longer invalidates a reference. The process instance, window

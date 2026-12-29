@@ -32,6 +32,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName == "test_wait": flags = ["--delay"]
         if self._testMethodName.startswith("test_shape"): flags = ["--shape"]
         self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
@@ -69,6 +70,34 @@ class LinuxDesktop(unittest.TestCase):
                     self.assertEqual(bool(ready.select(.5 if changed else .12)),changed)
                     if changed:
                         self.assertEqual(self.app.stdout.readline().strip(),str(expected))
+
+    def test_wait(self) -> None:
+        binary,app,title,label = self.bin,"FerroLinuxFixture",'Catalog "A" • café',"Search café"
+        def run(*args: str) -> str:
+            return subprocess.check_output([binary,*args],timeout=8).decode()
+        self.assertEqual(json.loads(run("wait","2"))["data"],{"waited_ms":2})
+        scope = ("wait","--app",app,"--timeout","2000")
+        self.assertEqual(json.loads(run(*scope,"--window","catalog"))["data"]["window"]["title"],title)
+        found = json.loads(run(*scope,"--text",label,"--count","1"))["data"]
+        self.assertEqual(found["count"],1)
+        self.assertTrue(found["ref"].startswith("@"+found["snapshot_id"]+":e"))
+        for text,count in (("private-missing","1"),(label,"0")):
+            failed = subprocess.run([binary,"wait","--app",app,"--text",text,"--count",count,"--timeout","125"],capture_output=True,timeout=8)
+            self.assertEqual(failed.returncode,1)
+            self.assertNotIn(text.encode(),failed.stdout)
+            self.assertEqual(json.loads(failed.stdout)["error"]["code"],"TIMEOUT")
+        self.assertTrue(json.loads(run("is",found["ref"],"--property","enabled"))["data"]["result"])
+        absent = json.loads(run(*scope,"--text","absent","--count","0"))["data"]
+        self.assertEqual((absent["count"],absent["ref"]),(0,None))
+        client = self.rpc()
+        reply = json.loads(self.invoke(client,"wait",app=app,text=label,timeout=2000))["result"]["structuredContent"]
+        ref = reply["data"]["ref"]
+        self.assertIn("error",json.loads(self.invoke(client,"wait",ms=True)))
+        self.assertTrue(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        self.assertFalse(json.loads(self.invoke(client,"click",ref_id=ref))["result"]["isError"])
+        changed = json.loads(self.invoke(client,"wait",app=app,text="Updated",timeout=2500))["result"]["structuredContent"]["data"]
+        self.assertGreaterEqual(changed["elapsed_ms"],100)
+        self.assertNotEqual(changed["ref"],ref)
 
     def test_disclosure(self) -> None:
         self.disclosure_run(str(self.bin))
@@ -445,7 +474,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),16)
+        self.assertEqual(len(pages),17)
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))
