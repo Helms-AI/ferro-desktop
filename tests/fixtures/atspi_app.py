@@ -35,6 +35,19 @@ if "--form" in sys.argv:
     locked.set_editable(False)
     locked.get_accessible().set_name("Read only")
     box.add(locked)
+if "--choices" in sys.argv:
+    def changed(control: Gtk.CheckButton) -> None:
+        print(control.get_active(),flush=True)
+    def revert(control: Gtk.CheckButton) -> None:
+        if control.get_active():
+            print("reverted",flush=True)
+            control.set_active(False)
+    for label in ("Remember","Unavailable choice","Reverts"):
+        choice = Gtk.CheckButton(label=label)
+        choice.set_active(label=="Unavailable choice")
+        choice.set_sensitive(label!="Unavailable choice")
+        choice.connect("toggled",revert if label=="Reverts" else changed)
+        box.add(choice)
 password = Gtk.Entry()
 password.set_visibility(False)
 password.set_text("never-return-this")

@@ -46,7 +46,7 @@ pub fn control_post_state(element: Ptr, role: str, value: str) -> str {
 pub fn apply_choice(element: Ptr, role: str, command: str) -> str {
     let before: str = choice_value(element)
     if before == "" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Unable to read the current checked state") }
-    let desired: str = if command == "check" || (command == "toggle" && before != "1") { "1" } else { "0" }
+    let desired: str = choice_desired(command, before)
     let after: str = before
     let disposition: str = "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}"
     let step: str = "{\"label\":\"AlreadyInState\",\"outcome\":\"skipped\",\"verified\":true}"

@@ -60,17 +60,24 @@ class Firefox(unittest.TestCase):
         root: Element = json.loads(raw)["data"]["tree"]
         control = named(root,name)
         self.assertEqual(control.get("role"),role)
-        self.assertIn("Click",control.get("available_actions",[]))
+        if role == "checkbox":
+            self.assertIn("ref_id",control)
+        else:
+            self.assertIn("Click",control.get("available_actions",[]))
         self.assertTrue(any_page_control(root,ref=control["ref_id"]))
         ref = control["ref_id"]
-        read = subprocess.check_output([*prefix,"get",ref,"--property","role"],timeout=10)
-        self.assertEqual(json.loads(read)["data"]["value"],role)
+        read = subprocess.run([*prefix,"get",ref,"--property","role"],capture_output=True,timeout=10)
+        self.assertEqual(read.returncode,0,read.stdout[:360])
+        self.assertEqual(json.loads(read.stdout)["data"]["value"],role)
         if binary == "./ferro-desktop":
             locked = named(root,"Locked")
             self.assertIn("ref_id",locked)
             denied = subprocess.run([*prefix,"click",locked["ref_id"]],stdout=subprocess.PIPE,timeout=10)
             self.assertEqual(json.loads(denied.stdout)["error"]["code"],"ELEMENT_DISABLED")
-        if role == "button" and binary == "./ferro-desktop":
+        if role == "checkbox":
+            receipt = json.loads(subprocess.check_output([*prefix,"check",ref],timeout=10))["data"]
+            self.assertEqual(receipt["disposition"]["delivery"],"delivered_verified")
+        elif role == "button" and binary == "./ferro-desktop":
             request = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
                 "params":{"name":"desktop_click","arguments":{"ref_id":ref}}})
             response = subprocess.check_output([*prefix,"mcp"],input=request+"\n",text=True,timeout=10)
@@ -98,6 +105,13 @@ class Firefox(unittest.TestCase):
             'user_pref("browser.newtabpage.enabled", false);\n'
             'user_pref("browser.startup.firstrunSkipsHomepage", true);\n'
             'user_pref("browser.startup.homepage_override.mstone", "ignore");\n')
+
+    def test_checkbox(self) -> None:
+        self.exercise("./ferro-desktop","Send updates","checkbox","Checked")
+
+    @unittest.skipUnless(Path("agent-desktop").exists(),"requires pinned agent-desktop")
+    def test_reference_checkbox(self) -> None:
+        self.exercise("./agent-desktop","Send updates","checkbox","Checked")
 
     def test_link(self) -> None:
         self.exercise("./ferro-desktop","Open receipt","link","Receipt")

@@ -90,3 +90,11 @@ pub fn valid_session(value: str) -> bool {
     }
     true
 }
+
+pub fn choice_command(command: str) -> bool {
+    command == "check" || command == "uncheck" || command == "toggle"
+}
+
+pub fn choice_desired(command: str, before: str) -> str {
+    if command == "check" || (command == "toggle" && before != "1") { "1" } else { "0" }
+}

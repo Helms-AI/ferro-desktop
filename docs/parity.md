@@ -426,3 +426,30 @@ A fresh run passed all 147 tests with unchanged timeouts. The initial cause
 remains unknown. On Linux, five consecutive offline comparison runs passed
 both Firefox cases for each CLI, followed by another paired pass on the
 0.23.0 package.
+
+## 0.24.0 · Linux ARM64 checkboxes
+
+[GTK tests](../ci/test_linux.py) compare check, repeated check, toggle and repeated
+uncheck with agent-desktop 1.3.1. They inspect the checked property, delivery
+disposition, element state and independent GTK signals. MCP tests cover all three
+commands, disabled controls, unsupported roles and a control that immediately
+reverts. A reverted click is never replayed. The Firefox ESR comparison checks
+the page event count, focus and pointer position after checking a box.
+
+The shared Ferro control parser and requested-state rule serve both platforms.
+Linux requires a definite checkbox state and two consecutive AT-SPI observations
+after delivery. It rejects mixed states. Switches, other toggle roles, dynamic
+replacement during delivery, matching upstream auto-wait diagnostics and
+application persistence beyond the observed element are unverified.
+
+One initial paired Firefox run exited 1 on the link role read before
+activation. The clean build and three consecutive paired runs then passed
+all tested cases. The first failure did not preserve the CLI response.
+The assertion now reports that response on failure. The cause is unknown.
+
+The macOS clean suite passed 147 tests. In four separate live event runs,
+the pinned agent-desktop wait returned APP_NOT_FOUND on termination three
+times and the fourth comparison passed. Four additional same-process
+comparisons collected both replies before asserting. Ferro observed the
+correct launch and termination PID in all four. The pin missed one
+termination with APP_NOT_FOUND. Timing parity remains open.

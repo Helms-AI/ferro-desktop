@@ -44,7 +44,7 @@ pub fn same_linux_window(obj: Ptr, window: Ptr) -> bool {
 }
 
 pub fn linux_operation(command: str) -> bool {
-    command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
+    choice_command(command) || command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
 }
 
 pub fn linux_control(refs: References, command: str, token: str, input: str, headed: bool) -> str {
@@ -68,7 +68,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let identity: str = "${raw}:${title}"
     let field: bool = raw == "text" || raw == "entry"
     if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
-        || (!field && !linux_button(raw) && raw != "link") || identity != Ptr.to_str(label) {
+        || (!field && !linux_button(raw) && raw != "link" && raw != "check box") || identity != Ptr.to_str(label) {
         return linux_failure(command, "STALE_REF", "The target changed")
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -77,13 +77,20 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let visible: bool = atspi_state_set_contains(states, 25i32) != 0i32 && atspi_state_set_contains(states, 30i32) != 0i32
     let editable: bool = field && atspi_state_set_contains(states, 7i32) != 0i32
     let focused: bool = atspi_state_set_contains(states, 12i32) != 0i32
+    let checked: str = if raw == "check box" { linux_checked(states) } else { "" }
     g_object_unref(states)
+    if command == "is" && input == "checked" {
+        let applicable: str = if checked == "" || checked == "2" { "false" } else { "true" }
+        let value: str = if checked == "1" { "true" } else { "false" }
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"is\",\"data\":{\"property\":\"checked\",\"ref\":\"${token}\",\"result\":${value},\"applicable\":${applicable}}}"
+    }
     if command == "is" {
         return linux_check(token, input, enabled, visible, editable, focused)
     }
     if command == "get" { return linux_get(obj, token, input, title, raw) }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
     if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }
+    if choice_command(command) { return linux_choice(obj, command, checked) }
     if command == "focus" { return linux_focus(obj, headed, focused) }
     if command == "set-value" || command == "clear" {
         if !editable { return linux_failure(command, "ACTION_NOT_SUPPORTED", "An editable field is required") }

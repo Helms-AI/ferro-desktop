@@ -19,12 +19,18 @@ Pushes to main verify a clean package and call the marketplace vendor workflow w
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose nine operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose twelve operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop snapshot --app NAME` with the exact name of an application that has one accessible window.
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
+
+For a visible, enabled checkbox with a definite state, use `is REF --property checked`.
+Prefer `check REF` or `uncheck REF` for a known target. They skip delivery when
+the control already has that state. Use `toggle REF` only to invert the state.
+Inspect the disposition before further actions. A changed state confirms the
+element value only, not an application save.
 
 For Firefox ESR, run `ferro-desktop --session web snapshot --app firefox-esr`.
 Check the window title, then locate the intended `webarea` in the tree. Confirm

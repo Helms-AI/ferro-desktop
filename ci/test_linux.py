@@ -29,6 +29,7 @@ class LinuxDesktop(unittest.TestCase):
 
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
+        if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
         self.addCleanup(self.app.terminate)
@@ -40,6 +41,73 @@ class LinuxDesktop(unittest.TestCase):
 
     def cli(self,*args: str) -> str:
         return subprocess.check_output([self.bin,*args],text=True,timeout=8)
+
+    def choice_run(self,binary: str) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            def run(*args: str,code: int=0) -> str:
+                proc = subprocess.run([binary,*args],env=env,capture_output=True,text=True,timeout=8)
+                self.assertEqual(proc.returncode,code,proc.stdout[:240])
+                return proc.stdout
+            tree = json.loads(run("snapshot","--app","FerroLinuxFixture"))["data"]["tree"]
+            children = tree["children"][0]["children"]
+            row = next(n for n in children if n.get("name")=="Remember")
+            self.assertEqual(row["role"],"checkbox")
+            self.assertIn("Click",row["available_actions"])
+            target = row["ref_id"]
+            for command,expected,changed in [("check",True,True),("check",True,False),("toggle",False,True),("uncheck",False,False)]:
+                receipt = json.loads(run(command,target))["data"]
+                self.assertEqual(receipt["details"]["verification_scope"],"element_state")
+                self.assertEqual("checked" in receipt["post_state"].get("states",[]),expected)
+                self.assertEqual(receipt["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
+                state = json.loads(run("is",target,"--property","checked"))["data"]
+                self.assertTrue(state["applicable"])
+                self.assertIs(state["result"],expected)
+                assert self.app.stdout
+                with selectors.DefaultSelector() as ready:
+                    ready.register(self.app.stdout,selectors.EVENT_READ)
+                    self.assertEqual(bool(ready.select(.5 if changed else .1)),changed)
+                    if changed:
+                        self.assertEqual(self.app.stdout.readline().strip(),str(expected))
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_choice_reference(self) -> None:
+        self.choice_run(os.environ["AGENT_DESKTOP_LINUX"])
+
+    def test_choice_cli(self) -> None:
+        self.choice_run(str(self.bin))
+
+    def test_choice_reversion(self) -> None:
+        client = self.rpc()
+        controls = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]["data"]["tree"]["children"][0]["children"]
+        target = next(n for n in controls if n.get("name")=="Reverts")["ref_id"]
+        result = json.loads(self.invoke(client,"check",ref_id=target))["result"]
+        self.assertTrue(result["isError"])
+        error = result["structuredContent"]["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED")
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(1))
+            self.assertEqual(self.app.stdout.readline().strip(),"reverted")
+            self.assertFalse(ready.select(.15))
+        self.assertFalse(error["details"]["postcondition_satisfied"])
+
+    def test_choice_mcp(self) -> None:
+        client = self.rpc()
+        def call(tool: str,**params: str) -> str:
+            return json.dumps(json.loads(self.invoke(client,tool,**params))["result"]["structuredContent"])
+        controls = json.loads(call("snapshot",app="FerroLinuxFixture"))["data"]["tree"]["children"][0]["children"]
+        refs = {n.get("name"):n.get("ref_id") for n in controls}
+        self.assertEqual(json.loads(call("check",ref_id=refs["Unavailable choice"]))["error"]["code"],"ELEMENT_DISABLED")
+        self.assertEqual(json.loads(call("toggle",ref_id=refs["Search café"]))["error"]["code"],"ACTION_NOT_SUPPORTED")
+        disabled = next(n for n in controls if n.get("name")=="Unavailable choice")
+        self.assertEqual(set(disabled["states"]),{"disabled","checked"})
+        ref = refs["Remember"]
+        for tool,value in [("check",True),("uncheck",False),("toggle",True)]:
+            self.assertEqual(json.loads(call(tool,ref_id=ref))["data"]["details"]["verification_scope"],"element_state")
+            self.assertIs(json.loads(call("is",ref_id=ref,property="checked"))["data"]["result"],value)
 
     def test_offline_help(self) -> None:
         env = {"PATH":"/usr/bin:/bin"}
@@ -63,7 +131,10 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),9)
+        self.assertEqual(len(pages),12)
+        for action in ("check","uncheck","toggle"):
+            self.assertTrue(pages["desktop_"+action]["mutates_ui"])
+            self.assertIn("checked",self.cli(action,"--help"))
         for tool in ("desktop_focus","desktop_set_value","desktop_clear"):
             self.assertTrue(pages[tool]["mutates_ui"])
         for tool in ("desktop_get","desktop_is"):
