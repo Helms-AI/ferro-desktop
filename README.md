@@ -199,6 +199,18 @@ When two sections have the same link text, first find the named group. Use its q
 
 Both commands accept either an app with an optional window ID or a root reference. Depth starts at the selected element. MCP uses `root` and the optional snapshot flag `include_bounds`. Bounds are screen coordinates when available. Named groups are read-only. After a successful observation on an anonymous MCP connection, use references from the latest result. A count preserves the previous references.
 
+### Read a large window in stages
+
+Start with `ferro-desktop --session demo snapshot --app "$APP" --skeleton -i`. Read `children_count` to find truncated branches. Use `ferro-desktop --session demo snapshot --root "$REF"` to inspect a branch with a `ref_id`. A reference with an empty action list supports inspection only.
+
+| CLI | MCP boolean | Effect |
+| --- | --- | --- |
+| `--skeleton` | `skeleton` | Cap logical depth at three or the smaller requested depth. Ignored with a root reference. |
+| `--interactive-only`, `-i` | `interactive_only` | Keep paths to controls, references and truncated branches. Remove passive leaves. |
+| `--compact` | `compact` | Flatten unlabelled single-child groups without native bounds, hints, states or actions. |
+
+Structural groups can remain visible without consuming logical depth. The underlying walk still stops at 24 raw levels or 2,048 nodes. Secure fields never receive a reference.
+
 ## Wait for an observable result
 
 After submitting a form, wait for text on the destination page. For example, the WebKit test waits for a link and passes the returned `data.ref` directly to `desktop_click`.

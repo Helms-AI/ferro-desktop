@@ -38,7 +38,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let wait: str = wait_schema()
     let find: str = find_schema()
     let capture: str = tool_schema("desktop_screenshot", "Capture a window or display as PNG. Omitting all selectors captures the primary display.", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"output_path\":{\"type\":\"string\"},\"screen\":{\"type\":\"integer\"}}", false)
-    let snapshot: str = observation_schema("desktop_snapshot", "Read one window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":24}}")
+    let snapshot: str = observation_schema("desktop_snapshot", "Read one window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"interactive_only\":{\"type\":\"boolean\"},\"compact\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":24}}")
     let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
     let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
     let clear: str = control_schema("desktop_clear", "Clear and verify a text field")

@@ -30,6 +30,7 @@ jobs:
           python3 -B ci/test_surface_inventory.py -k test_arguments
           python3 -B -m unittest discover -s tests -p test_surfaces.py -k SurfaceProtocol
           python3 -B -m unittest discover -s tests -p test_status.py -k test_health
+          python3 -B -m unittest discover -s tests -p test_shapes.py -k ShapeProtocol
           python3 -B -m unittest discover -s tests -p test_help.py
           python3 -B -m unittest discover -s tests -p test_disclosure.py -k DisclosureProtocol
           python3 -B -m unittest discover -s tests -p test_feedback.py -k requires_host_opt_in

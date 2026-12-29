@@ -21,10 +21,11 @@ pub struct References {
     pub entries: Ptr,
     pub id: str,
     pub scope: str,
+    pub skeleton: bool,
 }
 
 pub fn empty_refs() -> References {
-    References { history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -41,6 +42,7 @@ pub fn discard(mut refs: References) {
     refs.root = Ptr.null()
     refs.id = ""
     refs.scope = ""
+    refs.skeleton = false
     refs.limits = no_limits()
     refs.tokens = ""
     refs.revision = ""
@@ -53,6 +55,7 @@ pub fn replace_refs(mut refs: References, candidate: References) {
     refs.id = candidate.id
     refs.root = candidate.root
     refs.scope = candidate.scope
+    refs.skeleton = candidate.skeleton
     refs.limits = candidate.limits
     refs.tokens = candidate.tokens
     refs.revision = candidate.revision
@@ -115,6 +118,7 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
         return reference_error(command, "STALE_REF", "The target or window changed")
     }
     let label: str = node_name(element, ax_text(element, "AXSubrole"))
+    if label == "" && role == "statictext" { label = ax_text(element, "AXValue") }
     if label != native_text(original) { return reference_error(command, "STALE_REF", "The control label changed") }
     target.element = element
     target.label = label
@@ -136,7 +140,9 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
         if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
             return reference_error(command, "ACTION_NOT_SUPPORTED", "This control does not support expansion")
         }
-    } else if role == "group" || role == "row" || role == "combobox" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Groups are read-only") }
+    } else if role != "button" && role != "link" && role != "textfield" && role != "disclosure" && !choice_role(role) {
+        return reference_error(command, "ACTION_NOT_SUPPORTED", "This reference is read-only")
+    }
     let editing: bool = command == "set-value" || command == "clear"
     if choice_command(command) && !choice_role(role) {
         return reference_error(command, "ACTION_NOT_SUPPORTED", "This control has no checked state")

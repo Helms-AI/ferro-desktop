@@ -170,6 +170,7 @@ pub fn locator(refs: References) -> str {
         return "${window}#${nodes}:${depth}:${timeout}:${revision}"
     }
     let scope: str = refs.scope
+    if refs.skeleton { return "${window}!${scope}" }
     "${window}${scope}"
 }
 
@@ -264,6 +265,9 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
         if nodes == 0u64 || depth == 0u64 || timeout < 100u64 || timeout > 120000u64 { return false }
         query.limits = TreeLimits { nodes: nodes, depth: depth, timeout: timeout }
         query.tree_format = "markdown"
+    } else if split < window.len() && window.byte(split) == 33u8 {
+        query.view.skeleton = "true"
+        query.scope = fragment(window, split + 1u64, window.len())
     } else { query.scope = fragment(window, split, window.len()) }
     query.depth = record.depth
     if query.app == "" || query.window == "" { return false }

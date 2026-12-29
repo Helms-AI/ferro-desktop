@@ -4,6 +4,7 @@ extern fn arc4random() -> u32
 extern fn AXUIElementGetTypeID() -> u64
 
 pub struct WalkState {
+    pub view: TreeView,
     pub projection: TreeOutput,
     pub entries: Ptr,
     pub id: str,
@@ -34,10 +35,7 @@ pub fn role_name(role: str) -> str {
     out
 }
 
-pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
-    let disclosure: bool = supports_disclosure(element, role, subrole)
-    if !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
-    if subrole == "AXSecureTextField" { return "" }
+pub fn register_reference(element: Ptr, name: str, role: str, location: str, mut walk: WalkState) -> str {
     CFArrayAppendValue(walk.entries, CFRetain(element))
     CFArrayAppendValue(walk.entries, CFRetain(ns_string(name)))
     CFArrayAppendValue(walk.entries, CFRetain(ns_string(role)))
@@ -45,8 +43,21 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     walk.refs = walk.refs + 1u64
     let id: str = walk.id
     let n: u64 = walk.refs
-    if walk.projection.format != "" { return "@${id}:e${n}" }
-    if role == "group" && !disclosure { return ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[]" }
+    "@${id}:e${n}"
+}
+
+pub fn passive_reference(element: Ptr, name: str, role: str, location: str, mut walk: WalkState) -> str {
+    let token: str = register_reference(element, name, role, location, mut walk)
+    ",\"ref_id\":\"${token}\",\"available_actions\":[]"
+}
+
+pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
+    let disclosure: bool = supports_disclosure(element, role, subrole)
+    if !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
+    if subrole == "AXSecureTextField" { return "" }
+    let token: str = register_reference(element, name, role, location, mut walk)
+    if walk.projection.format != "" { return token }
+    if role == "group" && !disclosure { return ",\"ref_id\":\"${token}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
     else if role == "link" { actions = "\"Click\"" }
@@ -61,7 +72,7 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     }
     let flags: str = element_states(element, if choice_role(role) { value } else { "" })
     let states: str = if flags == "[]" { "" } else { ",\"states\":${flags}" }
-    ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[${actions}]${states}"
+    ",\"ref_id\":\"${token}\",\"available_actions\":[${actions}]${states}"
 }
 
 pub fn node_name(element: Ptr, subrole: str) -> str {
@@ -85,7 +96,26 @@ pub fn accessible_name(subrole: str, title: str, description: str) -> str {
     name
 }
 
-pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch) -> str {
+// Structural AX groups still count against the raw recursion and node budgets.
+pub fn layout_group(element: Ptr, role: str, subrole: str, name: str) -> bool {
+    if role != "group" || name != "" || subrole == "AXLandmarkForm" || subrole == "AXDetails" { return false }
+    if ax_text(element, "AXValue") != "" || ax_text(element, "AXIdentifier") != "" || ax_text(element, "AXDOMIdentifier") != "" || ax_text(element, "AXPlaceholderValue") != "" { return false }
+    let slot: str = buffer_of(8u64)
+    if AXUIElementCopyActionNames(element, slot.as_cstr()) != 0i32 { return false }
+    let array: Ptr = Ptr.from_u64(little_word(slot, 0u64))
+    if array.is_null() { return false }
+    let i: i64 = 0i64
+    let structural: bool = true
+    while i < CFArrayGetCount(array) {
+        let action: str = native_text(CFArrayGetValueAtIndex(array, i))
+        if action != "AXShowMenu" && action != "AXScrollToVisible" && action != "AXSetFocus" { structural = false; break }
+        i = i + 1i64
+    }
+    CFRelease(array)
+    structural
+}
+
+pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
     walk.remaining = walk.remaining - 1u64
     let subrole: str = ax_text(element, "AXSubrole")
     let native: str = ax_text(element, "AXRole")
@@ -99,8 +129,20 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         if name == "" && role == "statictext" { name = value }
     }
     if choice_role(role) || role == "disclosure" { value = choice_value(element) }
-    let fields: str = control_fields(element, role, subrole, name, value, location, mut walk)
     let projecting: bool = walk.projection.format != ""
+    let render: bool = !matches.options.active && !projecting
+    let wrapper: bool = render && layout_group(element, role, subrole, name)
+    let stop: bool = (depth == 0u64 && !wrapper) || (render && raw >= 24u64)
+    let children: Ptr = Ptr.null()
+    if render { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    let truncated: bool = stop && !children.is_null() && CFArrayGetCount(children) > 0i64
+    let passive: bool = walk.view.skeleton == "true" && role == "group" && !truncated && !supports_disclosure(element, role, subrole)
+    let fields: str = if passive { "" } else { control_fields(element, role, subrole, name, value, location, mut walk) }
+    if walk.view.skeleton == "true" && raw > 0u64 && truncated && fields == "" && role != "unknown" && subrole != "AXSecureTextField" {
+        if name != "" || ax_text(element, "AXIdentifier") != "" || ax_text(element, "AXDOMIdentifier") != "" || bounds_json(element) != "null" {
+            fields = passive_reference(element, name, role, location, mut walk)
+        }
+    }
     let next: Branch = branch
     let filtering: bool = walk.projection.query != ""
     let prefix: TreePrefix = TreePrefix { rows: walk.projection.rows, markdown: walk.projection.markdown, count: walk.projection.count, hits: walk.projection.hits }
@@ -116,7 +158,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     if filtering && tree_match(walk.projection.markdown, walk.projection.query) {
         walk.projection.hits = walk.projection.hits + 1u64
     }
-    let render: bool = !matches.options.active && !projecting
+    let emitted: bool = false
     let output: str = ""
     if render {
         output.push("{\"role\":")
@@ -142,16 +184,15 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let boundary: bool = projecting && indexed && branch.indexed_depth >= walk.projection.limits.depth
-    let children: Ptr = if boundary { Ptr.null() } else { ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    if !render && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
-        if total > 0i64 && depth == 0u64 {
+        if total > 0i64 && stop {
             if projecting || matches.options.selection == "wait" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
-            if render { output.push(",\"children\":[") }
+            let child_depth: u64 = if wrapper { depth } else { depth - 1u64 }
             let index: i64 = 0i64
-            let comma: bool = false
             while index < total {
                 if walk.remaining == 0u64 {
                     walk.complete = false
@@ -173,16 +214,23 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
                     walk.complete = false
                     continue
                 }
-                if render && comma { output.push(",") }
-                let subtree: str = walk_node(child, depth - 1u64, mut walk, mut matches, child_path, next_location, next)
-                if render { output.push(subtree) }
-                comma = true
+                let subtree: str = walk_node(child, child_depth, mut walk, mut matches, child_path, next_location, next, raw + 1u64)
+                if render && subtree != "" {
+                    if walk.view.compact == "true" && raw > 0u64 && wrapper && total == 1i64 && fields == "" && bounds_json(element) == "null" && ax_text(element, "AXHelp") == "" && tree_actions(element) == "[]" && element_states(element, "") == "[]" {
+                        CFRelease(children)
+                        return subtree
+                    }
+                    if emitted { output.push(",") } else { output.push(",\"children\":[") }
+                    output.push(subtree)
+                    emitted = true
+                }
             }
-            if render { output.push("]") }
+            if emitted { output.push("]") }
         }
         CFRelease(children)
     }
     if filtering { finish_branch(mut walk.projection, prefix, indexed) }
+    if render && raw > 0u64 && walk.view.interactive == "true" && !emitted && !truncated && fields == "" && subrole != "AXSecureTextField" { return "" }
     if render { output.push("}") }
     output
 }
@@ -249,6 +297,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         return observation_error(filter.active, "STALE_REF", "The selected subtree changed")
     }
     refs.scope = scope
+    refs.skeleton = query.view.skeleton == "true"
     refs.limits = query.limits
     let id: str = snapshot_id()
     if query.tree_format != "" {
@@ -266,10 +315,10 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     }
     let budget: u64 = if query.tree_format == "" { 2048u64 } else { query.limits.nodes }
     let walk: WalkState = WalkState {
-        projection: projection, bounds: query.bounds == "true", entries: refs.entries,
+        view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
         id: id, refs: 0u64, remaining: budget, complete: true,
     }
-    let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false })
+    let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
     CFRelease(selected)
     CFRelease(elements)
     let current: WindowSelection = no_selection()

@@ -10,7 +10,14 @@ pub fn no_limits() -> TreeLimits {
     TreeLimits { nodes: 0u64, depth: 0u64, timeout: 0u64 }
 }
 
+pub struct TreeView {
+    pub compact: str,
+    pub interactive: str,
+    pub skeleton: str,
+}
+
 pub struct SnapshotQuery {
+    pub view: TreeView,
     pub limits: TreeLimits,
     pub filter: FindOptions,
     pub tree_query: str,
@@ -25,7 +32,7 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { view: TreeView { compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
@@ -44,8 +51,13 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         return true
     }
     if query.filter.active { return find_option(mut query.filter, key, value) }
-    if key == "include_bounds" && query.bounds == "" && (value == "true" || value == "false") {
-        query.bounds = value
+    if snapshot_switch(key) {
+        if value != "true" && value != "false" { return false }
+        if key == "include_bounds" && query.bounds == "" { query.bounds = value }
+        else if key == "compact" && query.view.compact == "" { query.view.compact = value }
+        else if key == "interactive_only" && query.view.interactive == "" { query.view.interactive = value }
+        else if key == "skeleton" && query.view.skeleton == "" { query.view.skeleton = value }
+        else { return false }
         return true
     }
     if key == "max_depth" && !query.explicit_depth {
@@ -64,6 +76,10 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
     false
 }
 
+pub fn snapshot_switch(key: str) -> bool {
+    key == "include_bounds" || key == "compact" || key == "interactive_only" || key == "skeleton"
+}
+
 pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
     if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
     let pos: u64 = whitespace(args, 1u64)
@@ -74,7 +90,7 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if key == "include_bounds" || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
+        if snapshot_switch(key) || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
             if raw.byte(0u64) == 34u8 { return false }
         } else if key != "max_depth" {
             if raw.byte(0u64) != 34u8 { return false }
@@ -108,8 +124,14 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
         if flag == "--root" { key = "root" }
         if flag == "--app" { key = "app" }
         if flag == "--window-id" { key = "window_id" }
-        if !finding && flag == "--include-bounds" {
-            if !apply_option(mut query, "include_bounds", "true") { break }
+        if !finding {
+            if flag == "--include-bounds" { key = "include_bounds" }
+            if flag == "-i" || flag == "--interactive-only" { key = "interactive_only" }
+            if flag == "--compact" { key = "compact" }
+            if flag == "--skeleton" { key = "skeleton" }
+        }
+        if snapshot_switch(key) {
+            if !apply_option(mut query, key, "true") { break }
             i = i + 1u64
             continue
         }
@@ -136,7 +158,10 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
     print_result(result)
 }
 
-pub fn observe(query: SnapshotQuery, mut refs: References, session: str, persist: bool) -> str {
+pub fn observe(request: SnapshotQuery, mut refs: References, session: str, persist: bool) -> str {
+    let query: SnapshotQuery = request
+    if query.root != "" { query.view.skeleton = "" }
+    if query.view.skeleton == "true" && query.depth > 3u64 { query.depth = 3u64 }
     let candidate: References = empty_refs()
     let result: str = ""
     if query.root != "" {

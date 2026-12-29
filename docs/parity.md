@@ -6,6 +6,14 @@ The [generated interface inventory](surfaces.md) records command usage, flags, t
 
 The [embedded interface inventory](embedded-surfaces.md) compares pinned C declarations with the public plugin header and the actual exported names in the built dynamic library. Run `python3 -B ci/test_abi_inventory.py` after building the plugin with both pins present.
 
+## Snapshot comparison on macOS arm64
+
+[Six same-window comparisons](../ci/test_shapes_live.py) check role, name, child order, truncation count and skeleton reference placement against agent-desktop v1.3.1. The unpositioned group test intercepts AX geometry reads only in a disposable test binary. It checks that compact mode preserves the original child path for a later property read. [Protocol and native tests](../tests/test_shapes.py) cover switches, boolean types, mixed options, rooted expansion and session isolation. [WebKit tests](../tests/test_browser.py) wait for the catalog before checking drill-down and read-only references. A cold-start probe returned an incomplete tree during page load. Wait for known content before relying on the shape.
+
+The regular tree retains named group references for existing clients. The pinned WebKit fixture also exposed a reference on a secure field which Ferro intentionally omits. Skeleton anchors here use direct boundary evidence. Ancestor fallback, uniqueness checks, all structural action and identity variants, and large-tree limits still need comparison. These checks do not certify all fields or the C API.
+
+During 0.17.0 verification three Cua WebKit comparisons failed on default-budget observations. A same-page timing probe reproduced incomplete 1,000 ms walks on 0.16.0, the candidate and the pinned Cua driver under high load. Both a diagnostic run with a 10-second default and the unchanged comparison passed after load fell. Equivalent output under load is unverified.
+
 ## agent-desktop CLI
 
 [Command index at v1.3.1](https://github.com/vercel-labs/agent-desktop/blob/v1.3.1/apps/docs/content/docs/commands/index.mdx). Also compare global flags, MCP exposure and the C library separately.
@@ -25,7 +33,7 @@ The [embedded interface inventory](embedded-surfaces.md) compares pinned C decla
 
 ### Observation
 
-- [ ] `snapshot`
+- [ ] `snapshot` — AppKit and WebKit filtering tested on macOS arm64. Full anchor selection, identity evidence, platform and surface coverage remain open.
 - [ ] `find`
 - [ ] `get`
 - [ ] `is`

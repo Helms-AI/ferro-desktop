@@ -396,7 +396,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_permissions` | — | — | `99334726611c` | same schema |
 | `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `de38341c2c92` | same schema |
 | `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
-| `desktop_snapshot` | `app`, `include_bounds`, `max_depth`, `root`, `window_id` | — | `fff7d62b3e11` | same schema |
+| `desktop_snapshot` | `app`, `compact`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `window_id` | — | `3197b357bb37` | same schema |
 | `desktop_status` | — | — | `99334726611c` | same schema |
 | `desktop_toggle` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_uncheck` | `ref_id*` | — | `7fd080e9c3c6` | same schema |

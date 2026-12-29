@@ -12,7 +12,7 @@ from fixture_app import Fixture, build_fixture
 def reference(tree: object, role: str, name: str) -> str:
     if not isinstance(tree, dict):
         return ""
-    if tree.get("role") == role and tree.get("name") == name:
+    if tree.get("role") == role and tree.get("name", "") == name:
         return str(tree.get("ref_id", ""))
     for child in tree.get("children", []):
         token = reference(child, role, name)
@@ -402,3 +402,33 @@ class Browser(unittest.TestCase):
         self.assertGreater(node["children"][0]["bounds"]["width"], 0)
         raw = self.call("desktop_snapshot", root=node["ref_id"], include_bounds=False)
         self.assertNotIn('"bounds"', raw)
+
+    def test_skeleton_web_drill(self) -> None:
+        self.observe("Search catalog")
+        raw = self.call("desktop_snapshot", app="FerroBrowserFixture", skeleton=True, interactive_only=True)
+        self.assertNotIn("Open edition", raw)
+        tree = json.loads(raw)["data"]["tree"]
+        self.assertFalse(reference(tree, "textfield", "Private field"))
+        group = reference(tree, "group", "Current")
+        self.assertTrue(group)
+        subtree = json.loads(self.call("desktop_snapshot", root=group, skeleton=True))["data"]["tree"]
+        self.assertEqual(subtree["name"], "Current")
+        link = reference(subtree, "link", "Open edition")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=link, property="role"))["data"]["value"], "link")
+
+    def test_skeleton_passive_anchors(self) -> None:
+        self.observe("Search catalog")
+        session = ("--session", f"passive-{self.browser.pid}")
+        data = json.loads(run_driver(*session, "snapshot", "--app", "FerroBrowserFixture", "--skeleton"))["data"]
+        self.assertEqual(data["ref_count"], 5)
+        tree = data["tree"]
+        for role, name in [("heading", "Fixture catalog"), ("form", ""), ("statictext", "Private field")]:
+            with self.subTest(role=role):
+                token = reference(tree, role, name)
+                self.assertTrue(token)
+                for command in ("click", "focus"):
+                    result = subprocess.run([BINARY, *session, command, token], capture_output=True, timeout=5)
+                    self.assertEqual(json.loads(result.stdout)["error"]["code"], "ACTION_NOT_SUPPORTED")
+                branch = json.loads(run_driver(*session, "snapshot", "--root", token))["data"]["tree"]
+                self.assertEqual(branch["role"], role)
+                self.assertTrue(branch["children"])
