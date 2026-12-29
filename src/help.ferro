@@ -1,0 +1,163 @@
+namespace desktop;
+
+pub struct Manual {
+    pub topic: str,
+    pub json: bool,
+    pub all: bool,
+    pub body: str,
+    pub found: bool,
+}
+
+pub fn help_flag(arg: str) -> bool { arg == "--help" || arg == "-h" }
+
+// Only command positions recognize help. A field's literal value can be "--help".
+pub fn wants_help(command: str, start: u64, limit: u64) -> bool {
+    if start > limit || command == "help" || help_flag(command) { return true }
+    if start < limit && help_flag(std.sys.Env.raw_arg(start)) { return true }
+    command == "call" && start + 1u64 < limit && help_flag(std.sys.Env.raw_arg(start + 1u64))
+}
+
+pub fn help_error() -> u8 {
+    std.sys.Stdio.write_err("Unknown command or invalid arguments. Run ferro-desktop --help or ferro-desktop help COMMAND.\n")
+    2u8
+}
+
+pub fn session_guide() -> str {
+    "--session NAME or FERRO_DESKTOP_SESSION shares CLI and MCP references. Use 1-64 letters, digits, _ or -. CLI cache entries expire after 15 minutes. Anonymous MCP references stay on one connection. Keep the optional JSON session label consistent across token calls."
+}
+
+pub fn retry_guide() -> str {
+    "Inspect error.disposition or data.disposition. If delivery is uncertain or retry is unsafe, verify the effect before acting again. On STALE_REF, SNAPSHOT_NOT_FOUND, stale_element_token or stale_revision, read a fresh tree and reselect the intended target."
+}
+
+// The structured example is authoritative. Render trusted template arguments
+// for a POSIX shell while preserving JSON and variable boundaries.
+pub fn example_line(argv: str) -> str {
+    let text: str = ""
+    let pos: u64 = 1u64
+    while pos < argv.len() - 1u64 {
+        let end: u64 = string_end(argv, pos)
+        if end > argv.len() { break }
+        let value: str = decode_target(fragment(argv, pos, end))
+        if text != "" { text.push(" ") }
+        if value.len() > 0u64 && value.byte(0u64) == 36u8 {
+            text.push("\"${value}\"")
+        } else {
+            let plain: bool = value != ""
+            for i in 0..value.len() {
+                if !valid_session_byte(value.byte(i)) { plain = false }
+            }
+            if plain { text.push(value) }
+            else {
+                text.push("'")
+                for j in 0..value.len() {
+                    if value.byte(j) == 39u8 { text.push("'\\''") }
+                    else { text.push_byte(value.byte(j)) }
+                }
+                text.push("'")
+            }
+        }
+        pos = end + 1u64
+    }
+    text
+}
+
+pub fn help_entry(page: HelpPage, description: str, tool: str, schema: str) -> str {
+    let path: str = quoted(page.path)
+    let usage: str = quoted(page.usage)
+    let summary: str = quoted(description)
+    let options: str = quoted(page.options)
+    let argv: str = page.argv
+    let example: str = quoted(example_line(argv))
+    let gateway: bool = tool == "call" || tool == "mcp"
+    let mutation: str = if gateway || tool == "click" || tool == "set_value" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let pixels: str = if gateway || tool == "desktop_screenshot" || tool == "get_window_state" { "true" } else { "false" }
+    let output: str = quoted(page.output)
+    let effects: str = quoted(page.effects)
+    let name: str = if schema == "null" { "null" } else { quoted(tool) }
+    "{\"path\":${path},\"usage\":${usage},\"description\":${summary},\"options\":${options},\"example\":${example},\"example_argv\":${argv},\"mutates_ui\":${mutation},\"may_capture_pixels\":${pixels},\"output\":${output},\"effects\":${effects},\"mcp_tool\":${name},\"input_schema\":${schema}}"
+}
+
+pub fn add_page(mut book: Manual, tool: str, description: str, schema: str) {
+    let page: HelpPage = help_page(tool)
+    let path: str = page.path
+    let alias: bool = is_inventory(tool) && book.topic == tool
+    if path == "" || (book.topic != "" && book.topic != path && !alias) { return }
+    if book.json {
+        if book.found { book.body.push(",") }
+        book.body.push(help_entry(page, description, tool, schema))
+    } else if !book.all && book.topic == "" {
+        book.body.push("  ${path}")
+        let i: u64 = path.len()
+        while i < 25u64 { book.body.push(" "); i = i + 1u64 }
+        book.body.push(description)
+        book.body.push("\n")
+    } else {
+        let usage: str = page.usage
+        let options: str = page.options
+        let example: str = example_line(page.argv)
+        let output: str = page.output
+        let effects: str = page.effects
+        book.body.push("\n${path}  —  ${description}\n\nUsage\n  ${usage}\n")
+        if schema != "null" { book.body.push("\nMCP tool\n  ${tool}\n") }
+        book.body.push("\nArguments and defaults\n${options}\n\nExample\n  ${example}\n\nOutput\n${output}\n\nEffects and permissions\n${effects}\n")
+    }
+    book.found = true
+}
+
+pub fn fill_manual(mut book: Manual) {
+    let tools: str = member(tool_catalog(false), "tools")
+    let pos: u64 = whitespace(tools, 1u64)
+    while pos < tools.len() - 1u64 {
+        let stop: u64 = value_end(tools, pos, 0u64)
+        if stop > tools.len() || stop <= pos { break }
+        let entry: str = fragment(tools, pos, stop)
+        let tool: str = decode_target(member(entry, "name"))
+        let summary: str = decode_target(member(entry, "description"))
+        add_page(mut book, tool, summary, member(entry, "inputSchema"))
+        pos = whitespace(tools, whitespace(tools, stop) + 1u64)
+    }
+    add_page(mut book, "call", "Run a Cua-style tool with a JSON object", "null")
+    add_page(mut book, "mcp", "Serve tools over JSON-RPC on stdio", "null")
+}
+
+pub fn print_manual(book: Manual) -> u8 {
+    let version: str = product_version()
+    let body: str = book.body
+    let sessions: str = session_guide()
+    let retry: str = retry_guide()
+    if book.json {
+        let session_text: str = quoted(sessions)
+        let retry_text: str = quoted(retry)
+        let codes: str = "{\"0\":\"success\",\"1\":\"operation failed\",\"2\":\"usage error\"}"
+        std.sys.Stdio.write_out("{\"schema_version\":1,\"example_policy\":\"Replace placeholder variables, numeric IDs, tokens and revisions with verified live values. Pass argv directly without shell evaluation. Run only authorized operations.\",\"version\":\"${version}\",\"platform\":\"macos-arm64\",\"session\":${session_text},\"retry\":${retry_text},\"exit_codes\":${codes},\"commands\":[${body}]}\n")
+        return 0u8
+    }
+    std.sys.Stdio.write_out("Ferro Desktop ${version}  ·  macOS arm64\n")
+    if book.topic == "" {
+        std.sys.Stdio.write_out("\nUsage\n  ferro-desktop [--session NAME] COMMAND [ARGS]\n  ferro-desktop help [COMMAND [TOOL]] [--json]\n  ferro-desktop COMMAND --help\n\nDiscovery\n  -h, --help              Show this guide without contacting the desktop\n  --version               Print the version envelope\n  help --all              Expand every command, example and side effect\n  help --json             Machine-readable catalog with MCP input schemas\n  help call click --json  Inspect one tool before constructing arguments\n\nRecommended workflow\n  1. Run permissions in the same launch context. Stop on missing Accessibility access.\n  2. Run list-windows --app NAME. Use the returned w-N ID in snapshot or find.\n  3. Pass the chosen ref_id to get, is or a desktop action. Verify the result.\n  4. For Cua tools use numeric window_id and pid from call list_windows.\n     Use element_token from call get_window_state for call click or call set_value.\n  5. Prefer tree reads. Screenshots need Screen Recording. Omitting a screenshot\n     selector captures the entire primary display. Confirm authorization first.\n\nCommands\n")
+    }
+    std.sys.Stdio.write_out("${body}\nExamples use placeholders. Replace IDs, tokens and revisions with verified live values.\n\nSessions\n${sessions}\n\nOutput and recovery\nDesktop commands emit JSON on stdout. Check ok, data and error.code. Cua calls use stdout for results and stderr for errors. MCP clients must check result.isError.\n${retry}\nExit codes    0 success    1 operation failed    2 usage error\n")
+    0u8
+}
+
+pub fn run_help(first: u64, limit: u64) -> u8 {
+    let book: Manual = Manual { topic: "", json: false, all: false, body: "", found: false }
+    let i: u64 = first
+    let marker: bool = false
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        if !marker && (help_flag(arg) || (i == first && arg == "help")) { marker = true }
+        else if arg == "--json" && !book.json { book.json = true }
+        else if arg == "--all" && !book.all { book.all = true }
+        else if arg == "" || arg.byte(0u64) == 45u8 { return help_error() }
+        else if book.topic == "" { book.topic = arg }
+        else if book.topic == "call" { book.topic = "call ${arg}" }
+        else { return help_error() }
+        i = i + 1u64
+    }
+    if book.all && book.topic != "" { return help_error() }
+    fill_manual(mut book)
+    if !book.found { return help_error() }
+    print_manual(book)
+}

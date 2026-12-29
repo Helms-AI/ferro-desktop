@@ -17,6 +17,22 @@ For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marke
 
 Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
 
+## CLI discovery for agents
+
+Help works offline without a running desktop or any permission checks. Run the following with `ferro-desktop` on PATH, or substitute `.build/ferro-desktop` after a local build.
+
+~~~sh
+ferro-desktop --help
+ferro-desktop find --help
+ferro-desktop help call get_window_state --json
+ferro-desktop help --json
+ferro-desktop help --all
+~~~
+
+Use the single-topic JSON form when you know the operation. Schema version 1 returns `commands[]` with CLI usage, defaults, an example, an argument array, expected output, side effects and the corresponding MCP tool and input schema. The two entry points `call` and `mcp` have no direct tool schema. `mutates_ui` and `may_capture_pixels` identify possible effects, including effects delegated through those entry points. A read-only command can still expose sensitive data.
+
+Use `example_argv` as a template. Replace placeholders, example IDs and tokens with verified targets before passing individual arguments to a process. Avoid shell evaluation. The MCP input schema describes a JSON object, while CLI flags and positional arguments follow `usage`. For instance, `help click` describes a qualified reference, and `help call click` describes a JSON element token. Run `permissions` in the exact launch context that will operate the desktop.
+
 ## Browser demonstration
 
 The [WebKit test](tests/test_browser.py) launches a background window with a nonpersistent data store and JavaScript disabled. It uses accessibility to find a labelled field, focus it, enter a query, submit the form, follow a result and read the destination heading. A local URL handler independently confirms the requested URLs. This exercises an embedded web view. Separate Chrome and Safari tests and independent monitoring of cursor and editor state are still needed.

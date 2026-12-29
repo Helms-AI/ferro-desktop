@@ -226,6 +226,10 @@ Remaining differences include Cua action-token dispatch, incremental snapshots, 
 
 This release supports single background accessibility presses and string field writes. Token IDs are random and revisions use a local clock. Responses omit entered values. Foreground delivery, coordinate actions, additional AX actions, other control types, Cua policy, default post-action monitoring, detailed recovery suggestions, continuous cursor and external editor checks and full schema equivalence remain open.
 
+## CLI discovery in 0.9.0
+
+[Help tests](../tests/test_help.py) compare the complete JSON catalog with live MCP discovery, check all 26 pages against their text and JSON forms, validate example argument boundaries, and distinguish UI effects from possible pixel capture. They verify that help runs with invalid session configuration, redirects invalid topics to stderr and preserves a literal `--help` field value. This is Ferro-specific discovery. Upstream flag and help compatibility remain separate inventory items.
+
 ## Reproduce the interface inventory
 
 On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
