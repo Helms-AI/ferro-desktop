@@ -642,3 +642,25 @@ gaps include provider recreation, runtime ID reuse, exact fallback when
 bounds disappear, positive expansion and selection cases, and concurrent
 replacement during provider calls. Windows input and embedded APIs remain
 unavailable.
+
+## 0.32.0 · Windows field replacement and clearing
+
+The Windows x64 CLI and MCP server expose nine operations. The native
+fixture compares set-value and clear with the pinned agent-desktop CLI.
+GetWindowTextW in the fixture checks Unicode text and the empty field
+independently of the UI Automation readback. Both transports exercise
+the same provider. Negative cases cover disabled, read-only, wrong-role
+and replaced references, malformed MCP inputs and missing values.
+
+The pinned driver exposed a password reference and activated the edit
+window during comparison. Ferro deliberately withholds secure references.
+On a stock Win32 EDIT, Ferro uses a bounded WM_SETTEXT on the UIA-resolved
+child after checking its owner, parent, class, style and writable ValuePattern.
+The fixture checks foreground, field focus and pointer position. Other UIA
+providers can change focus when SetValue runs. A verified receipt describes
+the field value only. Never automatically retry an uncertain result.
+
+[Native Windows run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52476857166/job/162341677726)
+covered the stock control and Edge inspection. Browser and custom provider
+edits, concurrent replacement during a provider call, complete upstream
+error parity and the remaining Windows actions still require verification.
