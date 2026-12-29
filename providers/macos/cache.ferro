@@ -244,8 +244,15 @@ pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> 
     ok
 }
 
+pub fn live_application(pid: i32) -> Ptr {
+    if pid <= 0i32 { return Ptr.null() }
+    let app: Ptr = application_for_pid(objc_getClass("NSRunningApplication".as_cstr()),selector("runningApplicationWithProcessIdentifier:"),pid)
+    if app.is_null() || send_flag(app,selector("isTerminated")) != 0u8 { return Ptr.null() }
+    app
+}
+
 pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: References) -> bool {
-    let app: Ptr = application_for_pid(objc_getClass("NSRunningApplication".as_cstr()), selector("runningApplicationWithProcessIdentifier:"), record.pid)
+    let app: Ptr = live_application(record.pid)
     if app.is_null() { return false }
     let query: SnapshotQuery = default_query()
     query.app = native_text(send_object(app, selector("localizedName")))
@@ -280,7 +287,14 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     } else { query.scope = fragment(window, split, window.len()) }
     query.depth = record.depth
     if query.app == "" || query.window == "" { return false }
-    let _ = snapshot_result(query, mut refs)
+    let matches: Matches = new_matches(query.filter)
+    if application_menu(query.view.surface) {
+        let _ = poll_tree(query,mut matches,mut refs)
+    } else {
+        let owner: WindowSelection = owned_window(record.pid,query.app,query.window)
+        if owner.matches != 1u64 { return false }
+        let _ = capture_tree(owner,query,query.scope,Ptr.null(),true,mut matches,mut refs)
+    }
     if refs.entries.is_null() || refs.owner.pid != record.pid { return false }
     refs.revision = revision
     if tree_fingerprint(refs, lookup) != record.fingerprint { return false }

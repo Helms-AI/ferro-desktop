@@ -2,8 +2,75 @@ namespace desktop;
 
 extern fn arc4random() -> u32
 extern fn AXUIElementGetTypeID() -> u64
+extern fn AXUIElementCopyMultipleAttributeValues(element: Ptr, attributes: Ptr, options: u32, output: Ptr) -> i32
+extern fn CFNullGetTypeID() -> u64
+
+// Attribute names are autoreleased strings in the capture pool. This array
+// borrows them until the traversal is complete.
+pub fn restore_attributes() -> Ptr {
+    let keys: Ptr = CFArrayCreateMutable(Ptr.null(),5i64,Ptr.null())
+    if keys.is_null() { return Ptr.null() }
+    let role: Ptr = ns_string("AXRole")
+    let subrole: Ptr = ns_string("AXSubrole")
+    let title: Ptr = ns_string("AXTitle")
+    let description: Ptr = ns_string("AXDescription")
+    let children: Ptr = ns_string("AXChildren")
+    if role.is_null() || subrole.is_null() || title.is_null() || description.is_null() || children.is_null() {
+        CFRelease(keys)
+        return Ptr.null()
+    }
+    CFArrayAppendValue(keys,role)
+    CFArrayAppendValue(keys,subrole)
+    CFArrayAppendValue(keys,title)
+    CFArrayAppendValue(keys,description)
+    CFArrayAppendValue(keys,children)
+    keys
+}
+
+pub fn optional_attribute(value: Ptr, expected: u64) -> bool {
+    if value.is_null() { return false }
+    let kind: u64 = CFGetTypeID(value)
+    if kind == expected || kind == CFNullGetTypeID() { return true }
+    if kind != AXValueGetTypeID() { return false }
+    let bytes: str = buffer_of(8u64)
+    // kAXValueTypeAXError contains a signed 32-bit AXError.
+    if AXValueGetValue(value,5u32,bytes.as_cstr()) == 0u8 { return false }
+    optional_ax_absence(little_word(bytes,0u64).to_i32())
+}
+
+pub fn optional_text(value: Ptr) -> str {
+    if value.is_null() || CFGetTypeID(value) != CFStringGetTypeID() { return "" }
+    native_text(value)
+}
+
+// Validate each position before using any result. A failed batch falls
+// back to the same scalar reads as the original snapshot traversal.
+pub fn restore_values(element: Ptr, keys: Ptr) -> Ptr {
+    if element.is_null() || keys.is_null() { return Ptr.null() }
+    let slot: str = buffer_of(8u64)
+    let status: i32 = AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr())
+    if status != 0i32 { return Ptr.null() }
+    let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
+    if values.is_null() { return Ptr.null() }
+    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != 5i64 {
+        CFRelease(values)
+        return Ptr.null()
+    }
+    let role: Ptr = CFArrayGetValueAtIndex(values,0i64)
+    if role.is_null() || CFGetTypeID(role) != CFStringGetTypeID()
+        || !optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFStringGetTypeID())
+        || !optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFStringGetTypeID())
+        || !optional_attribute(CFArrayGetValueAtIndex(values,3i64),CFStringGetTypeID())
+        || !optional_attribute(CFArrayGetValueAtIndex(values,4i64),CFArrayGetTypeID()) {
+        CFRelease(values)
+        return Ptr.null()
+    }
+    values
+}
 
 pub struct WalkState {
+    pub restore_keys: Ptr,
+    pub plan: TreeReadPlan,
     pub view: TreeView,
     pub focused: Ptr,
     pub frame: ScreenRect,
@@ -63,7 +130,7 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     if !scrollable && !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     let token: str = register_reference(element, name, role, location, mut walk)
-    if walk.projection.format != "" { return token }
+    if walk.plan.identity_only || walk.projection.format != "" { return token }
     if role == "group" && !disclosure { return ",\"ref_id\":\"${token}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if scrollable { actions = "\"Scroll\"" }
@@ -159,24 +226,29 @@ pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -
 
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
     walk.remaining = walk.remaining - 1u64
-    let subrole: str = ax_text(element, "AXSubrole")
-    let native: str = ax_text(element, "AXRole")
+    let values: Ptr = restore_values(element,walk.restore_keys)
+    let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
+    let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
-    let title: str = ax_text(element, "AXTitle")
-    let description: str = if title == "" || walk.projection.format != "" { ax_text(element, "AXDescription") } else { "" }
+    let title: str = if values.is_null() { ax_text(element,"AXTitle") } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) }
+    let description: str = if !values.is_null() { optional_text(CFArrayGetValueAtIndex(values,3i64)) } else if title == "" || walk.projection.format != "" { ax_text(element, "AXDescription") } else { "" }
     let name: str = accessible_name(subrole, title, description)
     let value: str = ""
-    if role == "statictext" || (role == "textfield" && subrole != "AXSecureTextField") {
+    if read_text_value(walk.plan,role,subrole,name) {
         value = ax_text(element, "AXValue")
         if name == "" && role == "statictext" { name = value }
     }
-    if choice_role(role) || role == "disclosure" { value = choice_value(element) }
+    if !walk.plan.identity_only && (choice_role(role) || role == "disclosure") { value = choice_value(element) }
     let projecting: bool = walk.projection.format != ""
-    let render: bool = !matches.options.active && !projecting
-    let wrapper: bool = render && layout_group(element, role, subrole, name)
-    let stop: bool = (depth == 0u64 && !wrapper) || (render && raw >= 50u64)
+    let render: bool = walk.plan.serialize
+    let wrapper: bool = walk.plan.structural && layout_group(element, role, subrole, name)
+    let stop: bool = (depth == 0u64 && !wrapper) || (walk.plan.structural && raw >= 50u64)
     let children: Ptr = Ptr.null()
-    if render { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    if !values.is_null() {
+        let slot: Ptr = CFArrayGetValueAtIndex(values,4i64)
+        if !slot.is_null() && CFGetTypeID(slot) == CFArrayGetTypeID() { children = CFRetain(slot) }
+        CFRelease(values)
+    } else if walk.plan.structural { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     let truncated: bool = stop && !children.is_null() && CFArrayGetCount(children) > 0i64
     let passive: bool = (walk.view.skeleton == "true" || walk.view.surface != "") && role == "group" && !(walk.view.skeleton == "true" && truncated) && !supports_disclosure(element, role, subrole)
     let fields: str = if passive { "" } else { control_fields(element, role, subrole, name, value, location, mut walk) }
@@ -228,13 +300,13 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let boundary: bool = projecting && indexed && branch.indexed_depth >= walk.projection.limits.depth
-    if !render && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    if !walk.plan.structural && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && stop {
             // An explicit logical boundary is a complete result. An internal
             // resource limit must be visible to the caller, even on a wrapper.
-            if render && raw >= 50u64 && (wrapper || depth > 0u64) { cut = true }
+            if walk.plan.structural && raw >= 50u64 && (wrapper || depth > 0u64) { cut = true }
             if projecting || matches.options.selection == "wait" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
@@ -330,14 +402,14 @@ pub fn rooted_result(query: SnapshotQuery, live: References, session: str, persi
         let matches: Matches = new_matches(query.filter)
         let scoped: SnapshotQuery = query
         scoped.view.surface = source.surface
-        result = capture_tree(source.owner, scoped, target.path, target.element, mut matches, mut candidate)
+        result = capture_tree(source.owner, scoped, target.path, target.element, false, mut matches, mut candidate)
     }
     objc_autoreleasePoolPop(pool)
     discard(mut saved)
     result
 }
 
-pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, expected: Ptr, mut matches: Matches, mut refs: References) -> str {
+pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, expected: Ptr, restoring: bool, mut matches: Matches, mut refs: References) -> str {
     let filter: FindOptions = matches.options
     let kind: str = query.view.surface
     let menu: bool = application_menu(kind)
@@ -399,7 +471,8 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     let budget: u64 = if query.tree_format == "" { 2048u64 } else { query.limits.nodes }
     let focus: Ptr = Ptr.null()
     let frame: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
-    if kind != "" && !menu {
+    let plan: TreeReadPlan = tree_reads(restoring,filter.active,query.tree_format != "")
+    if kind != "" && !menu && !plan.identity_only {
         frame = ax_frame(root)
         let process: Ptr = AXUIElementCreateApplication(owner.pid)
         if !process.is_null() {
@@ -407,16 +480,18 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
             CFRelease(process)
         }
     }
+    let keys: Ptr = if plan.identity_only { restore_attributes() } else { Ptr.null() }
     let walk: WalkState = WalkState {
-        focused: focus, frame: frame,
+        restore_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
         id: id, refs: 0u64, remaining: budget, complete: true,
     }
     let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
+    if !keys.is_null() { CFRelease(keys) }
     CFRelease(selected)
     if !focus.is_null() { CFRelease(focus) }
     let current: WindowSelection = no_selection()
-    if !menu { let _ = scan_windows(owner.app, true, owner.window, mut current) }
+    if !menu { current = owned_window(owner.pid,owner.app,owner.window) }
     let changed: bool = if menu { process_instance(owner.pid) != owner.instance } else {
         current.matches != 1u64 || current.instance != owner.instance || current.pid != owner.pid || current.title != owner.title
     }
@@ -424,6 +499,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         discard(mut refs)
         return observation_error(filter.active, "WINDOW_NOT_FOUND", "The target changed during capture")
     }
+    if plan.identity_only { return "" }
     if filter.selection == "wait" {
         matches.complete = walk.complete
         return ""
@@ -463,7 +539,7 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
             let error: str = member(failure, "error")
             return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":${error}}"
         }
-        return capture_tree(read.owner, query, query.scope, Ptr.null(), mut matches, mut refs)
+        return capture_tree(read.owner, query, query.scope, Ptr.null(), false, mut matches, mut refs)
     }
     let owner: WindowSelection = no_selection()
     let inventory: str = scan_windows(query.app, true, query.window, mut owner)
@@ -476,7 +552,7 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
     if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }
     if owner.matches > 1u64 { return observation_error(query.filter.active, "AMBIGUOUS_TARGET", "Specify a window ID") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let result: str = capture_tree(owner, query, query.scope, Ptr.null(), mut matches, mut refs)
+    let result: str = capture_tree(owner, query, query.scope, Ptr.null(), false, mut matches, mut refs)
     objc_autoreleasePoolPop(pool)
     result
 }

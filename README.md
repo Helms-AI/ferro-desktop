@@ -562,6 +562,9 @@ blue rim on each display, including while waiting for the next request.
 The cursor glides between targets and rests at the last target during
 idle time. Close stdin to end the session. The glow lasts at least five
 seconds. Separate CLI processes have independent indicators.
+After a physical move, a click at the same point keeps the original
+halo visible through window changes. Choosing a different control
+replaces that halo with the control’s own indicator.
 
 For one macOS action, use `--headed` before `click`, `focus`, `set-value` or `scroll-to`
 for a visible demonstration. A blue outline and cursor halo mark the
@@ -574,7 +577,7 @@ To point out controls without opening them, take one snapshot of the
 intended window and pass 1 to 32 visible references in order. For example,
 run `ferro-desktop --session tour --headed highlight "$FIRST" "$SECOND"`.
 With `--headed mcp`, call `desktop_highlight` with `ref_ids` as a string
-array. The halo visits one target per second inside one continuous border.
+array. The halo rests for one second at each target, in addition to travel time.
 Short CLI sequences hold the last target until five seconds have elapsed.
 Allow extra time for accessibility resolution. Highlighting sends no
 clicks, key events or scrolls and leaves the physical pointer alone.

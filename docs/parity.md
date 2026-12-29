@@ -949,7 +949,7 @@ border remained visible in all 90 frames sampled over nine seconds.
 This covers a single foreground page layout. Profile launching, arbitrary
 tab selection, obscured or moving windows and cross-platform visual feedback
 remain outside this evidence. The multi-reference highlight is a Ferro
-extension. Its one-second cadence is subject to accessibility response time.
+extension. Each one-second dwell begins after the glide and accessibility checks.
 
 ## 0.47.0 · macOS directional scroll
 
@@ -1100,3 +1100,27 @@ actual overlay. Timing still depends on the display server and scheduler.
 On this host both 0.52.0 and 0.53.0 sometimes exhausted a 250 ms wait
 restoring the saved reference before the first observation. The timeout
 reported null last_observed. This is still an open timing limitation.
+
+## 0.53.2 · macOS headed navigation and saved references
+
+A full-display recording showed the screen rim surviving navigation while
+the pointer halo disappeared behind the replacement window. In a local
+WebKit replay, the Mouse.c event sink replaced physical event delivery.
+Before the fix, the layer 26 panel vanished on AXPress. With the fix, the
+same layer 26 and 27 window IDs survived the click, with a separate
+window-relative border. Focusing a different control removed the old
+pointer panel and kept the same screen rim. This checks panel ownership.
+It does not verify every compositor frame or a new physical tour.
+
+The CLI and MCP highlight timers start each one-second dwell on arrival.
+The five-second minimum still applies. The timing and read-plan tests
+run separately with the pinned Ferro compiler.
+
+Saved-reference waits still charge resolution against the caller's
+deadline. The macOS provider verifies the saved window ID, owner,
+process instance and accessibility path. A local WebKit Search button
+probe went from three global window enumerations to none and from 171
+scalar attribute requests to 71 scalar and batch requests combined.
+The neighboring text field was not read during this restore. Snapshot,
+search and Cua revision projections retain their original evidence.
+A busy application can still exhaust a short deadline before observation.

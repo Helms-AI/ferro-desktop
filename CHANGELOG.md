@@ -1,5 +1,14 @@
 # Ferro Desktop releases
 
+## 0.53.2
+
+- Keep the physical pointer halo visible when a macOS accessibility action
+  targets the same point, even while the target window is replaced.
+- Let the macOS cursor rest for a full second at each highlighted control.
+  Travel time and accessibility checks no longer consume the pause.
+- Restore saved macOS controls without scanning all windows, reading
+  neighboring editor contents, or rendering an unused snapshot.
+
 ## 0.53.1
 
 - On macOS, count the five-second CLI highlight minimum from arrival at

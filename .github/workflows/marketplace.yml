@@ -80,6 +80,8 @@ jobs:
           name: windows-x86_64
           path: .build/windows-artifact
       - run: sh ci/build-plugin.sh
+      - run: .build/release/ferro test src/highlight_timing.ferro
+      - run: .build/release/ferro test src/tree_reads.ferro
       - run: python3 -B ci/test_plugin.py
       - run: python3 -B ci/test_embedded_inventory.py -k test_arguments
       - run: python3 -B ci/test_inventory.py

@@ -210,3 +210,31 @@ pub fn window_bounds(info: Ptr) -> str {
     let h: str = coordinate(bounds, "Height")
     "{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}}"
 }
+
+// WindowServer IDs are unique. Limit identity checks to the requested ID,
+// keeping the layer, visibility and owner constraints of the inventory path.
+pub fn owned_window(pid: i32, name: str, window: str) -> WindowSelection {
+    let id: u32 = saved_window_id(window)
+    if pid <= 0i32 || name == "" || id == 0u32 { return no_selection() }
+    let app: Ptr = live_application(pid)
+    if app.is_null() { return no_selection() }
+    let localized: Ptr = send_object(app,selector("localizedName"))
+    if localized.is_null() || native_text(localized) != name { return no_selection() }
+    let instance: str = process_instance(pid)
+    if instance == "" { return no_selection() }
+    let rows: Ptr = CGWindowListCopyWindowInfo(24u32,id)
+    if rows.is_null() { return no_selection() }
+    let result: WindowSelection = no_selection()
+    if CFArrayGetCount(rows) == 1i64 {
+        let row: Ptr = CFArrayGetValueAtIndex(rows,0i64)
+        if !row.is_null() && window_number(row) == id.to_i64()
+            && send_pid(dictionary_value(row,"kCGWindowOwnerPID"),selector("intValue")) == pid
+            && send_integer(dictionary_value(row,"kCGWindowLayer"),selector("integerValue")) == 0i64
+            && send_flag(dictionary_value(row,"kCGWindowIsOnscreen"),selector("boolValue")) != 0u8 {
+            let title: str = native_text(dictionary_value(row,"kCGWindowName"))
+            result = WindowSelection { app:name, title:title, window:window, pid:pid, instance:instance, matches:1u64 }
+        }
+    }
+    CFRelease(rows)
+    result
+}

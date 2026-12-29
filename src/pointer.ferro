@@ -44,7 +44,11 @@ pub fn guarded_move(rect: ScreenRect, point: ScreenPoint) -> str {
         let output: str = if panel.is_null() || send_flag(panel, selector("isVisible")) == 0u8 {
             reference_error("mouse-move", "POLICY_DENIED", "Screen feedback unavailable")
         } else { post_move(panel,rect,start,point) }
-        if member(output,"ok") == "true" { remember_cursor(point); finish_feedback(panel) } else { close_feedback(panel) }
+        if member(output,"ok") == "true" {
+            remember_cursor(point)
+            if session_visible() { session_set("ferro.desktop.physical",panel) }
+            else { finish_feedback(panel) }
+        } else { close_feedback(panel) }
         output
     } else { reference_error("mouse-move", "TIMEOUT", "Cannot acquire the interaction lease") }
     objc_autoreleasePoolPop(pool)
