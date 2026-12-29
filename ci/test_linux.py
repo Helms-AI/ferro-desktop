@@ -512,7 +512,14 @@ class LinuxDesktop(unittest.TestCase):
             raw,_ = client.communicate(timeout=5)
             self.assertTrue(json.loads(raw)["ok"])
         self.assertGreaterEqual(time.monotonic()-start,5.0)
-        self.assertEqual(self.wheel_state("glow"),(0,0))
+        # XCloseDisplay removes our windows, then GTK repaints the exposed
+        # viewport asynchronously. Still require zero blue pixels in both probes.
+        deadline = time.monotonic()+.25
+        observed = self.wheel_state("glow")
+        while observed != (0,0) and time.monotonic()<deadline:
+            time.sleep(.01)
+            observed = self.wheel_state("glow")
+        self.assertEqual(observed,(0,0))
 
     def test_wheel_wayland_inventory(self) -> None:
         data = json.loads(subprocess.check_output([self.bin,"snapshot","--app","FerroLinuxFixture"],
