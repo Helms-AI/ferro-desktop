@@ -117,13 +117,26 @@ class Windows(unittest.TestCase):
                     self.assertTrue(data["observed"]["matched" if kind=="value" else kind])
                     if kind=="value":
                         self.assertEqual(data["observed"],{"matched":True,"value_present":True,"expected_chars":7,"value_chars":7})
-                timeout = subprocess.run([binary,"wait","--element",ref,"--predicate","value","--value","secret 🌳","--timeout","550"],capture_output=True,timeout=10)
-                self.assertEqual(timeout.returncode,1)
-                self.assertNotIn(b"secret",timeout.stdout)
-                self.assertNotIn(b"Initial",timeout.stdout)
-                error = json.loads(timeout.stdout)["error"]
-                self.assertEqual(error["code"],"TIMEOUT")
-                self.assertEqual(error["details"]["last_observed"]["expected_chars"],8)
+                # The pin replaces last_observed with a retryable native error
+                # if the last read intersects its deadline. A second read-only
+                # comparison still has to provide the complete value evidence.
+                for ms in ("550","1250"):
+                    timeout = subprocess.run([binary,"wait","--element",ref,"--predicate","value","--value","secret 🌳","--timeout",ms],capture_output=True,timeout=10)
+                    self.assertEqual(timeout.returncode,1)
+                    self.assertNotIn(b"secret",timeout.stdout)
+                    self.assertNotIn(b"Initial",timeout.stdout)
+                    error = json.loads(timeout.stdout)["error"]
+                    self.assertEqual(error["code"],"TIMEOUT")
+                    details = error["details"]
+                    self.assertEqual((details["predicate"],details["timeout_ms"]),("value",int(ms)))
+                    observed = details["last_observed"]
+                    if binary==self.pin and ms=="550" and isinstance(observed,dict) and "error" in observed:
+                        self.assertIn(observed["error"],("TIMEOUT","ELEMENT_NOT_FOUND","APP_UNRESPONSIVE"))
+                        self.assertIsInstance(observed["message"],str)
+                        print("Pinned value wait ended on a retryable read",observed["error"],flush=True)
+                        continue
+                    self.assertEqual(observed,{"matched":False,"value_present":True,"value_chars":7,"expected_chars":8})
+                    break
                 self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
 
     def check_window_event(self,binary: Path) -> None:
