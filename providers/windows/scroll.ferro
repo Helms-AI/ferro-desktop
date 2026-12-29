@@ -33,17 +33,11 @@ pub fn win_scroll_viewport(walk: WinWalk, element: Ptr) -> u64 {
 pub fn win_scroll_visible(walk: WinWalk, element: Ptr, window: Ptr, viewport: u64) -> bool {
     let hidden: i32 = 1i32
     if IsIconic(window) != 0i32 || fd_offscreen(element,mut hidden) != 0i32 || hidden != 0i32 { return false }
-    let rect: Ptr = walk.buffer
-    if fd_rect(element,rect) != 0i32 { return false }
-    let x: i64 = win_number(rect,0u64)
-    let y: i64 = win_number(rect,4u64)
-    let right: i64 = win_number(rect,8u64)
-    let bottom: i64 = win_number(rect,12u64)
-    if x >= right || y >= bottom { return false }
-    if viewport != 0u64 {
-        if fd_rect(Ptr.from_u64(viewport),rect) != 0i32 { return false }
-    } else if GetWindowRect(window,rect) == 0i32 { return false }
-    right > win_number(rect,0u64) && bottom > win_number(rect,4u64) && x < win_number(rect,8u64) && y < win_number(rect,12u64)
+    let item: ScrollFrame = scroll_frame(element,walk.buffer)
+    if !scroll_has_area(item) { return false }
+    if viewport == 0u64 { return true }
+    let view: ScrollFrame = scroll_frame(Ptr.from_u64(viewport),walk.buffer)
+    !scroll_has_area(view) || scroll_in_frame(item,view)
 }
 
 pub fn win_scroll_item(walk: WinWalk, element: Ptr, window: Ptr, pattern: Ptr, code: i32, mut refs: References) -> str {
@@ -90,6 +84,17 @@ pub fn win_scroll(walk: WinWalk, window: Ptr, mut refs: References) -> str {
     let result: str = win_scroll_unsupported()
     if fd_scroll_item(element,mut pattern) == 0i32 && pattern != 0u64 {
         result = win_scroll_item(walk,element,window,Ptr.from_u64(pattern),code,mut refs)
+    } else {
+        let viewport: u64 = win_scroll_viewport(walk,element)
+        if viewport != 0u64 {
+            let parent: Ptr = Ptr.from_u64(viewport)
+            let scroll: u64 = 0u64
+            if fd_scroll_pattern(parent,mut scroll) == 0i32 && scroll != 0u64 {
+                result = win_scroll_parent(walk,window,parent,Ptr.from_u64(scroll),code,mut refs)
+            }
+            uia_release(scroll)
+            uia_release(viewport)
+        }
     }
     uia_release(pattern)
     result

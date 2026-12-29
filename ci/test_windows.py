@@ -933,7 +933,7 @@ class ScrollViewer(unittest.TestCase):
                             if row["pid"]==fixture.pid and row["title"]==title:
                                 return row
                         time.sleep(.1)
-                    self.fail("Viewport did not reach "+title)
+                    self.fail((title,[w["title"] for w in rows if w["pid"]==fixture.pid]))
                 window = wait_for("Ferro viewport ready")
                 scope = ["--app","powershell.exe","--window-id",window["id"]]
                 user = ctypes.WinDLL("user32")

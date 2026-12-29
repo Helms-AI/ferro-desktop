@@ -33,7 +33,8 @@ $viewer.Add_ScrollChanged({
 $witness.Title = 'Ferro focus witness'
 $witness.Width = 180
 $witness.Height = 100
-$window.Show()
-$witness.Show()
-[void]$witness.Activate()
-[System.Windows.Threading.Dispatcher]::Run()
+$window.Add_ContentRendered({
+    $witness.Show()
+    [void]$witness.Activate()
+})
+[void]$window.ShowDialog()

@@ -176,3 +176,24 @@ HRESULT fd_parent(IUIAutomationTreeWalker* walker, IUIAutomationElement* child, 
     return walker->GetParentElement(child, parent);
 }
 }
+
+extern "C" {
+HRESULT fd_element_pid(IUIAutomationElement* element, int* pid) {
+    return element->get_CurrentProcessId(pid);
+}
+HRESULT fd_scroll_x(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentHorizontalScrollPercent(percent);
+}
+HRESULT fd_scroll_y(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentVerticalScrollPercent(percent);
+}
+HRESULT fd_view_width(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentHorizontalViewSize(percent);
+}
+HRESULT fd_view_height(IUIAutomationScrollPattern* pattern, double* percent) {
+    return pattern->get_CurrentVerticalViewSize(percent);
+}
+HRESULT fd_set_scroll(IUIAutomationScrollPattern* pattern, double x, double y) {
+    return pattern->SetScrollPercent(x, y);
+}
+}
