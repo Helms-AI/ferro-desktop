@@ -3,7 +3,7 @@ namespace desktop;
 pub fn product_version() -> str { "0.44.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
-    let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal one referenced Windows control through UI Automation and verify its visibility")
+    let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
     let focus: str = control_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
     let delay: str = wait_schema()

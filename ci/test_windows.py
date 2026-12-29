@@ -959,8 +959,18 @@ class ScrollViewer(unittest.TestCase):
                     self.assertEqual(found.returncode,0,found.stdout[:400])
                     token = json.loads(found.stdout)["data"]["match"]["ref_id"]
                     self.assertEqual(user.GetForegroundWindow(),focus,("before scroll",window["id"]))
-                    result = subprocess.run([binary,"scroll-to",token,"--timeout-ms=3000"],capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
-                    print("viewport",binary.name,result.stdout[:600],flush=True)
+                    args = ["scroll-to",token,"--timeout-ms=3000"]
+                    options: list[str] = []
+                    if binary == Windows.binary and end == "bottom":
+                        refused = subprocess.run([binary,*args],capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                        self.assertEqual(refused.returncode,1,refused.stdout[:320])
+                        error = json.loads(refused.stdout)["error"]
+                        self.assertEqual(error["code"],"POLICY_DENIED")
+                        self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+                        self.assertEqual(wait_for("Ferro viewport ready")["id"],window["id"])
+                        self.assertEqual(user.GetForegroundWindow(),focus)
+                        options = ["--headed"]
+                    result = subprocess.run([binary,*options,*args],capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
                     self.assertEqual(result.returncode,0,result.stdout[:400])
                     receipt = json.loads(result.stdout)["data"]
                     self.assertEqual(receipt["steps"][0]["label"],"ScrollPattern")
@@ -968,6 +978,8 @@ class ScrollViewer(unittest.TestCase):
                     self.assertEqual(receipt["steps"][0]["outcome"],"succeeded")
                     self.assertEqual(receipt["disposition"],{"delivery":"delivered_verified","retry":"unsafe"})
                     self.assertEqual(wait_for("Ferro viewport "+end)["id"],window["id"])
+                    # SetScrollPercent on WPF brings the scrolled window forward.
+                    focus = int(window["id"][2:])
                     self.assertEqual(user.GetForegroundWindow(),focus,("after scroll",window["id"]))
                     after = wintypes.POINT()
                     self.assertTrue(user.GetCursorPos(ctypes.byref(after)))

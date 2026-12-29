@@ -899,5 +899,13 @@ a nested scroll area, first with the pin and then with Ferro. It checks
 the page's IntersectionObserver report, foreground window and pointer.
 The Ferro path transfers a CLI find result to MCP and uses CLI on the way
 back. A separate Tk control exercises unsupported delivery. Open cases
-include fallback via ancestor scroll patterns, unavailable UI Automation
-providers, long-running calls, minimized windows and exact wait telemetry.
+include a direct provider declining a supported call, unavailable UI
+Automation providers, long-running calls, minimized windows and exact wait
+telemetry.
+
+`tests/fixtures/scroll-window.ps1` creates a WPF ScrollViewer containing
+buttons without their own ScrollItemPattern. Separate instances for each
+driver report the top and bottom offsets through their titles. The tests
+require actual delivery in each direction and sample the pointer and the
+foreground window. Horizontal, oversized and nested mixed-process scroll
+ancestors still need independent fixtures.
