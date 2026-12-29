@@ -9,11 +9,7 @@ pub fn linux_checked(states: Ptr) -> str {
 
 pub fn linux_choice_receipt(command: str, value: str, same: bool) -> str {
     let states: str = if value == "1" { ",\"states\":[\"checked\"]" } else { "" }
-    let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
-    let outcome: str = if same { "skipped" } else { "succeeded" }
-    let post: str = "{\"enabled\":true,\"offscreen\":false,\"role\":\"checkbox\"${states}}"
-    let step: str = "{\"label\":\"Action.DoAction\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":true}"
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":${post},\"steps\":[${step}]}}"
+    choice_receipt(command,states,choice_step("Action.DoAction",same,true),same)
 }
 
 pub fn linux_choice(obj: Ptr, command: str, before: str) -> str {
@@ -40,6 +36,5 @@ pub fn linux_choice(obj: Ptr, command: str, before: str) -> str {
         if consecutive == 2u64 { return linux_choice_receipt(command, desired, false) }
         g_usleep(10000u64)
     }
-    let delivery: str = if delivered == 0i32 { "delivery_uncertain" } else { "delivered_unverified" }
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Requested checked state unconfirmed\",\"details\":{\"postcondition_satisfied\":false,\"verification\":\"requested_checked_state_not_observed\"},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+    choice_failure(command,delivered == 0i32)
 }

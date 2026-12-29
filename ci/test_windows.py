@@ -288,8 +288,9 @@ class Windows(unittest.TestCase):
                                           ("uncheck",0,False),("toggle",1,True),("uncheck",0,True)):
                     data = json.loads(self.cli(binary,cmd,ref))["data"]
                     self.assertEqual(self.native_checked(),value)
-                    if binary == self.pin:
-                        print("Checkbox fixture",data,flush=True)
+                    self.assertEqual(data["steps"][0]["verified"],True)
+                    if not changed:
+                        self.assertEqual(data["steps"][0]["label"],"AlreadyInState")
                     self.assertEqual("checked" in data["post_state"].get("states",[]),bool(value))
                     self.assertEqual(data["disposition"]["delivery"],"delivered_verified" if changed else "not_delivered")
                     self.assertEqual(data["details"]["verification_scope"],"element_state")
@@ -299,6 +300,14 @@ class Windows(unittest.TestCase):
                     if binary == self.binary:
                         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
                         self.assertEqual(self.pointer,self.pointer_position())
+                        tree = json.loads(self.cli(binary,"snapshot",*scope))["data"]["tree"]
+                        def checked(node: Node) -> bool:
+                            return ("checked" in node.get("states",[]) if node.get("name")=="Subscribe"
+                                    else any(checked(c) for c in node.get("children",[])))
+                        self.assertEqual(checked(tree),bool(value))
+                        found = json.loads(self.cli(binary,"find",*scope,"--native-id","108","--first"))["data"]["match"]
+                        self.assertEqual("checked" in found["states"],bool(value))
+                        ref = found["ref_id"]
                     else:
                         self.foreground = self.user.GetForegroundWindow()
                 match = json.loads(self.cli(binary,"find",*scope,"--native-id","108","--first"))["data"]["match"]
@@ -306,16 +315,20 @@ class Windows(unittest.TestCase):
 
     def test_mixed_checkbox(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for binary in (self.pin,self.binary):
+        for binary,key in ((self.binary,"110"),(self.pin,"111")):
             with self.subTest(driver=binary.name):
-                ref = json.loads(self.cli(binary,"find",*scope,"--native-id","110","--first"))["data"]["match"]["ref_id"]
-                for cmd,expected in (("check","checked"),("toggle","indeterminate")):
+                ref = json.loads(self.cli(binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
+                for cmd,expected in (("check",1),("toggle",0)):
                     receipt = json.loads(self.cli(binary,cmd,ref))["data"]
-                    if binary == self.pin:
-                        print("Mixed fixture",receipt,flush=True)
-                    self.assertIn(expected,json.loads(self.cli(binary,"get",ref,"--property","states"))["data"]["value"])
+                    self.assertEqual([step["verified"] for step in receipt["steps"]],[False,True])
+                    assert self.fixture.stdin and self.fixture.stdout
+                    self.fixture.stdin.write(key.encode()+b"\n")
+                    self.fixture.stdin.flush()
+                    self.assertEqual(int(self.fixture.stdout.readline()),expected)
                     if binary == self.pin:
                         self.foreground = self.user.GetForegroundWindow()
+                    else:
+                        self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
     def test_checkbox_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
@@ -396,7 +409,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.32.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.33.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -558,11 +571,12 @@ class Browser(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
+        mixed: dict[bytes,int] = {}
         root = tk.Tk()
         second = tk.Toplevel(root)
         for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x370+{32+index*300}+50")
+            item.geometry(f"270x405+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -574,7 +588,7 @@ if __name__ == "__main__":
                         ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0),
                         ("EDIT","Disabled",0x08000000),("EDIT","Locked",0x800),
                         ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
-                        ("BUTTON","Mixed option",6)]
+                        ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6)]
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
@@ -585,10 +599,14 @@ if __name__ == "__main__":
                     field = hwnd
                 if row==8 and index==0:
                     checkbox = hwnd
-                if row==10:
+                if row>=10 and index==0:
+                    mixed[str(100+row).encode()] = hwnd
                     ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(hwnd),0xF1,2,0)
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()
+            while request in mixed:
+                print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(mixed[request]),0xF0,0,0),flush=True)
+                request = sys.stdin.buffer.readline().strip()
             while request==b"checked":
                 print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(checkbox),0xF0,0,0),flush=True)
                 request = sys.stdin.buffer.readline().strip()

@@ -85,6 +85,9 @@ extern "C" {
 HRESULT fd_toggle_pattern(IUIAutomationElement* element, IUIAutomationTogglePattern** result) {
     return element->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(result));
 }
+HRESULT fd_toggle(IUIAutomationTogglePattern* pattern) {
+    return pattern->Toggle();
+}
 HRESULT fd_toggle_state(IUIAutomationTogglePattern* pattern, ToggleState* result) {
     return pattern->get_CurrentToggleState(result);
 }

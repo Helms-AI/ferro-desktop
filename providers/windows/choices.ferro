@@ -1,0 +1,92 @@
+namespace desktop;
+
+extern fn fd_toggle(pattern: Ptr) -> i32
+extern fn SleepEx(millis: u32, alertable: i32) -> u32
+
+pub fn win_toggle_state(pattern: Ptr) -> str {
+    let state: i32 = -1i32
+    if fd_toggle_state(pattern,mut state) != 0i32 { return "" }
+    if state == 0i32 { return "0" }
+    if state == 1i32 { return "1" }
+    if state == 2i32 { return "2" }
+    ""
+}
+
+pub fn win_checked_flag(mut flags: str, element: Ptr) {
+    let address: u64 = 0u64
+    if fd_toggle_pattern(element,mut address) == 0i32 && address != 0u64 {
+        let state: str = win_toggle_state(Ptr.from_u64(address))
+        if state == "1" { win_flag(mut flags,"checked") }
+        if state == "2" { win_flag(mut flags,"indeterminate") }
+    }
+    uia_release(address)
+}
+
+pub fn win_choice_receipt(command: str, element: Ptr, state: str, steps: str, same: bool) -> str {
+    let flags: str = ""
+    let focused: i32 = 0i32
+    if fd_focused(element,mut focused) == 0i32 && focused != 0i32 { win_flag(mut flags,"focused") }
+    if state == "1" { win_flag(mut flags,"checked") }
+    let states: str = if flags == "" { "" } else { ",\"states\":[${flags}]" }
+    choice_receipt(command,states,steps,same)
+}
+
+// A second toggle is allowed only after observing a stable transition.
+pub fn win_transition(pattern: Ptr, before: str) -> str {
+    let end: u64 = GetTickCount64()+600u64
+    while GetTickCount64() < end {
+        let current: str = win_toggle_state(pattern)
+        if current == "" { return "" }
+        let _ = SleepEx(20u32,0i32)
+        if current != before && win_toggle_state(pattern) == current { return current }
+    }
+    ""
+}
+
+pub fn win_choice_ready(walk: WinWalk, element: Ptr, mut refs: References) -> bool {
+    let enabled: i32 = 0i32
+    let hidden: i32 = 1i32
+    win_target_matches(element,walk,50002i32) && fd_enabled(element,mut enabled) == 0i32 && enabled != 0i32 && fd_offscreen(element,mut hidden) == 0i32 && hidden == 0i32 && win_session(walk.read.session,"",mut refs) == walk.read.record
+}
+
+pub fn win_advance(walk: WinWalk, element: Ptr, pattern: Ptr, mut refs: References) -> str {
+    let command: str = walk.read.command
+    let state: str = win_toggle_state(pattern)
+    if state == "" { return win_error(command,"ACTION_NOT_SUPPORTED","Checked state unavailable") }
+    let desired: str = choice_desired(command,state)
+    let steps: str = ""
+    for attempt in 0..2u64 {
+        if !win_choice_ready(walk,element,mut refs) || win_toggle_state(pattern) != state {
+            if attempt == 0u64 { return win_error(command,"STALE_REF","Refresh the checkbox reference") }
+            return choice_failure(command,false)
+        }
+        if state == desired {
+            return win_choice_receipt(command,element,state,choice_step("AlreadyInState",true,true),true)
+        }
+        if fd_toggle(pattern) != 0i32 { return choice_failure(command,true) }
+        let after: str = win_transition(pattern,state)
+        if after == "" || !win_choice_ready(walk,element,mut refs) || win_toggle_state(pattern) != after {
+            return choice_failure(command,false)
+        }
+        if steps != "" { steps.push(",") }
+        steps.push(choice_step("TogglePattern.Toggle",false,after == desired))
+        if after == desired { return win_choice_receipt(command,element,after,steps,false) }
+        state = after
+    }
+    choice_failure(command,false)
+}
+
+pub fn win_choice(walk: WinWalk, mut refs: References) -> str {
+    let command: str = walk.read.command
+    let element: Ptr = Ptr.from_u64(walk.target)
+    if !win_target_matches(element,walk,50002i32) { return win_error(command,"ACTION_NOT_SUPPORTED","Expected a checkbox") }
+    let enabled: i32 = 0i32
+    if fd_enabled(element,mut enabled) != 0i32 || enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Checkbox unavailable") }
+    let pattern: u64 = 0u64
+    let result: str = win_error(command,"ACTION_NOT_SUPPORTED","Toggle pattern unavailable")
+    if fd_toggle_pattern(element,mut pattern) == 0i32 && pattern != 0u64 {
+        result = win_advance(walk,element,Ptr.from_u64(pattern),mut refs)
+    }
+    uia_release(pattern)
+    result
+}

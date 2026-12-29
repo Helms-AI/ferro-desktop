@@ -27,7 +27,7 @@ pub fn win_property(read: WinRead, element: Ptr, buffer: Ptr, role: str, name: s
     let selected: i32 = 0i32
     let expand: i32 = -1i32
     let pattern: u64 = 0u64
-    if key == "checked" || key == "states" {
+    if key == "checked" || (key == "states" && role != "checkbox") {
         if fd_toggle_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 {
             let _ = fd_toggle_state(Ptr.from_u64(pattern),mut toggle)
         }

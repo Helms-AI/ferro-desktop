@@ -11,15 +11,13 @@ pub struct References {
 pub fn empty_refs() -> References { References { root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.32.0" }
+pub fn product_version() -> str { "0.33.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
     let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
-    let check: str = control_schema("desktop_check", "Set a checkbox on if needed and verify its checked state")
-    let uncheck: str = control_schema("desktop_uncheck", "Set a checkbox off if needed and verify its checked state")
-    let toggle: str = control_schema("desktop_toggle", "Invert a checkbox once and verify its checked state")
+    let choices: str = checkbox_schemas()
     let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"window_id\":{\"type\":\"string\"},"), true)
     let click: str = control_schema("desktop_click", "Invoke one enabled AT-SPI button or link")
     let focus: str = control_schema("desktop_focus", "Move application keyboard focus with --headed and verify it")
@@ -27,7 +25,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${snap},${find},${click},${check},${uncheck},${toggle},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${snap},${find},${click},${choices},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()

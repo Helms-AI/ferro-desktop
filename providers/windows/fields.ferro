@@ -14,17 +14,7 @@ extern fn SendMessageTimeoutW(window: Ptr, message: u32, param: u64, value: Ptr,
 pub fn win_edit(command: str) -> bool { command == "set-value" || command == "clear" }
 
 pub fn field_matches(element: Ptr, walk: WinWalk) -> bool {
-    let password: i32 = 1i32
-    let code: i32 = 0i32
-    if fd_password(element,mut password) != 0i32 || password != 0i32 || fd_role(element,mut code) != 0i32 || code != 50004i32 { return false }
-    let runtime: str = runtime_identity(element)
-    let text: u64 = 0u64
-    let automation: u64 = 0u64
-    let named: i32 = fd_name(element,mut text)
-    let identified: i32 = fd_native(element,mut automation)
-    let label: str = quoted(uia_string(text,walk.buffer))
-    let native: str = quoted(uia_string(automation,walk.buffer))
-    runtime != "" && named == 0i32 && identified == 0i32 && win_digest("[\"${runtime}\",${code},${label},${native}]",walk.buffer) == walk.read.signature
+    win_target_matches(element,walk,50004i32)
 }
 
 pub fn field_state(pattern: Ptr, walk: WinWalk) -> str {

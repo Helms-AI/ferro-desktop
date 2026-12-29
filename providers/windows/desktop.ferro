@@ -1,8 +1,9 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.32.0" }
+pub fn product_version() -> str { "0.33.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
+    let choices: str = checkbox_schemas()
     let edit: str = set_value_schema()
     let clear: str = control_schema("desktop_clear","Clear and verify an editable UI Automation field")
     let get: str = property_schema("desktop_get","Read live bounds, states, role, title, text or value by reference")
@@ -13,7 +14,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows},${snap},${find},${get},${state},${edit},${clear}]}"
+    "{\"tools\":[${version},${apps},${windows},${snap},${find},${get},${state},${edit},${clear},${choices}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -30,7 +31,7 @@ pub fn observe(command: str, app: str) -> str {
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
     let op: str = control_command(quoted(name))
-    if op == "get" || op == "is" || win_edit(op) {
+    if op == "get" || op == "is" || win_edit(op) || choice_command(op) {
         let input: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
         if !parse_control(op,member(params,"arguments"),mut input) { return rpc_error(request.id,32602u32,"Invalid reference arguments") }
         return tool_result(request,win_resolve(request.session,op,input.token,input.value,mut refs))
@@ -87,7 +88,7 @@ pub fn main() -> u8 {
         search.filter.active = command == "find"
         if !search_cli(start,count,mut search) { return help_error() }
         response = win_search(search,recording(session),mut refs)
-    } else if command == "get" || command == "is" || win_edit(command) {
+    } else if command == "get" || command == "is" || win_edit(command) || choice_command(command) {
         if count <= start { return help_error() }
         let token: str = std.sys.Env.raw_arg(start)
         if fragment(token,0u64,2u64) != "@s" { return help_error() }
@@ -95,7 +96,7 @@ pub fn main() -> u8 {
         if command == "set-value" {
             if count != start+2u64 { return help_error() }
             key = std.sys.Env.raw_arg(start+1u64)
-        } else if command == "clear" {
+        } else if command == "clear" || choice_command(command) {
             if count != start+1u64 { return help_error() }
         } else if count != start+1u64 {
             if count != start+3u64 || std.sys.Env.raw_arg(start+1u64) != "--property" { return help_error() }

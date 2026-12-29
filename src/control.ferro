@@ -108,3 +108,27 @@ pub fn semantic_delivery(command: str, label: str, verified: bool, same: bool) -
     let extra: str = if command == "focus" { "" } else { ",\"details\":{\"verification_scope\":\"element_value\",\"application_commit\":\"not_verified\"}" }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":${disposition},\"steps\":[{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":true}]${extra}}}"
 }
+
+pub fn checkbox_schemas() -> str {
+    let check: str = control_schema("desktop_check", "Set a checkbox on if needed and verify its checked state")
+    let uncheck: str = control_schema("desktop_uncheck", "Set a checkbox off if needed and verify its checked state")
+    let toggle: str = control_schema("desktop_toggle", "Invert a checkbox once and verify its checked state")
+    "${check},${uncheck},${toggle}"
+}
+
+pub fn choice_step(label: str, same: bool, verified: bool) -> str {
+    let outcome: str = if same { "skipped" } else { "succeeded" }
+    let flag: str = if verified { "true" } else { "false" }
+    "{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":${flag}}"
+}
+
+pub fn choice_receipt(command: str, states: str, steps: str, same: bool) -> str {
+    let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
+    let post: str = "{\"enabled\":true,\"offscreen\":false,\"role\":\"checkbox\"${states}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":${post},\"steps\":[${steps}]}}"
+}
+
+pub fn choice_failure(command: str, uncertain: bool) -> str {
+    let delivery: str = if uncertain { "delivery_uncertain" } else { "delivered_unverified" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Requested checked state unconfirmed\",\"details\":{\"postcondition_satisfied\":false,\"verification\":\"requested_checked_state_not_observed\"},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+}
