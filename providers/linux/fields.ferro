@@ -40,7 +40,8 @@ pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str) -> str 
     let field: bool = raw == "text" || raw == "entry"
     let key: str = if input == "" { "text" } else { input }
     let value: str = title
-    if key == "role" && raw == "check box" { value = quoted("checkbox") }
+    if key == "role" && linux_group(raw) { value = quoted("group") }
+    else if key == "role" && raw == "check box" { value = quoted("checkbox") }
     else if key == "role" && raw == "link" { value = quoted(raw) }
     else if key == "role" { value = if field { "\"textfield\"" } else { "\"button\"" } }
     else if key == "text" || key == "value" {

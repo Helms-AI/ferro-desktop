@@ -6,7 +6,14 @@ import time
 import unittest
 from typing import TypedDict
 
+class Bounds(TypedDict):
+    x: float
+    y: float
+    width: float
+    height: float
+
 class Element(TypedDict, total=False):
+    bounds: Bounds
     role: str
     name: str
     ref_id: str
@@ -60,12 +67,14 @@ class Firefox(unittest.TestCase):
         self.assertFalse(browser["is_focused"])
         self.assertTrue(browser["visible"])
         scope = ["--app","firefox-esr","--window-id",browser["id"]]
-        raw = subprocess.check_output([*prefix,"snapshot",*scope],text=True,timeout=12)
+        raw = subprocess.check_output([*prefix,"snapshot",*scope,"--include-bounds"],text=True,timeout=12)
         self.assertEqual(json.loads(raw)["data"]["window"]["id"],browser["id"])
         self.assertNotIn("private-test-marker",raw)
         root: Element = json.loads(raw)["data"]["tree"]
         control = named(root,name)
         self.assertEqual(control.get("role"),role)
+        self.assertGreater(control["bounds"]["width"],0)
+        self.assertGreater(control["bounds"]["height"],0)
         if role == "checkbox":
             self.assertIn("ref_id",control)
         else:

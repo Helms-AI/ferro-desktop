@@ -39,6 +39,15 @@ the control already has that state. Use `toggle REF` only to invert the state.
 Inspect the disposition before further actions. A changed state confirms the
 element value only, not an application save.
 
+For a shorter Linux tree, try `snapshot --app NAME --max-depth 2 --include-bounds`.
+The window is level 0. Unnamed layout groups can share a level with their children.
+A node with `children_count` has more content. Increase the depth to inspect it.
+Use `--skeleton` to cap depth at 3, `--interactive-only` or `-i` to omit passive
+leaves and `--compact` to collapse redundant layout groups. Screen bounds may
+be absent. Check `available_actions` before acting. A collapsed group can have
+a read-only reference. For `desktop_snapshot`, pass an integer `max_depth`
+(0–50) and booleans `include_bounds`, `interactive_only`, `compact` and `skeleton`.
+
 For Firefox ESR, run `ferro-desktop --session web snapshot --app firefox-esr`.
 Check the window title, then locate the intended `webarea` in the tree. Confirm
 the link or button offers `Click` and use its reference with
@@ -46,7 +55,7 @@ the link or button offers `Click` and use its reference with
 Read the page again to verify the result before continuing. A changing page
 or browser toolbar can invalidate the tree. Never automatically replay a click.
 
-The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, AT-SPI window ID, timestamp and identity digests for the window and each reference. A changed window, target address, index, label or role requires a fresh search. A sibling label change alone leaves other targets usable. Take a new snapshot after updating from 0.25.0 or earlier. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
+The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, AT-SPI window ID, depth, timestamp and identity digests for the window and each reference. A changed window, target address, index, label or role requires a fresh search. A sibling label change alone leaves other targets usable. Take a new snapshot after updating from 0.25.0 or earlier. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
 
 The Linux runtime has no physical pointer control, screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
 

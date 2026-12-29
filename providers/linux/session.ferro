@@ -97,7 +97,7 @@ pub fn linux_same_target(refs: References, stored: str, number: u64) -> bool {
     linux_target_digest(refs, number.to_u32() - 1u32, window) == fragment(stored, offset, offset + 64u64)
 }
 
-pub fn store_linux_tree(fd: i32, session: str, refs: References) -> bool {
+pub fn store_linux_tree(fd: i32, session: str, depth: u64, refs: References) -> bool {
     let id: str = refs.id
     let pid: u32 = atspi_accessible_get_process_id(refs.window, Ptr.null())
     let window: str = linux_window_id(refs.window)
@@ -106,16 +106,16 @@ pub fn store_linux_tree(fd: i32, session: str, refs: References) -> bool {
     if pid == 0u32 || signature == "" { return false }
     let now: i64 = g_get_monotonic_time()
     let path: str = session_record(fd, session)
-    let data: str = "{\"id\":\"${id}\",\"pid\":${pid},\"window\":\"${window}\",\"time\":${now},\"signature\":\"${signature}\"}"
+    let data: str = "{\"id\":\"${id}\",\"pid\":${pid},\"window\":\"${window}\",\"depth\":${depth},\"time\":${now},\"signature\":\"${signature}\"}"
     g_file_set_contents_full(path.as_cstr(), data.as_cstr(), -1i64, 1i32, 384i32, Ptr.null()) != 0i32
 }
 
-pub fn linux_capture(command: str, name: str, window: str, session: str, filter: FindOptions, mut refs: References) -> str {
-    if session == "" { return linux_query(command, name, window, filter, mut refs) }
+pub fn linux_capture(command: str, name: str, window: str, session: str, options: SnapshotQuery, mut refs: References) -> str {
+    if session == "" { return linux_query(command, name, window, options, mut refs) }
     let fd: i32 = linux_lease(true)
     if fd < 0i32 { return linux_failure(command, "INTERNAL", "Private session storage unavailable or busy") }
-    let result: str = linux_query(command, name, window, filter, mut refs)
-    if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, refs) {
+    let result: str = linux_query(command, name, window, options, mut refs)
+    if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, linux_depth(options), refs) {
         clear_targets(mut refs)
         result = linux_failure(command, "INTERNAL", "Could not persist snapshot identity")
     }
@@ -151,7 +151,12 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
     if name == "" { return linux_failure(command, "STALE_REF", "The application exited") }
     let window: str = decode_target(member(record,"window"))
     if !linux_window_key(window) { return linux_failure(command,"STALE_REF","Take a fresh window snapshot") }
-    let live: str = linux_query("snapshot", name, window, no_filter(), mut refs)
+    let options: SnapshotQuery = default_query()
+    let depth: str = member(record, "depth")
+    if depth != "" && !view_option(mut options, "max_depth", depth) {
+        return linux_failure(command,"STALE_REF","Take a fresh window snapshot")
+    }
+    let live: str = linux_query("snapshot", name, window, options, mut refs)
     if member(live, "ok") != "true" || refs.id == "" || atspi_accessible_get_process_id(refs.window, Ptr.null()) != owner
         || !linux_same_target(refs, decode_target(member(record, "signature")), number) {
         return linux_failure(command, "STALE_REF", "The window or referenced control changed")

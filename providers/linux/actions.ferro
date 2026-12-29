@@ -72,7 +72,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     let identity: str = "${raw}:${title}"
     let field: bool = raw == "text" || raw == "entry"
     if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
-        || (!field && !linux_button(raw) && raw != "link" && raw != "check box") || identity != Ptr.to_str(label) {
+        || (!field && !linux_group(raw) && !linux_button(raw) && raw != "link" && raw != "check box") || identity != Ptr.to_str(label) {
         return linux_failure(command, "STALE_REF", "The target changed")
     }
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -92,6 +92,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
         return linux_check(token, input, enabled, visible, editable, focused)
     }
     if command == "get" { return linux_get(obj, token, input, title, raw) }
+    if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
     if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }
     if choice_command(command) { return linux_choice(obj, command, checked) }

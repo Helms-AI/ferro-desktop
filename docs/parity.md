@@ -518,3 +518,27 @@ comparison timed out in the pin. In three additional probes Ferro reported
 the correct dismissal event and PID each time while the pin timed out once.
 The subsequent complete event comparison passed with unchanged deadlines.
 These runs do not establish timing equivalence under load.
+
+## 0.27.0 · Linux ARM64 snapshot options
+
+The macOS and Linux providers share typed view options. On an isolated
+GTK window, ci/test_linux.py compares six projections with the pinned CLI.
+It checks nested named groups, a transparent layout container, passive text,
+bounds, cutoffs and references. Snapshot IDs are normalized. Ferro omits the
+password reference and actions that the pin supplies. The tests check for a
+secure state and absence of the password value on both sides.
+
+A named MCP session with a depth limit saves the effective depth. A CLI
+click on a sibling after a truncated subtree must activate that sibling.
+Cut groups support role inspection and reject clicks. ci/test_firefox.py
+requires positive dimensions for the target link, button and checkbox in
+an inactive Firefox ESR window on Xvfb with both binaries.
+
+This covers selected GTK and Firefox trees. Compact behavior on zero-size
+containers, other AT-SPI role mappings, deep browser trees, Wayland, and
+full parity of saved references remain unverified.
+
+A build without either submodule passed 147 macOS regressions, 11 plugin
+and embedded suites, 28 GTK tests and six Firefox cases including the
+paired Linux comparisons. All 14 macOS comparison and inventory suites
+passed. These counts describe the exercised fixtures only.

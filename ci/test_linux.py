@@ -31,6 +31,7 @@ class LinuxDesktop(unittest.TestCase):
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName.startswith("test_shape"): flags = ["--shape"]
         self.app = subprocess.Popen([self.fixture,"tests/fixtures/atspi_app.py",*flags],stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate, timeout=5)
         self.addCleanup(self.app.terminate)
@@ -266,6 +267,75 @@ class LinuxDesktop(unittest.TestCase):
                 self.assertEqual(json.loads(self.invoke(client,cmd,app="FerroLinuxFixture",window_id=bad))["error"]["code"],-32602)
         self.assertEqual(json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture",name="x"))["error"]["code"],-32602)
 
+    def test_shape_cli(self) -> None:
+        args = ["snapshot","--app","FerroLinuxFixture"]
+        root = json.loads(self.cli(*args,"--max-depth","0"))["data"]
+        self.assertTrue(root["complete"])
+        self.assertEqual(root["ref_count"],0)
+        self.assertEqual(root["tree"]["children_count"],1)
+        self.assertNotIn("children",root["tree"])
+        self.assertNotIn("bounds",root["tree"])
+        frame = json.loads(self.cli(*args,"--max-depth","1","--include-bounds"))["data"]
+        nodes = frame["tree"]["children"][0]["children"]
+        self.assertEqual(nodes[2]["role"],"statictext")
+        self.assertEqual(nodes[3]["name"],"Outer")
+        self.assertEqual(nodes[3]["children_count"],1)
+        self.assertNotIn("children",nodes[3])
+        self.assertGreater(nodes[0]["bounds"]["height"],0)
+        self.assertIn("ref_id",nodes[3])
+        self.assertEqual(json.loads(self.cli("get",nodes[3]["ref_id"],"--property","role"))["data"]["value"],"group")
+        blocked = subprocess.run([self.bin,"click",nodes[3]["ref_id"]],capture_output=True,timeout=5)
+        self.assertEqual(json.loads(blocked.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        self.assertNotIn("Deep",self.cli(*args,"--skeleton"))
+        self.assertNotIn("Passive status",self.cli(*args,"-i"))
+        self.assertIn("Deep",self.cli(*args,"--compact"))
+        for flags in [("--max-depth","51"),("--max-depth","-1"),("--max-depth","2","--max-depth","3")]:
+            self.assertEqual(subprocess.run([self.bin,*args,*flags],capture_output=True,timeout=5).returncode,2)
+
+    def test_shape_session(self) -> None:
+        session = ["--session","shape"]
+        client = self.rpc(*session)
+        def snap(**options: str | int | bool) -> str:
+            return self.invoke(client,"snapshot",app="FerroLinuxFixture",**options)
+        raw = snap(max_depth=2,interactive_only=True,compact=True,include_bounds=True)
+        self.assertNotIn("Passive status",raw)
+        self.assertNotIn("Deep",raw)
+        tree = json.loads(raw)["result"]["structuredContent"]["data"]["tree"]
+        children = tree["children"][0]["children"]
+        self.assertIn("bounds",children[0])
+        self.assertEqual(children[2]["children"][0]["children_count"],1)
+        button = next(item for item in children if item.get("name")=="After")
+        self.assertTrue(json.loads(self.cli(*session,"click",button["ref_id"]))["ok"])
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(2))
+            self.assertEqual(self.app.stdout.readline().strip(),"After")
+        for invalid in [snap(include_bounds="true"),snap(max_depth=True),snap(max_depth="1"),snap(skeleton=42)]:
+            self.assertEqual(json.loads(invalid)["error"]["code"],-32602)
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_shape_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            for flags in [("--max-depth","0"),("--max-depth","1"),("--max-depth","2","--include-bounds"),
+                          ("--compact",),("--interactive-only",),("--skeleton","--include-bounds","--compact","-i")]:
+                with self.subTest(flags=flags):
+                    args = ["snapshot","--app","FerroLinuxFixture",*flags]
+                    expected = json.loads(subprocess.check_output([os.environ["AGENT_DESKTOP_LINUX"],*args],env=env,timeout=9))["data"]
+                    actual = json.loads(self.cli(*args))["data"]
+                    for result in (actual,expected):
+                        self.assertTrue(result["complete"])
+                        if "children" in result["tree"]:
+                            secure = result["tree"]["children"][0]["children"][-1]
+                            self.assertIn("secure",secure["states"])
+                            self.assertNotIn("value",secure)
+                            # The pin grants a password reference. Ferro deliberately withholds it.
+                            secure.pop("ref_id",None)
+                            secure.pop("available_actions",None)
+                    self.assertEqual(json.loads(json.dumps(actual["tree"]).replace(actual["snapshot_id"],"ID")),
+                                     json.loads(json.dumps(expected["tree"]).replace(expected["snapshot_id"],"ID")))
+
     def test_offline_help(self) -> None:
         env = {"PATH":"/usr/bin:/bin"}
         raw = subprocess.check_output([self.bin,"help","--json"],env=env,text=True,timeout=3)
@@ -289,6 +359,9 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
         self.assertEqual(len(pages),14)
+        for field in ("compact","interactive_only","skeleton","include_bounds","max_depth"):
+            self.assertIn(field,live["desktop_snapshot"]["properties"])
+            self.assertIn("--"+field.replace("_","-"),self.cli("snapshot","--help"))
         self.assertFalse(pages["desktop_list_windows"]["mutates_ui"])
         for command in ("snapshot","find"):
             self.assertIn("--window-id",self.cli(command,"--help"))

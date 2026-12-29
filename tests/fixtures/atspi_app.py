@@ -50,6 +50,18 @@ if "--choices" in sys.argv:
         choice.set_sensitive(label!="Unavailable choice")
         choice.connect("toggled",revert if label=="Reverts" else changed)
         box.add(choice)
+if "--shape" in sys.argv:
+    box.add(Gtk.Label(label="Passive status"))
+    parent = box
+    for level in ("Outer","Middle","Inner"):
+        group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        group.get_accessible().set_name(level)
+        parent.add(group)
+        parent = group
+    parent.add(Gtk.Button(label="Deep"))
+    after = Gtk.Button(label="After")
+    after.connect("clicked",clicked)
+    box.add(after)
 password = Gtk.Entry()
 password.set_visibility(False)
 password.set_text("never-return-this")

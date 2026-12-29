@@ -1,41 +1,5 @@
 namespace desktop;
 
-pub struct TreeLimits {
-    pub nodes: u64,
-    pub depth: u64,
-    pub timeout: u64,
-}
-
-pub fn no_limits() -> TreeLimits {
-    TreeLimits { nodes: 0u64, depth: 0u64, timeout: 0u64 }
-}
-
-pub struct TreeView {
-    pub surface: str,
-    pub compact: str,
-    pub interactive: str,
-    pub skeleton: str,
-}
-
-pub struct SnapshotQuery {
-    pub view: TreeView,
-    pub limits: TreeLimits,
-    pub filter: FindOptions,
-    pub tree_query: str,
-    pub tree_format: str,
-    pub root: str,
-    pub scope: str,
-    pub bounds: str,
-    pub app: str,
-    pub window: str,
-    pub depth: u64,
-    pub explicit_depth: bool,
-}
-
-pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { view: TreeView { surface: "", compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
-}
-
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
     if value == "" { return false }
     if key == "root" && query.root == "" {
@@ -56,33 +20,7 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         query.view.surface = value
         return true
     }
-    if snapshot_switch(key) {
-        if value != "true" && value != "false" { return false }
-        if key == "include_bounds" && query.bounds == "" { query.bounds = value }
-        else if key == "compact" && query.view.compact == "" { query.view.compact = value }
-        else if key == "interactive_only" && query.view.interactive == "" { query.view.interactive = value }
-        else if key == "skeleton" && query.view.skeleton == "" { query.view.skeleton = value }
-        else { return false }
-        return true
-    }
-    if key == "max_depth" && !query.explicit_depth {
-        let depth: u64 = 0u64
-        let i: u64 = 0u64
-        while i < value.len() {
-            if !digit(value.byte(i)) { return false }
-            depth = depth * 10u64 + value.byte(i).to_u64() - 48u64
-            if depth > 50u64 { return false }
-            i = i + 1u64
-        }
-        query.depth = depth
-        query.explicit_depth = true
-        return true
-    }
-    false
-}
-
-pub fn snapshot_switch(key: str) -> bool {
-    key == "include_bounds" || key == "compact" || key == "interactive_only" || key == "skeleton"
+    view_option(mut query, key, value)
 }
 
 pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {

@@ -77,10 +77,10 @@ pub fn linux_failure(command: str, code: str, message: str) -> str {
 }
 
 pub fn linux_observe(command: str, query: str, mut refs: References) -> str {
-    linux_query(command, query, "", no_filter(), mut refs)
+    linux_query(command, query, "", default_query(), mut refs)
 }
 
-pub fn linux_query(command: str, query: str, requested: str, filter: FindOptions, mut refs: References) -> str {
+pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQuery, mut refs: References) -> str {
     if refs.root.is_null() {
         let status: i32 = atspi_init()
         if status == 0i32 || status == 1i32 {
@@ -135,7 +135,7 @@ pub fn linux_query(command: str, query: str, requested: str, filter: FindOptions
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-windows\",\"data\":[${apps}]}"
     }
     if selected.is_null() { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }
-    let result: str = if matches == 1i32 { linux_tree(selected, selected_name, command, requested, filter, mut refs) } else { linux_failure(command, "AMBIGUOUS_TARGET", "Multiple applications match") }
+    let result: str = if matches == 1i32 { linux_tree(selected, selected_name, command, requested, options, mut refs) } else { linux_failure(command, "AMBIGUOUS_TARGET", "Multiple applications match") }
     g_object_unref(selected)
     result
 }
@@ -171,7 +171,17 @@ extern fn atspi_accessible_get_action_iface(obj: Ptr) -> Ptr
 extern fn atspi_action_get_n_actions(obj: Ptr, error: Ptr) -> i32
 extern fn atspi_action_get_action_name(obj: Ptr, index: i32, error: Ptr) -> Ptr
 
-pub struct LinuxWalk { pub matches: Matches, pub id: str, pub refs: u64, pub nodes: u64, pub complete: bool, pub checked_link: bool, pub targets: Ptr, pub labels: Ptr }
+pub fn linux_depth(options: SnapshotQuery) -> u64 {
+    let depth: u64 = if options.explicit_depth { options.depth } else { 50u64 }
+    if options.view.skeleton == "true" && depth > 3u64 { return 3u64 }
+    depth
+}
+
+pub fn linux_group(raw: str) -> bool {
+    raw == "filler" || raw == "panel" || raw == "section" || raw == "group"
+}
+
+pub struct LinuxWalk { pub view: TreeView, pub depth: u64, pub bounds: bool, pub matches: Matches, pub id: str, pub refs: u64, pub nodes: u64, pub complete: bool, pub checked_link: bool, pub targets: Ptr, pub labels: Ptr }
 
 pub fn linux_button(raw: str) -> bool {
     raw == "push button" || raw == "button"
@@ -202,7 +212,7 @@ pub fn linux_click_index(obj: Ptr, raw: str, first_link: bool) -> i32 {
     found
 }
 
-pub fn linux_node(obj: Ptr, depth: u64, path: str, mut walk: LinuxWalk) -> str {
+pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: LinuxWalk) -> str {
     walk.nodes = walk.nodes + 1u64
     let raw: str = take_text(atspi_accessible_get_role_name(obj, Ptr.null()))
     let role: str = raw
@@ -211,7 +221,8 @@ pub fn linux_node(obj: Ptr, depth: u64, path: str, mut walk: LinuxWalk) -> str {
     if raw == "check box" { role = "checkbox" }
     if linux_button(raw) { role = "button" }
     if raw == "document web" { role = "webarea" }
-    if raw == "filler" || raw == "panel" { role = "group" }
+    if raw == "label" || raw == "static" { role = "statictext" }
+    if linux_group(raw) { role = "group" }
     let name: str = take_text(atspi_accessible_get_name(obj, Ptr.null()))
     let label: str = quoted(name)
     let states: Ptr = atspi_accessible_get_state_set(obj)
@@ -247,9 +258,20 @@ pub fn linux_node(obj: Ptr, depth: u64, path: str, mut walk: LinuxWalk) -> str {
     if !counting && (role == "button" || role == "link" || role == "checkbox") && linux_click_index(obj, raw, role == "link" && !walk.checked_link) >= 0i32 { actions = "\"Click\"" }
     if role == "link" { walk.checked_link = true }
     if !counting && role == "textfield" && raw != "password text" && editable { actions = "\"SetValue\"" }
+    let count: i32 = if raw == "password text" { 0i32 } else { atspi_accessible_get_child_count(obj, Ptr.null()) }
+    if count < 0i32 || raw == "" { walk.complete = false }
+    let wrapper: bool = !finding && role == "group" && name == "" && !focusable && flags == ""
+        && take_text(atspi_accessible_get_description(obj, Ptr.null())) == ""
+        && take_text(atspi_accessible_get_accessible_id(obj, Ptr.null())) == ""
+    let level: u64 = if wrapper { logical } else { logical + 1u64 }
+    let cut: bool = !finding && count > 0i32 && level > walk.depth
+    if cut { result.push(",\"children_count\":${count}") }
+    let compact: bool = wrapper && walk.view.compact == "true" && count == 1i32
+    let rect: str = if walk.bounds || compact { linux_window_bounds(obj) } else { "null" }
+    if walk.bounds && rect != "null" { result.push(",\"bounds\":${rect}") }
     let ref: str = ""
-    if actions != "" {
-        if focusable { actions.push(",\"SetFocus\"") }
+    if actions != "" || (cut && role == "group" && depth > 0u64) {
+        if actions != "" && focusable { actions.push(",\"SetFocus\"") }
         let identity: str = "${raw}:${label}"
         walk.targets = g_list_prepend(walk.targets, g_object_ref(obj))
         walk.labels = g_list_prepend(walk.labels, g_strdup(identity.as_cstr()))
@@ -257,7 +279,8 @@ pub fn linux_node(obj: Ptr, depth: u64, path: str, mut walk: LinuxWalk) -> str {
         let n: u64 = walk.refs
         let id: str = walk.id
         ref = "@${id}:e${n}"
-        result.push(",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[${actions}]")
+        result.push(",\"ref_id\":\"@${id}:e${n}\"")
+        if actions != "" { result.push(",\"available_actions\":[${actions}]") }
     }
     let next_path: str = ""
     if finding {
@@ -267,28 +290,29 @@ pub fn linux_node(obj: Ptr, depth: u64, path: str, mut walk: LinuxWalk) -> str {
             next_path = if path == "" { part } else { "${path},${part}" }
         }
     }
-    let count: i32 = if raw == "password text" { 0i32 } else { atspi_accessible_get_child_count(obj, Ptr.null()) }
-    if count < 0i32 || raw == "" { walk.complete = false }
     let i: i32 = 0i32
     let children: str = ""
-    while i < count {
+    while !cut && i < count {
         if depth >= 50u64 || walk.nodes >= 2048u64 || i >= 2048i32 { walk.complete = false; break }
         let child: Ptr = atspi_accessible_get_child_at_index(obj, i, Ptr.null())
         i = i + 1i32
         if child.is_null() { walk.complete = false; continue }
-        let subtree: str = linux_node(child, depth + 1u64, next_path, mut walk)
-        if !finding {
+        let subtree: str = linux_node(child, depth + 1u64, level, next_path, mut walk)
+        if !finding && subtree != "" {
             if children != "" { children.push(",") }
             children.push(subtree)
         }
         g_object_unref(child)
     }
+    if compact && rect == "null" && children != "" { return children }
+    if walk.view.interactive == "true" && depth > 0u64 && children == "" && !cut && ref == ""
+        && raw != "password text" && role != "document" && role != "webarea" { return "" }
     if children != "" { result.push(",\"children\":[${children}]") }
     result.push("}")
     result
 }
 
-pub fn linux_tree(app: Ptr, name: str, command: str, requested: str, filter: FindOptions, mut refs: References) -> str {
+pub fn linux_tree(app: Ptr, name: str, command: str, requested: str, options: SnapshotQuery, mut refs: References) -> str {
     atspi_accessible_clear_cache(app)
     let count: i32 = atspi_accessible_get_child_count(app, Ptr.null())
     if count < 0i32 || count > 4096i32 { return linux_failure(command, "APP_UNRESPONSIVE", "Could not enumerate windows") }
@@ -299,10 +323,11 @@ pub fn linux_tree(app: Ptr, name: str, command: str, requested: str, filter: Fin
     }
     let seed: u32 = g_random_int()
     let id: str = "s100${seed}"
-    let walk: LinuxWalk = LinuxWalk { matches: new_matches(filter), id: id, refs: 0u64, nodes: 0u64, complete: true, checked_link: false, targets: Ptr.null(), labels: Ptr.null() }
+    let filter: FindOptions = options.filter
+    let walk: LinuxWalk = LinuxWalk { view: options.view, depth: linux_depth(options), bounds: options.bounds == "true", matches: new_matches(filter), id: id, refs: 0u64, nodes: 0u64, complete: true, checked_link: false, targets: Ptr.null(), labels: Ptr.null() }
     let title: str = quoted(take_text(atspi_accessible_get_name(window, Ptr.null())))
     let wid: str = quoted(linux_window_id(window))
-    let tree: str = linux_node(window, 0u64, "", mut walk)
+    let tree: str = linux_node(window, 0u64, 0u64, "", mut walk)
     clear_targets(mut refs)
     refs.window = window
     refs.instance = linux_instance(atspi_accessible_get_process_id(window, Ptr.null()))
