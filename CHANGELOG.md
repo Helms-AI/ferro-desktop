@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.54.0
+
+- Add macOS arm64 reference-entry layouts and both size queries for
+  agent-desktop ABI 7. The header checks sizes and field offsets when
+  compiled as C11 or C++11 and newer.
+- Validate exact reference records for resolution and action requests.
+  Both calls clear the output and refuse input without capture proof.
+
 ## 0.53.2
 
 - Keep the physical pointer halo visible when a macOS accessibility action

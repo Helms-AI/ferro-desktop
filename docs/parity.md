@@ -1124,3 +1124,31 @@ scalar attribute requests to 71 scalar and batch requests combined.
 The neighboring text field was not read during this restore. Snapshot,
 search and Cua revision projections retain their original evidence.
 A busy application can still exhaust a short deadline before observation.
+
+## 0.54.0 · Reference-entry layout on macOS arm64
+
+The pinned ABI 7 library and Ferro return 200 bytes for
+`ad_ref_entry_size()` and 224 bytes for `ad_exact_ref_entry_size()`.
+The exact entry uses structure version 2. Its process instance starts
+at byte 208 and its identifier namespace starts at byte 216.
+
+Clang record dumps matched for both entries and their seven nested types.
+A local C11 and C++17 client linked each header against both libraries
+and checked the sizes and offsets without creating an adapter. Separate
+signedness checks cover the identifier type. Inserting an extra word
+into the geometry, base entry or exact entry failed the header assertions.
+
+The pinned resolver and exact action API validate caller evidence but refuse
+to act on records without retained capture proof. The macOS implementation
+follows this contract. Local differential probes compared 132 resolver
+calls, two destroyed-adapter cases and 133 action calls with the pinned
+library. Each checked the return code, thread-local diagnostic fields,
+delivery disposition and cleared output. Cases included both valid and
+invalid geometry fingerprints, malformed UTF-8, oversized fields, unknown
+surfaces, missing array pointers, invalid policies and key modifiers.
+A separate sweep checked 720 combinations across all 80 named roles,
+including case, whitespace, invalid compound names and mutable values.
+The probes issued no input. Passing these checks does not establish
+support for opaque handle operations or other platforms.
+
+Together the four APIs raise the macOS export count to 57 of 89.

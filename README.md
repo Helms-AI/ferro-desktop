@@ -620,6 +620,17 @@ Use `snapshot --app "$APP" --surface sheet` or pass `surface` to `desktop_snapsh
 
 Check `complete` before concluding that a control is missing. If false, inspect `nodes_observed` and `subtree_truncated` and narrow the next request. A requested depth boundary uses `children_count` and can still be complete.
 
+### Check a reference entry from C
+
+On macOS arm64, compare `ad_ref_entry_size()` and `ad_exact_ref_entry_size()`
+with the corresponding C structure sizes. The exact entry uses version 2.
+`ad_resolve_element_exact` and `ad_execute_ref_action_exact_with_policy`
+clear the output and validate the record. Malformed entries return
+`AD_RESULT_ERR_INVALID_ARGS`. Even a valid record cannot prove which
+captured control the caller intended. Both calls return
+`AD_RESULT_ERR_ACTION_NOT_SUPPORTED` with `exact_entry_unsupported`
+in the error details. To act, obtain a fresh qualified snapshot reference.
+
 ### Act on a session reference from C
 
 Use the same session name for the CLI snapshot and the adapter. Pass the exact qualified reference from that snapshot. Zero-initialize the record and check the runtime size before dispatch.
