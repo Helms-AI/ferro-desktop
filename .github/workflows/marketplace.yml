@@ -11,14 +11,41 @@ permissions:
   actions: read
 
 jobs:
+  windows-object:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sh ci/ferro-macos.sh
+      - run: .build/release/ferro build --target windows-x86_64 --plugger plugger.lock providers/windows -o .build/desktop.obj
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-object
+          path: .build/desktop.obj
+          if-no-files-found: error
+          retention-days: 1
+
   windows:
+    needs: windows-object
     runs-on: windows-2025
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-object
+          path: .build
+      - run: ./ci/link-windows.ps1
       - run: ./ci/test-windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86_64
+          path: plugin/runtime/ferro-desktop-windows-x86_64.exe
+          if-no-files-found: error
+          retention-days: 7
 
   linux:
     runs-on: ubuntu-24.04-arm

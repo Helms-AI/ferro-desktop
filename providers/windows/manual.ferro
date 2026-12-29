@@ -1,0 +1,24 @@
+namespace desktop;
+pub fn manual_platform() -> str { "windows-x86_64" }
+pub fn help_alias(tool: str, topic: str) -> bool { tool == topic }
+pub fn help_pixels(tool: str) -> str { "false" }
+pub fn help_mutation(tool: str) -> str { "false" }
+pub fn extra_manual(mut book: Manual) {}
+pub fn session_guide() -> str {
+    "Each request reads the current Windows desktop. Recheck PID and process_instance after a restart. A window ID can be reused."
+}
+pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: str) {
+    std.sys.Stdio.write_out("Ferro Desktop ${version}  ·  Windows x64\n\nUsage\n  ferro-desktop COMMAND [--app NAME]\n  ferro-desktop help [COMMAND] [--json]\n  ferro-desktop help --all\n\nCommands\n${body}\n${sessions}\nRead ok and data on stdout. For MCP check result.isError and structuredContent. Exit codes are 0 for success, 1 for operation failure and 2 for invalid usage.\n")
+}
+pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_version" {
+        return HelpPage { path: "version", usage: "ferro-desktop version", options: "Also accepts --version.", argv: "[\"ferro-desktop\",\"version\"]", output: "Read data.version, data.os and data.target.", effects: "Offline. No desktop access." }
+    }
+    if tool == "desktop_list_apps" {
+        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Supply the executable name or omit to enumerate visible apps.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
+    }
+    if tool == "desktop_list_windows" {
+        return HelpPage { path: "list-windows", usage: "ferro-desktop list-windows [--app NAME]", options: "Use the executable name, optionally without .exe. Omit to include all visible top-level windows. Tool and cloaked windows are excluded.", argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"notepad.exe\"]", output: "Inspect data rows for app_name, id, pid, title, is_focused, minimized and bounds. An empty array means no matches.", effects: "Reads titles and screen coordinates. Does not activate windows, move the pointer or capture pixels." }
+    }
+    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line via stdin.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "Read one JSON response per request. Use tools/list for schemas.", effects: "Only explicit inventory requests read the desktop. Close stdin to exit." }
+}

@@ -1,0 +1,158 @@
+namespace desktop;
+
+extern fn GetTopWindow(parent: Ptr) -> Ptr
+extern fn GetWindow(window: Ptr, relation: u32) -> Ptr
+extern fn GetForegroundWindow() -> Ptr
+extern fn GetWindowThreadProcessId(window: Ptr, mut pid: u32) -> u32
+extern fn GetWindowLongW(window: Ptr, index: i32) -> i32
+extern fn IsWindowVisible(window: Ptr) -> i32
+extern fn IsIconic(window: Ptr) -> i32
+extern fn GetWindowRect(window: Ptr, rect: Ptr) -> i32
+extern fn DwmGetWindowAttribute(window: Ptr, attribute: u32, mut value: u32, size: u32) -> i32
+extern fn GetWindowTextW(window: Ptr, output: Ptr, units: i32) -> i32
+extern fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Ptr
+extern fn GetProcessTimes(process: Ptr, mut created: u64, mut ended: u64, mut kernel: u64, mut user: u64) -> i32
+extern fn QueryFullProcessImageNameW(process: Ptr, flags: u32, output: Ptr, mut units: u32) -> i32
+extern fn win_close(handle: Ptr) -> i32
+extern fn LocalAlloc(flags: u32, size: u64) -> Ptr
+extern fn LocalFree(block: Ptr) -> Ptr
+extern fn WideCharToMultiByte(page: u32, flags: u32, source: Ptr, units: i32, output: Ptr, size: i32, fallback: Ptr, used: Ptr) -> i32
+@link_name("memmove")
+extern fn win_read(mut value: u64, source: Ptr, size: u64) -> Ptr
+
+pub struct Census {
+    pub apps: bool,
+    pub query: str,
+    pub rows: str,
+    pub owners: str,
+    pub wide: Ptr,
+    pub utf8: Ptr,
+    pub foreground: u64,
+}
+
+pub fn win_number(rect: Ptr, offset: u64) -> i64 {
+    let value: u64 = 0u64
+    let _ = win_read(mut value,Ptr.from_u64(rect.to_u64()+offset),4u64)
+    if value > 2147483647u64 { return value.to_i64() - 4294967296i64 }
+    value.to_i64()
+}
+
+pub fn win_rect(window: Ptr, rect: Ptr) -> str {
+    if GetWindowRect(window,rect) == 0i32 { return "" }
+    let x: i64 = win_number(rect,0u64)
+    let y: i64 = win_number(rect,4u64)
+    let width: i64 = win_number(rect,8u64) - x
+    let height: i64 = win_number(rect,12u64) - y
+    if width <= 0i64 || height <= 0i64 { return "" }
+    "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
+}
+
+pub fn win_text(source: Ptr, buffer: Ptr, units: i32) -> str {
+    if units <= 0i32 || units > 32768i32 { return "" }
+    let n: i32 = WideCharToMultiByte(65001u32,0u32,source,units,buffer,131072i32,Ptr.null(),Ptr.null())
+    if n <= 0i32 { return "" }
+    let result: str = ""
+    for i in 0..n.to_u64() {
+        let value: u64 = 0u64
+        let _ = win_read(mut value,Ptr.from_u64(buffer.to_u64()+i),1u64)
+        result.push_byte(value.to_u8())
+    }
+    result
+}
+
+pub fn win_image(process: Ptr, source: Ptr, buffer: Ptr) -> str {
+    let size: u32 = 32768u32
+    if QueryFullProcessImageNameW(process,0u32,source,mut size) == 0i32 { return "" }
+    let path: str = win_text(source,buffer,size.to_i32())
+    let start: u64 = 0u64
+    for i in 0..path.len() {
+        if path.byte(i) == 92u8 { start = i+1u64 }
+    }
+    fragment(path,start,path.len())
+}
+
+pub fn win_fold(name: str) -> str {
+    let folded: str = ""
+    for i in 0..name.len() {
+        let b: u8 = name.byte(i)
+        if b >= 65u8 && b <= 90u8 { b = b + 32u8 }
+        folded.push_byte(b)
+    }
+    folded
+}
+
+pub fn win_instance(process: Ptr) -> str {
+    let created: u64 = 0u64
+    let ended: u64 = 0u64
+    let kernel: u64 = 0u64
+    let user: u64 = 0u64
+    if GetProcessTimes(process,mut created,mut ended,mut kernel,mut user) == 0i32 || created == 0u64 || ended != 0u64 { return "" }
+    let seconds: u64 = created / 10000000u64
+    let tick: u64 = created % 10000000u64
+    "windows-proc-v1:${seconds}:${tick}"
+}
+
+pub fn win_owner(window: Ptr) -> u32 {
+    let pid: u32 = 0u32
+    if GetWindowThreadProcessId(window,mut pid) == 0u32 { return 0u32 }
+    pid
+}
+
+pub fn win_observe(window: Ptr, mut scan: Census) -> bool {
+    if IsWindowVisible(window) == 0i32 { return true }
+    let style: i32 = GetWindowLongW(window,-20i32)
+    if (style & 128i32) != 0i32 { return true }
+    let cloak: u32 = 0u32
+    if DwmGetWindowAttribute(window,14u32,mut cloak,4u32) == 0i32 && cloak != 0u32 { return true }
+    let bounds: str = win_rect(window,scan.wide)
+    if bounds == "" { return true }
+    let pid: u32 = win_owner(window)
+    if pid == 0u32 { return true }
+    let marker: str = "|${pid}|"
+    if scan.apps && scan.owners.contains(marker) { return true }
+    // PROCESS_QUERY_LIMITED_INFORMATION, with no inherited handle.
+    let process: Ptr = OpenProcess(4096u32,0i32,pid)
+    if process.is_null() { return true }
+    let name: str = win_image(process,scan.wide,scan.utf8)
+    let instance: str = win_instance(process)
+    let _ = win_close(process)
+    if name == "" || instance == "" { return true }
+    let query: str = scan.query
+    let folded: str = win_fold(name)
+    if query != "" && query != folded && "${query}.exe" != folded { return true }
+    let app: str = quoted(name)
+    let row: str = ""
+    if scan.apps {
+        scan.owners.push(marker)
+        row = "{\"pid\":${pid},\"name\":${app},\"presentation\":\"foreground\",\"process_instance\":\"${instance}\"}"
+    } else {
+        let id: u64 = window.to_u64()
+        let title: str = quoted(win_text(scan.wide,scan.utf8,GetWindowTextW(window,scan.wide,512i32)))
+        let focus: str = if id == scan.foreground { "true" } else { "false" }
+        let minimized: str = if IsIconic(window) != 0i32 { "true" } else { "false" }
+        row = "{\"pid\":${pid},\"app_name\":${app},\"title\":${title},\"process_instance\":\"${instance}\",\"id\":\"w-${id}\",\"bounds\":${bounds},\"is_focused\":${focus},\"visible\":true,\"minimized\":${minimized},\"accessible\":true}"
+    }
+    if win_owner(window) != pid { return false }
+    if scan.rows != "" { scan.rows.push(",") }
+    scan.rows.push(row)
+    true
+}
+
+pub fn enumerate_windows(command: str, app: str) -> str {
+    let memory: Ptr = LocalAlloc(0u32,196608u64)
+    if memory.is_null() { return "" }
+    let scan: Census = Census { apps: command == "list-apps", query: win_fold(app), rows: "", owners: "", wide: memory, utf8: Ptr.from_u64(memory.to_u64()+65536u64), foreground: GetForegroundWindow().to_u64() }
+    let window: Ptr = GetTopWindow(Ptr.null())
+    let count: u64 = 0u64
+    while !window.is_null() && count < 4096u64 {
+        let next: Ptr = GetWindow(window,2u32)
+        if !win_observe(window,mut scan) { break }
+        window = next
+        count = count + 1u64
+    }
+    let _ = LocalFree(memory)
+    if !window.is_null() { return "" }
+    let rows: str = scan.rows
+    if scan.apps { return "{\"apps\":[${rows}]}" }
+    "[${rows}]"
+}
