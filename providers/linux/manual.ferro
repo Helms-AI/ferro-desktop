@@ -4,7 +4,7 @@ pub fn manual_platform() -> str { "linux-aarch64" }
 pub fn help_alias(tool: str, topic: str) -> bool { tool == topic }
 pub fn help_pixels(tool: str) -> str { "false" }
 pub fn help_mutation(tool: str) -> str {
-    if tool == "desktop_scroll" || tool == "desktop_scroll_to" || disclosure_command(control_command(quoted(tool))) || choice_command(control_command(quoted(tool))) || tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
+    if tool == "desktop_mouse_move" || tool == "desktop_scroll" || tool == "desktop_scroll_to" || disclosure_command(control_command(quoted(tool))) || choice_command(control_command(quoted(tool))) || tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
     "false"
 }
 pub fn extra_manual(mut book: Manual) {}
@@ -14,19 +14,28 @@ pub fn session_guide() -> str {
 pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: str) {
     std.sys.Stdio.write_out("Ferro Desktop ${version}  ·  Linux ARM64\n")
     if book.topic == "" {
-        std.sys.Stdio.write_out("\nUsage\n  ferro-desktop [--session NAME] [--headed] COMMAND [ARGS]\n  ferro-desktop help [COMMAND] [--json]\n  ferro-desktop help --all\n\nUse list-apps to find an AT-SPI name, then snapshot --app NAME. Choose a ref_id from a complete tree. Use get and is to verify outcomes. Prefer set-value without changing focus. Only pass --headed for authorized focus changes or physical wheel input.\n\nCommands\n")
+        std.sys.Stdio.write_out("\nUsage\n  ferro-desktop [--session NAME] [--headed] COMMAND [ARGS]\n  ferro-desktop help [COMMAND] [--json]\n  ferro-desktop help --all\n\nUse list-apps to find an AT-SPI name, then snapshot --app NAME. Choose a ref_id from a complete tree. Use get and is to verify outcomes. Prefer set-value without changing focus. Only pass --headed for authorized focus changes or physical pointer input.\n\nCommands\n")
     }
     std.sys.Stdio.write_out("${body}\nSessions\n${sessions}\n\nOutput and recovery\nCheck ok and error.code on stdout. For MCP inspect result.isError and structuredContent. ${retry}\nExit codes    0 success    1 operation failed    2 usage error\n")
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_mouse_move" {
+        return HelpPage {
+            path:"mouse-move", usage:"ferro-desktop --headed mouse-move --xy X,Y",
+            options:"Use list-displays for X11 root pixels. Origin is top left. Pass xy as a string to desktop_mouse_move in --headed mcp. Requires XTEST and Shape 1.1. Wayland is unsupported.",
+            argv:"[\"ferro-desktop\",\"--headed\",\"mouse-move\",\"--xy\",\"420,300\"]",
+            output:"Check data.x and data.y for verified whole pixels and details.delivered_events for the motion count. Never automatically repeat interrupted movement.",
+            effects:"The pointer and halo glide to the target. The blue rim stays visible while idle in headed X11 MCP. CLI feedback lasts at least five seconds. User movement or a held button interrupts the glide. Hover may change focus."
+        }
+    }
     if tool == "desktop_scroll" {
         return HelpPage {
             path: "scroll", usage: "ferro-desktop --headed scroll REF [--direction up|down|left|right] [--amount N] [--timeout-ms MS]",
             options: "Choose a visible AT-SPI scrollarea with Scroll in available_actions. Use a qualified ref from the current session. The default is down by 3 notches. Amount accepts 1 to 1000. Timeout defaults to 5000 ms. MCP takes ref_id, direction, amount and timeout_ms.",
             argv: "[\"ferro-desktop\",\"--session\",\"review\",\"--headed\",\"scroll\",\"\$REF\",\"--direction\",\"down\",\"--amount\",\"3\"]",
             output: "Check data.disposition. XTEST.scroll records input delivery only. Inspect the viewport before continuing. Never automatically repeat a partial or unverified delivery.",
-            effects: "X11 only. Moves the system pointer to the visible center and sends physical wheel input. Focus can change. The blue screen rim and cursor halo remain visible for at least 5 seconds, which may extend response time beyond the input budget. Start the CLI command or mcp with --headed only with permission. Wayland is unsupported. Use scroll-to to reveal a control via AT-SPI."
+            effects: "X11 only. Moves the system pointer to the visible center and sends physical pointer input. Focus can change. The blue screen rim and cursor halo remain visible for at least 5 seconds, which may extend response time beyond the input budget. Start the CLI command or mcp with --headed only with permission. Wayland is unsupported. Use scroll-to to reveal a control via AT-SPI."
         }
     }
     if tool == "desktop_wait" { return wait_help() }

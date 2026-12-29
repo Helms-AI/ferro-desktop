@@ -1068,3 +1068,22 @@ The tests sample actual panel pixels and use a substituted event sink for
 pointer movement. They do not verify physical delivery on a live desktop.
 The display set is captured at startup. The attended one-shot helper,
 Linux X11 and Windows UIA paths are unchanged.
+
+## 0.53.0 · Linux pointer movement and session feedback
+
+Linux ARM64 adds `mouse-move` and `desktop_mouse_move` for 22 operations.
+The CLI coordinate parser, MCP argument validation and eased trajectory
+are shared with macOS. The pinned [Linux motion plan](../deps/agent-desktop/crates/linux/src/input/mouse/pointer_plan.rs)
+rounds coordinates and schedules a single move. Ferro sends multiple XTEST
+motion events, checks pointer state before each and verifies the final
+pixel. The receipt preserves the requested target and adds the actual
+position and event count. This deliberately differs from the pin's
+unverified delivery. Motion can trigger hover effects along the path.
+
+[Private Xvfb tests](../ci/test_linux.py) compare headless denial, invalid
+coordinates, physical destination, focus and wheel counts with v1.3.1.
+The GTK fixture samples intermediate positions and interrupts movement.
+Tests also cover MCP validation, Wayland refusal, persistent idle screen
+feedback, cleanup and rechecking the wheel receiver. The screen rim uses
+the X11 root geometry at startup. Hot-plug, independent X screens,
+extended buttons, physical hardware and Cua parity remain unverified.

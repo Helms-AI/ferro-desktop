@@ -1,4 +1,5 @@
 """Disposable GTK application on an isolated test bus."""
+import os
 import sys
 import gi
 gi.require_version("Gtk", "3.0")
@@ -144,6 +145,18 @@ if "--scroll" in sys.argv:
         viewport.set_policy(Gtk.PolicyType.ALWAYS,Gtk.PolicyType.ALWAYS)
         column.set_size_request(1000,1000)
         wheel: list[str] = []
+        if os.environ.get("FERRO_PRIVATE_XVFB") == "1":
+            # A previous test may have left the pointer over a blue GTK selection.
+            window.get_display().get_default_seat().get_pointer().warp(window.get_screen(),108,128)
+        positions: set[tuple[int,int]] = set()
+        def sample_pointer() -> bool:
+            pointer = window.get_display().get_default_seat().get_pointer()
+            _,px,py = pointer.get_position()
+            positions.add((px,py))
+            if "--takeover" in sys.argv and len(positions)==5:
+                pointer.warp(window.get_screen(),19,21)
+            return True
+        GLib.timeout_add(10,sample_pointer)
         def wheel_event(widget: Gtk.Widget, event: object) -> bool:
             wheel.append("tick")
             if "--interrupt" in sys.argv and len(wheel)==1:
@@ -156,6 +169,9 @@ if "--scroll" in sys.argv:
             command = sys.stdin.readline().strip()
             if not command:
                 return False
+            if command=="path":
+                print("state",len(positions),flush=True)
+                return True
             if command=="glow":
                 from gi.repository import Gdk
                 root = Gdk.get_default_root_window()

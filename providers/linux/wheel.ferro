@@ -99,22 +99,22 @@ pub fn wheel_current(refs: References, target: WheelTarget) -> bool {
 }
 
 pub fn wheel_deliver(display: Ptr, refs: References, target: WheelTarget, mut shown: u64) -> str {
-    let layers: WheelFeedback = WheelFeedback { outer:0u64, middle:0u64, inner:0u64, edge:0u64 }
+    if !wheel_current(refs,target) { return wheel_stop("ACTION_FAILED","Cannot confirm the visible scroll target",0u64,false) }
+    let state: MotionState = MotionState { sent:0u64, shown:0u64 }
+    let motion: i32 = x_glide(display,wheel_motion(target),mut state)
+    shown = state.shown
+    if motion == -3i32 { return linux_failure("scroll","PLATFORM_NOT_SUPPORTED","X11 feedback requires Shape 1.1 and 24-bit color") }
+    if motion == -1i32 { return wheel_stop("TIMEOUT","Scroll deadline expired",0u64,state.sent > 0u64) }
+    if motion != 1i32 { return wheel_stop("ACTION_FAILED","The X11 receiver or pointer state changed",0u64,state.sent > 0u64 || motion == -2i32) }
     let sent: u64 = 0u64
-    let moved: bool = false
     while sent < target.amount {
-        if monotonic_ms() >= target.deadline { return wheel_stop("TIMEOUT","Scroll deadline expired",sent,moved) }
-        if !wheel_current(refs,target) { return wheel_stop("ACTION_FAILED","Cannot confirm the visible scroll target",sent,moved) }
-        if !moved {
-            if !wheel_feedback(display,target,mut layers) { return linux_failure("scroll","PLATFORM_NOT_SUPPORTED","X11 feedback requires Shape 1.1 and 24-bit color") }
-        }
-        let result: i32 = wheel_emit(display,target,moved,layers)
-        if result == -1i32 { return wheel_stop("TIMEOUT","Scroll deadline expired",sent,moved) }
-        if result == 0i32 { return wheel_stop("ACTION_FAILED","The X11 receiver or pointer state changed",sent,moved) }
-        if !moved { shown = monotonic_ms() }
+        if monotonic_ms() >= target.deadline { return wheel_stop("TIMEOUT","Scroll deadline expired",sent,true) }
+        if !wheel_current(refs,target) { return wheel_stop("ACTION_FAILED","Cannot confirm the visible scroll target",sent,true) }
+        let result: i32 = wheel_emit(display,target)
+        if result == -1i32 { return wheel_stop("TIMEOUT","Scroll deadline expired",sent,true) }
+        if result == 0i32 { return wheel_stop("ACTION_FAILED","The X11 receiver or pointer state changed",sent,true) }
         if result < 0i32 { return wheel_stop("ACTION_FAILED","XTEST could not confirm delivery",sent,true) }
-        if moved { sent = sent+1u64 }
-        moved = true
+        sent = sent+1u64
         if sent < target.amount { pause_ms(2u64) }
     }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"scroll\",\"data\":{\"action\":\"scroll\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"XTEST.scroll\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
@@ -142,8 +142,6 @@ pub fn linux_wheel(refs: References, obj: Ptr, raw: str, title: str, input: str,
     if display.is_null() { return linux_failure("scroll","PLATFORM_NOT_SUPPORTED","X11 display unavailable") }
     let shown: u64 = 0u64
     let result: str = if wheel_extension(display) { wheel_deliver(display,refs,target,mut shown) } else { linux_failure("scroll","PLATFORM_NOT_SUPPORTED","XTEST unavailable") }
-    let now: u64 = monotonic_ms()
-    if shown != 0u64 && now < shown+5000u64 { pause_ms(shown+5000u64-now) }
-    let _ = XCloseDisplay(display)
+    close_indicator(display,shown)
     result
 }
