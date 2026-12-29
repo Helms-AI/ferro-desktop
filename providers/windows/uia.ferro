@@ -19,7 +19,6 @@ extern fn fd_kind(element: Ptr, mut out: u64) -> i32
 extern fn fd_description(element: Ptr, mut out: u64) -> i32
 extern fn fd_value_pattern(element: Ptr, mut out: u64) -> i32
 extern fn fd_value(pattern: Ptr, mut out: u64) -> i32
-extern fn fd_pattern(element: Ptr, pattern: i32, mut out: u64) -> i32
 extern fn fd_rect(element: Ptr, rect: Ptr) -> i32
 extern fn fd_release(value: Ptr) -> u32
 extern fn GetTickCount64() -> u64

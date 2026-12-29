@@ -46,9 +46,6 @@ HRESULT fd_kind(IUIAutomationElement* element, BSTR* result) {
 HRESULT fd_rect(IUIAutomationElement* element, RECT* result) {
     return element->get_CurrentBoundingRectangle(result);
 }
-HRESULT fd_pattern(IUIAutomationElement* element, PATTERNID pattern, IUnknown** result) {
-    return element->GetCurrentPattern(pattern, result);
-}
 HRESULT fd_value_pattern(IUIAutomationElement* element, IUIAutomationValuePattern** result) {
     return element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(result));
 }
