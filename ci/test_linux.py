@@ -240,6 +240,10 @@ class LinuxDesktop(unittest.TestCase):
     def test_surface_sheet_pin(self) -> None:
         self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"sheet")
 
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_surface_menu_pin(self) -> None:
+        self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"menu")
+
     def test_surface_mcp(self) -> None:
         client = self.rpc()
         app = "FerroLinuxFixture"

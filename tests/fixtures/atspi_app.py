@@ -2,7 +2,7 @@
 import sys
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib, Gdk
+from gi.repository import Gtk, GLib
 
 GLib.set_prgname("FakeLabel")
 GLib.set_application_name("FakeLabel")
@@ -101,20 +101,18 @@ if "--windows" in sys.argv:
     peer.add(twin)
     peer.show_all()
 if "--surface" in sys.argv:
-    bar = Gtk.MenuBar()
-    file_item = Gtk.MenuItem(label="File")
-    bar.append(file_item)
+    file_item = Gtk.MenuButton(label="File")
     menu = Gtk.Menu()
     menu.append(Gtk.MenuItem(label="Print"))
-    file_item.set_submenu(menu)
+    file_item.set_popup(menu)
     menu.show_all()
-    box.add(bar)
+    box.add(file_item)
     dialog = Gtk.Dialog(title="Confirm café",transient_for=window,modal=True)
     dialog.set_default_size(250,120)
     def command(source: object, condition: GLib.IOCondition) -> bool:
         msg = sys.stdin.readline().strip()
         if msg == "menu":
-            menu.popup_at_widget(file_item,Gdk.Gravity.SOUTH_WEST,Gdk.Gravity.NORTH_WEST,None)
+            file_item.set_active(True)
         elif msg == "sheet":
             dialog.show_all()
         elif msg == "hide":
