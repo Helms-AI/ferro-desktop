@@ -292,11 +292,11 @@ class Windows(unittest.TestCase):
         for binary in (self.pin,self.binary):
             with self.subTest(driver=binary.name):
                 match = json.loads(self.cli(binary,"find",*scope,"--native-id","113","--first"))["data"]["match"]
-                print("Combo",match,flush=True)
+                self.assertTrue(match["ref_id"])
                 ref = match["ref_id"]
                 for cmd,opened,changed in (("expand",True,True),("expand",True,False),("collapse",False,True),("collapse",False,False)):
                     data = json.loads(self.cli(binary,cmd,ref,"--timeout-ms","1500"))["data"]
-                    print("Disclosure",data,flush=True)
+                    print("Disclosure",json.dumps(data),flush=True)
                     assert self.fixture.stdin and self.fixture.stdout
                     self.fixture.stdin.write(b"dropdown\n")
                     self.fixture.stdin.flush()
