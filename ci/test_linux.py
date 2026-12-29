@@ -206,6 +206,25 @@ class LinuxDesktop(unittest.TestCase):
     def test_windows_event_pin(self) -> None:
         self.check_event_window(os.environ["AGENT_DESKTOP_LINUX"])
 
+    def verify_inventory(self,kind: str,opened: bool) -> None:
+        binary,app,owner = self.bin,"FerroLinuxFixture",self.app.pid
+        pin = os.environ.get("AGENT_DESKTOP_LINUX")
+        reference = None
+        if pin:
+            probe = subprocess.run([pin,"list-surfaces","--app",app],capture_output=True,timeout=10)
+            self.assertEqual(probe.returncode,0,probe.stdout[:450])
+            reference = json.loads(probe.stdout)["data"]
+        read = subprocess.run([binary,"list-surfaces","--app",app],capture_output=True,timeout=10)
+        self.assertEqual(read.returncode,0,(read.stdout[:400],ascii(reference)[:650]))
+        reply = json.loads(read.stdout)
+        self.assertEqual((reply["ok"],reply["command"],reply["data"]["pid"]),(True,"list-surfaces",owner))
+        rows = reply["data"]["surfaces"]
+        self.assertEqual([row["type"] for row in rows if row["type"] in ("menu","sheet")],[kind] if opened else [])
+        windows = json.loads(subprocess.check_output([binary,"list-windows","--app",app],timeout=10))["data"]
+        self.assertEqual({row["id"] for row in rows if row["type"]=="window"},{w["id"] for w in windows if w["pid"]==owner})
+        if reference is not None:
+            self.assertCountEqual(rows,reference["surfaces"])
+
     def check_surface(self,binary: Path,kind: str) -> None:
         app,fixture = "FerroLinuxFixture",self.app
         assert fixture.stdin
@@ -229,6 +248,8 @@ class LinuxDesktop(unittest.TestCase):
                 event = data["event"]
                 self.assertEqual((event["kind"],event["surface"],event["pid"]),("surface_"+transition,kind,fixture.pid))
                 state("--menu" if kind=="menu" and transition=="appeared" else "--menu-closed")
+                if binary == self.bin:
+                    self.verify_inventory(kind,transition=="appeared")
 
     def test_surface_menu(self) -> None:
         self.check_surface(self.bin,"menu")
@@ -243,6 +264,21 @@ class LinuxDesktop(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
     def test_surface_menu_pin(self) -> None:
         self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"menu")
+
+    def test_inventory_mcp(self) -> None:
+        client = self.rpc()
+        app = "FerroLinuxFixture"
+        snapshot = json.loads(self.invoke(client,"snapshot",app=app))["result"]["structuredContent"]["data"]
+        ref = "@"+snapshot["snapshot_id"]+":e1"
+        listed = json.loads(self.invoke(client,"list_surfaces",app=app))["result"]["structuredContent"]
+        self.assertEqual(listed,json.loads(self.cli("list-surfaces","--app="+app)))
+        self.assertEqual(listed["data"]["pid"],self.app.pid)
+        self.assertEqual(listed["data"]["surfaces"],[{"id":snapshot["window"]["id"],"type":"window","title":'Catalog "A" • café'}])
+        self.assertTrue(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        for key,value in (("app",""),("app",1),("pid",self.app.pid)):
+            self.assertEqual(json.loads(self.invoke(client,"list_surfaces",**{key:value}))["error"]["code"],-32602)
+        absent = json.loads(self.invoke(client,"list_surfaces",app="FerroAbsentApp"))["result"]["structuredContent"]
+        self.assertEqual((absent["command"],absent["error"]["code"]),("list-surfaces","APP_NOT_FOUND"))
 
     def test_surface_mcp(self) -> None:
         client = self.rpc()
@@ -671,7 +707,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),17)
+        self.assertEqual(len(pages),18)
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))

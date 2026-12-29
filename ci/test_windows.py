@@ -204,6 +204,25 @@ class Windows(unittest.TestCase):
     def test_window_event_pin(self) -> None:
         self.check_window_event(self.pin)
 
+    def verify_inventory(self,kind: str,opened: bool) -> None:
+        binary,app,owner = self.binary,self.app,self.fixture.pid
+        pin = self.pin
+        reference = None
+        if pin:
+            probe = subprocess.run([pin,"list-surfaces","--app",app],capture_output=True,timeout=10)
+            self.assertEqual(probe.returncode,0,probe.stdout[:450])
+            reference = json.loads(probe.stdout)["data"]
+        read = subprocess.run([binary,"list-surfaces","--app",app],capture_output=True,timeout=10)
+        self.assertEqual(read.returncode,0,(read.stdout[:400],ascii(reference)[:650]))
+        reply = json.loads(read.stdout)
+        self.assertEqual((reply["ok"],reply["command"],reply["data"]["pid"]),(True,"list-surfaces",owner))
+        rows = reply["data"]["surfaces"]
+        self.assertEqual([row["type"] for row in rows if row["type"] in ("menu","sheet")],[kind] if opened else [])
+        windows = json.loads(subprocess.check_output([binary,"list-windows","--app",app],timeout=10))["data"]
+        self.assertEqual({row["id"] for row in rows if row["type"]=="window"},{w["id"] for w in windows if w["pid"]==owner})
+        if reference is not None:
+            self.assertCountEqual(rows,reference["surfaces"])
+
     def check_surface(self,binary: Path,kind: str) -> None:
         app,fixture = self.app,self.fixture
         assert fixture.stdin
@@ -227,6 +246,8 @@ class Windows(unittest.TestCase):
                 event = data["event"]
                 self.assertEqual((event["kind"],event["surface"],event["pid"]),("surface_"+transition,kind,fixture.pid))
                 state("--menu" if kind=="menu" and transition=="appeared" else "--menu-closed")
+                if binary == self.binary:
+                    self.verify_inventory(kind,transition=="appeared")
         self.foreground = self.user.GetForegroundWindow()
 
     def test_surface_menu(self) -> None:
@@ -762,7 +783,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
@@ -778,6 +799,14 @@ class Windows(unittest.TestCase):
                 self.check_tree(json.dumps(snap),target)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
+                inventory = json.dumps({"name":"desktop_list_surfaces","arguments":{"app":self.app}})
+                listing = json.loads(call("tools/call",inventory))["result"]["structuredContent"]["data"]
+                self.assertEqual(listing,json.loads(self.cli(self.binary,"list-surfaces","--app="+self.app))["data"])
+                self.assertEqual(listing["pid"],self.fixture.pid)
+                self.assertEqual({r["title"] for r in listing["surfaces"] if r["type"]=="window"},set(self.names))
+                for argument in ({"pid":self.fixture.pid},{"app":1},{"app":""}):
+                    invalid = json.dumps({"name":"desktop_list_surfaces","arguments":argument})
+                    self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
                 self.assertEqual(match["name"],"Save order")
                 query = json.dumps({"name":"desktop_wait","arguments":{"element":match["ref_id"],"predicate":"actionable","action":"click","timeout":3000}})
                 check = json.loads(call("tools/call",query))["result"]["structuredContent"]
