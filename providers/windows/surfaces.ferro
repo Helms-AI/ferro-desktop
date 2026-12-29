@@ -14,9 +14,11 @@ pub fn win_surface_window(window: Ptr, client: Ptr, pid: u32, mut sample: EventS
     if (flags & 28u32) != 0u32 { surface_record("menu","classic","",mut sample) }
     let tool: bool = (GetWindowLongW(window,-20i32) & 128i32) != 0i32
     let parent: Ptr = GetWindow(window,4u32)
-    if !tool && parent.is_null() { return }
+    if !tool && parent.is_null() && !sample.inventory.active { return }
     let cloak: u32 = 0u32
     if DwmGetWindowAttribute(window,14u32,mut cloak,4u32) == 0i32 && cloak != 0u32 { return }
+    let hwnd: u64 = window.to_u64()
+    let id: str = "w-${hwnd}"
     let root: u64 = 0u64
     if fd_root(client,window,mut root) >= 0i32 && root != 0u64 {
         let element: Ptr = Ptr.from_u64(root)
@@ -25,15 +27,23 @@ pub fn win_surface_window(window: Ptr, client: Ptr, pid: u32, mut sample: EventS
             let code: i32 = 0i32
             if fd_role(element,mut code) >= 0i32 && code == 50009i32 && fd_offscreen(element,mut flag) >= 0i32 && flag == 0i32 {
                 surface_record("menu","classic","",mut sample)
+                if sample.inventory.active && sample.inventory.menus == "" {
+                    win_menu_metadata(client,element,id,mut sample.inventory)
+                }
             }
         } else {
             let pattern: u64 = 0u64
-            if fd_window_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 && fd_modal(Ptr.from_u64(pattern),mut flag) >= 0i32 && flag != 0i32 {
-                let id: u64 = window.to_u64()
-                surface_record("sheet","w-${id}","",mut sample)
-            }
+            if fd_window_pattern(element,mut pattern) >= 0i32 && pattern != 0u64 && fd_modal(Ptr.from_u64(pattern),mut flag) >= 0i32 {
+                if flag != 0i32 {
+                    if sample.inventory.active { sample.inventory.sheet_ids.push("|${id}|") }
+                    if !parent.is_null() { surface_record("sheet",id,"",mut sample) }
+                }
+            } else if sample.inventory.active { sample.inventory.unread_sheets.push("|${id}|") }
             uia_release(pattern)
         }
+    } else if sample.inventory.active {
+        if tool { sample.inventory.unread_menu = true }
+        else { sample.inventory.unread_sheets.push("|${id}|") }
     }
     uia_release(root)
     if win_owner(window) != pid { sample.failure = wait_failure("APP_UNRESPONSIVE") }
@@ -57,4 +67,39 @@ pub fn native_surfaces(rows: str, refs: References, deadline: u64, mut sample: E
     uia_release(client)
     CoUninitialize()
     if !event_alive(pid,decode_target(member(sample.owner,"process_instance"))) { sample.failure = wait_failure("STALE_REF") }
+}
+
+pub fn inventory_focused(row: str) -> bool { member(row,"is_focused") == "true" }
+
+pub fn win_menu_count(client: Ptr, element: Ptr) -> str {
+    let address: u64 = 0u64
+    if fd_walker(client,mut address) < 0i32 || address == 0u64 { uia_release(address); return "" }
+    let walker: Ptr = Ptr.from_u64(address)
+    let child: u64 = 0u64
+    let status: i32 = fd_child(walker,element,mut child)
+    let count: u64 = 0u64
+    while status >= 0i32 && child != 0u64 && count < 4096u64 {
+        let next: u64 = 0u64
+        status = fd_next(walker,Ptr.from_u64(child),mut next)
+        uia_release(child)
+        child = next
+        count = count+1u64
+    }
+    uia_release(child)
+    uia_release(address)
+    if status < 0i32 || child != 0u64 { return "" }
+    ",\"item_count\":${count}"
+}
+
+pub fn win_menu_metadata(client: Ptr, element: Ptr, id: str, mut inventory: SurfaceInventory) {
+    let label: str = ""
+    let buffer: Ptr = LocalAlloc(0u32,131072u64)
+    if !buffer.is_null() {
+        let value: u64 = 0u64
+        let _ = fd_name(element,mut value)
+        label = uia_string(value,buffer)
+        let _ = LocalFree(buffer)
+    }
+    let count: str = win_menu_count(client,element)
+    add_surface(mut inventory.menus,"menu",id,label,count)
 }

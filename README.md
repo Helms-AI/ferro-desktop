@@ -111,12 +111,19 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose seventeen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose eighteen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
+
+On Windows and Linux, run `list-surfaces [--app NAME]` or call
+`desktop_list_surfaces` with an optional `app`. Omit it for the focused app.
+Check the PID before acting. A sheet can share its window ID. Windows also
+reports focus, and Linux associates open menus with the owning window.
+Treat `unclassified` as unknown. Listing preserves existing references.
+Refresh the snapshot after navigation before choosing a new target.
 
 On Windows and Linux, use `wait 200` for a fixed delay or
 `wait --app NAME --text Ready --timeout 5000` to poll accessible content.

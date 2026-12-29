@@ -3,6 +3,7 @@ namespace desktop;
 // Identity excludes the title. Renaming a window must never simulate
 // either a creation or a closure, even with a title filter.
 pub struct EventSample {
+    pub inventory: SurfaceInventory,
     pub owner: str,
     pub surfaces: u64,
     pub menu: bool,
@@ -42,7 +43,7 @@ pub fn event_rows(q: WaitQuery, rows: str, pinned: str, apps: bool, mut sample: 
             if !sample.owners.contains(owner) { continue }
             sample.windows = sample.windows+1u64
         }
-        if observing_surfaces(q) || want_app != apps { continue }
+        if sample.inventory.active || observing_surfaces(q) || want_app != apps { continue }
         let key: str = event_key(row,apps)
         if !apps && member(row,"is_focused") == "true" { sample.focused = key }
         sample.keys.push(key)
@@ -52,7 +53,11 @@ pub fn event_rows(q: WaitQuery, rows: str, pinned: str, apps: bool, mut sample: 
 }
 
 pub fn event_sample(q: WaitQuery, pinned: str, deadline: u64) -> EventSample {
-    let sample: EventSample = EventSample { owner: "", surfaces: 0u64, menu: false, apps: 0u64, windows: 0u64, owners: "", keys: "", records: "", focused: "", failure: "" }
+    read_sample(q,pinned,deadline,false)
+}
+
+pub fn read_sample(q: WaitQuery, pinned: str, deadline: u64, listing: bool) -> EventSample {
+    let sample: EventSample = EventSample { inventory: new_inventory(listing), owner: "", surfaces: 0u64, menu: false, apps: 0u64, windows: 0u64, owners: "", keys: "", records: "", focused: "", failure: "" }
     let temporary: References = empty_refs()
     let apps: str = event_inventory("list-apps",q.app,mut temporary)
     if member(apps,"ok") != "true" {
@@ -67,7 +72,8 @@ pub fn event_sample(q: WaitQuery, pinned: str, deadline: u64) -> EventSample {
             if member(windows,"ok") == "true" {
                 let rows: str = member(windows,"data")
                 event_rows(q,rows,pinned,false,mut sample)
-                if observing_surfaces(q) && sample.failure == "" {
+                if listing { sample.inventory.windows = rows }
+                if (listing || observing_surfaces(q)) && sample.failure == "" {
                     native_surfaces(rows,temporary,deadline,mut sample)
                 }
             } else {

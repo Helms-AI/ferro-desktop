@@ -24,6 +24,10 @@ pub fn surface_record(kind: str, identity: str, title: str, mut sample: EventSam
 }
 
 pub fn focused_menu_app() -> str {
+    decode_target(member(focused_surface_row(),"app_name"))
+}
+
+pub fn focused_surface_row() -> str {
     let temporary: References = empty_refs()
     let reply: str = event_inventory("list-windows","",mut temporary)
     close_connection(mut temporary)
@@ -33,7 +37,7 @@ pub fn focused_menu_app() -> str {
         let end: u64 = value_end(rows,pos,0u64)
         if end <= pos { break }
         let row: str = fragment(rows,pos,end)
-        if member(row,"is_focused") == "true" { return decode_target(member(row,"app_name")) }
+        if member(row,"is_focused") == "true" { return row }
         pos = end+1u64
     }
     ""
