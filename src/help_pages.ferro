@@ -118,6 +118,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Sends one background AXPress. Delivery may be unverified. Never retry blindly.",
         }
     }
+    if tool == "desktop_mouse_move" {
+        return HelpPage {
+            path: "mouse-move", usage: "ferro-desktop --headed mouse-move --xy X,Y",
+            options: "Use global points from list-displays. Origin is the primary screen top left, Y increases down. Use --xy=-50,100 for negative coordinates. MCP requires --headed mcp at startup.",
+            argv: "[\"ferro-desktop\",\"--headed\",\"mouse-move\",\"--xy\",\"420,300\"]",
+            output: "Check disposition.delivery and x,y. Never retry an uncertain delivery automatically.",
+            effects: "Moves the real mouse once with a screen glow and cursor halo. Requires consent, Accessibility and released buttons. Prefer semantic actions for windows and web pages.",
+        }
+    }
     if tool == "desktop_focus" {
         return HelpPage {
             path: "focus", usage: "ferro-desktop focus REF",
@@ -184,7 +193,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "mcp" {
         return HelpPage {
             path: "mcp", usage: "ferro-desktop mcp [--legacy-mcp]",
-            options: "Default exposes all tools. --legacy-mcp restricts discovery to Cua-style tools. Use --session NAME before mcp for CLI handoff.",
+            options: "Default exposes all tools. Physical movement is denied unless started with --headed mcp. --legacy-mcp restricts discovery to Cua-style tools. Use --session NAME before mcp for CLI handoff.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"mcp\"]",
             output: "Newline-delimited JSON-RPC over stdio. Initialize, send notifications/initialized, then tools/list or tools/call. Match ids and inspect error and result.isError.",
             effects: "Runs with host permissions until stdin closes. Connect only trusted clients.",

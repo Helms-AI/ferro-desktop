@@ -19,6 +19,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
+    let mouse: str = "{\"name\":\"desktop_mouse_move\",\"description\":\"Move the physical pointer with a visible screen glow. Requires --headed mcp. Prefer accessible refs.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"xy\":{\"type\":\"string\",\"description\":\"Global point X,Y from the primary display top left\"}},\"required\":[\"xy\"],\"additionalProperties\":false}}"
     let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
@@ -35,7 +36,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
-    "{\"tools\":[${version},${permissions},${apps},${windows},${displays},${capture},${snapshot},${find},${wait},${get},${state},${clear},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
+    "{\"tools\":[${version},${permissions},${apps},${windows},${displays},${mouse},${capture},${snapshot},${find},${wait},${get},${state},${clear},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -46,6 +47,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state", mut refs) }
     if name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
+    if name == "\"desktop_mouse_move\"" { return mouse_call(request, member(params, "arguments")) }
     if name == "\"desktop_screenshot\"" { return screenshot_mcp(request, member(params, "arguments")) }
     if name == "\"desktop_wait\"" {
         let q: WaitQuery = new_wait()

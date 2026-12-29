@@ -1,0 +1,100 @@
+"""Sample only the driver overlay and disposable fixture windows."""
+import json
+import os
+import time
+import subprocess
+import unittest
+from pathlib import Path
+from fixture_app import Fixture, build_fixture
+from test_interop import BINARY
+from test_browser import read_event, reference
+
+
+class Feedback(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        subprocess.run(["swiftc", "-strict-concurrency=complete", "-warnings-as-errors",
+                        "tests/fixtures/Indicator.swift", "-o", ".build/indicator"], check=True)
+
+    def check_action(self, name: str, role: str, label: str, width: int, height: int) -> None:
+        app = "Ferro" + name + "Fixture"
+        fixture = Fixture(build_fixture(app, "tests/fixtures/" + name + ".swift"))
+        self.addCleanup(fixture.close)
+        read_event(fixture)
+        with subprocess.Popen([BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+            def send(tool: str, **args: str) -> None:
+                assert server.stdin
+                server.stdin.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                    "params":{"name":tool,"arguments":args}}) + "\n")
+                server.stdin.flush()
+            for _ in range(30):
+                send("desktop_snapshot", app=app)
+                tree = json.loads(json.loads(read_event(server))["result"]["content"][0]["text"])["data"]["tree"]
+                ref = reference(tree, role, label)
+                if ref:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(ref)
+            with self.watch(server.pid, fixture.pid, name) as watcher:
+                send("desktop_focus" if name == "Browser" else "desktop_check", ref_id=ref)
+                reply = json.loads(read_event(server))
+                self.assertFalse(reply["result"]["isError"], reply)
+                self.assertEqual(watcher.wait(timeout=6), 0, "Missing glow, cursor, or cleanup")
+                assert watcher.stdout
+                w, h = map(int, watcher.stdout.read().split())
+                self.assertEqual(w, width)
+                self.assertAlmostEqual(h, height, delta=5)
+            if name == "Choices":
+                self.assertEqual(read_event(fixture), "Subscribe 1 active=false")
+
+    def watch(self, pid: int, fixture: int, name: str) -> subprocess.Popen[str]:
+        preview = [str(Path(".build", name + ".png"))] if os.getenv("FERRO_TEST_PREVIEW") else []
+        return subprocess.Popen([".build/indicator", str(pid), str(fixture), *preview], stdout=subprocess.PIPE, text=True)
+
+    def test_page_glow(self) -> None:
+        self.check_action("Browser", "textfield", "Search catalog", 600, 380)
+
+    def test_window_glow(self) -> None:
+        self.check_action("Choices", "checkbox", "Subscribe", 320, 272)
+
+    @unittest.skipUnless(Path(".build/release/ferro").is_file() and Path("plugger.lock").is_file(), "Requires source compiler for isolated mouse provider")
+    def test_mouse_glow(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=".build") as tmp:
+            module = Path(tmp, "mouse.ll")
+            binary = Path(tmp, "mouse")
+            subprocess.run([".build/release/ferro", "build", "--plugger", "plugger.lock", "src",
+                            "--emit-llvm", module, "-o", Path(tmp, "unused")], check=True)
+            code = module.read_text()
+            for symbol in ("CGEventPost", "CGEventGetLocation", "CGEventSourceButtonState"):
+                self.assertTrue("@" + symbol + "(" in code, symbol)
+                code = code.replace("@" + symbol + "(", "@fixture" + symbol + "(")
+            module.write_text(code)
+            flags: list[str] = json.loads(Path("plugger.lock").read_text())["targets"]["macos-arm64"]["link_flags"]
+            subprocess.run(["clang", "-target", "arm64-apple-macosx15.0.0", "-O2", module,
+                            "tests/fixtures/Mouse.c", *flags, "-o", binary], check=True)
+            self.assertNotIn("_CGEventPost", subprocess.check_output(["nm", "-u", binary], text=True))
+            with subprocess.Popen([binary, "--headed", "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+                with self.watch(server.pid, 0, "Mouse") as watcher:
+                    assert server.stdin
+                    server.stdin.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                        "params":{"name":"desktop_mouse_move","arguments":{"xy":"420,300"}}}) + "\n")
+                    server.stdin.flush()
+                    response = json.loads(read_event(server))
+                    self.assertEqual(watcher.wait(timeout=6), 0)
+                    data = json.loads(response["result"]["content"][0]["text"])["data"]
+                    self.assertEqual((data["x"], data["y"]), (420, 300))
+                    self.assertEqual(data["disposition"]["delivery"], "delivered_verified")
+            for xy in ("420,300", "5.5,5"):
+                self.assertTrue(json.loads(subprocess.check_output([binary, "--headed", "mouse-move", "--xy="+xy]))["ok"])
+            for xy in ("1,", "NaN,300", "1,2,3", "-999999,0"):
+                proc = subprocess.run([binary, "--headed", "mouse-move", "--xy", xy], capture_output=True)
+                self.assertEqual(json.loads(proc.stdout)["error"]["code"], "INVALID_ARGS")
+
+    def test_mouse_requires_host_opt_in(self) -> None:
+        proc = subprocess.run([BINARY, "mouse-move", "--xy", "420,300"], capture_output=True)
+        self.assertEqual(json.loads(proc.stdout)["error"]["code"], "POLICY_DENIED")
+        frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                 "params":{"name":"desktop_mouse_move","arguments":{"xy":"420,300"}}}
+        reply = subprocess.check_output([BINARY, "mcp"], input=json.dumps(frame)+"\n", text=True)
+        self.assertIn("POLICY_DENIED", reply)

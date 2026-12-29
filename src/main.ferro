@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.9.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.10.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -53,16 +53,28 @@ pub fn main() -> u8 {
         session = std.sys.Env.raw_arg(limit - 1u64)
         limit = limit - 2u64
     }
+    let named: bool = first != 1u64 || limit != std.sys.Env.raw_argc() || session != ""
+    let headed: bool = first < limit && std.sys.Env.raw_arg(first) == "--headed"
+    if headed { first = first + 1u64 }
     let count: u64 = limit - first
     let command: str = if count > 0u64 { std.sys.Env.raw_arg(first) } else { "" }
     let start: u64 = first + 1u64
     if wants_help(command, start, limit) { return run_help(first, limit) }
     if command == "--version" && count == 1u64 { return print_result(version_envelope()) }
-    if (first != 1u64 || limit != std.sys.Env.raw_argc() || session != "") && !valid_session(session) {
+    if named && !valid_session(session) {
         return print_result(reference_error("session", "INVALID_ARGS", "Session names require 1-64 ASCII letters, digits, underscores or hyphens"))
     }
+    if command == "mouse-move" {
+        if count == 3u64 && std.sys.Env.raw_arg(start) == "--xy" { return print_result(mouse_move(std.sys.Env.raw_arg(start + 1u64), headed)) }
+        if count == 2u64 {
+            let arg: str = std.sys.Env.raw_arg(start)
+            if arg.len() > 5u64 && fragment(arg, 0u64, 5u64) == "--xy=" { return print_result(mouse_move(fragment(arg, 5u64, arg.len()), headed)) }
+        }
+        return help_error()
+    }
+    if headed && command != "mcp" { return help_error() }
     if command == "call" || is_inventory(command) { return cua_cli(start, limit, command, session) }
-    if command == "mcp" && count == 2u64 && std.sys.Env.raw_arg(start) == "--legacy-mcp" { return serve(session, true) }
+    if command == "mcp" && count == 2u64 && std.sys.Env.raw_arg(start) == "--legacy-mcp" { return serve(session, true, false) }
     if command == "screenshot" { return screenshot_cli(start, limit) }
     if command == "wait" { return wait_cli(start, limit, session) }
     if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
@@ -76,7 +88,7 @@ pub fn main() -> u8 {
         return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 1u64), session))
     }
     if count == 1u64 {
-        if command == "mcp" { return serve(session, false) }
+        if command == "mcp" { return serve(session, false, headed) }
         if command == "list-apps" { return run_cli(Operation.ListApps, "") }
         if command == "list-displays" { return run_cli(Operation.ListDisplays, "") }
         if command == "version" { return run_cli(Operation.Version, "") }

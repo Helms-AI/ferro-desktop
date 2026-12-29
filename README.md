@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 24 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 25 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -76,6 +76,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
+| `--headed mouse-move --xy X,Y` | `desktop_mouse_move` | Move once with visible feedback. Requires explicit host opt-in. |
 | `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
 | `call click JSON` | `click` | One background AXPress on a supported element token |
 | `call set_value JSON` | `set_value` | Set a nonsecure text field by token and check the native value |
@@ -218,3 +219,17 @@ The macOS user cache contains a rolling SQLite index of up to 256 captures with 
 ## Concurrent actions
 
 A per-user SQLite transaction in a separate empty database serializes Ferro mutations across CLI and MCP processes. Other clients can still read. After 1.5 seconds of lock contention a caller gets a timeout before dispatch. This does not lock out a human or another automation product. Use `check` and `uncheck` for desired states. They skip redundant presses and verify a change by polling for up to 500 ms. Inspect the control before retrying an unverified delivery.
+
+## Visible control
+
+On macOS, accessibility actions briefly outline the target window and mark
+the control with a cursor halo. Web content uses the accessible page area
+clipped to its window. A covered window stays behind other apps. Read-only
+queries leave the screen alone. Feedback is per action and requires visible
+bounds and a main-thread AppKit host.
+
+Physical movement requires explicit consent and a host started with
+`--headed mouse-move --xy X,Y` or `--headed mcp`. The default plugin denies
+physical movement. Use `list-displays` to check global point coordinates.
+The target display glows during the move. Check the returned disposition
+before continuing. Never repeat an uncertain delivery automatically.

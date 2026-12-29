@@ -24,6 +24,7 @@ jobs:
         run: |
           cp plugin/runtime/ferro-desktop .build/ferro-desktop
           python3 -B -m unittest discover -s tests -p test_help.py
+          python3 -B -m unittest discover -s tests -p test_feedback.py -k requires_host_opt_in
       - name: Verify transport without desktop permissions
         run: |
           python3 -B -m unittest discover -s tests -p test_interop.py -k version -k discovery -k requests -k routing -k choice_tools -k cua_window

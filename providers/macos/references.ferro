@@ -145,6 +145,13 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
     let ready: bool = CFBooleanGetValue(enabled) != 0u8
     CFRelease(enabled)
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
+    let panel: Ptr = control_feedback(refs.owner, element)
+    let result: str = deliver_control(element, role, command, input, editing)
+    finish_feedback(panel)
+    result
+}
+
+pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editing: bool) -> str {
     if choice_command(command) { return apply_choice(element, role, command) }
     if command == "focus" { return focus_control(element) }
     if editing { return write_field(element, input, command) }

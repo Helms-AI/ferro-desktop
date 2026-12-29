@@ -259,3 +259,10 @@ PYTHONPATH=tests python3 -B ci/test_token_live.py
 ~~~
 
 The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.
+
+## Visible control in 0.10.0
+
+Window and WebKit indicators have local pixel tests on a logged-in Mac. The
+mouse-move CLI and MCP paths have isolated event delivery and readback tests.
+Keep full movement parity open until an attended physical comparison passes.
+Tests use a replacement event sink and reject a binary linked to CGEventPost.

@@ -1,0 +1,84 @@
+namespace desktop;
+
+extern fn CGEventCreateMouseEvent(source: Ptr, kind: u32, point: ScreenPoint, button: u32) -> Ptr
+extern fn CGEventPost(tap: u32, event: Ptr)
+extern fn CGEventSourceButtonState(state: i32, button: u32) -> u8
+
+pub fn mouse_call(request: RequestContext, args: str) -> str {
+    let invalid: str = rpc_error(request.id, 32602u32, "Expected only xy as a string")
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return invalid }
+    let key: u64 = whitespace(args, 1u64)
+    if key >= args.len() || args.byte(key) != 34u8 { return invalid }
+    let end: u64 = string_end(args, key)
+    if decode_target(fragment(args, key, end)) != "xy" { return invalid }
+    let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
+    if start >= args.len() || args.byte(start) != 34u8 { return invalid }
+    let stop: u64 = string_end(args, start)
+    if whitespace(args, stop) != args.len() - 1u64 { return invalid }
+    tool_result(request, mouse_move(decode_target(fragment(args, start, stop)), request.headed))
+}
+
+pub fn mouse_move(xy: str, headed: bool) -> str {
+    if !headed { return reference_error("mouse-move", "POLICY_DENIED", "Start with --headed to allow physical input") }
+    let invalid: str = reference_error("mouse-move", "INVALID_ARGS", "Expected X,Y on an active display")
+    if xy.len() < 3u64 || xy.len() > 64u64 { return invalid }
+    let comma: u64 = number_end(xy, 0u64)
+    if comma + 1u64 >= xy.len() || xy.byte(comma) != 44u8 || number_end(xy, comma + 1u64) != xy.len() { return invalid }
+    let point: ScreenPoint = ScreenPoint { x: strtod(xy.as_cstr(), Ptr.null()), y: strtod(fragment(xy, comma + 1u64, xy.len()).as_cstr(), Ptr.null()) }
+    let order: DisplayOrder = display_order()
+    let i: u32 = 0u32
+    while i < order.count {
+        let rect: ScreenRect = CGDisplayBounds(display_id(order, i))
+        if point.x >= rect.x && point.y >= rect.y && point.x < rect.x + rect.width && point.y < rect.y + rect.height {
+            CFRelease(order.storage)
+            return guarded_move(rect, point)
+        }
+        i = i + 1u32
+    }
+    if !order.storage.is_null() { CFRelease(order.storage) }
+    invalid
+}
+
+pub fn guarded_move(rect: ScreenRect, point: ScreenPoint) -> str {
+    if AXIsProcessTrusted() == 0u8 { return reference_error("mouse-move", "PERM_DENIED", "Accessibility access required") }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3", true, 1500i32)
+    if lease.is_null() { return reference_error("mouse-move", "INTERNAL", "Cannot open the interaction lease") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = if sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32 {
+        let panel: Ptr = show_feedback(rect, point, 0i64)
+        let output: str = if panel.is_null() || send_flag(panel, selector("isVisible")) == 0u8 {
+            reference_error("mouse-move", "POLICY_DENIED", "Screen feedback unavailable")
+        } else { post_move(point) }
+        finish_feedback(panel)
+        output
+    } else { reference_error("mouse-move", "TIMEOUT", "Cannot acquire the interaction lease") }
+    objc_autoreleasePoolPop(pool)
+    let _ = sqlite3_close(lease)
+    result
+}
+
+pub fn post_move(point: ScreenPoint) -> str {
+    let button: u32 = 0u32
+    while button < 32u32 {
+        if CGEventSourceButtonState(0i32, button) != 0u8 { return reference_error("mouse-move", "POLICY_DENIED", "Release all mouse buttons first") }
+        button = button + 1u32
+    }
+    let event: Ptr = CGEventCreateMouseEvent(Ptr.null(), 5u32, point, 0u32)
+    if event.is_null() { return reference_error("mouse-move", "INTERNAL", "Cannot create mouse event") }
+    CGEventPost(0u32, event)
+    CFRelease(event)
+    pause_ms(35u64)
+    let sample: Ptr = CGEventCreate(Ptr.null())
+    if !sample.is_null() {
+        let actual: ScreenPoint = CGEventGetLocation(sample)
+        CFRelease(sample)
+        let dx: f64 = actual.x - point.x
+        let dy: f64 = actual.y - point.y
+        if dx * dx + dy * dy <= 1.0 {
+            let x: str = screen_number(actual.x)
+            let y: str = screen_number(actual.y)
+            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-move\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":1,\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${x},\"y\":${y}}}"
+        }
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-move\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer position could not be verified\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+}

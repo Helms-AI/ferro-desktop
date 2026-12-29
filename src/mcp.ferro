@@ -15,7 +15,7 @@ pub fn initialize(request: RequestContext, params: str) -> str {
 }
 
 
-pub fn handle_frame(line: str, session: str, legacy: bool, mut refs: References) -> str {
+pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut refs: References) -> str {
     let start: u64 = whitespace(line, 0u64)
     if whitespace(line, value_end(line, start, 0u64)) != line.len() {
         return rpc_error("null", 32700u32, "Parse error")
@@ -37,7 +37,7 @@ pub fn handle_frame(line: str, session: str, legacy: bool, mut refs: References)
     if requested != "" && requested != "\"2026-07-28\"" {
         return unsupported_protocol(id, requested)
     }
-    let request: RequestContext = RequestContext { legacy: legacy, session: session, id: id, modern: requested != "" || method == "\"server/discover\"" }
+    let request: RequestContext = RequestContext { headed: headed, legacy: legacy, session: session, id: id, modern: requested != "" || method == "\"server/discover\"" }
     if method == "\"server/discover\"" { return discover(request) }
     if method == "\"ping\"" { return rpc_result(request, "{}") }
     if method == "\"initialize\"" { return initialize(request, params) }
@@ -48,12 +48,12 @@ pub fn handle_frame(line: str, session: str, legacy: bool, mut refs: References)
     rpc_error(id, 32601u32, "Method not found")
 }
 
-pub fn serve(session: str, legacy: bool) -> u8 {
+pub fn serve(session: str, legacy: bool, headed: bool) -> u8 {
     let refs: References = empty_refs()
     while true {
         match std.sys.Stdio.read_line() {
             .Some(line) => {
-                let reply: str = handle_frame(line, session, legacy, mut refs)
+                let reply: str = handle_frame(line, session, legacy, headed, mut refs)
                 if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
             },
             .None => break,

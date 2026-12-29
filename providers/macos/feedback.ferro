@@ -1,0 +1,134 @@
+namespace desktop;
+
+extern fn CGRectIntersection(a: ScreenRect, b: ScreenRect) -> ScreenRect
+extern fn pthread_main_np() -> i32
+@link_name("objc_msgSend")
+extern fn make_panel(obj: Ptr, sel: Ptr, rect: ScreenRect, style: u64, backing: u64, deferred: u8) -> Ptr
+@link_name("objc_msgSend")
+extern fn set_bit(obj: Ptr, sel: Ptr, bit: u8)
+@link_name("objc_msgSend")
+extern fn set_index(obj: Ptr, sel: Ptr, value: i64)
+@link_name("objc_msgSend")
+extern fn order_above(obj: Ptr, sel: Ptr, place: i64, relative: i64)
+@link_name("objc_msgSend")
+extern fn set_rect(obj: Ptr, sel: Ptr, rect: ScreenRect)
+@link_name("objc_msgSend")
+extern fn make_color(obj: Ptr, sel: Ptr, r: f64, g: f64, b: f64, alpha: f64) -> Ptr
+@link_name("objc_msgSend")
+extern fn set_object(obj: Ptr, sel: Ptr, value: Ptr)
+@link_name("objc_msgSend")
+extern fn perform_void(obj: Ptr, sel: Ptr)
+@link_name("objc_msgSend")
+extern fn get_pair(obj: Ptr, sel: Ptr) -> ScreenPoint
+
+pub fn class_call(name: str, method: str) -> Ptr {
+    send_object(objc_getClass(name.as_cstr()), selector(method))
+}
+
+pub fn light_band(root: Ptr, frame: ScreenRect, radius: f64, width: f64, alpha: f64) {
+    let band: Ptr = class_call("CALayer", "layer")
+    let blue: Ptr = make_color(objc_getClass("NSColor".as_cstr()), selector("colorWithSRGBRed:green:blue:alpha:"), 0.02, if alpha > 0.8 { 0.82 } else { 0.48 }, 1.0, alpha)
+    set_rect(band, selector("setFrame:"), frame)
+    sleep_for(band, selector("setCornerRadius:"), radius)
+    sleep_for(band, selector("setBorderWidth:"), width)
+    set_object(band, selector("setBorderColor:"), send_object(blue, selector("CGColor")))
+    set_object(root, selector("addSublayer:"), band)
+}
+
+pub fn draw_feedback(view: Ptr, bounds: ScreenRect, point: ScreenPoint) {
+    set_bit(view, selector("setWantsLayer:"), 1u8)
+    let root: Ptr = send_object(view, selector("layer"))
+    set_bit(root, selector("setMasksToBounds:"), 1u8)
+    let frame: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: bounds.width, height: bounds.height }
+    let x: f64 = point.x - bounds.x
+    let y: f64 = bounds.height - (point.y - bounds.y)
+    let i: f64 = 16.0
+    while i > 0.0 {
+        let radius: f64 = 17.0 + i
+        let disc: ScreenRect = ScreenRect { x: x - radius, y: y - radius, width: radius * 2.0, height: radius * 2.0 }
+        let alpha: f64 = (17.0 - i) * 0.009
+        light_band(root, frame, 14.0, i + 2.0, alpha)
+        light_band(root, disc, radius, i * 2.0, alpha)
+        i = i - 1.0
+    }
+    light_band(root, frame, 14.0, 2.5, 1.0)
+    light_band(root, ScreenRect { x: x - 18.0, y: y - 18.0, width: 36.0, height: 36.0 }, 18.0, 2.5, 1.0)
+    let cursor: Ptr = class_call("NSCursor", "arrowCursor")
+    let image: Ptr = send_object(cursor, selector("image"))
+    let size: ScreenPoint = get_pair(image, selector("size"))
+    let hot: ScreenPoint = get_pair(cursor, selector("hotSpot"))
+    let arrow: Ptr = send_object(class_call("NSImageView", "alloc"), selector("init"))
+    set_rect(arrow, selector("setFrame:"), ScreenRect { x: x - hot.x, y: y + hot.y - size.y, width: size.x, height: size.y })
+    set_object(arrow, selector("setImage:"), image)
+    set_object(view, selector("addSubview:"), arrow)
+    perform_void(arrow, selector("release"))
+}
+
+// Global AX and Quartz coordinates grow down from the primary display.
+pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr {
+    if pthread_main_np() == 0i32 || bounds.width < 1.0 || bounds.height < 1.0 { return Ptr.null() }
+    let main: ScreenRect = CGDisplayBounds(CGMainDisplayID())
+    let frame: ScreenRect = ScreenRect { x: bounds.x, y: main.height - bounds.y - bounds.height, width: bounds.width, height: bounds.height }
+    let _ = class_call("NSApplication", "sharedApplication")
+    let panel: Ptr = make_panel(class_call("NSPanel", "alloc"), selector("initWithContentRect:styleMask:backing:defer:"), frame, 128u64, 2u64, 0u8)
+    if panel.is_null() { return panel }
+    set_bit(panel, selector("setReleasedWhenClosed:"), 0u8)
+    set_bit(panel, selector("setOpaque:"), 0u8)
+    set_bit(panel, selector("setHasShadow:"), 0u8)
+    set_bit(panel, selector("setHidesOnDeactivate:"), 0u8)
+    set_bit(panel, selector("setIgnoresMouseEvents:"), 1u8)
+    set_index(panel, selector("setAnimationBehavior:"), 2i64)
+    set_object(panel, selector("setBackgroundColor:"), class_call("NSColor", "clearColor"))
+    draw_feedback(send_object(panel, selector("contentView")), bounds, point)
+    if window > 0i64 {
+        order_above(panel, selector("orderWindow:relativeTo:"), 1i64, window)
+    } else {
+        set_index(panel, selector("setLevel:"), 26i64)
+        perform_void(panel, selector("orderFrontRegardless"))
+    }
+    perform_void(panel, selector("display"))
+    perform_void(objc_getClass("CATransaction".as_cstr()), selector("flush"))
+    pause_ms(45u64)
+    panel
+}
+
+pub fn finish_feedback(panel: Ptr) {
+    if panel.is_null() { return }
+    pause_ms(420u64)
+    set_object(panel, selector("orderOut:"), Ptr.null())
+    perform_void(panel, selector("close"))
+    perform_void(objc_getClass("CATransaction".as_cstr()), selector("flush"))
+    perform_void(panel, selector("release"))
+}
+
+pub fn ax_frame(node: Ptr) -> ScreenRect {
+    let rect: str = bounds_json(node)
+    ScreenRect { x: strtod(member(rect, "x").as_cstr(), Ptr.null()), y: strtod(member(rect, "y").as_cstr(), Ptr.null()), width: strtod(member(rect, "width").as_cstr(), Ptr.null()), height: strtod(member(rect, "height").as_cstr(), Ptr.null()) }
+}
+
+pub fn control_feedback(owner: WindowSelection, element: Ptr) -> Ptr {
+    if owner.window.len() < 3u64 { return Ptr.null() }
+    let number: u64 = decimal_digits(fragment(owner.window, 2u64, owner.window.len()))
+    let info: Captured = empty_capture()
+    if !inspect_window(number.to_u32(), mut info) || info.owner.pid != owner.pid { return Ptr.null() }
+    let area: ScreenRect = info.bounds
+    let target: ScreenRect = ax_frame(element)
+    let node: Ptr = CFRetain(element)
+    let web: bool = false
+    for i in 0..32u64 {
+        let parent: Ptr = ax_copy(node, "AXParent", AXUIElementGetTypeID())
+        CFRelease(node)
+        node = parent
+        if node.is_null() { break }
+        let role: str = ax_text(node, "AXRole")
+        if role == "AXWindow" { break }
+        if role == "AXWebArea" { web = true }
+        if web && (role == "AXWebArea" || role == "AXScrollArea") {
+            area = CGRectIntersection(area, ax_frame(node))
+        }
+    }
+    if !node.is_null() { CFRelease(node) }
+    let visible: ScreenRect = CGRectIntersection(area, target)
+    if visible.width <= 0.0 || visible.height <= 0.0 { return Ptr.null() }
+    show_feedback(area, ScreenPoint { x: visible.x + visible.width / 2.0, y: visible.y + visible.height / 2.0 }, number.to_i64())
+}
