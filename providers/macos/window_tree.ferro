@@ -3,6 +3,7 @@ namespace desktop;
 extern fn AXUIElementCopyActionNames(element: Ptr, output: Ptr) -> i32
 
 pub struct TreeOutput {
+    pub tokens: str,
     pub limits: TreeLimits,
     pub deadline: u64,
     pub reason: str,
@@ -76,8 +77,9 @@ pub fn tree_frame(element: Ptr) -> str {
     ",\"frame\":{\"x\":${x},\"y\":${y},\"w\":${w},\"h\":${h}}"
 }
 
-pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: str, ref: str, subrole: str, name: str, value: str) -> Branch {
-    let role: str = ax_text(element, "AXRole")
+pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: str, ref: str, identity: NodeIdentity, name: str, value: str) -> Branch {
+    let role: str = identity.role
+    let subrole: str = identity.subrole
     let web: bool = branch.web || role == "AXWebArea"
     let depth: u64 = branch.depth
     if branch.role == "AXWindow" && role == "AXStaticText" {
@@ -98,8 +100,8 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
     let index: u64 = tree.count
     let parent: str = branch.parent
     let actions: str = tree_actions(element)
-    let title: str = ax_text(element, "AXTitle")
-    let description: str = ax_text(element, "AXDescription")
+    let title: str = identity.title
+    let description: str = identity.description
     if (tree.format != "elements" || tree.query != "") && !(role == "AXStaticText" && (branch.role == "AXStaticText" || branch.role == "AXHeading" || branch.role == "AXLink")) {
         let i: u64 = 0u64
         while i < depth { tree.markdown.push("  "); i = i + 1u64 }
@@ -132,6 +134,11 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
             tree.rows.push(tree_frame(element))
             tree.rows.push("}")
         }
+        if ref != "" {
+            let ordinal: str = fragment(ref, id.len() + 3u64, ref.len())
+            if tree.tokens != "" { tree.tokens.push(",") }
+            tree.tokens.push("\"${index}\":${ordinal}")
+        }
         parent = "${index}"
         tree.count = index + 1u64
     }
@@ -139,13 +146,12 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
     Branch { indexed_depth: indexed_depth, parent: parent, role: role, web: web, depth: depth + 1u64 }
 }
 
-pub fn projected_tree(tree: TreeOutput, id: str, complete: bool) -> str {
+pub fn projected_tree(tree: TreeOutput, id: str, complete: bool, revision: str) -> str {
     let format: str = tree.format
     let n: u64 = tree.count
     let returned: u64 = if tree.query == "" { n } else { tree.returned }
     let done: str = if complete { "true" } else { "false" }
     let truncated: str = if complete { "false" } else { "true" }
-    let revision: u64 = std.perf.now_ns() / 1000u64
     let output: str = "\"snapshot_id\":\"${id}\",\"tree_format\":\"${format}\",\"element_count\":${n},\"returned_element_count\":${returned},\"total_element_count\":${n},\"elements_complete\":${done},\"truncated\":${truncated},\"ui_tree_revision\":${revision}"
     let timeout: u64 = tree.limits.timeout
     output.push(",\"timeout_ms\":${timeout}")

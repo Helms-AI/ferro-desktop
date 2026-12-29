@@ -218,6 +218,14 @@ Cua can identify Space membership. Ferro currently reports null for Space fields
 
 Remaining differences include Cua action-token dispatch, incremental snapshots, other native roles and browsers, timing and revision semantics, exact truncation diagnostics, policy, and windows with ambiguous titles. The native walker retains a 24-level safety limit. Deadlines are checked between nodes. This test does not establish hard cancellation, behavior without Screen Recording access, or atomicity between image capture and the accessibility walk.
 
+## Background token actions in 0.8.0
+
+[WebKit tests](../tests/test_tokens.py) use snapshot-bound row tokens to submit a search and follow the second of two links with identical text. The independent URL handler confirms the destination and reports the fixture’s activation state. Tests cover filtered indices, revision mismatches, retired snapshots, CLI and MCP handoff, anonymous and named sessions, JSON session labels, protected inputs, invalid options, and refusal without disclosing a different session’s current revision.
+
+[The native comparison](../ci/test_token_live.py) compares the pinned Cua 0.87.0 direct legacy server with Ferro on a disposable AppKit button. It checks stale revision and stale token refusals, then confirms one Ferro press in the second window, an inactive application and rejection after the button changes. A separate exploratory Cua WebKit run reported background delivery but the fixture emitted an activation event during the sequence. That observation does not identify which individual operation caused it.
+
+This release supports single background accessibility presses and string field writes. Token IDs are random and revisions use a local clock. Responses omit entered values. Foreground delivery, coordinate actions, additional AX actions, other control types, Cua policy, default post-action monitoring, detailed recovery suggestions, continuous cursor and external editor checks and full schema equivalence remain open.
+
 ## Reproduce the interface inventory
 
 On macOS arm64, build Ferro as in the README, initialize the pinned submodules, and use a Rust toolchain with Cargo. Only the comparison tools need upstream builds. The following commands stage tracked source files outside both submodule worktrees. Run in a fresh checkout to avoid reusing earlier build products.
@@ -243,6 +251,7 @@ python3 -B ci/test_embedded.py
 python3 -B ci/test_display_capture.py
 PYTHONPATH=tests python3 -B ci/test_capture_live.py
 PYTHONPATH=tests python3 -B ci/test_tree_live.py
+PYTHONPATH=tests python3 -B ci/test_token_live.py
 ~~~
 
 The inventory probe only requests help, version, initialization and tool listing with a temporary home and telemetry disabled. The separate differential tests use disposable AppKit and WebKit fixtures. To review a changed inventory, run `python3 -B ci/inventory.py > .build/surfaces.md` and compare it with the committed file. Review changed schema fingerprints against the full definitions before updating the baseline.

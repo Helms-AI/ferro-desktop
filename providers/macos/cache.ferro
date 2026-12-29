@@ -91,9 +91,9 @@ pub fn write_record(db: Ptr, lookup: str, record: SnapshotRecord) -> bool {
     ok
 }
 
-pub fn saved_record(lookup: str) -> SnapshotRecord {
+pub fn saved_record(lookup: str, history: Ptr) -> SnapshotRecord {
     let record: SnapshotRecord = SnapshotRecord { pid: 0i32, window: "", depth: 0u64, fingerprint: "" }
-    let db: Ptr = open_cache(false)
+    let db: Ptr = if history.is_null() { open_cache(false) } else { history }
     if db.is_null() { return record }
     let stmt: Ptr = prepare(db, "SELECT pid,window,depth,fingerprint FROM snapshots WHERE lookup=? AND expires>unixepoch()")
     if !stmt.is_null() {
@@ -110,7 +110,7 @@ pub fn saved_record(lookup: str) -> SnapshotRecord {
         }
         let _ = sqlite3_finalize(stmt)
     }
-    let _ = sqlite3_close(db)
+    if history.is_null() { let _ = sqlite3_close(db) }
     record
 }
 
@@ -139,6 +139,7 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
     let window: str = locator(refs)
     let title: str = quoted(owner.title)
     let material: str = "${lookup}:${pid}:${instance}:${window}:${title}"
+    if refs.revision != "" { material.push(refs.tokens) }
     let count: i64 = CFArrayGetCount(refs.entries)
     let i: i64 = 0i64
     while i < count {
@@ -158,23 +159,75 @@ pub fn locator(refs: References) -> str {
         let nodes: u64 = refs.limits.nodes
         let depth: u64 = refs.limits.depth
         let timeout: u64 = refs.limits.timeout
-        return "${window}#${nodes}:${depth}:${timeout}"
+        let revision: str = refs.revision
+        if revision == "" { return "${window}#${nodes}:${depth}:${timeout}" }
+        return "${window}#${nodes}:${depth}:${timeout}:${revision}"
     }
     let scope: str = refs.scope
     "${window}${scope}"
 }
 
+// A newer Cua window read retires prior tokens in this session only.
+// Persist opaque lookup keys, never element contents or session labels.
+pub fn token_scope(session: str, refs: References) -> str {
+    let pid: i32 = refs.owner.pid
+    let instance: str = refs.owner.instance
+    let window: str = refs.owner.window
+    let key: str = "${session}:${pid}:${instance}:${window}"
+    hexhash(key)
+}
+
+pub fn store_tokens(db: Ptr, scope: str, lookup: str) -> bool {
+    let schema: str = "CREATE TABLE IF NOT EXISTS token_heads(scope TEXT PRIMARY KEY,lookup TEXT NOT NULL); DELETE FROM token_heads WHERE lookup NOT IN (SELECT lookup FROM snapshots);"
+    if sqlite3_exec(db, schema.as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) != 0i32 { return false }
+    let stmt: Ptr = prepare(db, "INSERT OR REPLACE INTO token_heads VALUES(?,?)")
+    if stmt.is_null() { return false }
+    let ok: bool = bind_string(stmt, 1i32, scope) && bind_string(stmt, 2i32, lookup) && sqlite3_step(stmt) == 101i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}
+
+pub fn current_tokens(session: str, refs: References, history: Ptr) -> bool {
+    let db: Ptr = if history.is_null() { open_cache(false) } else { history }
+    if db.is_null() { return false }
+    let stmt: Ptr = prepare(db, "SELECT 1 FROM token_heads JOIN snapshots USING(lookup) WHERE scope=? AND lookup=? AND expires>unixepoch()")
+    let current: bool = false
+    if !stmt.is_null() {
+        current = bind_string(stmt, 1i32, token_scope(session, refs)) && bind_string(stmt, 2i32, lookup_for(session, refs.id)) && sqlite3_step(stmt) == 100i32
+        let _ = sqlite3_finalize(stmt)
+    }
+    if history.is_null() { let _ = sqlite3_close(db) }
+    current
+}
+
 pub fn remember(refs: References, session: str, depth: u64) -> bool {
-    if refs.entries.is_null() || CFArrayGetCount(refs.entries) == 0i64 { return true }
+    remember_in(refs, session, depth, Ptr.null())
+}
+
+pub fn connection_history() -> Ptr {
+    let slot: str = buffer_of(8u64)
+    let status: i32 = sqlite3_open_v2(":memory:".as_cstr(), slot.as_cstr(), 6i32, Ptr.null())
+    let db: Ptr = Ptr.from_u64(little_word(slot, 0u64))
+    if status == 0i32 { return db }
+    if !db.is_null() { let _ = sqlite3_close(db) }
+    Ptr.null()
+}
+
+pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> bool {
+    if refs.entries.is_null() || (refs.revision == "" && CFArrayGetCount(refs.entries) == 0i64) { return true }
     let lookup: str = lookup_for(session, refs.id)
     let pool: Ptr = objc_autoreleasePoolPush()
     let digest: str = tree_fingerprint(refs, lookup)
     objc_autoreleasePoolPop(pool)
-    let db: Ptr = open_cache(true)
+    let db: Ptr = if history.is_null() { open_cache(true) } else { history }
     if db.is_null() { return false }
     let record: SnapshotRecord = SnapshotRecord { pid: refs.owner.pid, window: locator(refs), depth: depth, fingerprint: digest }
-    let ok: bool = write_record(db, lookup, record)
-    let _ = sqlite3_close(db)
+    let ok: bool = sqlite3_exec(db, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32
+        && write_record(db, lookup, record)
+        && (refs.revision == "" || store_tokens(db, token_scope(session, refs), lookup))
+        && sqlite3_exec(db, "COMMIT".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32
+    if !ok { let _ = sqlite3_exec(db, "ROLLBACK".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) }
+    if history.is_null() { let _ = sqlite3_close(db) }
     ok
 }
 
@@ -185,16 +238,22 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     query.app = native_text(send_object(app, selector("localizedName")))
     let window: str = record.window
     let split: u64 = digits_end(window, 2u64)
+    let revision: str = ""
     query.window = fragment(window, 0u64, split)
     if split < window.len() && window.byte(split) == 35u8 {
         let a: u64 = digits_end(window, split + 1u64)
         if a >= window.len() || window.byte(a) != 58u8 || a - split > 11u64 { return false }
         let b: u64 = digits_end(window, a + 1u64)
         if b >= window.len() || window.byte(b) != 58u8 || b - a > 11u64 { return false }
-        if window.len() - b > 7u64 || digits_end(window, b + 1u64) != window.len() { return false }
+        let c: u64 = digits_end(window, b + 1u64)
+        if c - b > 7u64 { return false }
+        if c < window.len() {
+            if window.byte(c) != 58u8 || digits_end(window, c + 1u64) != window.len() || c + 1u64 == window.len() { return false }
+            revision = fragment(window, c + 1u64, window.len())
+        }
         let nodes: u64 = decimal_digits(fragment(window, split + 1u64, a))
         let depth: u64 = decimal_digits(fragment(window, a + 1u64, b))
-        let timeout: u64 = decimal_digits(fragment(window, b + 1u64, window.len()))
+        let timeout: u64 = decimal_digits(fragment(window, b + 1u64, c))
         if nodes == 0u64 || depth == 0u64 || timeout < 100u64 || timeout > 120000u64 { return false }
         query.limits = TreeLimits { nodes: nodes, depth: depth, timeout: timeout }
         query.tree_format = "markdown"
@@ -203,6 +262,7 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     if query.app == "" || query.window == "" { return false }
     let _ = snapshot_result(query, mut refs)
     if refs.entries.is_null() || refs.owner.pid != record.pid { return false }
+    refs.revision = revision
     if tree_fingerprint(refs, lookup) != record.fingerprint { return false }
     refs.id = id
     true
@@ -215,8 +275,12 @@ pub fn load_refs(command: str, token: str, session: str, mut refs: References) -
         return reference_error(command, "INVALID_ARGS", "Use a qualified snapshot reference")
     }
     let id: str = fragment(token, 1u64, pos)
+    load_snapshot(command, id, session, Ptr.null(), mut refs)
+}
+
+pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs: References) -> str {
     let lookup: str = lookup_for(session, id)
-    let record: SnapshotRecord = saved_record(lookup)
+    let record: SnapshotRecord = saved_record(lookup, history)
     if record.pid <= 0i32 { return reference_error(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session") }
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
     let pool: Ptr = objc_autoreleasePoolPush()

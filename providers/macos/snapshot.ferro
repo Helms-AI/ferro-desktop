@@ -44,6 +44,7 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     walk.refs = walk.refs + 1u64
     let id: str = walk.id
     let n: u64 = walk.refs
+    if walk.projection.format != "" { return "@${id}:e${n}" }
     if role == "group" { return ",\"ref_id\":\"@${id}:e${n}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if role == "textfield" { actions = "\"SetValue\",\"SetFocus\"" }
@@ -59,8 +60,20 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
 }
 
 pub fn node_name(element: Ptr, subrole: str) -> str {
-    let name: str = ax_text(element, "AXTitle")
-    if name == "" { name = ax_text(element, "AXDescription") }
+    let title: str = ax_text(element, "AXTitle")
+    if title != "" { return title }
+    accessible_name(subrole, "", ax_text(element, "AXDescription"))
+}
+
+pub struct NodeIdentity {
+    pub role: str,
+    pub subrole: str,
+    pub title: str,
+    pub description: str,
+}
+
+pub fn accessible_name(subrole: str, title: str, description: str) -> str {
+    let name: str = if title == "" { description } else { title }
     if name == "" && subrole == "AXCloseButton" { name = "Close" }
     if name == "" && subrole == "AXZoomButton" { name = "Zoom" }
     if name == "" && subrole == "AXMinimizeButton" { name = "Minimize" }
@@ -70,8 +83,11 @@ pub fn node_name(element: Ptr, subrole: str) -> str {
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch) -> str {
     walk.remaining = walk.remaining - 1u64
     let subrole: str = ax_text(element, "AXSubrole")
-    let role: str = accessible_role(element, subrole)
-    let name: str = node_name(element, subrole)
+    let native: str = ax_text(element, "AXRole")
+    let role: str = normalized_role(native, subrole)
+    let title: str = ax_text(element, "AXTitle")
+    let description: str = if title == "" || walk.projection.format != "" { ax_text(element, "AXDescription") } else { "" }
+    let name: str = accessible_name(subrole, title, description)
     let value: str = ""
     if role == "statictext" || (role == "textfield" && subrole != "AXSecureTextField") {
         value = ax_text(element, "AXValue")
@@ -88,10 +104,8 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         walk.projection.rows = ""
     }
     if projecting {
-        let id: str = walk.id
-        let n: u64 = walk.refs
-        let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
-        next = project_element(mut walk.projection, branch, element, id, ref, subrole, name, value)
+        let identity: NodeIdentity = NodeIdentity { role: native, subrole: subrole, title: title, description: description }
+        next = project_element(mut walk.projection, branch, element, walk.id, fields, identity, name, value)
     }
     let indexed: bool = walk.projection.count > prefix.count
     if filtering && tree_match(walk.projection.markdown, walk.projection.query) {
@@ -232,12 +246,16 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     refs.scope = scope
     refs.limits = query.limits
     let id: str = snapshot_id()
+    if query.tree_format != "" {
+        let suffix: str = fragment(hexhash(id), 0u64, 8u64)
+        id = "s${suffix}"
+    }
     refs.root = CFRetain(root)
     refs.owner = owner
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
     let projection: TreeOutput = TreeOutput {
-        query: query.tree_query, limits: query.limits, deadline: monotonic_ms() + query.limits.timeout,
+        tokens: "", query: query.tree_query, limits: query.limits, deadline: monotonic_ms() + query.limits.timeout,
         reason: "", observations: "", observed: 0u64, returned: 0u64, hits: 0u64,
         format: query.tree_format, count: 0u64, rows: "", markdown: "",
     }
@@ -259,7 +277,13 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         matches.complete = walk.complete
         return ""
     }
-    if query.tree_format != "" { return projected_tree(walk.projection, id, walk.complete) }
+    if query.tree_format != "" {
+        let revision: u64 = std.perf.now_ns() / 1000u64
+        refs.revision = "${revision}"
+        let tokens: str = walk.projection.tokens
+        refs.tokens = "{${tokens}}"
+        return projected_tree(walk.projection, id, walk.complete, refs.revision)
+    }
     if filter.active { return find_envelope(matches, id, walk.complete) }
     let count: u64 = walk.refs
     let complete: str = if walk.complete { "true" } else { "false" }

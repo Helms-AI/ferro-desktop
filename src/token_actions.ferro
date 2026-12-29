@@ -1,0 +1,167 @@
+namespace desktop;
+
+pub struct TokenCommand {
+    pub snapshot: str,
+    pub row: str,
+    pub pid: str,
+    pub window: str,
+    pub revision: str,
+    pub value: str,
+    pub has_value: bool,
+    pub wait: str,
+    pub label: str,
+    pub explicit_action: bool,
+    pub mode: bool,
+    pub button: bool,
+    pub count: bool,
+    pub targeted: bool,
+}
+
+pub fn token_catalog() -> str {
+    let positive: str = "{\"type\":\"integer\",\"minimum\":1}"
+    let owner: str = "\"pid\":${positive},\"window_id\":${positive}"
+    let common: str = "${owner},\"element_token\":{\"type\":\"string\",\"pattern\":\"^s[0-9a-f]{8}:[0-9]+$\"},\"ui_tree_revision\":{\"type\":\"integer\",\"minimum\":0},\"session\":{\"type\":\"string\"},\"post_action_wait\":{\"type\":\"string\",\"enum\":[\"none\"]}"
+    let target: str = "{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"window\"},${owner}},\"required\":[\"kind\",\"pid\",\"window_id\"],\"additionalProperties\":false}"
+    let press: str = "${common},\"target\":${target},\"delivery_mode\":{\"const\":\"background\"},\"action\":{\"enum\":[\"press\",\"click\"]},\"button\":{\"const\":\"left\"},\"count\":{\"const\":1}"
+    let edit: str = "${common},\"value\":{\"type\":\"string\"}"
+    let click: str = token_schema("click", "Press a snapshot element using background accessibility. Check the result before any retry.", press, "\"element_token\"", "input.pointer.click", false)
+    let set: str = token_schema("set_value", "Set and read back an editable field using an accessibility token. Focus web fields first.", edit, "\"element_token\",\"value\"", "input.keyboard.type", true)
+    "${click},${set}"
+}
+
+pub fn token_schema(name: str, description: str, fields: str, required: str, capability: str, repeatable: bool) -> str {
+    let flag: str = if repeatable { "true" } else { "false" }
+    let hints: str = "{\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":${flag},\"openWorldHint\":true}"
+    let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    let schema: str = "{\"type\":\"object\",\"properties\":{${fields}},\"required\":[${required}],\"additionalProperties\":false}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":${schema},\"annotations\":${hints},\"capabilities\":[\"${capability}\",\"accessibility.element_tokens\"],\"risk\":${risk}}"
+}
+
+pub fn parse_token(value: str, mut command: TokenCommand) -> bool {
+    if value.len() < 11u64 || value.len() > 20u64 || value.byte(0u64) != 115u8 || value.byte(9u64) != 58u8 { return false }
+    for i in 1..9u64 {
+        let b: u8 = value.byte(i)
+        if !digit(b) && (b < 97u8 || b > 102u8) { return false }
+    }
+    if digits_end(value, 10u64) != value.len() { return false }
+    command.snapshot = fragment(value, 0u64, 9u64)
+    command.row = fragment(value, 10u64, value.len())
+    true
+}
+
+pub fn parse_token_args(raw: str, click: bool, nested: bool, mut command: TokenCommand) -> bool {
+    let start: u64 = whitespace(raw, 0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw, start, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw, start + 1u64)
+    let kind: bool = false
+    while pos < end - 1u64 {
+        let stop: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, stop))
+        let first: u64 = whitespace(raw, whitespace(raw, stop) + 1u64)
+        let last: u64 = value_end(raw, first, 0u64)
+        let item: str = fragment(raw, first, last)
+        if key == "pid" || key == "window_id" {
+            if item.len() > 10u64 || digits_end(item, 0u64) != item.len() || item == "0" { return false }
+            if key == "pid" && command.pid == "" { command.pid = item }
+            else if key == "window_id" && command.window == "" { command.window = item }
+            else { return false }
+        } else if nested {
+            if key != "kind" || kind || item != "\"window\"" { return false }
+            kind = true
+        } else if key == "target" && click && !command.targeted && command.pid == "" && command.window == "" {
+            command.targeted = true
+            if !parse_token_args(item, click, true, mut command) { return false }
+        } else if key == "count" && click && item == "1" && !command.count { command.count = true }
+        else if key == "ui_tree_revision" && command.revision == "" && item.len() <= 20u64 && digits_end(item, 0u64) == item.len() {
+            command.revision = item
+        } else {
+            if item.byte(0u64) != 34u8 { return false }
+            let value: str = decode_target(item)
+            if value == "" && item != "\"\"" { return false }
+            if key == "element_token" && command.snapshot == "" {
+                if !parse_token(value, mut command) { return false }
+            } else if key == "value" && !click && !command.has_value { command.value = value; command.has_value = true }
+            else if key == "post_action_wait" && command.wait == "" && value == "none" { command.wait = value }
+            else if key == "session" && command.label == "" && value != "" { command.label = hexhash(value) }
+            else if key == "action" && click && !command.explicit_action && (value == "click" || value == "press") { command.explicit_action = true }
+            else if key == "button" && click && !command.button && value == "left" { command.button = true }
+            else if key == "delivery_mode" && click && !command.mode && value == "background" { command.mode = true }
+            else { return false }
+        }
+        pos = whitespace(raw, last)
+        if pos == end - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    if nested { return kind && command.pid != "" && command.window != "" }
+    command.snapshot != "" && (click || command.has_value)
+}
+
+pub fn token_refusal(code: str, message: str, details: str) -> DiscoveryResult {
+    let text: str = quoted(message)
+    let data: str = "{\"status\":\"refused\",\"refusal\":{\"code\":\"${code}\",\"message\":${text}${details}}}"
+    DiscoveryResult { content: message, structured: data, failed: true }
+}
+
+pub fn stale_token() -> DiscoveryResult {
+    token_refusal("stale_element_token", "Read get_window_state again to obtain a current element_token.", "")
+}
+
+pub fn token_namespace(session: str, label: str) -> str {
+    if label == "" { return session }
+    "${session}#${label}"
+}
+
+pub fn token_action(tool: str, raw: str, session: str, persist: bool, refs: References) -> DiscoveryResult {
+    let command: TokenCommand = TokenCommand {
+        snapshot: "", row: "", pid: "", window: "", revision: "", value: "", has_value: false,
+        wait: "", label: "", explicit_action: false, mode: false, button: false, count: false, targeted: false,
+    }
+    if !parse_token_args(raw, tool == "click", false, mut command) {
+        return discovery_failure(tool, "invalid_arguments", "Expected a current element_token and supported background accessibility options")
+    }
+    if !persist && refs.history.is_null() { return stale_token() }
+    let namespace_key: str = token_namespace(session, command.label)
+    if refs.id == command.snapshot { return apply_token(tool, command, refs, namespace_key, refs.history) }
+    let restored: References = empty_refs()
+    let error: str = load_snapshot(tool, command.snapshot, namespace_key, refs.history, mut restored)
+    if error != "" { return stale_token() }
+    let result: DiscoveryResult = apply_token(tool, command, restored, namespace_key, refs.history)
+    discard(mut restored)
+    result
+}
+
+pub fn apply_token(tool: str, command: TokenCommand, refs: References, session: str, history: Ptr) -> DiscoveryResult {
+    let id: str = refs.id
+    let row: str = command.row
+    let pid: i32 = refs.owner.pid
+    let window: str = fragment(refs.owner.window, 2u64, refs.owner.window.len())
+    if refs.revision == "" || !current_tokens(session, refs, history) || (command.pid != "" && command.pid != "${pid}") || (command.window != "" && command.window != window) {
+        return stale_token()
+    }
+    let revision: str = refs.revision
+    let expected: str = command.revision
+    if expected != "" && expected != revision {
+        return token_refusal("stale_revision", "Read the window again before acting.", ",\"reason\":\"changed\",\"current\":${revision},\"expected\":${expected}")
+    }
+    let ordinal: str = member(refs.tokens, row)
+    if ordinal == "" { return token_refusal("unsupported_element", "The selected row has no supported action.", "") }
+    let ref: str = "@${id}:e${ordinal}"
+    let action: str = if tool == "click" { "click" } else { "set-value" }
+    let result: str = guarded_control(refs, action, ref, command.value, true, session, history)
+    if member(result, "ok") != "true" {
+        let error: str = member(result, "error")
+        let code: str = decode_target(member(error, "code"))
+        if code == "STALE_REF" || code == "SNAPSHOT_NOT_FOUND" { return stale_token() }
+        let message: str = decode_target(member(error, "message"))
+        let failed: str = "{\"status\":\"failed\",\"error\":${error}}"
+        return DiscoveryResult { content: message, structured: failed, failed: true }
+    }
+    let operation: str = if tool == "click" { "Sent AXPress" } else { "Set and read back AXValue" }
+    let summary: str = "${operation} on element [${row}] in window ${window} of pid ${pid} in the background. Application outcome unverified."
+    let text: str = quoted(summary)
+    let extra: str = if tool == "set_value" { ",\"committed\":\"unproven\"" } else { "" }
+    let data: str = "{\"delivery\":{\"mode\":\"background\"},\"effect\":\"unverifiable\",\"route\":\"accessibility\",\"summary\":${text}${extra}}"
+    DiscoveryResult { content: summary, structured: data, failed: false }
+}

@@ -59,6 +59,7 @@ pub fn serve(session: str, legacy: bool) -> u8 {
             .None => break,
         }
     }
+    if !refs.history.is_null() { let _ = sqlite3_close(refs.history) }
     discard(mut refs)
     0u8
 }

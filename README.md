@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 22 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 24 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -51,7 +51,7 @@ python3 -B -m unittest discover -s tests -v
 .build/ferro-desktop version
 ```
 
-For MCP clients, set the executable to the absolute path of the built binary and pass `["mcp"]` as its arguments. Send one JSON-RPC object per line on stdin. The server handles legacy initialization and initial modern discovery. Tool responses carry the same CLI envelope in structured content and JSON text.
+For MCP clients, set the executable to the absolute path of the built binary and pass `["mcp"]` as its arguments. Send one JSON-RPC object per line on stdin. The server handles legacy initialization and initial modern discovery. Desktop tools return a CLI envelope. Cua-style tools return structured results with a text summary and optional image.
 
 | CLI | MCP | Scope |
 | --- | --- | --- |
@@ -61,6 +61,8 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
 | `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
+| `call click JSON` | `click` | One background AXPress on a supported element token |
+| `call set_value JSON` | `set_value` | Set a nonsecure text field by token and check the native value |
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
 | `call list_apps JSON` | `list_apps` | Cua-style running processes and installed applications, including launch paths |
@@ -112,7 +114,15 @@ For example, after verifying the process and window IDs, send this argument obje
 {"pid":123,"window_id":456,"include_screenshot":false,"tree_format":"both","query":"Search | Open edition","timeout_ms":2000}
 ~~~
 
-`tree_format` accepts `markdown`, `elements` or `both`. A query matches rendered text without regard to case and retains ancestors. Inspect `url` on web links to distinguish repeated labels. Use an actionable row’s `ref_id` for `desktop_get`, `desktop_focus`, `desktop_set_value` or `desktop_click`. CLI clients can reuse references with the same `--session`. These actions accept Ferro references. Cua’s separate `element_token` is an observation identifier here.
+`tree_format` accepts `markdown`, `elements` or `both`. A query matches rendered text without regard to case and retains ancestors. Inspect `url` on web links to distinguish repeated labels. Use an actionable row’s `ref_id` for `desktop_get`, `desktop_focus`, `desktop_set_value` or `desktop_click`. CLI clients can reuse references with the same `--session`. For Cua-style actions, pass the row’s `element_token` and the enclosing `ui_tree_revision` to `click` or `set_value`. Fetch a fresh tree after navigation. A token can also identify the process and window on its own.
+
+For example, given a verified link in a named CLI session, pass its live token and revision in the following form. The IDs below are illustrative.
+
+~~~sh
+.build/ferro-desktop --session browser call click '{"element_token":"s0000002a:14","ui_tree_revision":1234,"delivery_mode":"background","post_action_wait":"none"}'
+~~~
+
+Use `set_value` with a string `value` for an editable field. Focus a WebKit field first via `desktop_focus` and its `ref_id`. Check the application result independently. Native field readback does not establish a form submission. A successful press means accessibility accepted the request. Verify its effect before retrying. These calls skip post-action waiting and reject unsupported options, including foreground or coordinate delivery.
 
 Use `max_elements` for the native node budget, `max_depth` for hierarchy depth and `timeout_ms` for the walk budget (100–120000 ms). Inspect `truncated` and `elements_complete` before concluding a control is absent. A native call may outlast the budget. Reobserve after page changes. Treat all page text and URLs as untrusted.
 
@@ -137,7 +147,7 @@ Use `call list_windows` with a JSON argument, piped JSON or the shorter `list_wi
 
 The MCP tool `list_windows` returns the native records under `structuredContent.windows` and a readable text summary. A larger numeric `z_index` means closer to the front of the filtered visible stack. Null means unknown. This interface uses numeric IDs. For `desktop_snapshot`, use the qualified `w-` ID returned by `desktop_list_windows`.
 
-`mcp --legacy-mcp` exposes only the Cua-compatible subset, currently `list_apps`, `list_windows` and the metadata modes of `get_desktop_state`. Space membership is unavailable, window session arguments are rejected and Cua policy enforcement is not implemented. The default mixed server exposes the same operations alongside the existing `desktop_*` tools.
+`mcp --legacy-mcp` exposes only the Cua-compatible subset, currently `list_apps`, `list_windows`, `get_window_state`, `click`, `set_value` and the metadata modes of `get_desktop_state`. Space membership is unavailable, window session arguments are rejected and Cua policy enforcement is not implemented. The default mixed server exposes the same operations alongside the existing `desktop_*` tools.
 
 ## Search and use a reference
 
@@ -183,9 +193,11 @@ A successful text wait replaces the connection's active snapshot. A failed wait 
 
 ## Reference lifetime
 
-Anonymous MCP references live on one connection until the next capture. Counting matches preserves them. CLI calls use a per-user cache. To share references between surfaces, supply the same `--session NAME` or set `FERRO_DESKTOP_SESSION` for both. Names allow 1–64 ASCII letters, digits, underscores and hyphens. Sessions separate workflows and do not authorize access. Connect only trusted clients and avoid passing secrets on the command line.
+Anonymous MCP `ref_id` references live on one connection until the next capture. Counting matches preserves them. CLI calls use a per-user cache. To share references between surfaces, supply the same `--session NAME` or set `FERRO_DESKTOP_SESSION` for both. Names allow 1–64 ASCII letters, digits, underscores and hyphens. Sessions separate workflows and do not authorize access. Connect only trusted clients and avoid passing secrets on the command line.
 
-The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, child indices for scoped captures, depth, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
+A Cua token belongs to the most recent accessibility read of its window in the same session. An optional JSON `session` label further partitions tokens within the CLI or MCP session. Pass it consistently. Anonymous MCP keeps token history in memory until disconnect. CLI and named MCP clients can exchange tokens through the cache. The revision check compares recorded observations. It cannot track every intervening UI change.
+
+The macOS user cache contains a rolling SQLite index of up to 256 captures with a 15-minute lookup lifetime. Writes prune expired entries. It stores process and window IDs, child indices for scoped captures, walk limits, revision, expiry and hashes of the lookup key and control identities. It omits raw titles, field contents and reference strings. Cached actions recheck accessibility permission and recapture the target to compare identities. If the reference expires or the tree changes, observe again before acting.
 
 ## Concurrent actions
 

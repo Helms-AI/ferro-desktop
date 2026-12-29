@@ -11,7 +11,11 @@ extern fn sleep_for(thread: Ptr, selector: Ptr, seconds: f64)
 
 // One live snapshot per connection. A native element never crosses into another client.
 pub struct References {
+    // Owned by serve. Replacing a native selection preserves the connection history.
+    pub history: Ptr,
     pub limits: TreeLimits,
+    pub tokens: str,
+    pub revision: str,
     pub owner: WindowSelection,
     pub root: Ptr,
     pub entries: Ptr,
@@ -20,7 +24,7 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -38,6 +42,8 @@ pub fn discard(mut refs: References) {
     refs.id = ""
     refs.scope = ""
     refs.limits = no_limits()
+    refs.tokens = ""
+    refs.revision = ""
 }
 
 pub fn replace_refs(mut refs: References, candidate: References) {
@@ -48,6 +54,8 @@ pub fn replace_refs(mut refs: References, candidate: References) {
     refs.root = candidate.root
     refs.scope = candidate.scope
     refs.limits = candidate.limits
+    refs.tokens = candidate.tokens
+    refs.revision = candidate.revision
 }
 
 pub fn reference_error(command: str, code: str, message: str) -> str {
@@ -148,6 +156,10 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str) -
 }
 
 pub fn control_result(refs: References, command: str, token: str, input: str) -> str {
+    guarded_control(refs, command, token, input, false, "", Ptr.null())
+}
+
+pub fn guarded_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr) -> str {
     // Serialize mutations across local clients. Resolve again under the lease before delivery.
     let lease: Ptr = Ptr.null()
     if command != "get" && command != "is" {
@@ -161,7 +173,9 @@ pub fn control_result(refs: References, command: str, token: str, input: str) ->
         }
     }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let result: str = resolve_control(refs, command, token, input)
+    let result: str = if check_current && !current_tokens(session, refs, history) {
+        reference_error(command, "STALE_REF", "A newer snapshot replaced these tokens")
+    } else { resolve_control(refs, command, token, input) }
     objc_autoreleasePoolPop(pool)
     // Closing rolls back the empty transaction. No state or action payload is stored.
     if !lease.is_null() { let _ = sqlite3_close(lease) }

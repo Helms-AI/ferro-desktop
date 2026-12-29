@@ -9,7 +9,7 @@ pub struct FrameQuery {
     pub screenshot: str,
     pub png: bool,
     pub limit_set: bool,
-    pub label: bool,
+    pub label: str,
 }
 
 pub fn frame_schema() -> str {
@@ -50,7 +50,7 @@ pub fn frame_option(mut query: FrameQuery, key: str, raw: str) -> bool {
     let value: str = decode_target(raw)
     if key == "query" && query.filter == "" && value != "" { query.filter = value; return true }
     if key == "tree_format" && query.format == "" && (value == "both" || value == "elements" || value == "markdown") { query.format = value; return true }
-    if key == "session" && !query.label { query.label = true; return true }
+    if key == "session" && query.label == "" && value != "" { query.label = hexhash(value); return true }
     if key == "screenshot_format" && !query.png && value == "png" { query.png = true; return true }
     if key == "screenshot_out_file" && value != "" && query.capture.path == "" {
         query.capture.path = value
@@ -120,11 +120,15 @@ pub fn frame_metadata(shot: Captured, path: str, extra: str, tree: str, elapsed:
 
 pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut refs: References, mut image: Ptr) -> DiscoveryResult {
     let start: u64 = monotonic_ms()
-    let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: false }
+    let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: "" }
     query.capture.frame_only = true
     query.capture.maximum = 1366u64
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
         return discovery_failure("get_window_state", "invalid_arguments", "Specify a positive pid and window_id and request accessibility or an image")
+    }
+    if !persist && query.tree != "false" && refs.history.is_null() {
+        refs.history = connection_history()
+        if refs.history.is_null() { return discovery_failure("get_window_state", "tool_invocation_failed", "Cannot allocate private snapshot history") }
     }
     let shot: Captured = empty_capture()
     let path: str = if output == "" { query.capture.path } else { output }
@@ -181,7 +185,7 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut re
     }
     let result: DiscoveryResult = frame_metadata(shot, query.capture.path, extra, tree, monotonic_ms() - start)
     objc_autoreleasePoolPop(delivery)
-    if status != 0i32 || (!live.entries.is_null() && persist && !remember(live, session, request.depth)) {
+    if status != 0i32 || (!live.entries.is_null() && !remember_in(live, token_namespace(session, query.label), request.depth, refs.history)) {
         if !image.is_null() { CFRelease(image); image = Ptr.null() }
         discard(mut live)
         return discovery_failure("get_window_state", "tool_invocation_failed", "Could not deliver the window state")

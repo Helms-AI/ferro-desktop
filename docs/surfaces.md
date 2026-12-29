@@ -252,7 +252,7 @@ Options shared across these pages include `-h, --help`.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
-| `click` | `button`, `capture_id`, `count`, `delivery_mode*`, `element_token`, `session`, `target*`, `x`, `y` | — | `24eb5896958b` | absent |
+| `click` | `button`, `capture_id`, `count`, `delivery_mode*`, `element_token`, `session`, `target*`, `x`, `y` | — | `24eb5896958b` | different schema |
 | `clipboard_read` | `include_text`, `session` | — | `d5acd946f10d` | absent |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | — | `44f081f1e566` | absent |
 | `drag` | `button`, `duration_ms`, `from_x*`, `from_y*`, `modifier`, `session`, `steps`, `target`, `to_x*`, `to_y*` | — | `58c82cc99ca1` | absent |
@@ -295,7 +295,7 @@ Options shared across these pages include `-h, --help`.
 | `browser_cdp` | `delivery_mode`, `method*`, `params`, `session`, `tab_id*`, `target_id*` | r2 | `12220b34ae98` | absent |
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | absent |
-| `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | absent |
+| `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | different schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | absent |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | absent |
 | `drag` | `button`, `capture_id`, `coordinate_space`, `delivery_mode`, `duration_ms`, `from_x`, `from_y`, `modifier`, `path`, `pid`, `post_action_wait`, `scope`, `session`, `steps`, `target`, `to_x`, `to_y`, `ui_tree_revision`, `window_id` | r1 | `4931048dc4ce` | absent |
@@ -321,7 +321,7 @@ Options shared across these pages include `-h, --help`.
 | `scroll` | `amount`, `by`, `capture_id`, `coordinate_space`, `delivery_mode`, `direction*`, `element_token`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `044d5804d406` | absent |
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | r1 | `297407e07e65` | absent |
 | `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | absent |
-| `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | absent |
+| `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | different schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | absent |
 | `start_recording` | `include_accessibility_tree`, `output_dir*`, `record_video`, `redact_values`, `session`, `state_timeout_ms` | r2 | `51defe56d274` | absent |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | absent |
@@ -339,7 +339,7 @@ Options shared across these pages include `-h, --help`.
 | `browser_cdp` | `delivery_mode`, `method*`, `params`, `session`, `tab_id*`, `target_id*` | r2 | `12220b34ae98` | absent |
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | absent |
-| `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | absent |
+| `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | different schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | absent |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | absent |
 | `drag` | `button`, `capture_id`, `coordinate_space`, `delivery_mode`, `duration_ms`, `from_x`, `from_y`, `modifier`, `path`, `pid`, `post_action_wait`, `scope`, `session`, `steps`, `target`, `to_x`, `to_y`, `ui_tree_revision`, `window_id` | r1 | `4931048dc4ce` | absent |
@@ -365,7 +365,7 @@ Options shared across these pages include `-h, --help`.
 | `scroll` | `amount`, `by`, `capture_id`, `coordinate_space`, `delivery_mode`, `direction*`, `element_token`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `044d5804d406` | absent |
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | r1 | `297407e07e65` | absent |
 | `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | absent |
-| `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | absent |
+| `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | different schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | absent |
 | `start_recording` | `include_accessibility_tree`, `output_dir*`, `record_video`, `redact_values`, `session`, `state_timeout_ms` | r2 | `51defe56d274` | absent |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | absent |
@@ -374,10 +374,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-22 advertised tools.
+24 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | same schema |
 | `desktop_check` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_click` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
@@ -400,3 +401,4 @@ Options shared across these pages include `-h, --help`.
 | `get_window_state` | `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `b8c3e543f305` | same schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | same schema |
 | `list_windows` | `app`, `on_screen_only`, `pid` | r2 | `c315b56e3139` | same schema |
+| `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | same schema |

@@ -3,7 +3,10 @@ namespace desktop;
 extern fn CFNumberGetTypeID() -> u64
 
 pub fn accessible_role(element: Ptr, subrole: str) -> str {
-    let raw: str = ax_text(element, "AXRole")
+    normalized_role(ax_text(element, "AXRole"), subrole)
+}
+
+pub fn normalized_role(raw: str, subrole: str) -> str {
     if raw == "AXToggle" || subrole == "AXSwitch" || subrole == "AXToggle" { return "switch" }
     role_name(raw)
 }
