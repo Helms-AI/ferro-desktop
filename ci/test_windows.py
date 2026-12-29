@@ -760,6 +760,19 @@ class Windows(unittest.TestCase):
             for prop in props:
                 self.assertIn(prop,self.cli(self.binary,command,"--help"))
 
+    def test_negative_origin(self) -> None:
+        target = self.inventory(self.pin)["windows"][0]
+        self.assertEqual(target["pid"],self.fixture.pid)
+        move = self.user.SetWindowPos
+        move.argtypes = [wintypes.HWND,wintypes.HWND,ctypes.c_int,ctypes.c_int,
+                         ctypes.c_int,ctypes.c_int,wintypes.UINT]
+        move.restype = wintypes.BOOL
+        self.assertTrue(move(int(target["id"][2:]),None,-45,-25,0,0,0x15))
+        expected = self.inventory(self.pin)["windows"][0]["bounds"]
+        self.assertLess(expected["x"],0)
+        self.assertLess(expected["y"],0)
+        self.assertEqual(self.inventory(self.binary)["windows"][0]["bounds"],expected)
+
     def test_display_inventory_pin(self) -> None:
         expected = json.loads(self.cli(self.pin,"list-displays"))
         self.assertTrue(expected["ok"])

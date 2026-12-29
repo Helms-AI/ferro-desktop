@@ -33,6 +33,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName == "test_negative_origin": flags = ["--negative-origin"]
         if self._testMethodName == "test_inventory_depth": flags = ["--deep-inventory"]
         if self._testMethodName.startswith("test_surface"): flags = ["--surface"]
         if self._testMethodName == "test_wait": flags = ["--delay"]
@@ -265,6 +266,14 @@ class LinuxDesktop(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
     def test_surface_menu_pin(self) -> None:
         self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"menu")
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_negative_origin(self) -> None:
+        args = ["list-windows","--app","FerroLinuxFixture"]
+        expected = json.loads(subprocess.check_output([os.environ["AGENT_DESKTOP_LINUX"],*args],timeout=8))["data"][0]["bounds"]
+        self.assertLess(expected["x"],0)
+        self.assertLess(expected["y"],0)
+        self.assertEqual(json.loads(self.cli(*args))["data"][0]["bounds"],expected)
 
     def test_display_inventory(self) -> None:
         response = json.loads(self.cli("list-displays"))

@@ -16,12 +16,13 @@ docker build --platform linux/arm64 -t ferro-desktop-test:local - <ci/linux.Dock
 stage=$(mktemp -d .build/paired.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 export COPYFILE_DISABLE=1
-tar -cf "$stage/payload.tar" .build/linux-pin/agent-desktop ci/test_linux.py tests/fixtures/atspi_app.py \
+tar -cf "$stage/payload.tar" .build/linux-pin/agent-desktop ci/test_linux.py ci/test_randr.py tests/fixtures/atspi_app.py \
     -C "$runtime" ferro-desktop ferro-desktop-linux-aarch64
 docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-only --user 1000:1000 \
     --tmpfs /tmp:rw,exec,size=256m -e HOME=/tmp -w /tmp ferro-desktop-test:local sh -ec '
     tar --warning=no-unknown-keyword -xf -
     export FERRO_TEST_RUNTIME=/tmp/ferro-desktop
     export AGENT_DESKTOP_LINUX=/tmp/.build/linux-pin/agent-desktop
+    FERRO_PRIVATE_XVFB=1 xvfb-run -a python3 -B ci/test_randr.py -v
     dbus-run-session -- xvfb-run -a sh -ec "openbox >/dev/null 2>&1 & sleep .35; python3 -B ci/test_linux.py -v"
 ' <"$stage/payload.tar"
