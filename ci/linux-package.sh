@@ -1,0 +1,31 @@
+#!/bin/sh
+# Build the same ELF and exercise it in a private session with no host display.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p .build/linux-release .build/linux-artifact
+archive=ferro-v0.2.0-linux-aarch64.tar.gz
+digest=e3186c46e47713781cdfd044f7268f6a8cb65cd6bd201e1e3f905ddb5a97bea2
+if [ ! -f ".build/linux-release/$archive" ]; then
+    curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
+        "https://github.com/Helms-AI/ferro/releases/download/v0.2.0/$archive" -o ".build/linux-release/$archive"
+fi
+printf '%s  %s\n' "$digest" ".build/linux-release/$archive" | shasum -a 256 -c -
+tar xzf ".build/linux-release/$archive" -C .build/linux-release ferro
+docker build --platform linux/arm64 -t ferro-desktop-test:local - <ci/linux.Dockerfile
+stage=$(mktemp -d .build/linux-test.XXXXXX)
+trap 'rm -rf "$stage"' EXIT
+export COPYFILE_DISABLE=1
+tar -cf "$stage/input.tar" src providers/linux plugger.lock ci/test_linux.py ci/build-linux.sh ci/launch.sh \
+    tests/fixtures/atspi_app.py .build/linux-release/ferro
+docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-only --user 1000:1000 \
+    --tmpfs /tmp:rw,exec,size=256m -e HOME=/tmp -w /tmp ferro-desktop-test:local sh -ec '
+    tar --warning=no-unknown-keyword -xf -
+    export PATH=/tmp/.build/linux-release:$PATH
+    export FERRO_TEST_RUNTIME="/tmp/Plugin Space/ferro-desktop"
+    sh ci/build-linux.sh "$FERRO_TEST_RUNTIME-linux-aarch64" >&2
+    install -m 755 ci/launch.sh "$FERRO_TEST_RUNTIME"
+    dbus-run-session -- xvfb-run -a python3 -B ci/test_linux.py -v >&2
+    cat "$FERRO_TEST_RUNTIME-linux-aarch64"
+' <"$stage/input.tar" >"$stage/elf"
+chmod 755 "$stage/elf"
+mv "$stage/elf" .build/linux-artifact/ferro-desktop-linux-aarch64

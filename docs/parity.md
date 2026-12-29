@@ -6,6 +6,8 @@ The [generated interface inventory](surfaces.md) records command usage, flags, t
 
 The [embedded interface inventory](embedded-surfaces.md) compares pinned C declarations with the public plugin header and the actual exported names in the built dynamic library. Run `python3 -B ci/test_abi_inventory.py` after building the plugin with both pins present.
 
+The [native method inventory](native-methods.md) links platform-specific adapter methods at the pinned revisions. These are discovery targets for behavioral comparisons.
+
 ## Snapshot comparison on macOS arm64
 
 [Six same-window comparisons](../ci/test_shapes_live.py) check role, name, child order, truncation count and skeleton reference placement against agent-desktop v1.3.1. The unpositioned group test intercepts AX geometry reads only in a disposable test binary. It checks that compact mode preserves the original child path for a later property read. [Protocol and native tests](../tests/test_shapes.py) cover switches, boolean types, mixed options, rooted expansion and session isolation. [WebKit tests](../tests/test_browser.py) wait for the catalog before checking drill-down and read-only references. A cold-start probe returned an incomplete tree during page load. Wait for known content before relying on the shape.
@@ -376,3 +378,15 @@ Remaining gaps include exact actionability reports, stability sampling, post-dis
 The first standalone regression run had a five-second MCP response timeout on set_value in test_cua_token_edit_submit. Three isolated runs on the same binary passed with the original timeout. The cause remains unverified.
 
 The final clean build passed all 147 regressions. The separate live app termination comparison twice returned APP_NOT_FOUND with the fixture's fixed startup delay. Three isolated reruns and four paired PID probes passed. Reliable subscription readiness under load remains unproven.
+
+## 0.21.0 · Linux ARM64 accessibility
+
+[Linux contract checks](../ci/test_linux.py) exercise the shipped launcher and ELF in a private Ubuntu 24.04 session with Xvfb, D-Bus, AT-SPI and [an independent GTK app](../tests/fixtures/atspi_app.py). The fixture reports its own click events. PID and start time come from the test host independently. The tests cover Unicode names, hidden password content, disabled buttons, invalid arguments, missing bus, stale references, session-local clicks, offline help and MCP schema equality.
+
+The Linux window identifier uses the bus and accessible object path. Process instances use eight boot ID characters and the process start tick. Those encodings follow the pinned Linux contracts. Run `sh ci/test-linux-pin.sh` after packaging to compare the actual launcher and ELF to the checksum-pinned agent-desktop v1.3.1 release in a private Openbox session. The test checks full filtered inventory, window identity, roles, names, states and button reference positions. It leaves focus actions and editable password references out of the equality check. The upstream driver offered SetFocus on the fixture buttons and assigned a reference to the password field. Ferro emits the secure state without providing a password reference. With bare Xvfb and no window manager upstream rejected unproven native windows while Ferro still reported the accessible window. Native window corroboration remains open. Foreground classification currently uses the presence of application children. Only one accessible window per app is supported. Object field offsets target libatspi 2.x on LP64. The tree walker limits depth to 50 and nodes to 2048. Actions retain accessible objects for the current MCP connection and recheck process identity, window, label, role, visibility and enabled state.
+
+Unverified or missing areas include browser engines, Wayland compositor routes, multi-window selection, named cross-process references, Cua contracts, embedded APIs, capture, physical input, visual feedback and all Windows behavior. The macOS interface inventory does not measure Linux coverage.
+
+During the first macOS standalone run, test_late_enable timed out with null last_observed. The 250 ms budget includes resolving the saved reference. The pinned implementation can also report null when the deadline precedes the first sample. Three isolated reruns on the same binary observed the disabled state and passed. The fixture deadline and assertion remain unchanged.
+
+The final clean macOS rerun passed all 147 tests. A separate live WebKit comparison initially got 11 of 16 elements for a filtered tree. Two of three immediate repeats passed and one had a truncation mismatch at depth one. Default-budget tree completeness under load remains unverified.

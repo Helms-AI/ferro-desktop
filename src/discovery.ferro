@@ -47,3 +47,14 @@ pub fn rpc_result(request: RequestContext, result: str) -> str {
     }
     "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":${payload}}"
 }
+
+pub fn tool_schema(name: str, description: str, properties: str, require_app: bool) -> str {
+    let required: str = if require_app { ",\"required\":[\"app\"]" } else { "" }
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false${required}}}"
+}
+
+pub fn tool_result(request: RequestContext, data: str) -> str {
+    let text: str = quoted(data)
+    let failed: str = if member(data, "ok") == "false" { "true" } else { "false" }
+    rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data},\"isError\":${failed}}")
+}

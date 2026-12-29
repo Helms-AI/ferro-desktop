@@ -1,10 +1,5 @@
 namespace desktop;
 
-pub fn tool_schema(name: str, description: str, properties: str, require_app: bool) -> str {
-    let required: str = if require_app { ",\"required\":[\"app\"]" } else { "" }
-    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false${required}}}"
-}
-
 pub fn observation_schema(name: str, description: str, properties: str) -> str {
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false,\"oneOf\":[{\"required\":[\"app\"]},{\"required\":[\"root\"]}],\"dependencies\":{\"window_id\":[\"app\"]}}}"
 }
@@ -113,12 +108,6 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "\"desktop_list_windows\"" && query == "" { return rpc_error(request.id, 32602u32, "App required") }
     if surfaces_requested { return tool_result(request, surface_report(query)) }
     tool_result(request, operation_result(operation, query))
-}
-
-pub fn tool_result(request: RequestContext, data: str) -> str {
-    let text: str = quoted(data)
-    let failed: str = if member(data, "ok") == "false" { "true" } else { "false" }
-    rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data},\"isError\":${failed}}")
 }
 
 pub fn control_schema(name: str, description: str) -> str {

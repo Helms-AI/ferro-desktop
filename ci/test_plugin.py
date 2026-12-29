@@ -41,6 +41,13 @@ class Package(unittest.TestCase):
                     shutil.copy2(source, dest)
             binary = root / "runtime/ferro-desktop"
             self.assertTrue(os.access(binary, os.X_OK))
+            for target in ("macos-arm64","linux-aarch64"):
+                native = root / "runtime" / ("ferro-desktop-"+target)
+                self.assertTrue(os.access(native,os.X_OK),native.name)
+                if target=="linux-aarch64":
+                    header = native.read_bytes()[:20]
+                    self.assertEqual(header[:6],b"\x7fELF\x02\x01")
+                    self.assertEqual(header[18:20],b"\xb7\x00")
             self.assertTrue((root / "runtime/libferro_desktop.dylib").is_file())
             self.assertTrue((root / "include/agent_desktop.h").is_file())
             self.assertTrue((root / "include/cua_driver_abi.h").is_file())
@@ -96,6 +103,8 @@ class Package(unittest.TestCase):
                          "plugin-path: plugin", "HELMS_MARKETPLACE_APP_PRIVATE_KEY", "macos-15", "needs: verify"):
             self.assertIn(fragment, workflow)
         self.assertNotIn("pull_request_target", workflow)
+        for step in ("ubuntu-24.04-arm","needs: linux","ci/test_linux.py","actions/upload-artifact@","gh run download"):
+            self.assertIn(step,workflow)
 
 
 if __name__ == "__main__":

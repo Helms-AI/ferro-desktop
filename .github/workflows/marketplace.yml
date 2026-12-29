@@ -8,14 +8,35 @@ on:
 permissions:
   contents: read
   packages: read
+  actions: read
 
 jobs:
+  linux:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run ci/test_linux.py against the packaged Linux runtime
+        run: sh ci/linux-package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-aarch64
+          path: .build/linux-artifact/ferro-desktop-linux-aarch64
+          if-no-files-found: error
+          retention-days: 7
+
   verify:
+    needs: linux
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-aarch64
+          path: .build/linux-artifact
       - run: sh ci/build-plugin.sh
       - run: python3 -B ci/test_plugin.py
       - run: python3 -B ci/test_embedded_inventory.py -k test_arguments
@@ -23,7 +44,7 @@ jobs:
       - run: python3 -B ci/test_display_capture.py
       - name: Check CLI help against live MCP schemas
         run: |
-          cp plugin/runtime/ferro-desktop .build/ferro-desktop
+          cp plugin/runtime/ferro-desktop-macos-arm64 .build/ferro-desktop
           python3 -B ci/test_cua_sdk.py
           python3 -B ci/test_status.py -k test_client
           python3 -B ci/test_status_denied.py
@@ -51,6 +72,7 @@ jobs:
     uses: Helms-AI/marketplace/.github/workflows/vendor.yml@a503538d19e79e76c2b9bf229e796e29baba36c9
     with:
       plugin-path: plugin
+      prebuild: GH_TOKEN="$NODE_AUTH_TOKEN" gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name linux-aarch64 --dir .build/linux-artifact
       marketplace: Helms-AI/marketplace
       runs-on: '"macos-15"'
     secrets:

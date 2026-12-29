@@ -1,0 +1,84 @@
+namespace desktop;
+
+extern fn g_list_prepend(list: Ptr, data: Ptr) -> Ptr
+extern fn g_list_reverse(list: Ptr) -> Ptr
+extern fn g_list_nth_data(list: Ptr, index: u32) -> Ptr
+extern fn g_list_free(list: Ptr)
+extern fn g_strdup(data: Ptr) -> Ptr
+extern fn g_object_ref(obj: Ptr) -> Ptr
+extern fn atspi_accessible_clear_cache(obj: Ptr)
+extern fn atspi_accessible_get_parent(obj: Ptr, error: Ptr) -> Ptr
+extern fn atspi_action_do_action(action: Ptr, index: i32, error: Ptr) -> i32
+
+pub fn clear_targets(mut refs: References) {
+    let i: u32 = 0u32
+    loop {
+        let entry: Ptr = g_list_nth_data(refs.targets, i)
+        if entry.is_null() { break }
+        g_object_unref(entry)
+        g_free(g_list_nth_data(refs.labels, i))
+        i = i + 1u32
+    }
+    g_list_free(refs.targets)
+    g_list_free(refs.labels)
+    if !refs.window.is_null() { g_object_unref(refs.window) }
+    refs.targets = Ptr.null()
+    refs.labels = Ptr.null()
+    refs.window = Ptr.null()
+    refs.id = ""
+}
+
+pub fn same_linux_window(obj: Ptr, window: Ptr) -> bool {
+    let parent: Ptr = atspi_accessible_get_parent(obj, Ptr.null())
+    let depth: u64 = 0u64
+    while !parent.is_null() {
+        if parent.to_u64() == window.to_u64() { g_object_unref(parent); return true }
+        if depth >= 50u64 { g_object_unref(parent); return false }
+        atspi_accessible_clear_cache(parent)
+        let next: Ptr = atspi_accessible_get_parent(parent, Ptr.null())
+        g_object_unref(parent)
+        parent = next
+        depth = depth + 1u64
+    }
+    false
+}
+
+pub fn linux_click(refs: References, token: str) -> str {
+    let id: str = refs.id
+    let prefix: str = "@${id}:e"
+    if id == "" || fragment(token, 0u64, prefix.len()) != prefix {
+        return linux_failure("click", "SNAPSHOT_NOT_FOUND", "Use this connection's latest complete snapshot")
+    }
+    let digits: str = fragment(token, prefix.len(), token.len())
+    if digits.len() == 0u64 || digits.len() > 4u64 || digits.byte(0u64) == 48u8 || digits_end(digits, 0u64) != digits.len() {
+        return linux_failure("click", "INVALID_ARGS", "Invalid element number")
+    }
+    let index: u32 = decimal_digits(digits).to_u32() - 1u32
+    let obj: Ptr = g_list_nth_data(refs.targets, index)
+    let label: Ptr = g_list_nth_data(refs.labels, index)
+    if obj.is_null() || label.is_null() { return linux_failure("click", "STALE_REF", "Unknown element") }
+    atspi_accessible_clear_cache(obj)
+    let pid: u32 = atspi_accessible_get_process_id(obj, Ptr.null())
+    if refs.instance == "" || linux_instance(pid) != refs.instance || !same_linux_window(obj, refs.window)
+        || take_text(atspi_accessible_get_role_name(obj, Ptr.null())) != "push button"
+        || quoted(take_text(atspi_accessible_get_name(obj, Ptr.null()))) != Ptr.to_str(label) {
+        return linux_failure("click", "STALE_REF", "The target changed")
+    }
+    let states: Ptr = atspi_accessible_get_state_set(obj)
+    if states.is_null() { return linux_failure("click", "STALE_REF", "Could not read live state") }
+    let enabled: bool = atspi_state_set_contains(states, 8i32) != 0i32
+    let visible: bool = atspi_state_set_contains(states, 25i32) != 0i32 && atspi_state_set_contains(states, 30i32) != 0i32
+    g_object_unref(states)
+    if !enabled { return linux_failure("click", "ELEMENT_DISABLED", "The control is disabled") }
+    if !visible { return linux_failure("click", "ACTION_FAILED", "The control is not visible") }
+    let route: i32 = linux_click_index(obj)
+    if route < 0i32 { return linux_failure("click", "ACTION_NOT_SUPPORTED", "No accessible click action") }
+    let action: Ptr = atspi_accessible_get_action_iface(obj)
+    if action.is_null() { return linux_failure("click", "STALE_REF", "Action unavailable") }
+    let delivered: i32 = atspi_action_do_action(action, route, Ptr.null())
+    g_object_unref(action)
+    if delivered == 0i32 {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"AT-SPI delivery unconfirmed\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"steps\":[{\"label\":\"AT-SPI click\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}],\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+}

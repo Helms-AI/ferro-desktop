@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+target=${1:-.build/ferro-desktop}
+mkdir -p "$(dirname "$target")"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+ferro build --target linux-aarch64 --plugger plugger.lock providers/linux -o "$stage/desktop.o"
+clang "$stage/desktop.o" -latspi -lgobject-2.0 -lglib-2.0 -o "$target"

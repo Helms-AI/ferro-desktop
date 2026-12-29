@@ -1,0 +1,75 @@
+namespace desktop;
+
+pub struct References {
+    pub root: Ptr,
+    pub id: str,
+    pub window: Ptr,
+    pub instance: str,
+    pub targets: Ptr,
+    pub labels: Ptr,
+}
+pub fn empty_refs() -> References { References { root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
+pub fn close_connection(mut refs: References) { clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
+extern fn g_object_unref(obj: Ptr)
+pub fn product_version() -> str { "0.21.0" }
+pub fn tool_catalog(legacy: bool) -> str {
+    let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
+    let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
+    let snap: str = tool_schema("desktop_snapshot", "Read the accessible tree of one Linux application window", "{\"app\":{\"type\":\"string\"}}", true)
+    let click: str = "{\"name\":\"desktop_click\",\"description\":\"Invoke one enabled AT-SPI button from this connection's latest complete snapshot\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
+    "{\"tools\":[${version},${apps},${snap},${click}]}"
+}
+pub fn linux_version() -> str {
+    let version: str = product_version()
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"linux\",\"target\":\"aarch64\",\"version\":\"${version}\"}}"
+}
+pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    let name: str = decode_target(member(params, "name"))
+    let args: str = member(params, "arguments")
+    let expected: str = if name == "desktop_click" { "ref_id" } else { "app" }
+    let query: str = ""
+    if args != "" && args != "{}" {
+        if args.byte(0u64) != 123u8 { return rpc_error(request.id, 32602u32, "Expected an argument object") }
+        let key: u64 = whitespace(args, 1u64)
+        if key >= args.len() || args.byte(key) != 34u8 { return rpc_error(request.id, 32602u32, "Expected a named argument") }
+        let end: u64 = string_end(args, key)
+        let value: u64 = whitespace(args, whitespace(args, end) + 1u64)
+        if decode_target(fragment(args, key, end)) != expected || value >= args.len() || args.byte(value) != 34u8 || whitespace(args, string_end(args, value)) + 1u64 != args.len() {
+            return rpc_error(request.id, 32602u32, "Expected a single string argument")
+        }
+        query = decode_target(member(args, expected))
+        if query == "" || name == "desktop_version" { return rpc_error(request.id, 32602u32, "Invalid app") }
+    }
+    if name == "desktop_click" && query != "" { return tool_result(request, linux_click(refs, query)) }
+    if name == "desktop_version" { return tool_result(request, linux_version()) }
+    if name == "desktop_list_apps" { return tool_result(request, linux_observe("list-apps", query, mut refs)) }
+    if name == "desktop_snapshot" && query != "" { return tool_result(request, linux_observe("snapshot", query, mut refs)) }
+    rpc_error(request.id, 32602u32, "Unknown tool")
+}
+pub fn main() -> u8 {
+    let count: u64 = std.sys.Env.raw_argc()
+    if count < 2u64 { return run_help(1u64, count) }
+    let command: str = std.sys.Env.raw_arg(1u64)
+    if wants_help(command, 2u64, count) { return run_help(1u64, count) }
+    if command == "mcp" && count == 2u64 { return serve("", false, false) }
+    if (command == "version" || command == "--version") && count == 2u64 {
+        let response: str = linux_version()
+        std.sys.Stdio.write_out("${response}\n")
+        return 0u8
+    }
+    if command == "snapshot" || command == "list-apps" {
+        let query: str = ""
+        if count == 4u64 && std.sys.Env.raw_arg(2u64) == "--app" {
+            query = std.sys.Env.raw_arg(3u64)
+            if query == "" { return help_error() }
+        }
+        else if count != 2u64 || command == "snapshot" { return help_error() }
+        let refs: References = empty_refs()
+        let response: str = linux_observe(command, query, mut refs)
+        close_connection(mut refs)
+        std.sys.Stdio.write_out("${response}\n")
+        if member(response, "ok") == "true" { return 0u8 }
+        return 1u8
+    }
+    help_error()
+}

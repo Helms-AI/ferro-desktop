@@ -273,3 +273,8 @@ pub fn focus_control(element: Ptr) -> str {
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify focus\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
 }
+
+pub fn close_connection(mut refs: References) {
+    if !refs.history.is_null() { let _ = sqlite3_close(refs.history) }
+    discard(mut refs)
+}

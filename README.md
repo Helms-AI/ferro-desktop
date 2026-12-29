@@ -2,20 +2,32 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Early prototype for macOS on Apple Silicon.** The CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon and experimental Linux ARM64.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
-Install `ferro-desktop@helms-ai` from [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The executable currently runs on Apple Silicon Macs.
+Install `ferro-desktop@helms-ai` from [Helms-AI/marketplace](https://github.com/Helms-AI/marketplace). The [plugin](plugin/README.md) includes Agent Plugins, Claude Code, Codex, Cursor and Antigravity manifests. The bundled launcher selects a native runtime for Apple Silicon or Linux ARM64.
 
 ~~~sh
 codex plugin marketplace add Helms-AI/marketplace
 codex plugin add ferro-desktop@helms-ai
 ~~~
 
-For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To build the plugin locally, run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. The build verifies the released compiler archive before extraction.
+For Claude Code, use `/plugin install ferro-desktop --marketplace Helms-AI/marketplace`. To assemble both runtimes on Apple Silicon with Docker running, run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. The build verifies the released compiler archive before extraction.
 
 Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
+
+## Linux ARM64
+
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. The isolated verification environment uses Ubuntu 24.04 ARM64. The CLI supports version, help, list-apps, snapshot and mcp. Use `ferro-desktop help --json` for the schemas available on this platform.
+
+1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
+2. Use `ferro-desktop snapshot --app NAME` with the exact name of an application that has one accessible window.
+3. To interact, use `desktop_snapshot` over MCP. Confirm the window and the button's label and state. Pass the returned `ref_id` to `desktop_click` on that same connection and inspect a fresh snapshot for the result.
+
+Linux CLI snapshots are read-only. The Linux runtime has no pointer, screen capture, named session sharing, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
+
+For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests.
 
 ## CLI discovery for agents
 
