@@ -618,3 +618,27 @@ budget is cooperative and cannot interrupt a blocked COM call. Secure
 elements omit names, values and references even when the pin supplies
 an ID. Browser coverage does not establish parity in ordinary profiles,
 other engines or cross-origin frames.
+
+## 0.31.0 · Windows live reference reads
+
+The pinned Windows comparison uses a disabled button for role, title,
+text, bounds, disabled state, visibility, selection, check and expansion
+applicability. Edge uses a link selected by name and reads its current
+rectangle from a later process. The fixture updates an editable field
+after observation to verify that text and value are read live.
+
+Named CLI and MCP sessions use the same volatile current-user registry
+record. Unnamed MCP connections are independent. The cache contains a
+random snapshot ID, monotonic time, window and process identifiers and
+per-element SHA-256 digests of runtime ID, role, name and automation ID.
+These digests support stale-target detection. They do not authenticate a
+caller or authorize an action. A caller with access to the Windows account
+can read or replace the record. No authorization decisions are stored.
+Expiration is checked on access. Replacement overwrites the session value.
+
+The native comparisons cover renamed controls, count-only searches,
+session isolation, invalid times and reference replacement. Remaining
+gaps include provider recreation, runtime ID reuse, exact fallback when
+bounds disappear, positive expansion and selection cases, and concurrent
+replacement during provider calls. Windows input and embedded APIs remain
+unavailable.

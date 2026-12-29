@@ -1,18 +1,17 @@
 namespace desktop;
 
-pub struct References { pub active: bool }
-pub fn empty_refs() -> References { References { active: false } }
-pub fn close_connection(mut refs: References) { refs.active = false }
-pub fn product_version() -> str { "0.30.0" }
+pub fn product_version() -> str { "0.31.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
+    let get: str = property_schema("desktop_get","Read live bounds, states, role, title, text or value by reference")
+    let state: str = property_schema("desktop_is","Check visible, enabled, focused, selected, expanded or checked state")
     let version: str = tool_schema("desktop_version", "Show the driver version and Windows architecture", "{}", false)
     let props: str = "{\"app\":{\"type\":\"string\",\"minLength\":1}}"
     let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows},${snap},${find}]}"
+    "{\"tools\":[${version},${apps},${windows},${snap},${find},${get},${state}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -28,11 +27,17 @@ pub fn observe(command: str, app: str) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
+    if name == "desktop_get" || name == "desktop_is" {
+        let op: str = if name == "desktop_is" { "is" } else { "get" }
+        let input: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
+        if !parse_control(op,member(params,"arguments"),mut input) { return rpc_error(request.id,32602u32,"Invalid reference arguments") }
+        return tool_result(request,win_resolve(request.session,op,input.token,input.value,mut refs))
+    }
     if name == "desktop_snapshot" || name == "desktop_find" {
         let search: SnapshotQuery = default_query()
         search.filter.active = name == "desktop_find"
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
-        return tool_result(request,win_search(search))
+        return tool_result(request,win_search(search,recording(request.session),mut refs))
     }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
@@ -58,27 +63,49 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
 
 pub fn main() -> u8 {
     let count: u64 = std.sys.Env.raw_argc()
-    let command: str = if count > 1u64 { std.sys.Env.raw_arg(1u64) } else { "" }
-    if wants_help(command,2u64,count) { return run_help(1u64,count) }
-    if command == "mcp" && count == 2u64 { return serve("",false,false) }
+    let session: str = std.sys.Env.var("FERRO_DESKTOP_SESSION")
+    let first: u64 = 1u64
+    if count > 1u64 && std.sys.Env.raw_arg(1u64) == "--session" {
+        if count < 4u64 { return help_error() }
+        session = std.sys.Env.raw_arg(2u64)
+        if session == "" { return help_error() }
+        first = 3u64
+    }
+    if session != "" && !valid_session(session) { return help_error() }
+    let command: str = if count > first { std.sys.Env.raw_arg(first) } else { "" }
+    let start: u64 = first+1u64
+    if wants_help(command,start,count) { return run_help(first,count) }
+    if command == "mcp" && count == start { return serve(session,false,false) }
+    if session == "" { session = "@cli" }
+    if command == "--version" { command = "version" }
+    let response: str = ""
+    let refs: References = empty_refs()
     if command == "snapshot" || command == "find" {
         let search: SnapshotQuery = default_query()
         search.filter.active = command == "find"
-        if !search_cli(2u64,count,mut search) { return help_error() }
-        let output: str = win_search(search)
-        std.sys.Stdio.write_out("${output}\n")
-        if member(output,"ok") == "true" { return 0u8 }
-        return 1u8
+        if !search_cli(start,count,mut search) { return help_error() }
+        response = win_search(search,recording(session),mut refs)
+    } else if command == "get" || command == "is" {
+        if count <= start { return help_error() }
+        let token: str = std.sys.Env.raw_arg(start)
+        if fragment(token,0u64,2u64) != "@s" { return help_error() }
+        let key: str = ""
+        if count != start+1u64 {
+            if count != start+3u64 || std.sys.Env.raw_arg(start+1u64) != "--property" { return help_error() }
+            key = std.sys.Env.raw_arg(start+2u64)
+            if key == "" { return help_error() }
+        }
+        response = win_resolve(session,command,token,key,mut refs)
+    } else {
+        if command != "version" && command != "list-apps" && command != "list-windows" { return help_error() }
+        let app: str = ""
+        if count != start {
+            if command == "version" || count != start+2u64 || std.sys.Env.raw_arg(start) != "--app" { return help_error() }
+            app = std.sys.Env.raw_arg(start+1u64)
+            if app == "" { return help_error() }
+        }
+        response = observe(command,app)
     }
-    if command == "--version" { command = "version" }
-    if command != "version" && command != "list-apps" && command != "list-windows" { return help_error() }
-    let app: str = ""
-    if count != 2u64 {
-        if command == "version" || count != 4u64 || std.sys.Env.raw_arg(2u64) != "--app" { return help_error() }
-        app = std.sys.Env.raw_arg(3u64)
-        if app == "" { return help_error() }
-    }
-    let response: str = observe(command,app)
     std.sys.Stdio.write_out("${response}\n")
     if member(response,"ok") == "true" { return 0u8 }
     1u8

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import tkinter as tk
 import unittest
 from typing import TypedDict
@@ -18,6 +19,7 @@ class Rectangle(TypedDict):
     height: int
 
 class Node(TypedDict, total=False):
+    ref_id: str
     role: str
     name: str
     states: list[str]
@@ -79,7 +81,7 @@ class Windows(unittest.TestCase):
 
     def setUp(self) -> None:
         self.names = ['Ferro "Catalog" café 🚀','Ferro Δεύτερο']
-        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names],stdout=subprocess.PIPE)
+        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         self.addCleanup(self.fixture.wait,timeout=5)
         self.addCleanup(self.fixture.terminate)
         assert self.fixture.stdout
@@ -157,9 +159,147 @@ class Windows(unittest.TestCase):
         self.assertEqual(json.loads(self.cli(self.binary,*args,"--value","secret-fixture","--count"))["data"]["count"],0)
         self.assertEqual(json.loads(self.cli(self.binary,*args,"--name","ORDER","--count"))["data"]["count"],1)
 
+    def test_read_reference(self) -> None:
+        target = self.target()
+        for binary in (self.pin,self.binary):
+            with self.subTest(driver=binary.name):
+                scope = ["--app",self.app,"--window-id",target]
+                result = json.loads(self.cli(binary,"find",*scope,"--name","Unavailable","--first"))["data"]
+                ref = result["match"]["ref_id"]
+                self.assertTrue(ref)
+                for prop,expected in [("title","Unavailable"),("text","Unavailable"),("role","button"),("states",["disabled"])]:
+                    read = json.loads(self.cli(binary,"get",ref,"--property",prop))["data"]
+                    self.assertEqual(read,{"property":prop,"ref":ref,"value":expected})
+                bounds = json.loads(self.cli(binary,"get",ref,"--property","bounds"))["data"]
+                self.assertTrue(bounds["live"])
+                self.assertEqual(bounds["value"]["width"],180)
+                for prop,expected,applicable in [("enabled",False,True),("visible",True,True),("selected",False,True),
+                                                 ("checked",False,False),("expanded",False,False)]:
+                    read = json.loads(self.cli(binary,"is",ref,"--property",prop))["data"]
+                    self.assertEqual(read,{"property":prop,"ref":ref,"applicable":applicable,"result":expected})
+
+    def test_sessions(self) -> None:
+        target = self.target()
+        scope = ["--app",self.app,"--window-id",target]
+        session = ["--session","ScopeA"]
+        def find() -> str:
+            return json.loads(self.cli(self.binary,*session,"find",*scope,"--name","Save order","--first"))["data"]["match"]["ref_id"]
+        def expect_failure(label: str,ref: str,code: str) -> None:
+            result = subprocess.run([self.binary,"--session",label,"get",ref],capture_output=True,timeout=10)
+            self.assertEqual(result.returncode,1,result.stderr[:130])
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],code)
+        ref = find()
+        expect_failure("scopea",ref,"SNAPSHOT_NOT_FOUND")
+        self.cli(self.binary,*session,"find",*scope,"--count")
+        self.assertEqual(json.loads(self.cli(self.binary,*session,"get",ref))["data"]["value"],"Save order")
+        newer = find()
+        expect_failure("ScopeA",ref,"SNAPSHOT_NOT_FOUND")
+        expect_failure("ScopeA",newer.split(":")[0]+":e2048","STALE_REF")
+        self.assertEqual(subprocess.run([self.binary,"--session","../bad","get",newer],capture_output=True,timeout=8).returncode,2)
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"rename\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"renamed")
+        expect_failure("ScopeA",newer,"STALE_REF")
+
+    def test_closed_window(self) -> None:
+        windows = self.inventory(self.binary)["windows"]
+        def find(index: int, name: str) -> str:
+            target = next(w["id"] for w in windows if w["title"]==self.names[index])
+            args = ["--session",f"window{index}","find","--app",self.app,"--window-id",target,"--name",name,"--first"]
+            return json.loads(self.cli(self.binary,*args))["data"]["match"]["ref_id"]
+        first = find(0,"Save order")
+        other = find(1,"Other window")
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"close\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"closed")
+        self.foreground = self.user.GetForegroundWindow()
+        expired = subprocess.run([self.binary,"--session","window1","get",other],capture_output=True,timeout=8)
+        self.assertEqual(expired.returncode,1)
+        self.assertEqual(json.loads(expired.stdout)["error"]["code"],"STALE_REF")
+        self.assertEqual(json.loads(self.cli(self.binary,"--session","window0","get",first))["data"]["value"],"Save order")
+
+    def test_cli_mcp_session(self) -> None:
+        target = self.target()
+        session = ["--session","bridge"]
+        scope = {"app":self.app,"window_id":target}
+        ref = json.loads(self.cli(self.binary,*session,"find","--app",self.app,"--window-id",target,
+                                  "--name","Save order","--first"))["data"]["match"]["ref_id"]
+        def request(tool: str,**args: str | int) -> bytes:
+            return json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                               "params":{"name":"desktop_"+tool,"arguments":args}}).encode()+b"\n"
+        payload = request("get",ref_id=ref,property="role")+request("snapshot",**scope,max_depth=2)
+        raw = subprocess.check_output([self.binary,*session,"mcp"],input=payload,timeout=12)
+        self.assertNotIn(b"secret-fixture",raw)
+        read,snap = [json.loads(line)["result"]["structuredContent"]["data"] for line in raw.splitlines()]
+        self.assertEqual(read["value"],"button")
+        def locate(node: Node) -> str:
+            if node.get("name")=="Unavailable":
+                return node["ref_id"]
+            return next((ref for child in node.get("children",[]) if (ref:=locate(child))),"")
+        button = locate(snap["tree"])
+        self.assertTrue(button)
+        self.assertFalse(json.loads(self.cli(self.binary,*session,"is",button,"--property","enabled"))["data"]["result"])
+        isolated = json.loads(subprocess.check_output([self.binary,"mcp"],input=request("get",ref_id=button),timeout=8))
+        self.assertEqual(isolated["result"]["structuredContent"]["error"]["code"],"SNAPSHOT_NOT_FOUND")
+
+    def test_cache_contract(self) -> None:
+        import winreg
+        import hashlib
+        session = "ExpiryFixture"
+        scope = ["--session",session]
+        target = self.target()
+        response = json.loads(self.cli(self.binary,*scope,"find","--app",self.app,"--window-id",target,
+                                       "--name","Save order","--first"))["data"]
+        ref = response["match"]["ref_id"]
+        key = hashlib.sha256(session.encode()).hexdigest()
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\FerroDesktopSessions",0,
+                            winreg.KEY_QUERY_VALUE|winreg.KEY_SET_VALUE) as cache:
+            record,kind = winreg.QueryValueEx(cache,key)
+            self.assertEqual(kind,winreg.REG_SZ)
+            self.assertNotIn("Save order",record)
+            self.assertNotIn("secret-fixture",record)
+            data = json.loads(record)
+            self.assertEqual(set(data),{"time","id","window","pid","instance","keys"})
+            self.assertRegex(data["keys"],r"^(?:[0-9a-f]{64})+$")
+            self.assertEqual(data["id"],response["snapshot_id"])
+            for stamp in (0, data["time"]+900000, max(0,data["time"]-900000)):
+                data["time"] = stamp
+                winreg.SetValueEx(cache,key,0,kind,json.dumps(data,separators=(",",":")))
+                stale = subprocess.run([self.binary,*scope,"get",ref],capture_output=True,timeout=10)
+                self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+            winreg.DeleteValue(cache,key)
+
+    def test_live_edit(self) -> None:
+        target = self.target()
+        scope = ["--app",self.app,"--window-id",target]
+        found = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]
+        self.assertEqual(found["value"],"Initial")
+        ref = found["ref_id"]
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"edit\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"edited")
+        for prop in ("text","value"):
+            data = json.loads(self.cli(self.binary,"get",ref,"--property",prop))["data"]
+            self.assertEqual(data["value"],"Updated café")
+        self.assertEqual(json.loads(self.cli(self.binary,"find",*scope,"--name","Other window","--count"))["data"]["count"],0)
+
+    def test_help_references(self) -> None:
+        manual = json.loads(self.cli(self.binary,"help","--json"))
+        self.assertIn("--session",manual["session"])
+        for command,props in (("get",("bounds","states","title","text","value","role")),
+                              ("is",("visible","focused","enabled","selected","checked","expanded"))):
+            page, = [page for page in manual["commands"] if page["mcp_tool"]=="desktop_"+command]
+            self.assertEqual(page["path"],command)
+            self.assertFalse(page["mutates_ui"])
+            for prop in props:
+                self.assertIn(prop,self.cli(self.binary,command,"--help"))
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.30.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.31.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -180,7 +320,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is"})
                 target = self.target()
                 scope = {"app":self.app,"window_id":target}
                 query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,"include_bounds":True}})
@@ -189,6 +329,11 @@ class Windows(unittest.TestCase):
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
                 self.assertEqual(match["name"],"Save order")
+                current = match["ref_id"]
+                for tool,prop,expected in (("get","role","button"),("is","enabled",True)):
+                    query = json.dumps({"name":"desktop_"+tool,"arguments":{"ref_id":current,"property":prop}})
+                    data = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
+                    self.assertEqual(data["value" if tool=="get" else "result"],expected)
                 for options in ({"include_bounds":"true"},{"max_depth":True},{"window_id":"w--1"},{"unknown":False}):
                     query = json.dumps({"name":"desktop_snapshot","arguments":{**scope,**options}})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
@@ -261,6 +406,10 @@ class Browser(unittest.TestCase):
                         found = json.loads(result.stdout)["data"]["match"]
                         self.assertEqual(found["role"],"link")
                         self.assertTrue(found["interactive"])
+                        token = found["ref_id"]
+                        live = json.loads(subprocess.check_output([binary,"get",token,"--property","bounds"],timeout=15))["data"]
+                        self.assertTrue(live["live"])
+                        self.assertGreater(live["value"]["width"],0)
                         self.assertEqual(user.GetForegroundWindow(),focus)
                         after = wintypes.POINT()
                         self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
@@ -273,9 +422,10 @@ class Browser(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
         root = tk.Tk()
-        for index,item in enumerate((root,tk.Toplevel(root))):
+        second = tk.Toplevel(root)
+        for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x140+{32+index*300}+50")
+            item.geometry(f"270x210+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -284,10 +434,27 @@ if __name__ == "__main__":
                                wintypes.HMENU,wintypes.HINSTANCE,ctypes.c_void_p]
             controls = [("BUTTON","Save order" if index==0 else "Other window",0),
                         ("BUTTON","Unavailable",0x08000000),("STATIC","Passive status",0),
-                        ("EDIT","secret-fixture",0x20)]
+                        ("EDIT","secret-fixture",0x20),("STATIC","First name",0),("EDIT","Initial",0)]
             for row,(kind,label,style) in enumerate(controls):
-                if not create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None):
+                hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
+                if not hwnd:
                     raise ctypes.WinError()
+                if row==0 and index==0:
+                    save = hwnd
+                if row==5 and index==0:
+                    field = hwnd
+        def change_label() -> None:
+            request = sys.stdin.buffer.readline().strip()
+            if request==b"close":
+                second.destroy()
+                print("closed",flush=True)
+            if request==b"edit":
+                result = ctypes.WinDLL("user32").SetWindowTextW(wintypes.HWND(field),"Updated café")
+                print("edited" if result else "failed",flush=True)
+            if request==b"rename":
+                result = ctypes.WinDLL("user32").SetWindowTextW(wintypes.HWND(save),"Changed")
+                print("renamed" if result else "failed",flush=True)
+        threading.Thread(target=change_label,daemon=True).start()
         hidden = tk.Toplevel(root)
         hidden.title("Hidden fixture")
         hidden.withdraw()
