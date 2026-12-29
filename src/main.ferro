@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.51.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.52.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -115,7 +115,8 @@ pub fn main() -> u8 {
         return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 1u64), session))
     }
     if count == 1u64 {
-        if command == "mcp" { return serve(session, false, headed) }
+        if command == "mcp" && headed { return headed_server(session) }
+        if command == "mcp" { return serve(session, false, false) }
         if command == "list-apps" { return run_cli(Operation.ListApps, "") }
         if command == "list-displays" { return run_cli(Operation.ListDisplays, "") }
         if command == "version" { return run_cli(Operation.Version, "") }

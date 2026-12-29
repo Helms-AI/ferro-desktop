@@ -133,7 +133,7 @@ pub fn help_page(tool: str) -> HelpPage {
             options: "Supply 1 to 32 visible references from one snapshot in the same session. Start --headed mcp and pass ref_ids as an array.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"--headed\",\"highlight\",\"\$REF\"]",
             output: "Check data.highlighted. Refresh the snapshot if a target moved out of view.",
-            effects: "One second per target. The blue edge glow and cursor stay visible for at least five seconds. No clicks, focus changes, physical movement or scrolling.",
+            effects: "The cursor will glide between targets on a one-second cadence. The blue glow lasts at least five seconds and stays on during idle time in --headed mcp. No clicks, focus changes, physical movement or scrolling.",
         }
     }
     if tool == "desktop_mouse_move" {
@@ -142,7 +142,7 @@ pub fn help_page(tool: str) -> HelpPage {
             options: "Use global points from list-displays. Origin is the primary screen top left, Y increases down. Use --xy=-50,100 for negative coordinates. MCP requires --headed mcp at startup.",
             argv: "[\"ferro-desktop\",\"--headed\",\"mouse-move\",\"--xy\",\"420,300\"]",
             output: "Check disposition.delivery and x,y. Never retry an uncertain delivery automatically.",
-            effects: "Moves the real mouse once with a screen glow and cursor halo. Requires consent, Accessibility and released buttons. Prefer semantic actions for windows and web pages.",
+            effects: "The real pointer and halo glide to the target. Movement is interrupted if you move the mouse or press a button. The --headed mcp screen glow stays on while idle. Requires consent, Accessibility and released buttons. Prefer semantic actions for windows and web pages.",
         }
     }
     if tool == "desktop_focus" {

@@ -357,7 +357,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
-| `--headed mouse-move --xy X,Y` | `desktop_mouse_move` | Move once with visible feedback. Requires explicit host opt-in. |
+| `--headed mouse-move --xy X,Y` | `desktop_mouse_move` | Glide to a point with visible feedback. Requires explicit host opt-in. |
 | `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
 | `call click JSON` | `click` | One background AXPress on a supported element token |
 | `call set_value JSON` | `set_value` | Set a nonsecure text field by token and check the native value |
@@ -547,7 +547,13 @@ A per-user SQLite transaction in a separate empty database serializes Ferro muta
 
 ## Visible control
 
-On macOS, use `--headed` before `click`, `focus`, `set-value` or `scroll-to`
+On macOS, keep `ferro-desktop --headed mcp` running for a continuous
+blue rim on each display, including while waiting for the next request.
+The cursor glides between targets and rests at the last target during
+idle time. Close stdin to end the session. The glow lasts at least five
+seconds. Separate CLI processes have independent indicators.
+
+For one macOS action, use `--headed` before `click`, `focus`, `set-value` or `scroll-to`
 for a visible demonstration. A blue outline and cursor halo mark the
 target for at least five seconds. The command waits for that interval.
 Web content uses the page bounds clipped to its window. A covered window
@@ -559,14 +565,14 @@ intended window and pass 1 to 32 visible references in order. For example,
 run `ferro-desktop --session tour --headed highlight "$FIRST" "$SECOND"`.
 With `--headed mcp`, call `desktop_highlight` with `ref_ids` as a string
 array. The halo visits one target per second inside one continuous border.
-Short sequences hold the last target until five seconds have elapsed.
+Short CLI sequences hold the last target until five seconds have elapsed.
 Allow extra time for accessibility resolution. Highlighting sends no
 clicks, key events or scrolls and leaves the physical pointer alone.
 
 Physical movement requires explicit consent and a host started with
 `--headed mouse-move --xy X,Y` or `--headed mcp`. The default plugin denies
 physical movement. Use `list-displays` to check global point coordinates.
-The target display glows during the move. Check the returned disposition
+Moving the mouse or pressing a button interrupts the glide. Check the returned disposition
 before continuing. Never repeat an uncertain delivery automatically.
 
 ### Cua Driver inventory client

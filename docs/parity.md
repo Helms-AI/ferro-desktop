@@ -1057,3 +1057,14 @@ Shape windows and extends the reply time independently of the input deadline.
 Current evidence covers a single 24-bit Xvfb screen with Openbox and GTK,
 not general compositor behavior, multi-monitor layouts, all eligible roles,
 native grabs, mixed-DPI calibration or the full auto-wait telemetry contract.
+
+## 0.52.0 · macOS headed feedback
+
+A headed MCP session owns a click-through blue screen rim from startup
+through idle waits until EOF, with a five-second minimum. Window and web
+targets use an eased overlay cursor. Explicit mouse moves also interpolate
+Quartz events and stop on unexpected displacement or a held button.
+The tests sample actual panel pixels and use a substituted event sink for
+pointer movement. They do not verify physical delivery on a live desktop.
+The display set is captured at startup. The attended one-shot helper,
+Linux X11 and Windows UIA paths are unchanged.

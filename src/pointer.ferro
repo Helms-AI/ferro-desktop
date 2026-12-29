@@ -45,11 +45,14 @@ pub fn guarded_move(rect: ScreenRect, point: ScreenPoint) -> str {
     if lease.is_null() { return reference_error("mouse-move", "INTERNAL", "Cannot open the interaction lease") }
     let pool: Ptr = objc_autoreleasePoolPush()
     let result: str = if sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32 {
-        let panel: Ptr = show_feedback(rect, point, 0i64)
+        let sample: Ptr = CGEventCreate(Ptr.null())
+        let start: ScreenPoint = if sample.is_null() { point } else { CGEventGetLocation(sample) }
+        if !sample.is_null() { CFRelease(sample) }
+        let panel: Ptr = if sample.is_null() { Ptr.null() } else { show_feedback(rect,start,0i64) }
         let output: str = if panel.is_null() || send_flag(panel, selector("isVisible")) == 0u8 {
             reference_error("mouse-move", "POLICY_DENIED", "Screen feedback unavailable")
-        } else { post_move(point) }
-        finish_feedback(panel)
+        } else { post_move(panel,rect,start,point) }
+        if member(output,"ok") == "true" { remember_cursor(point); finish_feedback(panel) } else { close_feedback(panel) }
         output
     } else { reference_error("mouse-move", "TIMEOUT", "Cannot acquire the interaction lease") }
     objc_autoreleasePoolPop(pool)
@@ -57,16 +60,39 @@ pub fn guarded_move(rect: ScreenRect, point: ScreenPoint) -> str {
     result
 }
 
-pub fn post_move(point: ScreenPoint) -> str {
-    let button: u32 = 0u32
-    while button < 32u32 {
-        if CGEventSourceButtonState(0i32, button) != 0u8 { return reference_error("mouse-move", "POLICY_DENIED", "Release all mouse buttons first") }
-        button = button + 1u32
+pub fn interrupted_move(sent: u64) -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-move\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer movement interrupted\",\"details\":{\"delivered_events\":${sent}},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn post_move(panel: Ptr, rect: ScreenRect, start: ScreenPoint, point: ScreenPoint) -> str {
+    let steps: u64 = glide_steps(start,point)
+    let sent: u64 = 0u64
+    let expected: ScreenPoint = start
+    while sent < steps {
+        let sample: Ptr = CGEventCreate(Ptr.null())
+        if sample.is_null() { return interrupted_move(sent) }
+        let current: ScreenPoint = CGEventGetLocation(sample)
+        CFRelease(sample)
+        let dx: f64 = current.x-expected.x
+        let dy: f64 = current.y-expected.y
+        if dx*dx+dy*dy > 1.0 || AXIsProcessTrusted() == 0u8 { return interrupted_move(sent) }
+        let button: u32 = 0u32
+        while button < 32u32 {
+            if CGEventSourceButtonState(0i32,button) != 0u8 {
+                if sent > 0u64 { return interrupted_move(sent) }
+                return reference_error("mouse-move","POLICY_DENIED","Release all mouse buttons first")
+            }
+            button = button+1u32
+        }
+        expected = glide_point(start,point,sent+1u64,steps)
+        let event: Ptr = CGEventCreateMouseEvent(Ptr.null(),5u32,expected,0u32)
+        if event.is_null() { return interrupted_move(sent) }
+        CGEventPost(0u32,event)
+        CFRelease(event)
+        sent = sent+1u64
+        position_cursor(panel,rect,expected)
+        pause_ms(16u64)
     }
-    let event: Ptr = CGEventCreateMouseEvent(Ptr.null(), 5u32, point, 0u32)
-    if event.is_null() { return reference_error("mouse-move", "INTERNAL", "Cannot create mouse event") }
-    CGEventPost(0u32, event)
-    CFRelease(event)
     pause_ms(35u64)
     let sample: Ptr = CGEventCreate(Ptr.null())
     if !sample.is_null() {
@@ -77,7 +103,7 @@ pub fn post_move(point: ScreenPoint) -> str {
         if dx * dx + dy * dy <= 1.0 {
             let x: str = screen_number(actual.x)
             let y: str = screen_number(actual.y)
-            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-move\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":1,\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${x},\"y\":${y}}}"
+            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-move\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":${steps},\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${x},\"y\":${y}}}"
         }
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-move\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer position could not be verified\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"

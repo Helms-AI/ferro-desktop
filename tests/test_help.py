@@ -16,6 +16,13 @@ class Help(unittest.TestCase):
         self.assertNotIn("\x1b", p.stdout)
         return p.stdout
 
+    def test_continuous_feedback_help(self) -> None:
+        for command in ("mouse-move", "highlight"):
+            text = self.invoke("help",command)
+            self.assertIn("idle",text)
+            self.assertIn("glide",text)
+        self.assertIn("interrupted",self.invoke("help","mouse-move"))
+
     def test_headed_browser_help(self) -> None:
         for command in ("click","focus","set-value","scroll","scroll-to"):
             with self.subTest(command=command):

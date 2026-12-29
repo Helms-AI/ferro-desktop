@@ -35,24 +35,34 @@ pub fn light_band(root: Ptr, frame: ScreenRect, radius: f64, width: f64, alpha: 
     set_object(root, selector("addSublayer:"), band)
 }
 
-pub fn draw_feedback(view: Ptr, bounds: ScreenRect, point: ScreenPoint) {
-    set_bit(view, selector("setWantsLayer:"), 1u8)
-    let root: Ptr = send_object(view, selector("layer"))
-    set_bit(root, selector("setMasksToBounds:"), 1u8)
-    let frame: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: bounds.width, height: bounds.height }
-    let x: f64 = point.x - bounds.x
-    let y: f64 = bounds.height - (point.y - bounds.y)
+pub fn draw_feedback(view: Ptr, bounds: ScreenRect, point: ScreenPoint, rim_only: bool) {
+    set_bit(view,selector("setWantsLayer:"),1u8)
+    let root: Ptr = send_object(view,selector("layer"))
+    set_bit(root,selector("setMasksToBounds:"),1u8)
+    let frame: ScreenRect = ScreenRect { x:0.0, y:0.0, width:bounds.width, height:bounds.height }
     let i: f64 = 16.0
     while i > 0.0 {
-        let radius: f64 = 17.0 + i
-        let disc: ScreenRect = ScreenRect { x: x - radius, y: y - radius, width: radius * 2.0, height: radius * 2.0 }
-        let alpha: f64 = (17.0 - i) * 0.009
-        light_band(root, frame, 14.0, i + 2.0, alpha)
-        light_band(root, disc, radius, i * 2.0, alpha)
-        i = i - 1.0
+        light_band(root,frame,14.0,i+2.0,(17.0-i)*0.009)
+        i = i-1.0
     }
-    light_band(root, frame, 14.0, 2.5, 1.0)
-    light_band(root, ScreenRect { x: x - 18.0, y: y - 18.0, width: 36.0, height: 36.0 }, 18.0, 2.5, 1.0)
+    light_band(root,frame,14.0,2.5,1.0)
+    if rim_only { return }
+    let marker: Ptr = send_object(class_call("NSView","alloc"),selector("init"))
+    set_rect(marker,selector("setFrame:"),cursor_rect(bounds,point))
+    set_bit(marker,selector("setWantsLayer:"),1u8)
+    set_object(view,selector("addSubview:"),marker)
+    perform_void(marker,selector("release"))
+    let halo: Ptr = send_object(marker,selector("layer"))
+    let x: f64 = 36.0
+    let y: f64 = 36.0
+    i = 16.0
+    while i > 0.0 {
+        let radius: f64 = 17.0+i
+        let disc: ScreenRect = ScreenRect { x:x-radius, y:y-radius, width:radius*2.0, height:radius*2.0 }
+        light_band(halo,disc,radius,i*2.0,(17.0-i)*0.009)
+        i = i-1.0
+    }
+    light_band(halo,ScreenRect { x:18.0,y:18.0,width:36.0,height:36.0 },18.0,2.5,1.0)
     let cursor: Ptr = class_call("NSCursor", "arrowCursor")
     let image: Ptr = send_object(cursor, selector("image"))
     let size: ScreenPoint = get_pair(image, selector("size"))
@@ -60,7 +70,7 @@ pub fn draw_feedback(view: Ptr, bounds: ScreenRect, point: ScreenPoint) {
     let arrow: Ptr = send_object(class_call("NSImageView", "alloc"), selector("init"))
     set_rect(arrow, selector("setFrame:"), ScreenRect { x: x - hot.x, y: y + hot.y - size.y, width: size.x, height: size.y })
     set_object(arrow, selector("setImage:"), image)
-    set_object(view, selector("addSubview:"), arrow)
+    set_object(marker, selector("addSubview:"), arrow)
     perform_void(arrow, selector("release"))
 }
 
@@ -79,15 +89,17 @@ pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr
     set_bit(panel, selector("setIgnoresMouseEvents:"), 1u8)
     set_index(panel, selector("setAnimationBehavior:"), 2i64)
     set_object(panel, selector("setBackgroundColor:"), class_call("NSColor", "clearColor"))
-    draw_feedback(send_object(panel, selector("contentView")), bounds, point)
+    draw_feedback(send_object(panel, selector("contentView")), bounds, point, window < 0i64)
     if window > 0i64 {
         order_above(panel, selector("orderWindow:relativeTo:"), 1i64, window)
     } else {
-        set_index(panel, selector("setLevel:"), 26i64)
+        if window < 0i64 { set_index(panel,selector("setCollectionBehavior:"),273i64) }
+        set_index(panel, selector("setLevel:"), if window < 0i64 { 27i64 } else { 26i64 })
         perform_void(panel, selector("orderFrontRegardless"))
     }
     perform_void(panel, selector("display"))
     perform_void(objc_getClass("CATransaction".as_cstr()), selector("flush"))
+    if window >= 0i64 && session_visible() && send_flag(panel,selector("isVisible")) != 0u8 { marker_started() }
     pause_ms(45u64)
     panel
 }
@@ -102,6 +114,7 @@ pub fn enable_headed_feedback() {
 
 pub fn finish_feedback(panel: Ptr) {
     if panel.is_null() { return }
+    if session_visible() { keep_marker(panel); return }
     if dictionary_value(headed_settings(),"ferro.desktop.headed").is_null() {
         pause_ms(420u64)
     } else {
@@ -169,6 +182,6 @@ pub fn blank_location() -> FeedbackLocation {
 pub fn control_feedback(owner: WindowSelection, element: Ptr) -> Ptr {
     let location: FeedbackLocation = blank_location()
     if !feedback_location(owner,element,mut location) { return Ptr.null() }
-    show_feedback(location.area,location.point,location.window)
+    show_target_feedback(location)
 
 }

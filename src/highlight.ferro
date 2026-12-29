@@ -78,31 +78,27 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
         }
         if index == 0i64 {
             origin = position
-            panel = show_feedback(position.area,position.point,position.window)
+            started = monotonic_ms()
+            panel = show_target_feedback(position)
             if panel.is_null() || send_flag(panel,selector("isVisible")) == 0u8 {
                 close_feedback(panel)
                 return reference_error("highlight","ACTION_FAILED","Cannot show the overlay")
             }
-            started = monotonic_ms()
         } else {
             if origin.area.x != position.area.x || origin.area.y != position.area.y || origin.area.width != position.area.width || origin.area.height != position.area.height {
                 close_feedback(panel)
                 return reference_error("highlight","STALE_REF","Viewport changed")
             }
-            let view: Ptr = send_object(class_call("NSView","alloc"),selector("init"))
-            set_rect(view,selector("setFrame:"),ScreenRect { x: 0.0, y: 0.0, width: position.area.width, height: position.area.height })
-            draw_feedback(view,position.area,position.point)
-            set_object(panel,selector("setContentView:"),view)
-            perform_void(view,selector("release"))
-            perform_void(panel,selector("display"))
-            perform_void(objc_getClass("CATransaction".as_cstr()),selector("flush"))
+            glide_cursor(panel,position.area,origin.point,position.point)
+            remember_cursor(position.point)
+            origin = position
         }
         index = index+1i64
         let until: u64 = started+index.to_u64()*1000u64
-        if index == count && index < 5i64 { until = started+5000u64 }
+        if index == count && index < 5i64 && !session_visible() { until = started+5000u64 }
         let now: u64 = monotonic_ms()
         if until > now { pause_ms(until-now) }
     }
-    close_feedback(panel)
+    if session_visible() { keep_marker(panel) } else { close_feedback(panel) }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"highlight\",\"data\":{\"highlighted\":${count}}}"
 }
