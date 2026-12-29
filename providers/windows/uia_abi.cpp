@@ -52,6 +52,9 @@ HRESULT fd_value_pattern(IUIAutomationElement* element, IUIAutomationValuePatter
 HRESULT fd_value(IUIAutomationValuePattern* pattern, BSTR* result) {
     return pattern->get_CurrentValue(result);
 }
+HRESULT fd_hwnd(IUIAutomationElement* element, UIA_HWND* result) {
+    return element->get_CurrentNativeWindowHandle(result);
+}
 ULONG fd_retain(IUnknown* object) { return object->AddRef(); }
 HRESULT fd_set_value(IUIAutomationValuePattern* pattern, BSTR value) {
     return pattern->SetValue(value);

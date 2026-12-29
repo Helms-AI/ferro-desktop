@@ -6,6 +6,11 @@ extern fn fd_set_value(pattern: Ptr, value: Ptr) -> i32
 extern fn SysAllocStringLen(value: Ptr, units: u32) -> Ptr
 extern fn MultiByteToWideChar(page: u32, flags: u32, input: Ptr, bytes: i32, wide: Ptr, units: i32) -> i32
 
+extern fn fd_hwnd(element: Ptr, mut address: u64) -> i32
+extern fn GetClassNameW(window: Ptr, buffer: Ptr, size: i32) -> i32
+extern fn IsChild(parent: Ptr, child: Ptr) -> i32
+extern fn SendMessageTimeoutW(window: Ptr, message: u32, param: u64, value: Ptr, flags: u32, timeout: u32, mut reply: u64) -> i64
+
 pub fn win_edit(command: str) -> bool { command == "set-value" || command == "clear" }
 
 pub fn field_matches(element: Ptr, walk: WinWalk) -> bool {
@@ -45,6 +50,27 @@ pub fn field_apply(walk: WinWalk, element: Ptr, pattern: Ptr, wide: Ptr, mut ref
         return win_error(command,"STALE_REF","Refresh the field reference")
     }
     if before == "equal" { return semantic_delivery(command,"AlreadyInState",true,true) }
+    // The stock EDIT ValuePattern activates background windows. Restrict
+    // WM_SETTEXT to the exact child returned by the resolved UIA element.
+    let handle: u64 = 0u64
+    if fd_hwnd(element,mut handle) == 0i32 && handle != 0u64 {
+        let child: Ptr = Ptr.from_u64(handle)
+        let name: Ptr = Ptr.from_u64(walk.buffer.to_u64()+65536u64)
+        let length: i32 = GetClassNameW(child,name,256i32)
+        if win_fold(win_text(name,walk.buffer,length)) == "edit" {
+            let wid: str = walk.query.window
+            let parent: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+            let style: i32 = GetWindowLongW(child,-16i32)
+            // WS_DISABLED | ES_READONLY | ES_PASSWORD
+            if style == 0i32 || (style & 134219808i32) != 0i32 || IsChild(parent,child) == 0i32 || win_owner(child) != decimal_digits(member(walk.read.record,"pid")).to_u32() {
+                return win_error(command,"STALE_REF","Native field changed")
+            }
+            let reply: u64 = 0u64
+            let sent: i64 = SendMessageTimeoutW(child,12u32,0u64,wide,34u32,1000u32,mut reply)
+            let confirmed: bool = sent != 0i64 && reply != 0u64 && field_matches(element,walk) && field_state(pattern,walk) == "equal"
+            return semantic_delivery(command,"WM_SETTEXT",confirmed,false)
+        }
+    }
     let status: i32 = fd_set_value(pattern,wide)
     let verified: bool = status == 0i32 && field_matches(element,walk) && field_state(pattern,walk) == "equal"
     semantic_delivery(command,"ValuePattern.SetValue",verified,false)

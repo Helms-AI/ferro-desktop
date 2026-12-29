@@ -110,7 +110,7 @@ class Windows(unittest.TestCase):
         windows = self.inventory(self.pin)["windows"]
         return next(w["id"] for w in windows if w["title"]==self.names[0])
 
-    def check_tree(self, raw: str, target: str) -> Rectangle:
+    def check_tree(self, raw: str, target: str, *, pinned: bool = False) -> Rectangle:
         self.assertNotIn("secret-fixture",raw)
         self.assertNotIn("Other window",raw)
         data = json.loads(raw)["data"]
@@ -126,14 +126,15 @@ class Windows(unittest.TestCase):
         self.assertTrue(any("disabled" in n.get("states",[]) for n in rows if n.get("name")=="Unavailable"))
         secure, = [n for n in rows if "secure" in n.get("states",[])]
         self.assertNotIn("value",secure)
-        self.assertNotIn("ref_id",secure)
+        if not pinned:
+            self.assertNotIn("ref_id",secure)
         return button["bounds"]
 
     def test_snapshot(self) -> None:
         target = self.target()
         args = ["snapshot","--app",self.app,"--window-id",target,"--include-bounds"]
         pin = self.cli(self.pin,*args)
-        expected = self.check_tree(pin,target)
+        expected = self.check_tree(pin,target,pinned=True)
         actual = self.cli(self.binary,*args)
         self.assertEqual(self.check_tree(actual,target),expected)
         top = json.loads(self.cli(self.binary,*args,"--max-depth","0"))["data"]["tree"]
