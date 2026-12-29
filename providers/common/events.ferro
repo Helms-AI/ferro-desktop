@@ -1,0 +1,148 @@
+namespace desktop;
+
+// Identity excludes the title. Renaming a window must never simulate
+// either a creation or a closure, even with a title filter.
+pub struct EventSample {
+    pub apps: u64,
+    pub windows: u64,
+    pub owners: str,
+    pub keys: str,
+    pub records: str,
+    pub focused: str,
+    pub failure: str,
+}
+
+pub fn event_key(row: str, app: bool) -> str {
+    let pid: str = member(row,"pid")
+    let instance: str = member(row,"process_instance")
+    if app { return "|p${pid}/${instance}|" }
+    let id: str = member(row,"id")
+    "|w${pid}/${instance}/${id}|"
+}
+
+pub fn event_rows(q: WaitQuery, rows: str, pinned: str, apps: bool, mut sample: EventSample) {
+    let want_app: bool = q.event.kind == "app-launched" || q.event.kind == "app-terminated"
+    let pos: u64 = 1u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let stop: u64 = value_end(rows,pos,0u64)
+        if stop <= pos { sample.failure = wait_failure("INTERNAL"); return }
+        let row: str = fragment(rows,pos,stop)
+        pos = stop+1u64
+        let owner: str = event_key(row,true)
+        if pinned != "" && pinned != owner { continue }
+        if apps {
+            if !event_name_matches(decode_target(member(row,"name")),q.app) || sample.owners.contains(owner) { continue }
+            sample.apps = sample.apps+1u64
+            sample.owners.push(owner)
+        } else {
+            if !sample.owners.contains(owner) { continue }
+            sample.windows = sample.windows+1u64
+        }
+        if want_app != apps { continue }
+        let key: str = event_key(row,apps)
+        if !apps && member(row,"is_focused") == "true" { sample.focused = key }
+        sample.keys.push(key)
+        if sample.records != "" { sample.records.push(",") }
+        sample.records.push(row)
+    }
+}
+
+pub fn event_sample(q: WaitQuery, pinned: str) -> EventSample {
+    let sample: EventSample = EventSample { apps: 0u64, windows: 0u64, owners: "", keys: "", records: "", focused: "", failure: "" }
+    let temporary: References = empty_refs()
+    let apps: str = event_inventory("list-apps",q.app,mut temporary)
+    if member(apps,"ok") != "true" {
+        sample.failure = wait_failure(decode_target(member(member(apps,"error"),"code")))
+    } else {
+        event_rows(q,member(member(apps,"data"),"apps"),pinned,true,mut sample)
+        if q.app != "" && sample.apps > 1u64 && q.event.kind != "app-launched" {
+            sample.failure = event_ambiguous()
+        }
+        if sample.failure == "" && sample.apps > 0u64 {
+            let windows: str = event_inventory("list-windows",q.app,mut temporary)
+            if member(windows,"ok") == "true" {
+                event_rows(q,member(windows,"data"),pinned,false,mut sample)
+            } else {
+                let code: str = decode_target(member(member(windows,"error"),"code"))
+                if code != "APP_NOT_FOUND" { sample.failure = wait_failure(code) }
+            }
+        }
+    }
+    close_connection(mut temporary)
+    sample
+}
+
+pub fn event_fields(q: WaitQuery, source: EventSample, other: EventSample, mut current: EventSample) -> str {
+    let app: bool = q.event.kind == "app-launched" || q.event.kind == "app-terminated"
+    let focus: bool = q.event.kind == "focus-changed"
+    if focus {
+        if source.focused == other.focused { return "" }
+        if source.focused == "" && q.window == "" && q.event.window == "" { return "{}" }
+    }
+    let rows: str = source.records
+    let pos: u64 = 0u64
+    while pos < rows.len() {
+        let stop: u64 = value_end(rows,pos,0u64)
+        if stop <= pos { break }
+        let row: str = fragment(rows,pos,stop)
+        pos = stop+1u64
+        let key: str = event_key(row,app)
+        if focus {
+            if key != source.focused { continue }
+        } else if other.keys.contains(key) { continue }
+        let pid: str = member(row,"pid")
+        if app {
+            if q.event.kind == "app-terminated" && event_alive(decimal_digits(pid).to_u32(),decode_target(member(row,"process_instance"))) {
+                // Keep a close-to-tray process in the disappearance set.
+                if current.records != "" { current.records.push(",") }
+                current.records.push(row)
+                current.keys.push(key)
+                continue
+            }
+            let name: str = member(row,"name")
+            return ",\"app\":${name},\"pid\":${pid}"
+        }
+        let id: str = member(row,"id")
+        let title: str = member(row,"title")
+        if q.event.window != "" && q.event.window != decode_target(id) { continue }
+        if q.window != "" && q.window != decode_target(title) { continue }
+        let name: str = member(row,"app_name")
+        return ",\"window_id\":${id},\"title\":${title},\"app\":${name},\"pid\":${pid}"
+    }
+    ""
+}
+
+pub fn await_event(q: WaitQuery, timeout: u64) -> str {
+    let start: u64 = monotonic_ms()
+    let token: str = q.event.kind
+    let kind: str = event_kind_name(token)
+    let closing: bool = token == "window-closed" || token == "app-terminated"
+    if timeout == 0u64 { return event_timeout(q,timeout,"null") }
+    let previous: EventSample = event_sample(q,"")
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout { return event_timeout(q,timeout,"null") }
+    if previous.failure != "" { return previous.failure }
+    let apps: u64 = previous.apps
+    let windows: u64 = previous.windows
+    let counts: str = "{\"apps\":${apps},\"windows\":${windows},\"surfaces\":0}"
+    if closing && q.app != "" && apps == 0u64 {
+        let name: str = quoted(q.app)
+        return wait_success("{\"found\":true,\"target_unresolved\":true,\"event\":{\"kind\":\"${kind}\",\"app\":${name}},\"elapsed_ms\":${elapsed}}")
+    }
+    let pinned: str = if q.app == "" || token == "app-launched" { "" } else { previous.owners }
+    while monotonic_ms()-start < timeout {
+        wait_pause(start,timeout)
+        if monotonic_ms()-start >= timeout { break }
+        let current: EventSample = event_sample(q,pinned)
+        if monotonic_ms()-start >= timeout { break }
+        if current.failure != "" { return current.failure }
+        let fields: str = if closing { event_fields(q,previous,current,mut current) } else { event_fields(q,current,previous,mut current) }
+        elapsed = monotonic_ms()-start
+        if fields != "" && elapsed < timeout {
+            let suffix: str = if fields == "{}" { "" } else { fields }
+            return wait_success("{\"found\":true,\"event\":{\"kind\":\"${kind}\"${suffix}},\"elapsed_ms\":${elapsed}}")
+        }
+        previous = current
+    }
+    event_timeout(q,timeout,counts)
+}

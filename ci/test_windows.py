@@ -126,6 +126,71 @@ class Windows(unittest.TestCase):
                 self.assertEqual(error["details"]["last_observed"]["expected_chars"],8)
                 self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
 
+    def check_window_event(self,binary: Path) -> None:
+        windows = self.inventory(binary)["windows"]
+        target = next(row for row in windows if row["title"]==self.names[1])
+        scope = [binary,"wait","--app",self.app,"--window-id",target["id"],"--window",target["title"]]
+        baseline = subprocess.run([*scope,"--event","window-opened","--timeout","550"],capture_output=True,timeout=8)
+        self.assertEqual(baseline.returncode,1,baseline.stdout[:300])
+        error = json.loads(baseline.stdout)["error"]
+        self.assertEqual(error["code"],"TIMEOUT")
+        self.assertEqual(error["details"]["baseline_counts"]["windows"],2)
+        with subprocess.Popen([*scope,"--event","window-closed","--timeout","4500"],stdout=subprocess.PIPE) as pending:
+            time.sleep(.65)
+            self.assertIsNone(pending.poll())
+            assert self.fixture.stdin and self.fixture.stdout
+            self.fixture.stdin.write(b"close\n")
+            self.fixture.stdin.flush()
+            self.assertEqual(self.fixture.stdout.readline().strip(),b"closed")
+            self.foreground = self.user.GetForegroundWindow()
+            raw,_ = pending.communicate(timeout=7)
+            self.assertEqual(pending.returncode,0,raw[:400])
+            data = json.loads(raw)["data"]
+            self.assertTrue(data["found"])
+            self.assertNotIn("target_unresolved",data)
+            event = data["event"]
+            self.assertEqual((event["kind"],event["pid"],event["title"],event["window_id"]),("window_closed",self.fixture.pid,target["title"],target["id"]))
+
+    def test_event_hidden_process(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        def toggle_windows(command: bytes) -> None:
+            assert self.fixture.stdin and self.fixture.stdout
+            self.fixture.stdin.write(command+b"\n")
+            self.fixture.stdin.flush()
+            self.assertEqual(self.fixture.stdout.readline().strip(),command)
+            self.foreground = self.user.GetForegroundWindow()
+        def watch(event: str,*options: str) -> subprocess.Popen[bytes]:
+            proc = subprocess.Popen([self.binary,"wait","--app",self.app,"--event",event,"--timeout","6000",*options],stdout=subprocess.PIPE)
+            self.addCleanup(proc.communicate,timeout=8)
+            self.addCleanup(proc.terminate)
+            time.sleep(.6)
+            self.assertIsNone(proc.poll(),event)
+            return proc
+        terminated = watch("app-terminated")
+        toggle_windows(b"hide")
+        time.sleep(.55)
+        self.assertIsNone(terminated.poll(),"withdrawing both windows must not imply process exit")
+        opened = watch("window-opened","--window",self.names[0])
+        toggle_windows(b"show")
+        raw,_ = opened.communicate(timeout=8)
+        self.assertEqual(opened.returncode,0,raw[:400])
+        data = json.loads(raw)["data"]["event"]
+        self.assertEqual((data["kind"],data["pid"],data["title"]),("window_opened",self.fixture.pid,self.names[0]))
+        self.assertIsNone(terminated.poll())
+        self.fixture.terminate()
+        self.fixture.wait(timeout=5)
+        self.foreground = self.user.GetForegroundWindow()
+        raw,_ = terminated.communicate(timeout=8)
+        self.assertEqual(terminated.returncode,0,raw[:400])
+        event = json.loads(raw)["data"]["event"]
+        self.assertEqual((event["kind"],event["pid"]),("app_terminated",self.fixture.pid))
+
+    def test_window_event(self) -> None:
+        self.check_window_event(self.binary)
+
+    def test_window_event_pin(self) -> None:
+        self.check_window_event(self.pin)
+
     def test_wait(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         self.fixture.stdin.write(b"close\n")
@@ -629,7 +694,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.37.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.38.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -651,6 +716,10 @@ class Windows(unittest.TestCase):
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
                 self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_list_windows","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
+                missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
+                self.assertTrue(missing["target_unresolved"])
+                self.assertEqual(missing["event"]["kind"],"app_terminated")
                 delay = json.dumps({"name":"desktop_wait","arguments":{"ms":1}})
                 self.assertEqual(json.loads(call("tools/call",delay))["result"]["structuredContent"]["data"],{"waited_ms":1})
                 target = self.target()
@@ -936,6 +1005,13 @@ if __name__ == "__main__":
                 elif request==b"checked" or request in mixed:
                     control = checkbox if request==b"checked" else mixed[request]
                     print(ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(control),0xF0,0,0),flush=True)
+                elif request==b"hide":
+                    second.withdraw()
+                    root.withdraw()
+                    print("hide",flush=True)
+                elif request==b"show":
+                    root.deiconify()
+                    print("show",flush=True)
                 elif request==b"close":
                     second.destroy()
                     print("closed",flush=True)

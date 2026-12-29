@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 class LinuxDesktop(unittest.TestCase):
@@ -127,6 +128,82 @@ class LinuxDesktop(unittest.TestCase):
         masked = wait(field,predicate="value",value="never-return-this")
         self.assertNotIn("never-return-this",masked)
         self.assertIn("STALE_REF",masked)
+
+    def test_event_protocol(self) -> None:
+        client = self.rpc()
+        def observe(event: str, **options: str | int) -> str:
+            return self.invoke(client,"wait",event=event,**options)
+        for args in ({"window":"Catalog"},{"window_id":"w-123"},{"text":"secret"}):
+            self.assertIn("error",json.loads(observe("app-launched",timeout=0,**args)))
+        result = json.loads(observe("app-launched",timeout=0))["result"]["structuredContent"]
+        self.assertEqual(result["error"]["code"],"TIMEOUT")
+        self.assertIsNone(result["error"]["details"]["baseline_counts"])
+        for event in ("app-terminated","window-closed"):
+            missing = json.loads(observe(event,app="AbsentFerroFixture",timeout=1000))["result"]["structuredContent"]["data"]
+            self.assertTrue(missing["target_unresolved"])
+            self.assertEqual(missing["event"],{"app":"AbsentFerroFixture","kind":event.replace("-","_")})
+        app = "FerroLinuxFixture"
+        tree = json.loads(self.invoke(client,"snapshot",app=app))["result"]["structuredContent"]["data"]
+        ref = "@"+tree["snapshot_id"]+":e1"
+        timeout = json.loads(observe("focus-changed",app=app,timeout=450))["result"]["structuredContent"]["error"]
+        self.assertEqual(timeout["details"]["baseline_counts"],{"apps":1,"windows":1,"surfaces":0})
+        self.assertTrue(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+
+    def test_event_process(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            name = "FerroPeer"
+            executable = Path(home)/name
+            shutil.copy(sys.executable,executable)
+            def watch(event: str,*options: str) -> subprocess.Popen[bytes]:
+                proc = subprocess.Popen([self.bin,"wait","--event",event,"--app",name,"--timeout","5000",*options],stdout=subprocess.PIPE)
+                self.addCleanup(proc.communicate,timeout=7)
+                self.addCleanup(proc.terminate)
+                time.sleep(.45)
+                self.assertIsNone(proc.poll(),event)
+                return proc
+            launched = watch("app-launched")
+            opened = watch("window-opened","--window",'Catalog "A" • café')
+            with subprocess.Popen([executable,"tests/fixtures/atspi_app.py"],stdout=subprocess.PIPE) as peer:
+                try:
+                    def verify(proc: subprocess.Popen[bytes],kind: str) -> str:
+                        raw,_ = proc.communicate(timeout=7)
+                        self.assertEqual(proc.returncode,0,raw[:400])
+                        event = json.loads(raw)["data"]["event"]
+                        self.assertEqual((event["kind"],event["pid"],event["app"]),(kind,peer.pid,name))
+                        return str(event.get("window_id",""))
+                    verify(launched,"app_launched")
+                    wid = verify(opened,"window_opened")
+                    self.assertTrue(wid)
+                    ended = watch("app-terminated")
+                    closed = watch("window-closed","--window-id",wid)
+                finally:
+                    peer.terminate()
+                    peer.wait(timeout=5)
+                self.assertEqual(verify(closed,"window_closed"),wid)
+                verify(ended,"app_terminated")
+
+    def check_event_window(self,binary: str) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            scope = ["--app","FerroLinuxFixture"]
+            rows = json.loads(subprocess.check_output([binary,"list-windows",*scope],env=env,timeout=8))["data"]
+            target = next(row for row in rows if row["title"]=="Second window")
+            ref = json.loads(subprocess.check_output([binary,"find",*scope,"--window-id",target["id"],"--name","Search café","--first"],env=env,timeout=8))["data"]["match"]["ref_id"]
+            with subprocess.Popen([binary,"wait",*scope,"--event","window-closed","--window-id",target["id"],"--timeout","4500"],env=env,stdout=subprocess.PIPE) as proc:
+                time.sleep(.55)
+                self.assertIsNone(proc.poll())
+                subprocess.check_output([binary,"click",ref],env=env,timeout=8)
+                raw,_ = proc.communicate(timeout=7)
+                self.assertEqual(proc.returncode,0,raw[:450])
+                event = json.loads(raw)["data"]["event"]
+                self.assertEqual((event["kind"],event["pid"],event["window_id"],event["title"]),("window_closed",self.app.pid,target["id"],target["title"]))
+
+    def test_windows_event(self) -> None:
+        self.check_event_window(str(self.bin))
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_windows_event_pin(self) -> None:
+        self.check_event_window(os.environ["AGENT_DESKTOP_LINUX"])
 
     def test_wait(self) -> None:
         binary,app,title,label = self.bin,"FerroLinuxFixture",'Catalog "A" • café',"Search café"

@@ -130,6 +130,13 @@ class Firefox(unittest.TestCase):
         read = subprocess.run([*prefix,"get",ref,"--property","role"],capture_output=True,timeout=10)
         self.assertEqual(read.returncode,0,read.stdout[:360])
         self.assertEqual(json.loads(read.stdout)["data"]["value"],role)
+        rename = None
+        if role == "link" and binary == "./ferro-desktop":
+            rename = subprocess.Popen([*prefix,"wait","--event","window-opened","--app","firefox-esr","--window","Receipt 1 — Mozilla Firefox","--timeout","2000"],stdout=subprocess.PIPE)
+            self.addCleanup(rename.communicate,timeout=5)
+            self.addCleanup(rename.terminate)
+            time.sleep(.4)
+            self.assertIsNone(rename.poll())
         if role == "checkbox":
             receipt = json.loads(subprocess.check_output([*prefix,"check",ref],timeout=10))["data"]
             self.assertEqual(receipt["disposition"]["delivery"],"delivered_verified")
@@ -142,6 +149,23 @@ class Firefox(unittest.TestCase):
             response = subprocess.check_output([*prefix,"click",ref],text=True,timeout=10)
             self.assertTrue(json.loads(response)["ok"])
         self.wait_title(title+" 1")
+        if rename is not None:
+            self.assertIsNone(rename.poll())
+            raw,_ = rename.communicate(timeout=5)
+            self.assertEqual(rename.returncode,1,raw[:400])
+            self.assertEqual(json.loads(raw)["error"]["code"],"TIMEOUT")
+            self.assertEqual(x11("getactivewindow"),guard)
+            xwindow = x11("search","--onlyvisible","--name","^Receipt 1 — Mozilla Firefox$")
+            with subprocess.Popen([*prefix,"wait","--event","focus-changed","--app","firefox-esr","--window-id",browser["id"],"--timeout","4500"],stdout=subprocess.PIPE) as pending:
+                time.sleep(.5)
+                self.assertIsNone(pending.poll())
+                x11("windowactivate","--sync",xwindow)
+                raw,_ = pending.communicate(timeout=7)
+                self.assertEqual(pending.returncode,0,raw[:400])
+                event = json.loads(raw)["data"]["event"]
+                self.assertEqual((event["kind"],event["window_id"],event["title"]),("focus_changed_window",browser["id"],"Receipt 1 — Mozilla Firefox"))
+                self.assertEqual(x11("getactivewindow"),xwindow)
+                x11("windowactivate","--sync",guard)
         self.assertEqual(x11("getactivewindow"),guard)
         self.assertEqual(x11("getmouselocation","--shell"),pointer)
 

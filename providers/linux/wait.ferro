@@ -46,3 +46,8 @@ pub fn linux_probe(obj: Ptr, raw: str, action: str, enabled: bool, visible: bool
     }
     probe_reply(action != "click",enabled,visible,supported)
 }
+
+pub fn event_inventory(command: str, name: str, mut refs: References) -> str { linux_observe(command,name,mut refs) }
+pub fn event_name_matches(name: str, query: str) -> bool { app_match(name,query,true) }
+pub fn event_alive(pid: u32, instance: str) -> bool { linux_instance(pid) == instance }
+pub fn event_ambiguous() -> str { linux_failure("wait","AMBIGUOUS_TARGET","Multiple application instances match") }

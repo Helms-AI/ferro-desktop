@@ -779,3 +779,23 @@ stability sampling, visibility fallback when a provider lacks state,
 non-text values, type delivery and exact retry policy for transient native
 errors. A native read can outlast the deadline. A late observation cannot
 produce a successful element wait.
+
+## 0.38.0 · Windows and Linux lifecycle waits
+
+CLI and MCP accept app-launched, app-terminated, window-opened,
+window-closed and focus-changed. The first observation establishes the
+baseline. Identity includes PID, process instance and, for windows, the
+native window ID. Exact title and ID filters apply to changes. Window
+loss alone cannot establish process exit while the same instance is
+still observable. An absent named app on an initial disappearance wait
+sets target_unresolved. A temporary inventory keeps caller references intact.
+
+The Linux and Windows suites compare a window closure with the pinned
+driver. GTK starts and stops a second process. Firefox changes the title
+of an existing page, then a fixture changes window focus under Xvfb.
+Win32 withdraws and restores a window before ending the owning process.
+
+Polling can miss short transitions. The Windows inventory covers visible
+window owners and Linux depends on AT-SPI registration. Native event
+subscription, surface events, exact transient-error handling, scoped
+focus loss, and every ambiguity and process-reuse case remain unverified.

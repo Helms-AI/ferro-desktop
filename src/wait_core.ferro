@@ -324,3 +324,20 @@ pub fn poll_condition(condition: ElementCondition, start: u64, timeout: u64, ref
     let details: str = "{\"kind\":\"wait_timeout\",\"ref\":\"${token}\",\"predicate\":\"${kind}\",\"timeout_ms\":${timeout},\"last_observed\":${last}}"
     timed_out_wait("Element ${token} did not satisfy predicate '${kind}' within ${timeout}ms", details)
 }
+
+pub fn event_kind_name(token: str) -> str {
+    if token == "window-opened" { return "window_opened" }
+    if token == "window-closed" { return "window_closed" }
+    if token == "app-launched" { return "app_launched" }
+    if token == "app-terminated" { return "app_terminated" }
+    if token == "surface-appeared" { return "surface_appeared" }
+    if token == "surface-dismissed" { return "surface_dismissed" }
+    "focus_changed_window"
+}
+
+pub fn event_timeout(q: WaitQuery, timeout: u64, counts: str) -> str {
+    let token: str = q.event.kind
+    let app: str = if q.app == "" { "null" } else { quoted(q.app) }
+    let details: str = "{\"kind\":\"wait_timeout\",\"predicate\":\"event\",\"event\":\"${token}\",\"app\":${app},\"timeout_ms\":${timeout},\"baseline_counts\":${counts}}"
+    timed_out_wait("Event '${token}' did not occur within ${timeout}ms", details)
+}

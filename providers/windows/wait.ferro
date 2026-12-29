@@ -42,3 +42,16 @@ pub fn win_probe(element: Ptr, buffer: Ptr, role: str, action: str) -> str {
     uia_release(pattern)
     probe_reply(action != "click",enabled,visible,supported)
 }
+
+pub fn event_inventory(command: str, name: str, mut refs: References) -> str { observe(command,name) }
+pub fn event_name_matches(name: str, query: str) -> bool {
+    win_matches(name,query,true) || win_matches(name,"${query}.exe",true)
+}
+pub fn event_alive(pid: u32, instance: str) -> bool {
+    let handle: Ptr = OpenProcess(4096u32,0i32,pid)
+    if handle.is_null() { return false }
+    let live: str = win_instance(handle)
+    let _ = win_close(handle)
+    live == instance
+}
+pub fn event_ambiguous() -> str { win_error("wait","AMBIGUOUS_TARGET","Multiple application instances match") }
