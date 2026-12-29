@@ -814,7 +814,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.49.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.50.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -836,7 +836,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
@@ -855,6 +855,9 @@ class Windows(unittest.TestCase):
                 for bad in ({"timeout_ms":-1},{"timeout_ms":"2"},{"extra":True}):
                     invalid_scroll = json.dumps({"name":"desktop_scroll_to","arguments":{"ref_id":match["ref_id"],**bad}})
                     self.assertEqual(json.loads(call("tools/call",invalid_scroll))["error"]["code"],-32602)
+                for bad in ({"amount":-1},{"amount":True},{"direction":2},{"amount":"3"},{"timeout_ms":1.5},{"unknown":1}):
+                    invalid = json.dumps({"name":"desktop_scroll","arguments":{"ref_id":match["ref_id"],**bad}})
+                    self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
                 monitor = json.dumps({"name":"desktop_list_displays","arguments":{}})
                 self.assertEqual(json.loads(call("tools/call",monitor))["result"]["structuredContent"],
                                  json.loads(self.cli(self.pin,"list-displays")))
@@ -937,9 +940,25 @@ class ScrollViewer(unittest.TestCase):
     def test_scroll_ancestor_pin(self) -> None:
         self.exercise(Windows.pin)
 
-    def exercise(self, binary: Path) -> None:
+    def test_directional(self) -> None:
+        self.exercise(Windows.binary,True)
+
+    def test_directional_pin(self) -> None:
+        self.exercise(Windows.pin,True)
+
+    def test_horizontal(self) -> None:
+        self.exercise(Windows.binary,True,"horizontal")
+
+    def test_horizontal_pin(self) -> None:
+        self.exercise(Windows.pin,True,"horizontal")
+
+    def test_partial_scroll(self) -> None:
+        self.exercise(Windows.binary,True,"replace")
+
+    def exercise(self, binary: Path, directional: bool = False, mode: str = "") -> None:
+        fixture_args = [mode] if mode else []
         with subprocess.Popen(["powershell.exe","-STA","-NoProfile","-NonInteractive","-File",
-                               "tests/fixtures/scroll-window.ps1"]) as fixture:
+                               "tests/fixtures/scroll-window.ps1",*fixture_args]) as fixture:
             try:
                 def wait_for(title: str) -> Window:
                     until = time.monotonic()+10
@@ -965,6 +984,81 @@ class ScrollViewer(unittest.TestCase):
                 self.assertEqual(user.GetForegroundWindow(),focus,("initial",window["id"]))
                 before = wintypes.POINT()
                 self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
+                if directional:
+                    prefix = [binary,"--session","wpf-scroll"] if binary==Windows.binary else [binary]
+                    def target() -> str:
+                        found = subprocess.run([*prefix,"find",*scope,"--name","Records viewport","--exact","--first"],
+                                               capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                        self.assertEqual(found.returncode,0,found.stdout[:400])
+                        ref = json.loads(found.stdout)["data"]["match"]["ref_id"]
+                        self.assertIsInstance(ref,str,found.stdout[:400])
+                        return str(ref)
+
+                    token = target()
+                    horizontal = mode=="horizontal"
+                    forward,back = ("right","left") if horizontal else ("down","up")
+                    wrong,reverse = ("down","up") if horizontal else ("right","left")
+                    for flags,code in ((["--direction",wrong],"ACTION_FAILED"),(["--direction="+reverse],"ACTION_FAILED"),
+                                       (["--amount","0"],"INVALID_ARGS"),(["--amount=1001"],"INVALID_ARGS")):
+                        result = subprocess.run([*prefix,"scroll",token,*flags],capture_output=True,
+                                                timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
+                        self.assertNotEqual(result.returncode,0,result.stdout[:400])
+                        error = json.loads(result.stdout)["error"]
+                        self.assertEqual(error["code"],code,error)
+                        if code=="ACTION_FAILED":
+                            self.assertEqual(error["details"]["kind"],"axis_not_scrollable")
+                            self.assertEqual(error["details"]["axis"],"vertical" if horizontal else "horizontal")
+                    if binary==Windows.binary:
+                        expired = subprocess.run([*prefix,"--headed","scroll",token,"--direction",forward,"--timeout-ms","0"],
+                                                 timeout=10,creationflags=subprocess.CREATE_NO_WINDOW,capture_output=True)
+                        self.assertEqual(json.loads(expired.stdout)["error"]["code"],"TIMEOUT")
+                        blocked = subprocess.run([*prefix,"scroll",token,"--direction",forward],capture_output=True,
+                                                 timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
+                        self.assertEqual(json.loads(blocked.stdout)["error"]["code"],"POLICY_DENIED")
+                    self.assertEqual(user.GetForegroundWindow(),focus)
+                    self.assertEqual(wait_for("Ferro viewport ready")["id"],window["id"])
+                    if mode=="replace":
+                        partial = subprocess.run([*prefix,"--headed","scroll",token,"--amount","100"],
+                                                 capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                        self.assertEqual(partial.returncode,1,partial.stdout[:400])
+                        error = json.loads(partial.stdout)["error"]
+                        self.assertEqual(error["code"],"STALE_REF",error)
+                        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+                        self.assertEqual(error["details"]["requested_steps"],100)
+                        self.assertTrue(0 < error["details"]["completed_steps"] < 100)
+                        self.assertTrue(error["details"]["action_may_have_completed"])
+                        self.assertEqual(wait_for("Ferro viewport moving")["id"],window["id"])
+                        return
+                    for direction,state,edge in ((forward,"moving",False),(back,"ready",False),(back,"ready",True)):
+                        token = target()
+                        if binary==Windows.binary and direction==back:
+                            request = json.dumps({"id":1,"jsonrpc":"2.0","method":"tools/call","params":{
+                                "name":"desktop_scroll","arguments":{"direction":back,"amount":3,"ref_id":token}}})
+                            result = subprocess.run([*prefix,"--headed","mcp"],input=(request+"\n").encode(),
+                                                    capture_output=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW)
+                            reply = json.loads(result.stdout)
+                            self.assertIn("result",reply,reply)
+                            envelope = reply["result"]["structuredContent"]
+                        else:
+                            options = ["--headed"] if binary==Windows.binary else []
+                            flags = [] if direction=="down" else ["--direction",direction,"--amount=3"]
+                            result = subprocess.run([*prefix,*options,"scroll",token,*flags],capture_output=True,
+                                                    timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                            envelope = json.loads(result.stdout)
+                        self.assertTrue(envelope["ok"],envelope)
+                        receipt = envelope["data"]
+                        self.assertEqual(receipt["action"],"scroll")
+                        self.assertEqual(receipt["steps"][0]["label"],"ScrollPattern.Scroll")
+                        self.assertEqual(receipt["disposition"]["retry"],"unsafe")
+                        self.assertEqual(receipt["steps"][0]["mechanism"],"semantic_api")
+                        self.assertEqual(receipt["steps"][0]["verified"],not edge,receipt)
+                        self.assertEqual(receipt["disposition"]["delivery"],
+                                         "delivered_unverified" if edge else "delivered_verified",receipt)
+                        self.assertEqual(wait_for("Ferro viewport "+state)["id"],window["id"])
+                        after = wintypes.POINT()
+                        self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                        self.assertEqual((before.x,before.y),(after.x,after.y))
+                    return
                 for name,end in (("Last record","bottom"),("First record","ready")):
                     query = [binary,"find",*scope,"--name",name,"--exact","--first"]
                     found = subprocess.run(query,capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)

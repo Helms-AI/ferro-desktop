@@ -181,6 +181,21 @@ extern "C" {
 HRESULT fd_element_pid(IUIAutomationElement* element, int* pid) {
     return element->get_CurrentProcessId(pid);
 }
+BOOL fd_scroll_available(IUIAutomationElement* element) {
+    VARIANT value{};
+    const HRESULT status = element->GetCurrentPropertyValue(UIA_IsScrollPatternAvailablePropertyId, &value);
+    const BOOL available = SUCCEEDED(status) && value.vt == VT_BOOL && value.boolVal == VARIANT_TRUE;
+    VariantClear(&value);
+    return available;
+}
+HRESULT fd_scroll_axis(IUIAutomationScrollPattern* pattern, BOOL vertical, BOOL* enabled) {
+    return vertical ? pattern->get_CurrentVerticallyScrollable(enabled)
+                    : pattern->get_CurrentHorizontallyScrollable(enabled);
+}
+HRESULT fd_scroll_step(IUIAutomationScrollPattern* pattern, BOOL vertical, BOOL forward) {
+    const ScrollAmount step = forward ? ScrollAmount_SmallIncrement : ScrollAmount_SmallDecrement;
+    return pattern->Scroll(vertical ? ScrollAmount_NoAmount : step, vertical ? step : ScrollAmount_NoAmount);
+}
 HRESULT fd_scroll_x(IUIAutomationScrollPattern* pattern, double* percent) {
     return pattern->get_CurrentHorizontalScrollPercent(percent);
 }
