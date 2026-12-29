@@ -12,6 +12,7 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 pub fn help_page(tool: str) -> HelpPage {
     let command: str = control_command(quoted(tool))
+    if disclosure_command(command) { return disclosure_help(command) }
     if choice_command(command) {
         return HelpPage { path: command, usage: "ferro-desktop ${command} REF", options: "Select an enabled, visible checkbox. Use is REF --property checked before acting. Prefer check or uncheck for a known target state.", argv: "[\"ferro-desktop\",\"${command}\",\"\$REF\"]", output: "Read data.post_state and data.disposition. A missing checked state in a successful post_state means off.", effects: "UI Automation can trigger application events. A three-state control may advance twice after an observed change. Never replay toggle or an uncertain delivery." }
     }

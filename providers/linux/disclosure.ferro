@@ -1,0 +1,47 @@
+namespace desktop;
+
+pub fn linux_expandable(states: Ptr) -> bool {
+    !states.is_null() && (atspi_state_set_contains(states,9i32) != 0i32 || atspi_state_set_contains(states,10i32) != 0i32)
+}
+
+pub fn linux_disclose(obj: Ptr, window: Ptr, command: str, raw: str, title: str, before: bool) -> str {
+    let desired: bool = command == "expand"
+    let same: bool = before == desired
+    let role: str = if raw == "toggle button" { "switch" } else { "button" }
+    if !linux_button(raw) && raw != "toggle button" { return linux_failure(command,"ACTION_NOT_SUPPORTED","Expected an expandable button") }
+    if !same {
+        let route: i32 = linux_click_index(obj,raw,false)
+        if route < 0i32 { return linux_failure(command,"ACTION_NOT_SUPPORTED","No disclosure action") }
+        let action: Ptr = atspi_accessible_get_action_iface(obj)
+        if action.is_null() { return linux_failure(command,"STALE_REF","Control unavailable") }
+        atspi_accessible_clear_cache(obj)
+        let current: Ptr = atspi_accessible_get_state_set(obj)
+        let ready: bool = linux_expandable(current) && atspi_state_set_contains(current,8i32) != 0i32 && (atspi_state_set_contains(current,10i32) != 0i32) == before
+        if !current.is_null() { g_object_unref(current) }
+        if !ready || quoted(take_text(atspi_accessible_get_name(obj,Ptr.null()))) != title || !same_linux_window(obj,window) {
+            g_object_unref(action)
+            return linux_failure(command,"STALE_REF","Disclosure changed before activation")
+        }
+        let delivered: i32 = atspi_action_do_action(action,route,Ptr.null())
+        g_object_unref(action)
+        if delivered == 0i32 { return disclosure_unconfirmed(command,true) }
+    }
+    let end: i64 = g_get_monotonic_time()+1000000i64
+    let previous: bool = false
+    while g_get_monotonic_time() < end {
+        atspi_accessible_clear_cache(obj)
+        if take_text(atspi_accessible_get_role_name(obj,Ptr.null())) != raw || quoted(take_text(atspi_accessible_get_name(obj,Ptr.null()))) != title { break }
+        let states: Ptr = atspi_accessible_get_state_set(obj)
+        if states.is_null() { break }
+        let visible: bool = atspi_state_set_contains(states,25i32) != 0i32 && atspi_state_set_contains(states,30i32) != 0i32
+        let observed: bool = visible && linux_expandable(states) && atspi_state_set_contains(states,8i32) != 0i32 && (atspi_state_set_contains(states,10i32) != 0i32) == desired
+        let flags: str = linux_state_flags(states,raw)
+        g_object_unref(states)
+        if observed && (same || previous) && same_linux_window(obj,window) { return disclosure_result(command,role,flags,"Action.DoAction",same) }
+        if same { break }
+        previous = observed
+        g_usleep(20000u64)
+    }
+    if same { return linux_failure(command,"STALE_REF","State changed before confirmation") }
+    disclosure_unconfirmed(command,false)
+}

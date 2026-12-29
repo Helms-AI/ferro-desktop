@@ -60,8 +60,9 @@ pub fn linux_window_digest(refs: References) -> str {
     let instance: str = refs.instance
     let window: str = linux_window_id(refs.window)
     if instance == "" || window == "" { return "" }
-    let title: str = quoted(take_text(atspi_accessible_get_name(refs.window, Ptr.null())))
-    linux_digest("${instance}:${window}:${title}")
+    // Titles change with page state. Keep the process birth and AT-SPI
+    // bus/object path, then verify the target path, index, role and name.
+    linux_digest("${instance}:${window}")
 }
 
 pub fn linux_target_digest(refs: References, i: u32, window: str) -> str {
@@ -165,7 +166,7 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
     ""
 }
 
-pub fn linux_dispatch(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
+pub fn linux_attempt(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
     if session == "" { return linux_control(refs, command, token, input, headed) }
     let fd: i32 = linux_lease(false)
     if fd < 0i32 { return linux_failure(command, "SNAPSHOT_NOT_FOUND", "No available private snapshot for this session") }
@@ -175,4 +176,17 @@ pub fn linux_dispatch(session: str, refs: References, command: str, token: str, 
     close_connection(mut saved)
     let _ = g_close(fd, Ptr.null())
     result
+}
+
+pub fn linux_dispatch(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
+    if !disclosure_command(command) { return linux_attempt(session,refs,command,token,input,headed) }
+    let budget: u64 = disclosure_budget(input)
+    let end: u64 = g_get_monotonic_time().to_u64()/1000u64 + budget
+    loop {
+        let result: str = linux_attempt(session,refs,command,token,input,headed)
+        if !disclosure_waiting(result) { return result }
+        let now: u64 = g_get_monotonic_time().to_u64()/1000u64
+        if now >= end { return disclosure_timeout(command,budget) }
+        g_usleep(if end-now < 25u64 { (end-now)*1000u64 } else { 25000u64 })
+    }
 }

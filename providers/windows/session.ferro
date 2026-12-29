@@ -111,7 +111,7 @@ pub fn save_win_tree(walk: WinWalk, row: str, mut refs: References) -> bool {
     win_session(walk.read.session,data,mut refs) == data
 }
 
-pub fn win_resolve(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
+pub fn win_attempt(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
     if command == "focus" && !headed { return win_error(command,"POLICY_DENIED","Focus can activate a window. Use --headed only with permission.") }
     let data: str = win_session(session,"",mut refs)
     let id: str = decode_target(member(data,"id"))
@@ -135,4 +135,17 @@ pub fn win_resolve(session: str, command: str, token: str, property: str, headed
     let signature: str = fragment(keys,limit-64u64,limit)
     let read: WinRead = WinRead { command: command, property: property, token: token, signature: signature, session: session, record: data }
     win_search(query,read,mut refs)
+}
+
+pub fn win_resolve(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
+    if !disclosure_command(command) { return win_attempt(session,command,token,property,headed,mut refs) }
+    let budget: u64 = disclosure_budget(property)
+    let end: u64 = GetTickCount64()+budget
+    loop {
+        let result: str = win_attempt(session,command,token,property,headed,mut refs)
+        if !disclosure_waiting(result) { return result }
+        let now: u64 = GetTickCount64()
+        if now >= end { return disclosure_timeout(command,budget) }
+        let _ = SleepEx(if end-now < 25u64 { (end-now).to_u32() } else { 25u32 },0i32)
+    }
 }

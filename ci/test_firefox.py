@@ -87,6 +87,12 @@ class Firefox(unittest.TestCase):
             self.assertEqual(expanded,{"ref":disclosure,"property":"expanded","applicable":True,"result":True})
             states = json.loads(subprocess.check_output([*prefix,"get",disclosure,"--property","states"],timeout=10))["data"]
             self.assertIn("expanded",states["value"])
+            for action,expected in (("collapse","Collapsed 1"),("collapse","Collapsed 1"),("expand","Expanded 2")):
+                result = subprocess.run([*prefix,action,disclosure],capture_output=True,timeout=10)
+                self.assertEqual(result.returncode,0,result.stdout[:500])
+                self.wait_title(expected)
+                self.assertEqual(x11("getwindowfocus"),guard)
+                self.assertEqual(x11("getmouselocation","--shell"),pointer)
         if binary == "./ferro-desktop":
             locked = named(root,"Locked")
             self.assertIn("ref_id",locked)

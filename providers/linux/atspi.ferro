@@ -202,7 +202,7 @@ pub fn linux_click_index(obj: Ptr, raw: str, first_link: bool) -> i32 {
     let found: i32 = -1i32
     while i < count && i < 64i32 {
         let name: str = take_text(atspi_action_get_action_name(action, i, Ptr.null()))
-        if name == "click" || (raw == "check box" && (name == "check" || name == "uncheck" || name == "toggle")) { found = i; break }
+        if name == "click" || (raw == "toggle button" && (name == "activate" || name == "press")) || (raw == "check box" && (name == "check" || name == "uncheck" || name == "toggle")) { found = i; break }
         if found < 0i32 && ((raw == "link" && name == "jump") || (linux_button(raw) && name == "press")) {
             found = i
         }
@@ -218,6 +218,7 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     let role: str = raw
     if raw == "password text" { role = "textfield" }
     if raw == "frame" { role = "window" }
+    if raw == "toggle button" { role = "switch" }
     if raw == "check box" { role = "checkbox" }
     if linux_button(raw) { role = "button" }
     if raw == "document web" { role = "webarea" }
@@ -234,13 +235,15 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     let kind: str = quoted(role)
     let result: str = "{\"role\":${kind}"
     if label != "\"\"" { result.push(",\"name\":${label}") }
+    let expandable: bool = linux_expandable(states)
     let flags: str = linux_state_flags(states, raw)
     if !states.is_null() {
         if flags != "" { result.push(",\"states\":[${flags}]") }
         g_object_unref(states)
     }
     let actions: str = ""
-    if !counting && (role == "button" || role == "link" || role == "checkbox") && linux_click_index(obj, raw, role == "link" && !walk.checked_link) >= 0i32 { actions = "\"Click\"" }
+    if !counting && (role == "button" || role == "link" || role == "checkbox" || (role == "switch" && expandable)) && linux_click_index(obj, raw, role == "link" && !walk.checked_link) >= 0i32 { actions = "\"Click\"" }
+    if expandable && actions != "" { actions.push(",\"Expand\",\"Collapse\"") }
     if role == "link" { walk.checked_link = true }
     if !counting && role == "textfield" && raw != "password text" && editable { actions = "\"SetValue\"" }
     let count: i32 = if raw == "password text" { 0i32 } else { atspi_accessible_get_child_count(obj, Ptr.null()) }

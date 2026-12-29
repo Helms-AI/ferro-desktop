@@ -296,7 +296,9 @@ class Windows(unittest.TestCase):
                 ref = match["ref_id"]
                 for cmd,opened,changed in (("expand",True,True),("expand",True,False),("collapse",False,True),("collapse",False,False)):
                     data = json.loads(self.cli(binary,cmd,ref,"--timeout-ms","1500"))["data"]
-                    print("Disclosure",json.dumps(data),flush=True)
+                    self.assertEqual(data["details"]["verification_scope"],"element_state")
+                    self.assertEqual("expanded" in data["post_state"].get("states",[]),opened)
+                    self.assertEqual(data["steps"][0]["verified"],True)
                     assert self.fixture.stdin and self.fixture.stdout
                     self.fixture.stdin.write(b"dropdown\n")
                     self.fixture.stdin.flush()
@@ -307,6 +309,15 @@ class Windows(unittest.TestCase):
                         self.foreground = self.user.GetForegroundWindow()
                     else:
                         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+
+    def test_disclosure_refusals(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id","100","--first"))["data"]["match"]["ref_id"]
+        result = subprocess.run([self.binary,"expand","--timeout-ms=0",ref],capture_output=True,timeout=10)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        self.assertEqual(self.action_count(),0)
+        for args in (("--timeout-ms","-1"),("--timeout-ms=10","--timeout-ms=5")):
+            self.assertEqual(subprocess.run([self.binary,"expand",ref,*args],capture_output=True,timeout=10).returncode,2)
 
     def test_button(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
@@ -540,7 +551,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.34.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.35.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -601,6 +612,9 @@ class Windows(unittest.TestCase):
                     self.assertEqual(self.native_checked(),value)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"113","first":True}})
                 combo = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                for value in (True,-1,"50"):
+                    query = json.dumps({"name":"desktop_expand","arguments":{"ref_id":combo,"timeout_ms":value}})
+                    self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
                 for action in ("expand","collapse"):
                     query = json.dumps({"name":"desktop_"+action,"arguments":{"ref_id":combo,"timeout_ms":1500}})
                     reply = json.loads(call("tools/call",query))["result"]

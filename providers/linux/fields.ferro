@@ -25,7 +25,7 @@ pub fn linux_state_flags(states: Ptr, raw: str) -> str {
     }
     if atspi_state_set_contains(states, 23i32) != 0i32 { linux_state_flag(mut flags, "selected") }
     if atspi_state_set_contains(states, 10i32) != 0i32 { linux_state_flag(mut flags, "expanded") }
-    if raw == "check box" {
+    if raw == "check box" || raw == "toggle button" {
         let checked: str = linux_checked(states)
         if checked == "1" { linux_state_flag(mut flags, "checked") }
         if checked == "2" { linux_state_flag(mut flags, "indeterminate") }
@@ -84,6 +84,7 @@ pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states:
         value = "[${flags}]"
     }
     else if key == "role" && linux_group(raw) { value = quoted("group") }
+    else if key == "role" && raw == "toggle button" { value = quoted("switch") }
     else if key == "role" && raw == "check box" { value = quoted("checkbox") }
     else if key == "role" && raw == "link" { value = quoted(raw) }
     else if key == "role" { value = if field { "\"textfield\"" } else { "\"button\"" } }

@@ -50,6 +50,16 @@ if "--choices" in sys.argv:
         choice.set_sensitive(label!="Unavailable choice")
         choice.connect("toggled",revert if label=="Reverts" else changed)
         box.add(choice)
+if "--disclosures" in sys.argv:
+    def changed_expansion(control: Gtk.Expander, prop: object) -> None:
+        print(control.get_expanded(),flush=True)
+    for name in ("Details","Locked options"):
+        expander = Gtk.Expander.new(name)
+        expander.get_accessible().set_name(name)
+        expander.add(Gtk.Label(label="Contents"))
+        expander.set_sensitive(name=="Details")
+        expander.connect("notify::expanded",changed_expansion)
+        box.add(expander)
 if "--shape" in sys.argv:
     box.add(Gtk.Label(label="Passive status"))
     parent = box

@@ -51,3 +51,19 @@ pub fn search_rpc(args: str, mut search: SnapshotQuery) -> bool {
     }
     search.app != ""
 }
+
+pub fn disclosure_help(command: str) -> HelpPage {
+    HelpPage { path: command, usage: "ferro-desktop ${command} REF [--timeout-ms MS]", options: "Use a live expandable control. Wait up to 5000 ms by default for enablement. Zero checks immediately. MCP uses ref_id and timeout_ms.", argv: "[\"ferro-desktop\",\"${command}\",\"\$REF\",\"--timeout-ms\",\"500\"]", output: "Check data.disposition and data.post_state.states. Already satisfied requests skip delivery. Use is REF --property expanded to recheck.", effects: "May show or hide content, move focus or open a popup. Never repeat an uncertain action automatically." }
+}
+
+pub fn disclosure_result(command: str, role: str, flags: str, label: str, same: bool) -> str {
+    let states: str = if flags == "" { "" } else { ",\"states\":[${flags}]" }
+    let step: str = choice_step(label,same,true)
+    let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"element_state\"},\"disposition\":${disposition},\"post_state\":{\"role\":\"${role}\",\"enabled\":true,\"offscreen\":false${states}},\"steps\":[${step}]}}"
+}
+
+pub fn disclosure_unconfirmed(command: str, uncertain: bool) -> str {
+    let delivery: str = if uncertain { "delivery_uncertain" } else { "delivered_unverified" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm expansion state\",\"details\":{\"postcondition_satisfied\":false},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+}

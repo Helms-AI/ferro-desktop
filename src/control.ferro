@@ -139,3 +139,47 @@ pub fn activation_receipt(route: str, delivered: bool) -> str {
     }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"steps\":[{\"label\":\"${route}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}],\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
 }
+
+pub fn disclosure_schema(name: str, description: str) -> str {
+    let ref: str = "{\"description\":\"Qualified ref from snapshot (@<snapshot_id>:eN)\",\"type\":\"string\"}"
+    let timeout: str = "{\"default\":5000,\"description\":\"Maximum ref-resolution and transient-actionability wait in milliseconds; terminal failures return immediately\",\"type\":\"integer\"}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":${ref},\"timeout_ms\":${timeout}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
+}
+
+pub fn disclosure_args(start: u64, limit: u64, mut input: ControlArgs) -> bool {
+    let token: str = ""
+    let timeout: str = ""
+    let i: u64 = start
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i + 1u64
+        if arg == "--timeout-ms" || fragment(arg, 0u64, 13u64) == "--timeout-ms=" {
+            if timeout != "" { return false }
+            if arg == "--timeout-ms" {
+                if i == limit { return false }
+                timeout = std.sys.Env.raw_arg(i)
+                i = i + 1u64
+            } else { timeout = fragment(arg, 13u64, arg.len()) }
+            if !valid_action_timeout(timeout) { return false }
+        } else if token == "" && arg != "" && arg.byte(0u64) != 45u8 { token = arg }
+        else { return false }
+    }
+    input.token = token
+    input.value = timeout
+    input.has_value = timeout != ""
+    token != ""
+}
+
+pub fn disclosure_budget(input: str) -> u64 {
+    if input == "" { 5000u64 } else { decimal_digits(input) }
+}
+
+pub fn disclosure_timeout(command: str, budget: u64) -> str {
+    let details: str = "{\"kind\":\"actionability_timeout\",\"timeout_ms\":${budget},\"last_report\":{\"actionable\":false,\"checks\":[{\"check\":\"enabled\",\"status\":\"fail\"}]}}"
+    return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"The control remained disabled\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn disclosure_waiting(result: str) -> bool {
+    let error: str = member(result,"error")
+    member(error,"code") == "\"ELEMENT_DISABLED\"" && member(member(error,"disposition"),"delivery") == "\"not_delivered\""
+}

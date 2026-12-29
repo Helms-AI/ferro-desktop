@@ -120,6 +120,8 @@ HRESULT fd_selected(IUIAutomationSelectionItemPattern* pattern, BOOL* result) {
 HRESULT fd_expand_pattern(IUIAutomationElement* element, IUIAutomationExpandCollapsePattern** result) {
     return element->GetCurrentPatternAs(UIA_ExpandCollapsePatternId, IID_PPV_ARGS(result));
 }
+HRESULT fd_expand(IUIAutomationExpandCollapsePattern* pattern) { return pattern->Expand(); }
+HRESULT fd_collapse(IUIAutomationExpandCollapsePattern* pattern) { return pattern->Collapse(); }
 HRESULT fd_expand_state(IUIAutomationExpandCollapsePattern* pattern, ExpandCollapseState* result) {
     return pattern->get_CurrentExpandCollapseState(result);
 }
