@@ -8,6 +8,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".build"
 EXPORTS: dict[str, str] = {
+    "cua_driver_session_create_v1": "i32 (ptr, ptr, i64, ptr, ptr)",
+    "cua_driver_session_destroy_v1": "void (ptr)",
+    "cua_driver_session_invoke_v1": "i32 (ptr, ptr, i64, ptr, i64, ptr, ptr, ptr, ptr)",
     "cua_driver_invoke_v1": "i32 (ptr, ptr, i64, ptr, i64, ptr, ptr, ptr, ptr)",
     "cua_driver_shutdown_v1": "i32 (ptr, ptr, ptr, ptr, ptr)",
     "cua_driver_operation_cancel_v1": "void (ptr)",

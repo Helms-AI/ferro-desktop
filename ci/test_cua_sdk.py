@@ -24,6 +24,26 @@ def client(source: str, include: Path, library: Path, args: tuple[str, ...] = ()
 
 
 class Sdk(unittest.TestCase):
+    def test_session(self) -> None:
+        def refusal(message: str) -> str:
+            return json.dumps({"content":[{"type":"text","text":message}],"isError":True,
+                "structuredContent":{"status":"refused","refusal":{"code":"permission_denied","message":message}}},
+                sort_keys=True)
+        denied = refusal("public session substitution is forbidden")
+        expired = refusal("session authorization expired or revoked")
+        frame = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+            "name":"get_desktop_state","arguments":{"metadata_only":"display"}}}) + "\n"
+        result = json.loads(subprocess.check_output([BUILD/"ferro-desktop","mcp","--legacy-mcp"],
+                                                     input=frame,text=True))["result"]
+        display = json.dumps(result,sort_keys=True)
+        for library, header in [(UPSTREAM, PIN), (LIBRARY, PIN), (LIBRARY, ROOT/"embedded")]:
+            if not header.exists() or (library == UPSTREAM and not UPSTREAM.exists()):
+                continue
+            with self.subTest(library=library.name, header=header.name):
+                lines = client("cua_session.c", header, library)
+                self.assertEqual([json.dumps(json.loads(line),sort_keys=True) for line in lines],
+                                 [display,denied,display,display,display,denied,expired,expired,display,"null"])
+
     def test_async(self) -> None:
         frame = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
             "name":"get_desktop_state","arguments":{"metadata_only":"display"}}}) + "\n"

@@ -92,6 +92,12 @@ pub fn sdk_access(kind: str, action: SdkAccess, token: Ptr, object: Ptr) -> Ptr 
             let id: u64 = send_integer(dictionary_value(map, "next"), selector("longLongValue")).to_u64() + 1u64
             put(map, "next", sdk_number(id))
             number = id + 4294967296u64
+            if kind == "session" {
+                number = 0u64
+                while number == 0u64 || !dictionary_value(map, "session-${number}").is_null() {
+                    number = arc4random().to_u64() * 4294967296u64 + arc4random().to_u64()
+                }
+            }
             put(map, "${kind}-${number}", object)
             result = Ptr.from_u64(number)
         },
@@ -132,14 +138,14 @@ pub fn cua_driver_create_v1(options: Ptr, length: u64, out: Ptr, error: Ptr) -> 
     sdk_clear(error)
     if out.is_null() { return sdk_write(error, "out_handle must not be null", 2i32) }
     output_pointer(out, Ptr.null())
+    let driver: Ptr = new_map()
     if length != 0u64 {
         if options.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
         let raw: str = sdk_input(options, length)
-        if !sdk_object(raw) || raw.byte(whitespace(raw, whitespace(raw, 0u64) + 1u64)) != 125u8 {
-            return sdk_write(error, "invalid driver options JSON: expected an empty object", 1i32)
+        if !sdk_configure(driver, raw) {
+            return sdk_write(error, "invalid or unsupported driver authorization options", 1i32)
         }
     }
-    let driver: Ptr = new_map()
     output_pointer(out, sdk_access("driver", SdkAccess.Issue, Ptr.null(), driver))
     0i32
 }

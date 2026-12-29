@@ -106,7 +106,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `libs/cua-driver/rust/include/cua_driver_abi.h` at `529243667397abaec5f178035920cc041aed98c6`
 
-12 of 15 declared names exported.
+15 of 15 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `cua_driver_metadata_json_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverBuffer *, CuaDriverBuffer *)` | same spelling | exported |
 | `cua_driver_operation_cancel_v1` | `void (CuaDriverOperation *)` | same spelling | exported |
 | `cua_driver_operation_release_v1` | `void (CuaDriverOperation **)` | same spelling | exported |
-| `cua_driver_session_create_v1` | `CuaDriverStatus (CuaDriverHandle *, const uint8_t *, size_t, CuaDriverSessionHandle **, CuaDriverBuffer *)` | absent | absent |
-| `cua_driver_session_destroy_v1` | `void (CuaDriverSessionHandle **)` | absent | absent |
-| `cua_driver_session_invoke_v1` | `CuaDriverStatus (CuaDriverSessionHandle *, const uint8_t *, size_t, const uint8_t *, size_t, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | absent | absent |
+| `cua_driver_session_create_v1` | `CuaDriverStatus (CuaDriverHandle *, const uint8_t *, size_t, CuaDriverSessionHandle **, CuaDriverBuffer *)` | same spelling | exported |
+| `cua_driver_session_destroy_v1` | `void (CuaDriverSessionHandle **)` | same spelling | exported |
+| `cua_driver_session_invoke_v1` | `CuaDriverStatus (CuaDriverSessionHandle *, const uint8_t *, size_t, const uint8_t *, size_t, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | same spelling | exported |
 | `cua_driver_shutdown_v1` | `CuaDriverStatus (CuaDriverHandle *, CuaDriverCompletionV1, void *, CuaDriverOperation **, CuaDriverBuffer *)` | same spelling | exported |

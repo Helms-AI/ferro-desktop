@@ -3,9 +3,10 @@ namespace desktop;
 extern fn fd_queue(task: Ptr)
 extern fn fd_complete(callback: Ptr, context: Ptr, status: i32, mut result: SdkBuffer, mut error: SdkBuffer)
 
-pub fn sdk_enqueue(driver: Ptr, name: str, raw: str, callback: Ptr, context: Ptr, out: Ptr) -> i32 {
+pub fn sdk_enqueue(driver: Ptr, session: Ptr, name: str, raw: str, callback: Ptr, context: Ptr, out: Ptr) -> i32 {
     let task: Ptr = new_map()
     put(task, "driver", driver)
+    if !session.is_null() { put(task, "session", session) }
     put(task, "name", ns_string(name))
     put(task, "arguments", ns_string(raw))
     put(task, "callback", sdk_number(callback.to_u64()))
@@ -26,7 +27,16 @@ pub fn sdk_required(driver: Ptr, callback: Ptr, out: Ptr, error: Ptr) -> i32 {
 }
 
 pub fn cua_driver_invoke_v1(token: Ptr, tool: Ptr, size: u64, args: Ptr, length: u64, callback: Ptr, context: Ptr, out: Ptr, error: Ptr) -> i32 {
-    let driver: Ptr = sdk_driver(token)
+    sdk_submit(sdk_driver(token), Ptr.null(), tool, size, args, length, callback, context, out, error)
+}
+
+pub fn cua_driver_session_invoke_v1(token: Ptr, tool: Ptr, size: u64, args: Ptr, length: u64, callback: Ptr, context: Ptr, out: Ptr, error: Ptr) -> i32 {
+    let session: Ptr = sdk_access("session", SdkAccess.Lookup, token, Ptr.null())
+    let driver: Ptr = if session.is_null() { Ptr.null() } else { dictionary_value(session, "driver") }
+    sdk_submit(driver, session, tool, size, args, length, callback, context, out, error)
+}
+
+pub fn sdk_submit(driver: Ptr, session: Ptr, tool: Ptr, size: u64, args: Ptr, length: u64, callback: Ptr, context: Ptr, out: Ptr, error: Ptr) -> i32 {
     let status: i32 = sdk_required(driver, callback, out, error)
     if status != 0i32 { return status }
     if size != 0u64 && tool.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
@@ -35,14 +45,14 @@ pub fn cua_driver_invoke_v1(token: Ptr, tool: Ptr, size: u64, args: Ptr, length:
     if length != 0u64 && args.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
     let raw: str = sdk_input(args, length)
     if !sdk_object(raw) { return sdk_write(error, "expected a JSON arguments object", 1i32) }
-    sdk_enqueue(driver, name, raw, callback, context, out)
+    sdk_enqueue(driver, session, name, raw, callback, context, out)
 }
 
 pub fn cua_driver_shutdown_v1(token: Ptr, callback: Ptr, context: Ptr, out: Ptr, error: Ptr) -> i32 {
     let driver: Ptr = sdk_driver(token)
     let status: i32 = sdk_required(driver, callback, out, error)
     if status != 0i32 { return status }
-    sdk_enqueue(driver, "", "", callback, context, out)
+    sdk_enqueue(driver, Ptr.null(), "", "", callback, context, out)
 }
 
 pub fn cua_driver_operation_release_v1(slot: Ptr) { sdk_remove("operation", slot) }
@@ -78,7 +88,7 @@ pub fn fd_worker(task: Ptr) {
     let cancelled: bool = !dictionary_value(state, "cancelled").is_null()
     let _ = objc_sync_exit(state)
     if !cancelled && name == "" { put(driver, "shutdown", pid_number(1i32)) }
-    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_inventory(name, raw) }
+    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_route(dictionary_value(task, "session"), name, raw) }
     let _ = objc_sync_exit(driver)
     let status: i32 = if cancelled { 5i32 } else if !active { 4i32 } else { 0i32 }
     let result: SdkBuffer = if status == 0i32 { sdk_bytes(data) } else { sdk_empty() }

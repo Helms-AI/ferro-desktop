@@ -1,0 +1,248 @@
+namespace desktop;
+
+pub enum SdkRecord { Driver, Ceiling, Session }
+
+pub struct SessionTerms {
+    pub label: str,
+    pub owner: str,
+    pub ttl: u64,
+    pub idle: u64,
+}
+
+pub fn sdk_allowed(record: SdkRecord, key: str) -> bool {
+    match record {
+        .Driver => { return key == "authorization" },
+        .Ceiling => { return key == "allowed_modes" || key == "compatibility_mode" ||
+            key == "unrestricted_acknowledged" || key == "max_session_ttl_seconds" ||
+            key == "max_idle_ttl_seconds" || key == "compatibility_capability_manifest_path" },
+        .Session => { return key == "public_session" || key == "transport_session" ||
+            key == "mode" || key == "ttl_seconds" || key == "idle_ttl_seconds" || key == "capability_manifest_path" },
+    }
+    false
+}
+
+pub fn sdk_fields(raw: str, record: SdkRecord) -> bool {
+    if !sdk_object(raw) { return false }
+    let seen: Ptr = new_map()
+    let i: u64 = whitespace(raw, whitespace(raw, 0u64) + 1u64)
+    while i < raw.len() && raw.byte(i) == 34u8 {
+        let end: u64 = string_end(raw, i)
+        let key: str = decode_target(fragment(raw, i, end))
+        if !sdk_allowed(record, key) || !dictionary_value(seen, key).is_null() { return false }
+        put(seen, key, pid_number(1i32))
+        let start: u64 = whitespace(raw, whitespace(raw, end) + 1u64)
+        i = whitespace(raw, value_end(raw, start, 0u64))
+        if raw.byte(i) == 125u8 { break }
+        i = whitespace(raw, i + 1u64)
+    }
+    true
+}
+
+pub fn sdk_seconds(raw: str) -> u64 {
+    if raw.len() > 20u64 || digits_end(raw, 0u64) != raw.len() { return 0u64 }
+    let value: u64 = 0u64
+    for i in 0..raw.len() {
+        let d: u64 = raw.byte(i).to_u64() - 48u64
+        if value > 1844674407370955161u64 || (value == 1844674407370955161u64 && d > 5u64) { return 0u64 }
+        value = value * 10u64 + d
+    }
+    value
+}
+
+pub fn sdk_string(raw: str) -> str {
+    if raw.len() < 2u64 || raw.byte(0u64) != 34u8 { return "" }
+    decode_target(raw)
+}
+
+pub fn sdk_standard_modes(raw: str) -> bool {
+    if raw.len() < 2u64 || raw.byte(0u64) != 91u8 { return false }
+    let pos: u64 = whitespace(raw, 1u64)
+    while pos < raw.len() && raw.byte(pos) == 34u8 {
+        let end: u64 = string_end(raw, pos)
+        if sdk_string(fragment(raw, pos, end)) != "standard" { return false }
+        pos = whitespace(raw, end)
+        if raw.byte(pos) == 93u8 { return true }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    false
+}
+
+pub fn sdk_optional_null(value: str) -> bool { value == "" || value == "null" }
+
+pub fn sdk_configure(driver: Ptr, raw: str) -> bool {
+    if !sdk_fields(raw, SdkRecord.Driver) { return false }
+    let auth: str = member(raw, "authorization")
+    if sdk_optional_null(auth) { return true }
+    if !sdk_fields(auth, SdkRecord.Ceiling) || !sdk_standard_modes(member(auth, "allowed_modes")) ||
+        sdk_string(member(auth, "compatibility_mode")) != "standard" ||
+        !sdk_optional_null(member(auth, "compatibility_capability_manifest_path")) { return false }
+    let ack: str = member(auth, "unrestricted_acknowledged")
+    if ack != "false" && ack != "true" { return false }
+    let env: Ptr = send_object(class_call("NSProcessInfo", "processInfo"), selector("environment"))
+    let mode: Ptr = dictionary_value(env, "CUA_DRIVER_PERMISSION_MODE")
+    if (!mode.is_null() && native_text(mode) != "standard") ||
+        !dictionary_value(env, "CUA_DRIVER_CAPABILITY_MANIFEST_FILE").is_null() ||
+        !dictionary_value(env, "CUA_DRIVER_POLICY_FILE").is_null() ||
+        !dictionary_value(env, "CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS").is_null() { return false }
+    let ttl: u64 = sdk_seconds(member(auth, "max_session_ttl_seconds"))
+    let idle: u64 = sdk_seconds(member(auth, "max_idle_ttl_seconds"))
+    if idle == 0u64 || idle > ttl { return false }
+    put(driver, "ttl", sdk_number(ttl))
+    put(driver, "idle", sdk_number(idle))
+    true
+}
+
+pub fn sdk_blank(value: str) -> bool {
+    let blanks: Ptr = class_call("NSCharacterSet", "whitespaceAndNewlineCharacterSet")
+    native_text(send_argument(ns_string(value), selector("stringByTrimmingCharactersInSet:"), blanks)) == ""
+}
+
+pub fn sdk_terms(raw: str, mut terms: SessionTerms) -> bool {
+    if !sdk_fields(raw, SdkRecord.Session) || sdk_string(member(raw, "mode")) != "standard" ||
+        !sdk_optional_null(member(raw, "capability_manifest_path")) { return false }
+    terms.label = sdk_string(member(raw, "public_session"))
+    if sdk_blank(terms.label) { return false }
+    let lease: str = member(raw, "transport_session")
+    if !sdk_optional_null(lease) && lease.byte(0u64) != 34u8 { return false }
+    terms.owner = sdk_string(lease)
+    if sdk_blank(terms.owner) { terms.owner = snapshot_id() }
+    terms.ttl = sdk_seconds(member(raw, "ttl_seconds"))
+    terms.idle = sdk_seconds(member(raw, "idle_ttl_seconds"))
+    terms.idle > 0u64 && terms.idle <= terms.ttl
+}
+
+pub fn sdk_uint(map: Ptr, key: str) -> u64 {
+    send_integer(dictionary_value(map, key), selector("longLongValue")).to_u64()
+}
+
+// All lease checks and changes run under the owning driver's monitor.
+// The driver retains only lease state, so a session can retain its driver.
+pub fn sdk_expired(state: Ptr, now: u64) -> bool {
+    !dictionary_value(state, "revoked").is_null() ||
+        (now - sdk_uint(state, "start")) / 1000u64 >= sdk_uint(state, "ttl") ||
+        (now - sdk_uint(state, "last")) / 1000u64 >= sdk_uint(state, "idle")
+}
+
+// Expiry denies calls. Only destruction relinquishes the binding.
+pub fn sdk_bound(driver: Ptr, key: str) -> bool {
+    !dictionary_value(driver, key).is_null()
+}
+
+pub fn sdk_bind(driver: Ptr, terms: SessionTerms, out: Ptr, error: Ptr) -> i32 {
+    if dictionary_value(driver, "ttl").is_null() {
+        return sdk_write(error, "trusted per-session mode delegation is not enabled for this daemon", 1i32)
+    }
+    if terms.ttl > sdk_uint(driver, "ttl") || terms.idle > sdk_uint(driver, "idle") {
+        return sdk_write(error, "session and idle TTLs must be non-zero and within the daemon ceiling", 1i32)
+    }
+    if !sdk_running(driver) { return sdk_write(error, "the owning runtime is not accepting new sessions", 4i32) }
+    let now: u64 = monotonic_ms()
+    let label: str = terms.label
+    let owner: str = terms.owner
+    if sdk_bound(driver, "public-${label}") || sdk_bound(driver, "transport-${owner}") {
+        return sdk_write(error, "the public or transport session is already bound to a live authorization context", 1i32)
+    }
+    let state: Ptr = new_map()
+    put(state, "ttl", sdk_number(terms.ttl))
+    put(state, "idle", sdk_number(terms.idle))
+    put(state, "start", sdk_number(now))
+    put(state, "last", sdk_number(now))
+    put(driver, "public-${label}", state)
+    put(driver, "transport-${owner}", state)
+    let session: Ptr = new_map()
+    put(session, "driver", driver)
+    put(session, "state", state)
+    put(session, "label", ns_string(label))
+    put(session, "owner", ns_string(owner))
+    output_pointer(out, sdk_access("session", SdkAccess.Issue, Ptr.null(), session))
+    0i32
+}
+
+pub fn cua_driver_session_create_v1(token: Ptr, options: Ptr, size: u64, out: Ptr, error: Ptr) -> i32 {
+    sdk_clear(error)
+    let driver: Ptr = sdk_driver(token)
+    if driver.is_null() { return sdk_write(error, "driver handle must not be null", 2i32) }
+    if out.is_null() { return sdk_write(error, "out_session must not be null", 2i32) }
+    output_pointer(out, Ptr.null())
+    if size != 0u64 && options.is_null() { return sdk_write(error, "non-empty input used a null data pointer", 2i32) }
+    let terms: SessionTerms = SessionTerms { label: "", owner: "", ttl: 0u64, idle: 0u64 }
+    if !sdk_terms(sdk_input(options, size), mut terms) {
+        return sdk_write(error, "invalid or unsupported trusted session options", 1i32)
+    }
+    let _ = objc_sync_enter(driver)
+    let status: i32 = sdk_bind(driver, terms, out, error)
+    let _ = objc_sync_exit(driver)
+    status
+}
+
+pub fn sdk_unbind(driver: Ptr, key: str, state: Ptr) {
+    if dictionary_value(driver, key).to_u64() == state.to_u64() {
+        append_object(driver, selector("removeObjectForKey:"), ns_string(key))
+    }
+}
+
+pub fn cua_driver_session_destroy_v1(slot: Ptr) {
+    if slot.is_null() { return }
+    let token: Ptr = Ptr.from_u64(abi_field(slot, 0u64, 8u64))
+    let session: Ptr = sdk_access("session", SdkAccess.Lookup, token, Ptr.null())
+    sdk_remove("session", slot)
+    if session.is_null() { return }
+    let driver: Ptr = dictionary_value(session, "driver")
+    let state: Ptr = dictionary_value(session, "state")
+    let label: str = native_text(dictionary_value(session, "label"))
+    let owner: str = native_text(dictionary_value(session, "owner"))
+    let _ = objc_sync_enter(driver)
+    put(state, "revoked", pid_number(1i32))
+    sdk_unbind(driver, "public-${label}", state)
+    sdk_unbind(driver, "transport-${owner}", state)
+    let _ = objc_sync_exit(driver)
+}
+
+pub fn sdk_refused(reason: str) -> str {
+    let text: str = quoted(reason)
+    let data: str = "{\"refusal\":{\"code\":\"permission_denied\",\"message\":${text}},\"status\":\"refused\"}"
+    inventory_wire(DiscoveryResult { content: reason, structured: data, failed: true })
+}
+
+// Match the SDK's top-level routing rules. Ignore private transport
+// fields, consume the last decoded public label and preserve nested values.
+pub fn sdk_arguments(raw: str, label: str) -> str {
+    let result: str = "{"
+    let allowed: bool = true
+    let pos: u64 = whitespace(raw, whitespace(raw, 0u64) + 1u64)
+    while pos < raw.len() && raw.byte(pos) == 34u8 {
+        let end: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, end))
+        let first: u64 = whitespace(raw, whitespace(raw, end) + 1u64)
+        let stop: u64 = value_end(raw, first, 0u64)
+        if key == "session" {
+            allowed = sdk_string(fragment(raw, first, stop)) == label
+        } else if key == "" || key.byte(0u64) != 95u8 {
+            if result.len() > 1u64 { result.push_byte(44u8) }
+            while pos < stop {
+                result.push_byte(raw.byte(pos))
+                pos = pos + 1u64
+            }
+        }
+        pos = whitespace(raw, stop)
+        if raw.byte(pos) == 125u8 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    if !allowed { return "" }
+    result.push_byte(125u8)
+    result
+}
+
+pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
+    if session.is_null() { return sdk_inventory(name, raw) }
+    let label: str = native_text(dictionary_value(session, "label"))
+    let args: str = sdk_arguments(raw, label)
+    if args == "" {
+        return sdk_refused("public session substitution is forbidden")
+    }
+    let state: Ptr = dictionary_value(session, "state")
+    let now: u64 = monotonic_ms()
+    if sdk_expired(state, now) { return sdk_refused("session authorization expired or revoked") }
+    put(state, "last", sdk_number(now))
+    sdk_inventory(name, args)
+}

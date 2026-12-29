@@ -242,4 +242,16 @@ before continuing. Never repeat an uncertain delivery automatically.
 
 Use [cua_driver_abi.h](embedded/cua_driver_abi.h) with the same macOS arm64 library. See the [driver lifecycle](tests/fixtures/cua_sdk.c) and [asynchronous caller](tests/fixtures/cua_async.c). Create a driver with empty options. The embedded catalog offers `list_apps`, `list_windows` and `get_desktop_state` with explicit `metadata_only` set to `display` or `pointer`. An accepted request copies its inputs. Keep the callback context alive until completion, free both returned buffers and release the operation handle separately. Cancellation is best effort. Wait for shutdown completion before unloading the library and drain all outstanding callbacks first.
 
-This subset exports 12 of 15 pinned Cua names. Trusted sessions, explicit authorization options and control actions are unavailable through this interface.
+The library exports all 15 pinned Cua function names on macOS arm64. The [session client](tests/fixtures/cua_session.c) demonstrates standard-mode bindings. To enable delegation, pass driver options such as the following.
+
+```json
+{"authorization":{"allowed_modes":["standard"],"compatibility_mode":"standard","unrestricted_acknowledged":false,"max_session_ttl_seconds":60,"max_idle_ttl_seconds":30}}
+```
+
+Pass the following options to `cua_driver_session_create_v1`, then use the returned handle with `cua_driver_session_invoke_v1`.
+
+```json
+{"public_session":"inventory","mode":"standard","ttl_seconds":45,"idle_ttl_seconds":15}
+```
+
+The label cannot authorize a call. Keep the session handle private to the host. Expiry denies further work and keeps the label reserved until `cua_driver_session_destroy_v1`. Sessions support the three inventory queries only. Explicit policy files, capability manifests, bounded and unrestricted modes remain unsupported here.
