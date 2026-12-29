@@ -1,0 +1,90 @@
+namespace desktop;
+
+extern fn atspi_accessible_get_description(obj: Ptr, error: Ptr) -> Ptr
+extern fn atspi_accessible_get_accessible_id(obj: Ptr, error: Ptr) -> Ptr
+
+pub struct LinuxSearch { pub app: str, pub filter: FindOptions }
+
+pub fn search_option(mut search: LinuxSearch, key: str, value: str) -> bool {
+    if key == "app" && search.app == "" && value != "" { search.app = value; return true }
+    find_option(mut search.filter, key, value)
+}
+
+pub fn search_cli(start: u64, end: u64, mut search: LinuxSearch) -> bool {
+    let i: u64 = start
+    while i < end {
+        let flag: str = std.sys.Env.raw_arg(i)
+        if fragment(flag, 0u64, 2u64) != "--" { return false }
+        let key: str = fragment(flag, 2u64, flag.len())
+        if key == "native-id" { key = "native_id" }
+        i = i + 1u64
+        let value: str = "true"
+        if !find_flag(key) {
+            if i == end { return false }
+            value = std.sys.Env.raw_arg(i)
+            i = i + 1u64
+        }
+        if !search_option(mut search, key, value) { return false }
+    }
+    search.app != ""
+}
+
+pub fn search_rpc(args: str, mut search: LinuxSearch) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(args, 1u64)
+    while pos < args.len() && args.byte(pos) == 34u8 {
+        let end: u64 = string_end(args, pos)
+        let key: str = decode_target(fragment(args, pos, end))
+        let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
+        let stop: u64 = value_end(args, start, 0u64)
+        let raw: str = fragment(args, start, stop)
+        let value: str = raw
+        if !find_flag(key) && key != "limit" && key != "nth" {
+            if raw.byte(0u64) != 34u8 { return false }
+            value = decode_target(raw)
+        }
+        if !search_option(mut search, key, value) { return false }
+        pos = whitespace(args, stop)
+        if pos == args.len() - 1u64 { break }
+        pos = whitespace(args, pos + 1u64)
+    }
+    search.app != ""
+}
+
+pub fn linux_find(search: LinuxSearch, session: str, mut refs: References) -> str {
+    let filter: FindOptions = search.filter
+    filter.active = true
+    // Counting never retires a caller's last interactive tree.
+    if filter.selection == "count" {
+        let temporary: References = empty_refs()
+        let count: str = linux_query("find", search.app, filter, mut temporary)
+        close_connection(mut temporary)
+        return count
+    }
+    linux_capture("find", search.app, session, filter, mut refs)
+}
+
+pub fn linux_match(mut matches: Matches, obj: Ptr, role: str, name: str, editable: bool, ref: str, flags: str, path: str) {
+    let filter: FindOptions = matches.options
+    if !app_match(role, filter.role, true) || !app_match(name, filter.name, filter.exact) { return }
+    if filter.native_id != "" && take_text(atspi_accessible_get_accessible_id(obj, Ptr.null())) != filter.native_id { return }
+    let description: str = ""
+    if filter.description != "" || filter.text != "" {
+        description = take_text(atspi_accessible_get_description(obj, Ptr.null()))
+        if !app_match(description, filter.description, filter.exact) { return }
+    }
+    let value: str = "null"
+    if editable && role == "textfield" && (filter.selection != "count" || filter.text != "" || filter.value != "") {
+        let current: str = linux_text(obj)
+        if current != "" { value = current }
+    }
+    let plain: str = if value == "null" { "" } else { decode_target(value) }
+    if !app_match(plain, filter.value, filter.exact) { return }
+    if filter.text != "" && !app_match(name, filter.text, false) && !app_match(plain, filter.text, false) && !app_match(description, filter.text, false) { return }
+    if !select_match(mut matches) { return }
+    let token: str = if ref == "" { "null" } else { quoted(ref) }
+    let active: str = if ref == "" { "false" } else { "true" }
+    let label: str = if name == "" { "null" } else { quoted(name) }
+    let kind: str = quoted(role)
+    append_match(mut matches, "{\"role\":${kind},\"name\":${label},\"value\":${value},\"ref_id\":${token},\"interactive\":${active},\"path\":[${path}],\"states\":[${flags}]}")
+}

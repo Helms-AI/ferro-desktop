@@ -25,7 +25,7 @@ pub fn private_object(fd: i32, directory: bool) -> bool {
     let mode: u64 = if directory { 16832u64 } else { 33152u64 }
     let valid: bool = status == 0i32 && stat_field(buf, 20u64, 4u64) == geteuid().to_u64()
         && stat_field(buf, 28u64, 2u64) == mode
-        && (directory || (stat_field(buf, 16u64, 4u64) == 1u64 && stat_field(buf, 40u64, 8u64) <= 1024u64))
+        && (directory || (stat_field(buf, 16u64, 4u64) == 1u64 && stat_field(buf, 40u64, 8u64) <= 132096u64))
     g_free(buf)
     valid
 }
@@ -53,25 +53,48 @@ pub fn session_record(fd: i32, session: str) -> str {
     "/proc/self/fd/${fd}/${key}.json"
 }
 
-// Bind indices to the whole observed address sequence, label, role, owner,
-// window and title. Field contents and transient focus never enter the index.
-pub fn linux_signature(refs: References) -> str {
+// One fixed-width digest per index, after the window identity. Bound the
+// private file to 2048 targets plus 1024 bytes of header and window data.
+// A changed sibling must not invalidate a target at the same index.
+pub fn linux_window_digest(refs: References) -> str {
     let instance: str = refs.instance
     let window: str = linux_window_id(refs.window)
     if instance == "" || window == "" { return "" }
     let title: str = quoted(take_text(atspi_accessible_get_name(refs.window, Ptr.null())))
-    let data: str = "${instance}:${window}:${title}"
+    linux_digest("${instance}:${window}:${title}")
+}
+
+pub fn linux_target_digest(refs: References, i: u32, window: str) -> str {
+    let obj: Ptr = g_list_nth_data(refs.targets, i)
+    let label: Ptr = g_list_nth_data(refs.labels, i)
+    if obj.is_null() || label.is_null() { return "" }
+    let address: str = linux_window_id(obj)
+    if address == "" { return "" }
+    let identity: str = quoted(Ptr.to_str(label))
+    linux_digest("${window}:${i}:${address}:${identity}")
+}
+
+pub fn linux_signature(refs: References) -> str {
+    let window: str = linux_window_digest(refs)
+    if window.len() != 64u64 { return "" }
+    let data: str = ""
+    data.push(window)
     let i: u32 = 0u32
-    loop {
-        let obj: Ptr = g_list_nth_data(refs.targets, i)
-        if obj.is_null() { break }
-        let address: str = linux_window_id(obj)
-        if address == "" { return "" }
-        let identity: str = quoted(Ptr.to_str(g_list_nth_data(refs.labels, i)))
-        data.push("\n${address}:${identity}")
+    while !g_list_nth_data(refs.targets, i).is_null() {
+        let entry: str = linux_target_digest(refs, i, window)
+        if entry.len() != 64u64 { return "" }
+        data.push(entry)
         i = i + 1u32
     }
-    linux_digest(data)
+    data
+}
+
+pub fn linux_same_target(refs: References, stored: str, number: u64) -> bool {
+    let offset: u64 = number * 64u64
+    if stored.len() < offset + 64u64 || stored.len() % 64u64 != 0u64 { return false }
+    let window: str = linux_window_digest(refs)
+    if window != fragment(stored, 0u64, 64u64) { return false }
+    linux_target_digest(refs, number.to_u32() - 1u32, window) == fragment(stored, offset, offset + 64u64)
 }
 
 pub fn store_linux_tree(fd: i32, session: str, refs: References) -> bool {
@@ -86,13 +109,17 @@ pub fn store_linux_tree(fd: i32, session: str, refs: References) -> bool {
 }
 
 pub fn linux_snapshot(name: str, session: str, mut refs: References) -> str {
-    if session == "" { return linux_observe("snapshot", name, mut refs) }
+    linux_capture("snapshot", name, session, no_filter(), mut refs)
+}
+
+pub fn linux_capture(command: str, name: str, session: str, filter: FindOptions, mut refs: References) -> str {
+    if session == "" { return linux_query(command, name, filter, mut refs) }
     let fd: i32 = linux_lease(true)
-    if fd < 0i32 { return linux_failure("snapshot", "INTERNAL", "Private session storage unavailable or busy") }
-    let result: str = linux_observe("snapshot", name, mut refs)
+    if fd < 0i32 { return linux_failure(command, "INTERNAL", "Private session storage unavailable or busy") }
+    let result: str = linux_query(command, name, filter, mut refs)
     if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, refs) {
         clear_targets(mut refs)
-        result = linux_failure("snapshot", "INTERNAL", "Could not persist snapshot identity")
+        result = linux_failure(command, "INTERNAL", "Could not persist snapshot identity")
     }
     let _ = g_close(fd, Ptr.null())
     result
@@ -119,13 +146,15 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
         || stamp == "" || stamp == "0" || stamp.len() > 18u64 || digits_end(stamp, 0u64) != stamp.len() || decimal_digits(stamp) > now || now - decimal_digits(stamp) >= 900000000u64 {
         return linux_failure(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session")
     }
+    let number: u64 = linux_ref_number(token, prefix)
+    if number == 0u64 { return linux_failure(command, "INVALID_ARGS", "Invalid element number") }
     let owner: u32 = decimal_digits(pid).to_u32()
     let name: str = linux_app_name(owner)
     if name == "" { return linux_failure(command, "STALE_REF", "The application exited") }
     let live: str = linux_observe("snapshot", name, mut refs)
     if member(live, "ok") != "true" || refs.id == "" || atspi_accessible_get_process_id(refs.window, Ptr.null()) != owner
-        || linux_signature(refs) != decode_target(member(record, "signature")) {
-        return linux_failure(command, "STALE_REF", "The window or controls changed")
+        || !linux_same_target(refs, decode_target(member(record, "signature")), number) {
+        return linux_failure(command, "STALE_REF", "The window or referenced control changed")
     }
     refs.id = id
     ""

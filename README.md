@@ -19,12 +19,19 @@ Pushes to main verify a clean package and call the marketplace vendor workflow w
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose twelve operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib and GObject. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose thirteen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop snapshot --app NAME` with the exact name of an application that has one accessible window.
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
+
+For a targeted search, run
+`ferro-desktop --session web find --app firefox-esr --role link --name Receipt --first`.
+Check the match's ancestor path and role before using its reference. CLI and
+MCP (`desktop_find`) share the same filters. Use `--count` to preserve the
+current session's references. Other complete searches replace them. Search
+results may contain editable text, so treat them as private.
 
 For a visible, enabled checkbox with a definite state, use `is REF --property checked`.
 Prefer `check REF` or `uncheck REF` for a known target. They skip delivery when
@@ -39,7 +46,7 @@ the link or button offers `Click` and use its reference with
 Read the page again to verify the result before continuing. A changing page
 or browser toolbar can invalidate the tree. Never automatically replay a click.
 
-The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, timestamp and identity digest. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
+The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, timestamp and identity digests for the window and each reference. A changed window, target address, index, label or role requires a fresh search. A sibling label change alone leaves other targets usable. Take a new snapshot after updating from 0.24.0. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
 
 The Linux runtime has no physical pointer control, screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
 

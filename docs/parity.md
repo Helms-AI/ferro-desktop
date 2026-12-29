@@ -453,3 +453,41 @@ times and the fourth comparison passed. Four additional same-process
 comparisons collected both replies before asserting. Ferro observed the
 correct launch and termination PID in all four. The pin missed one
 termination with APP_NOT_FOUND. Timing parity remains open.
+
+## 0.25.0 · Linux ARM64 accessible search
+
+The CLI and MCP use the same Linux AT-SPI tree traversal as snapshot. The
+selection rules and result envelopes are shared with macOS. Search reads
+accessible names, descriptions and editable values. Password values and
+references are withheld. Counts skip action discovery and reference
+publication. Counts without value or text filters also skip field reads.
+
+[Paired GTK tests](../ci/test_linux.py) check paths, limits, totals, disabled
+state, last and zero-based nth selection, absence, case-insensitive text,
+exact names, editable values and reference reuse after a count. Separate
+tests cover native ID, description, isolation, invalid MCP inputs and
+MCP-to-CLI reference use. The [Firefox test](../ci/test_firefox.py) finds
+the receipt link by role and exact name, checks its webarea ancestor, then
+uses that reference and checks the page event, pointer and active window.
+
+The Linux provider requires one accessible window. Root and window selectors,
+non-actionable reference assignment, bounds, non-editable text values,
+normalization across locales and incomplete-tree behavior remain gaps.
+Reference indices are opaque and can differ from the selected-row numbering
+of the pin. Ferro returns an error for an incomplete search.
+
+One paired Firefox run returned STALE_REF while reading a button. The previous
+whole-tree signature invalidated every target on any sibling change.
+A GTK regression reproduces this deterministically by changing one button's
+name, then checking that its old reference fails and the adjacent field is
+still readable. Named clients now compare a fixed-width digest of the window,
+process instance, index, AT-SPI address, role and label for the requested
+target. They still perform live checks before delivery. The file size limit
+covers 2048 digests plus header space. Older single-digest records require
+a fresh observation. The precise Firefox tree difference was not captured.
+
+Local verification passed 22 GTK checks and six Firefox cases with the
+reference installed, plus 147 macOS regressions and the live comparison
+suites. Clean builds used no upstream source. Two local Linux ELF files
+differed only in the compiler-generated ferro_sh_*.ll filename in the
+symbol table. Separate builds are not guaranteed byte-identical.

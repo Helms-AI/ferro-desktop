@@ -118,3 +118,8 @@ pub fn dispatch_ref(session: str, refs: References, command: str, token: str, va
     }
     control_result(refs, command, token, value)
 }
+
+pub fn find_schema() -> str {
+    let props: str = find_properties("\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},")
+    observation_schema("desktop_find", "Find controls and text in one application window", props)
+}

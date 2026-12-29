@@ -78,10 +78,28 @@ pub fn find_envelope(matches: Matches, id: str, complete: bool) -> str {
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"find\",\"data\":${data}}"
 }
 
-pub fn find_schema() -> str {
+pub fn find_properties(scope: str) -> str {
     let text: str = "{\"type\":\"string\"}"
     let flag: str = "{\"type\":\"boolean\"}"
     let number: str = "{\"type\":\"integer\",\"minimum\":0}"
-    let props: str = "{\"app\":${text},\"window_id\":${text},\"root\":${text},\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
-    observation_schema("desktop_find", "Find controls and text in one application window", props)
+    "{\"app\":${text},${scope}\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
+}
+
+pub fn select_match(mut matches: Matches) -> bool {
+    let options: FindOptions = matches.options
+    let index: u64 = matches.total
+    matches.total = index + 1u64
+    if options.selection == "count" { return false }
+    if options.selection == "first" && index > 0u64 { return false }
+    if options.selection == "nth" && index != options.nth { return false }
+    if options.selection == "" && options.limit != 0u64 && index >= options.limit { return false }
+    true
+}
+
+pub fn append_match(mut matches: Matches, row: str) {
+    let options: FindOptions = matches.options
+    let index: u64 = matches.total - 1u64
+    if options.selection != "" { matches.rows = row; return }
+    if index > 0u64 { matches.rows.push(",") }
+    matches.rows.push(row)
 }

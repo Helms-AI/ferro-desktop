@@ -109,6 +109,96 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(json.loads(call(tool,ref_id=ref))["data"]["details"]["verification_scope"],"element_state")
             self.assertIs(json.loads(call("is",ref_id=ref,property="checked"))["data"]["result"],value)
 
+    def compare_find(self,binary: str) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"XDG_CACHE_HOME":home,"DO_NOT_TRACK":"1"}
+            def run(*args: str) -> str:
+                proc = subprocess.run([binary,*args],env=env,capture_output=True,text=True,timeout=8)
+                self.assertEqual(proc.returncode,0,proc.stdout[:160]+proc.stderr[:130])
+                self.assertNotIn("never-return-this",proc.stdout)
+                return proc.stdout
+            find = ["find","--app","FerroLinuxFixture"]
+            limited = json.loads(run(*find,"--role","button","--limit","1"))["data"]
+            self.assertEqual(limited["total_matches"],2)
+            self.assertTrue(limited["truncated"])
+            row, = limited["matches"]
+            self.assertTrue(row["interactive"])
+            self.assertEqual(row["path"],['window:Catalog "A" • café','group'])
+            self.assertEqual(row["name"],"Search café")
+            for flags in [("--last",),("--nth","1")]:
+                match = json.loads(run(*find,"--role","button",*flags))["data"]["match"]
+                self.assertEqual(match["name"],"Unavailable")
+                self.assertIn("disabled",match["states"])
+                self.assertEqual(json.loads(run("get",match["ref_id"],"--property","title"))["data"]["value"],"Unavailable")
+            none = json.loads(run(*find,"--role","button","--name","Search","--exact","--first"))["data"]
+            self.assertIsNone(none["match"])
+            query = json.loads(run(*find,"--role","textfield","--value","Initial","--first"))["data"]["match"]
+            self.assertEqual(query["name"],"Query")
+            self.assertEqual(query["value"],"Initial")
+            self.assertEqual(json.loads(run(*find,"--role","button","--text","CAFÉ","--count"))["data"],{"count":1})
+            self.assertEqual(json.loads(run("get",query["ref_id"],"--property","value"))["data"]["value"],"Initial")
+            private = json.loads(run(*find,"--name","Private field","--first"))["data"]["match"]
+            self.assertIsNone(private["value"])
+            self.assertIn("secure",private["states"])
+
+    def test_form_find(self) -> None:
+        self.compare_find(str(self.bin))
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_form_find_pin(self) -> None:
+        self.compare_find(os.environ["AGENT_DESKTOP_LINUX"])
+
+    def test_form_find_isolated(self) -> None:
+        app = "FerroLinuxFixture"
+        client = self.rpc()
+        other = self.rpc()
+        def find(**filters: str | int | bool) -> str:
+            return json.dumps(json.loads(self.invoke(client,"find",app=app,**filters))["result"]["structuredContent"]["data"])
+        row = json.loads(find(native_id="catalog-query",description="catalog",first=True))["match"]
+        self.assertEqual(row["name"],"Query")
+        ref = row["ref_id"]
+        self.assertEqual(json.loads(find(value="never-return-this",count=True)),{"count":0})
+        self.assertEqual(json.loads(find(name="Query",count=True)),{"count":1})
+        self.assertEqual(json.loads(self.invoke(client,"get",ref_id=ref,property="value"))["result"]["structuredContent"]["data"]["value"],"Initial")
+        self.assertTrue(json.loads(self.invoke(other,"get",ref_id=ref))["result"]["isError"])
+        self.assertEqual(json.loads(find(role="button",limit=0))["total_matches"],2)
+        self.assertTrue(json.loads(self.invoke(client,"get",ref_id=ref))["result"]["isError"])
+
+    def test_form_unrelated_change(self) -> None:
+        session = ["--session","unrelated"]
+        rows = json.loads(self.cli(*session,"find","--app","FerroLinuxFixture"))["data"]["matches"]
+        refs = {item.get("name"):item["ref_id"] for item in rows}
+        button,field = refs["Search café"],refs["Query"]
+        self.assertTrue(json.loads(self.cli(*session,"click",button))["ok"])
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(2))
+            self.assertEqual(self.app.stdout.readline().strip(),"Search café")
+        stale = subprocess.run([self.bin,*session,"click",button],capture_output=True,timeout=8)
+        self.assertEqual(json.loads(stale.stdout)["error"]["code"],"STALE_REF")
+        unchanged = subprocess.run([self.bin,*session,"get",field,"--property","value"],capture_output=True,timeout=8)
+        self.assertEqual(unchanged.returncode,0,unchanged.stdout)
+        self.assertEqual(json.loads(unchanged.stdout)["data"]["value"],"Initial")
+
+    def test_form_find_mcp(self) -> None:
+        session = ["--session","finders"]
+        client = self.rpc(*session)
+        def find(**args: str | int | bool) -> str:
+            return self.invoke(client,"find",app="FerroLinuxFixture",**args)
+        reply = json.loads(find(role="button",name="CAFÉ",first=True))
+        ref = reply["result"]["structuredContent"]["data"]["match"]["ref_id"]
+        self.assertEqual(json.loads(find(role="button",count=True))["result"]["structuredContent"]["data"],{"count":2})
+        self.assertEqual(json.loads(self.cli(*session,"get",ref,"--property","title"))["data"]["value"],"Search café")
+        for invalid in [find(nth="1"),find(role=True),find(count=True,last=True),find(limit=-1),find(unknown="x")]:
+            self.assertEqual(json.loads(invalid)["error"]["code"],-32602)
+        self.assertTrue(json.loads(self.invoke(client,"click",ref_id=ref))["result"]["structuredContent"]["ok"])
+        assert self.app.stdout
+        with selectors.DefaultSelector() as ready:
+            ready.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(ready.select(2))
+            self.assertEqual(self.app.stdout.readline().strip(),"Search café")
+
     def test_offline_help(self) -> None:
         env = {"PATH":"/usr/bin:/bin"}
         raw = subprocess.check_output([self.bin,"help","--json"],env=env,text=True,timeout=3)
@@ -131,7 +221,9 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),12)
+        self.assertEqual(len(pages),13)
+        self.assertIn("--nth",self.cli("find","--help"))
+        self.assertFalse(pages["desktop_find"]["mutates_ui"])
         for action in ("check","uncheck","toggle"):
             self.assertTrue(pages["desktop_"+action]["mutates_ui"])
             self.assertIn("checked",self.cli(action,"--help"))
@@ -185,7 +277,7 @@ class LinuxDesktop(unittest.TestCase):
         self.addCleanup(client.terminate)
         return client
 
-    def invoke(self,client: subprocess.Popen[str],tool: str,**values: str) -> str:
+    def invoke(self,client: subprocess.Popen[str],tool: str,**values: str | int | bool) -> str:
         assert client.stdin and client.stdout
         frame = {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"desktop_"+tool,"arguments":values}}
         client.stdin.write(json.dumps(frame)+"\n")
@@ -312,7 +404,7 @@ class LinuxDesktop(unittest.TestCase):
 
     def test_form_semantic(self) -> None:
         client = self.rpc()
-        def call(tool: str,**values: str) -> str:
+        def call(tool: str,**values: str | int | bool) -> str:
             line = self.invoke(client,tool,**values)
             self.assertIn("structuredContent",line,line[:280])
             return json.dumps(json.loads(line)["result"]["structuredContent"])

@@ -21,6 +21,8 @@ for name in ("Search café", "Unavailable"):
 if "--form" in sys.argv:
     entry = Gtk.Entry()
     entry.get_accessible().set_name("Query")
+    entry.get_accessible().set_description("Catalog query")
+    entry.get_accessible().set_accessible_id("catalog-query")
     entry.set_text("Initial")
     def changed(field: Gtk.Entry) -> None:
         if field.get_text()=="mask-request":

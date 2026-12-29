@@ -31,12 +31,7 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
         return
     }
     if !matches_node(options, element, role, name, value) { return }
-    let index: u64 = matches.total
-    matches.total = index + 1u64
-    if options.selection == "count" { return }
-    if options.selection == "first" && index > 0u64 { return }
-    if options.selection == "nth" && index != options.nth { return }
-    if options.selection == "" && options.limit != 0u64 && index >= options.limit { return }
+    if !select_match(mut matches) { return }
     let token: str = if ref == "" { "null" } else { quoted(ref) }
     let interactive: str = if ref == "" || (role == "group" && !supports_disclosure(element, role, ax_text(element, "AXSubrole"))) { "false" } else { "true" }
     let label: str = if name == "" { "null" } else { quoted(name) }
@@ -44,9 +39,7 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
     let kind: str = quoted(role)
     let states: str = element_states(element, if choice_role(role) { value } else { "" })
     let row: str = "{\"role\":${kind},\"name\":${label},\"value\":${content},\"ref_id\":${token},\"interactive\":${interactive},\"path\":[${path}],\"states\":${states}}"
-    if options.selection != "" { matches.rows = row; return }
-    if index > 0u64 { matches.rows.push(",") }
-    matches.rows.push(row)
+    append_match(mut matches, row)
 }
 
 pub fn wait_contains(value: str, needle: str) -> bool {

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "targets": {
     "linux-aarch64": {
-      "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro"],
+      "sources": ["src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro"],
       "link_flags": ["-latspi", "-lgobject-2.0", "-lglib-2.0"]
     },
     "macos-arm64": {

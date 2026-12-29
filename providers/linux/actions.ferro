@@ -47,17 +47,21 @@ pub fn linux_operation(command: str) -> bool {
     choice_command(command) || command == "click" || command == "focus" || command == "set-value" || command == "clear" || command == "get" || command == "is"
 }
 
+pub fn linux_ref_number(token: str, prefix: str) -> u64 {
+    let digits: str = fragment(token, prefix.len(), token.len())
+    if digits.len() == 0u64 || digits.len() > 4u64 || digits.byte(0u64) == 48u8 || digits_end(digits, 0u64) != digits.len() { return 0u64 }
+    decimal_digits(digits)
+}
+
 pub fn linux_control(refs: References, command: str, token: str, input: str, headed: bool) -> str {
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if id == "" || fragment(token, 0u64, prefix.len()) != prefix {
         return linux_failure(command, "SNAPSHOT_NOT_FOUND", "Use this connection's latest complete snapshot")
     }
-    let digits: str = fragment(token, prefix.len(), token.len())
-    if digits.len() == 0u64 || digits.len() > 4u64 || digits.byte(0u64) == 48u8 || digits_end(digits, 0u64) != digits.len() {
-        return linux_failure(command, "INVALID_ARGS", "Invalid element number")
-    }
-    let index: u32 = decimal_digits(digits).to_u32() - 1u32
+    let number: u64 = linux_ref_number(token, prefix)
+    if number == 0u64 { return linux_failure(command, "INVALID_ARGS", "Invalid element number") }
+    let index: u32 = number.to_u32() - 1u32
     let obj: Ptr = g_list_nth_data(refs.targets, index)
     let label: Ptr = g_list_nth_data(refs.labels, index)
     if obj.is_null() || label.is_null() { return linux_failure(command, "STALE_REF", "Unknown element") }

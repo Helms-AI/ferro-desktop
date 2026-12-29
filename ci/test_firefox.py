@@ -66,14 +66,22 @@ class Firefox(unittest.TestCase):
             self.assertIn("Click",control.get("available_actions",[]))
         self.assertTrue(any_page_control(root,ref=control["ref_id"]))
         ref = control["ref_id"]
-        read = subprocess.run([*prefix,"get",ref,"--property","role"],capture_output=True,timeout=10)
-        self.assertEqual(read.returncode,0,read.stdout[:360])
-        self.assertEqual(json.loads(read.stdout)["data"]["value"],role)
         if binary == "./ferro-desktop":
             locked = named(root,"Locked")
             self.assertIn("ref_id",locked)
             denied = subprocess.run([*prefix,"click",locked["ref_id"]],stdout=subprocess.PIPE,timeout=10)
             self.assertEqual(json.loads(denied.stdout)["error"]["code"],"ELEMENT_DISABLED")
+        if role == "link":
+            search = subprocess.run([*prefix,"find","--app","firefox-esr","--role","link","--name",name,"--exact","--first"],capture_output=True,timeout=12)
+            self.assertEqual(search.returncode,0,search.stdout[:240])
+            self.assertNotIn(b"private-test-marker",search.stdout)
+            match = json.loads(search.stdout)["data"]["match"]
+            self.assertEqual(match["name"],name)
+            self.assertIn("webarea:Catalog",match["path"])
+            ref = match["ref_id"]
+        read = subprocess.run([*prefix,"get",ref,"--property","role"],capture_output=True,timeout=10)
+        self.assertEqual(read.returncode,0,read.stdout[:360])
+        self.assertEqual(json.loads(read.stdout)["data"]["value"],role)
         if role == "checkbox":
             receipt = json.loads(subprocess.check_output([*prefix,"check",ref],timeout=10))["data"]
             self.assertEqual(receipt["disposition"]["delivery"],"delivered_verified")
