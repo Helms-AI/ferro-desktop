@@ -47,8 +47,7 @@ pub fn keep_marker(panel: Ptr) {
     session_set("ferro.desktop.marker",panel)
 }
 
-pub fn marker_started() {
-    release_marker()
+pub fn marker_arrived() {
     let now: u64 = monotonic_ms()
     session_set("ferro.desktop.since",ns_string("${now}"))
 }
@@ -87,6 +86,7 @@ pub fn headed_server(session: str) -> u8 {
 
 pub fn remember_cursor(point: ScreenPoint) {
     if !session_visible() { return }
+    marker_arrived()
     session_set("ferro.desktop.x",ns_string(screen_number(point.x)))
     session_set("ferro.desktop.y",ns_string(screen_number(point.y)))
 }
