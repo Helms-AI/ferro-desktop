@@ -266,6 +266,40 @@ class LinuxDesktop(unittest.TestCase):
     def test_surface_menu_pin(self) -> None:
         self.check_surface(Path(os.environ["AGENT_DESKTOP_LINUX"]),"menu")
 
+    def test_display_inventory(self) -> None:
+        response = json.loads(self.cli("list-displays"))
+        self.assertTrue(response["ok"],response)
+        self.assertEqual(response["command"],"list-displays")
+        displays = response["data"]
+        self.assertTrue(displays)
+        self.assertTrue(displays[0]["is_primary"])
+        for display in displays:
+            self.assertTrue(display["id"])
+            self.assertGreater(display["bounds"]["width"],0)
+            self.assertGreater(display["bounds"]["height"],0)
+            self.assertGreater(display["scale"],0)
+        client = self.rpc()
+        self.assertEqual(json.loads(self.invoke(client,"list_displays"))["result"]["structuredContent"],response)
+        self.assertEqual(json.loads(self.invoke(client,"list_displays",app="test"))["error"]["code"],-32602)
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_display_inventory_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            for display,wayland in ((os.environ["DISPLAY"],None),(None,None),(":9876",None),
+                                    (os.environ["DISPLAY"],"wayland-missing"),(None,"wayland-missing"),
+                                    ("unix"+os.environ["DISPLAY"],None)):
+                with self.subTest(display=display,wayland=wayland):
+                    env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+                    for key in ("WAYLAND_DISPLAY","DISPLAY","XDG_SESSION_TYPE"):
+                        env.pop(key,None)
+                    if display: env["DISPLAY"] = display
+                    if wayland: env.update(WAYLAND_DISPLAY=wayland,XDG_RUNTIME_DIR=home)
+                    def run(binary: str) -> str:
+                        return subprocess.run([binary,"list-displays"],capture_output=True,text=True,env=env,timeout=8).stdout
+                    expected = json.loads(run(os.environ["AGENT_DESKTOP_LINUX"]))
+                    self.assertEqual(expected["ok"],display in (os.environ["DISPLAY"],"unix"+os.environ["DISPLAY"]))
+                    self.assertEqual(json.loads(run(str(self.bin))),expected)
+
     def test_inventory_depth(self) -> None:
         rows = json.loads(self.cli("list-surfaces","--app","FerroLinuxFixture"))["data"]["surfaces"]
         self.assertEqual(len(rows),1)
@@ -714,7 +748,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),18)
+        self.assertEqual(len(pages),19)
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))
