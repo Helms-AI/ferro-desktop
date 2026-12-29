@@ -69,6 +69,7 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
     let panel: Ptr = Ptr.null()
     let origin: FeedbackLocation = blank_location()
     let started: u64 = 0u64
+    let arrived: u64 = 0u64
     index = 0i64
     while index < count {
         let error: str = highlight_target(ids,index,refs,mut position)
@@ -84,6 +85,8 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
                 close_feedback(panel)
                 return reference_error("highlight","ACTION_FAILED","Cannot show the overlay")
             }
+            // Setup and the initial glide are outside the minimum visible dwell.
+            arrived = monotonic_ms()
         } else {
             if origin.area.x != position.area.x || origin.area.y != position.area.y || origin.area.width != position.area.width || origin.area.height != position.area.height {
                 close_feedback(panel)
@@ -94,8 +97,7 @@ pub fn highlight_refs(ids: Ptr, refs: References) -> str {
             origin = position
         }
         index = index+1i64
-        let until: u64 = started+index.to_u64()*1000u64
-        if index == count && index < 5i64 && !session_visible() { until = started+5000u64 }
+        let until: u64 = highlight_until(started,arrived,index.to_u64(),index == count,session_visible())
         let now: u64 = monotonic_ms()
         if until > now { pause_ms(until-now) }
     }

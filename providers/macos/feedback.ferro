@@ -99,7 +99,7 @@ pub fn show_feedback(bounds: ScreenRect, point: ScreenPoint, window: i64) -> Ptr
     }
     perform_void(panel, selector("display"))
     perform_void(objc_getClass("CATransaction".as_cstr()), selector("flush"))
-    if window >= 0i64 && session_visible() && send_flag(panel,selector("isVisible")) != 0u8 { marker_started() }
+    if window >= 0i64 && session_visible() && send_flag(panel,selector("isVisible")) != 0u8 { release_marker() }
     pause_ms(45u64)
     panel
 }
