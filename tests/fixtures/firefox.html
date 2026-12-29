@@ -3,13 +3,20 @@
 <title>Catalog</title>
 <a href="#receipt" onclick="count('Receipt')">Open receipt</a>
 <button onclick="count('Saved')">Save order</button>
-<button aria-expanded="true" aria-controls="shipping">Shipping options</button>
+<button aria-expanded="true" aria-controls="shipping" onclick="disclose(this)">Shipping options</button>
 <div id="shipping">Standard delivery</div>
 <button disabled onclick="count('Unexpected')">Locked</button>
 <input aria-label="Send updates" type="checkbox" onchange="count(this.checked ? 'Checked' : 'Unchecked')">
 <input aria-label="First name">
 <input type="password" value="private-test-marker">
 <script>
+let disclosures = 0
+function disclose(button) {
+  const expanded = button.getAttribute('aria-expanded') !== 'true'
+  button.setAttribute('aria-expanded',String(expanded))
+  document.getElementById('shipping').hidden = !expanded
+  document.title = (expanded ? 'Expanded ' : 'Collapsed ') + (++disclosures)
+}
 let deliveries = 0
 function count(label) {
   document.title = label + ' ' + (++deliveries)
