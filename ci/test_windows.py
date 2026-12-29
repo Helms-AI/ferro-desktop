@@ -202,6 +202,24 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.fixture.stdout.readline().strip(),b"renamed")
         expect_failure("ScopeA",newer,"STALE_REF")
 
+    def test_closed_window(self) -> None:
+        windows = self.inventory(self.binary)["windows"]
+        def find(index: int, name: str) -> str:
+            target = next(w["id"] for w in windows if w["title"]==self.names[index])
+            args = ["--session",f"window{index}","find","--app",self.app,"--window-id",target,"--name",name,"--first"]
+            return json.loads(self.cli(self.binary,*args))["data"]["match"]["ref_id"]
+        first = find(0,"Save order")
+        other = find(1,"Other window")
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"close\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"closed")
+        self.foreground = self.user.GetForegroundWindow()
+        expired = subprocess.run([self.binary,"--session","window1","get",other],capture_output=True,timeout=8)
+        self.assertEqual(expired.returncode,1)
+        self.assertEqual(json.loads(expired.stdout)["error"]["code"],"STALE_REF")
+        self.assertEqual(json.loads(self.cli(self.binary,"--session","window0","get",first))["data"]["value"],"Save order")
+
     def test_cli_mcp_session(self) -> None:
         target = self.target()
         session = ["--session","bridge"]
@@ -404,7 +422,8 @@ class Browser(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
         root = tk.Tk()
-        for index,item in enumerate((root,tk.Toplevel(root))):
+        second = tk.Toplevel(root)
+        for index,item in enumerate((root,second)):
             item.title(sys.argv[2+index])
             item.geometry(f"270x210+{32+index*300}+50")
             item.update_idletasks()
@@ -426,6 +445,9 @@ if __name__ == "__main__":
                     field = hwnd
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()
+            if request==b"close":
+                second.destroy()
+                print("closed",flush=True)
             if request==b"edit":
                 result = ctypes.WinDLL("user32").SetWindowTextW(wintypes.HWND(field),"Updated café")
                 print("edited" if result else "failed",flush=True)
