@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.41.0" }
+pub fn product_version() -> str { "0.42.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
@@ -18,12 +18,14 @@ pub fn tool_catalog(legacy: bool) -> str {
     let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
+    let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows},${surfaces},${snap},${find},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
+    if command == "list-displays" { return windows_displays() }
     let version: str = product_version()
     let data: str = ""
     if command == "version" { data = "{\"version\":\"${version}\",\"os\":\"windows\",\"target\":\"x86_64\"}" }
@@ -55,6 +57,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
+    else if name == "desktop_list_displays" { command = "list-displays" }
     else if name == "desktop_list_surfaces" { command = "list-surfaces" }
     else if name == "desktop_list_windows" { command = "list-windows" }
     else if name == "desktop_list_apps" { command = "list-apps" }
@@ -67,7 +70,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if start < args.len() - 1u64 {
             let raw: str = member(args,"app")
             let value: u64 = whitespace(args,whitespace(args,string_end(args,start))+1u64)
-            if command == "version" || raw.len() < 3u64 || raw.byte(0u64) != 34u8 || whitespace(args,string_end(args,value)) != args.len() - 1u64 {
+            if command == "version" || command == "list-displays" || raw.len() < 3u64 || raw.byte(0u64) != 34u8 || whitespace(args,string_end(args,value)) != args.len() - 1u64 {
                 return rpc_error(request.id,32602u32,"Expected one nonempty app name")
             }
             app = decode_target(raw)
@@ -131,10 +134,10 @@ pub fn main() -> u8 {
         }
         response = win_resolve(session,command,token,key,headed,mut refs)
     } else {
-        if command != "version" && command != "list-apps" && command != "list-windows" { return help_error() }
+        if command != "version" && command != "list-displays" && command != "list-apps" && command != "list-windows" { return help_error() }
         let app: str = ""
         if count != start {
-            if command == "version" || count != start+2u64 || std.sys.Env.raw_arg(start) != "--app" { return help_error() }
+            if command == "version" || command == "list-displays" || count != start+2u64 || std.sys.Env.raw_arg(start) != "--app" { return help_error() }
             app = std.sys.Env.raw_arg(start+1u64)
             if app == "" { return help_error() }
         }

@@ -1,0 +1,76 @@
+namespace desktop;
+
+extern fn fd_monitors(handles: Ptr, capacity: u32, mut count: u32) -> i32
+extern fn GetMonitorInfoW(handle: Ptr, info: Ptr) -> i32
+extern fn GetDpiForMonitor(handle: Ptr, kind: i32, mut x: u32, mut y: u32) -> i32
+extern fn SetThreadDpiAwarenessContext(context: Ptr) -> Ptr
+@link_name("memmove")
+extern fn monitor_size_field(info: Ptr, mut size: u32, bytes: u64) -> Ptr
+
+// Format effective DPI / 96 without a locale-sensitive decimal separator.
+pub fn monitor_scale(dpi: u32) -> str {
+    let whole: u32 = dpi / 96u32
+    let remain: u32 = dpi % 96u32
+    let digits: str = ""
+    while digits.len() < 20u64 && remain != 0u32 {
+        remain = remain*10u32
+        digits.push_byte((48u32+remain/96u32).to_u8())
+        remain = remain % 96u32
+    }
+    if digits == "" { digits = "0" }
+    "${whole}.${digits}"
+}
+
+pub fn monitor_error(message: str) -> str { win_error("list-displays","INTERNAL",message) }
+
+pub fn read_windows_monitors(buffer: Ptr) -> str {
+    let count: u32 = 0u32
+    if fd_monitors(buffer,256u32,mut count) == 0i32 || count > 256u32 {
+        return monitor_error("The attached displays could not be enumerated")
+    }
+    // 256 pointer-sized handles, followed by one reusable MONITORINFO.
+    let info: Ptr = Ptr.from_u64(buffer.to_u64()+2048u64)
+    let size: u32 = 40u32
+    let _ = monitor_size_field(info,mut size,4u64)
+    let rows: str = ""
+    let i: u32 = 0u32
+    while i < count {
+        let value: u64 = 0u64
+        let _ = win_read(mut value,Ptr.from_u64(buffer.to_u64()+i.to_u64()*8u64),8u64)
+        let handle: Ptr = Ptr.from_u64(value)
+        if handle.is_null() || GetMonitorInfoW(handle,info) == 0i32 {
+            return monitor_error("Could not read a monitor's bounds and primary flag")
+        }
+        let dx: u32 = 0u32
+        let dy: u32 = 0u32
+        if GetDpiForMonitor(handle,0i32,mut dx,mut dy) != 0i32 || dx == 0u32 {
+            return monitor_error("Could not read a monitor's effective DPI")
+        }
+        let x: i64 = win_number(info,4u64)
+        let y: i64 = win_number(info,8u64)
+        let monitor: Monitor = Monitor {
+            name: "monitor-${value}", x: x, y: y,
+            width: win_number(info,12u64)-x, height: win_number(info,16u64)-y,
+            primary: win_number(info,36u64) % 2i64 != 0i64, scale: monitor_scale(dx)
+        }
+        if !insert_monitor(mut rows,monitor) { return monitor_error("Invalid monitor geometry") }
+        i = i+1u32
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-displays\",\"data\":[${rows}]}"
+}
+
+pub fn windows_displays() -> str {
+    let buffer: Ptr = LocalAlloc(0u32,2088u64)
+    if buffer.is_null() { return monitor_error("Cannot allocate monitor inventory") }
+    // Scope PER_MONITOR_AWARE_V2 (-4) to this request, including error paths.
+    let previous: Ptr = SetThreadDpiAwarenessContext(Ptr.from_u64(18446744073709551612u64))
+    if previous.is_null() {
+        let _ = LocalFree(buffer)
+        return monitor_error("Cannot enter the per-monitor DPI context")
+    }
+    let result: str = read_windows_monitors(buffer)
+    let restored: Ptr = SetThreadDpiAwarenessContext(previous)
+    let _ = LocalFree(buffer)
+    if restored.is_null() { return monitor_error("Cannot restore the previous DPI context") }
+    result
+}

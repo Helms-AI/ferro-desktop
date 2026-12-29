@@ -8,7 +8,6 @@ extern fn XRRFreeMonitors(monitors: Ptr)
 extern fn XGetAtomName(display: Ptr, atom: u64) -> Ptr
 extern fn XFree(data: Ptr) -> i32
 extern fn XCloseDisplay(display: Ptr) -> i32
-extern fn strcmp(left: Ptr, right: Ptr) -> i32
 
 pub fn display_unavailable(reason: str, detail: str, message: str, suggestion: str) -> str {
     let msg: str = quoted(message)
@@ -38,33 +37,13 @@ pub fn monitor_rows(display: Ptr, base: Ptr, count: i32) -> str {
         if raw.is_null() { return "" }
         let name: str = Ptr.to_str(raw)
         let _ = XFree(raw)
-        let id: str = quoted(name)
         let x: i64 = rect_part(monitor,20u64)
         let y: i64 = rect_part(monitor,24u64)
         let width: i64 = rect_part(monitor,28u64)
         let height: i64 = rect_part(monitor,32u64)
-        if width <= 0i64 || height <= 0i64 || name == "" { return "" }
         let primary: bool = rect_part(monitor,8u64) != 0i64 || (fallback && i == 0i32)
-        let flag: str = if primary { "true" } else { "false" }
-        let row: str = "{\"id\":${id},\"is_primary\":${flag},\"bounds\":{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}},\"scale\":1.0}"
-        let offset: u64 = 0u64
-        while offset < rows.len() {
-            let end: u64 = value_end(rows,offset,0u64)
-            if end <= offset { return "" }
-            let current: str = fragment(rows,offset,end)
-            let other: bool = member(current,"is_primary") == "true"
-            if primary && !other { break }
-            if primary == other && strcmp(name.as_cstr(),decode_target(member(current,"id")).as_cstr()) < 0i32 { break }
-            offset = end+1u64
-        }
-        if offset < rows.len() {
-            let left: str = fragment(rows,0u64,offset)
-            let right: str = fragment(rows,offset,rows.len())
-            rows = "${left}${row},${right}"
-        } else {
-            if rows != "" { rows.push(",") }
-            rows.push(row)
-        }
+        let entry: Monitor = Monitor { name: name, x: x, y: y, width: width, height: height, primary: primary, scale: "1.0" }
+        if !insert_monitor(mut rows,entry) { return "" }
         i = i+1i32
     }
     rows

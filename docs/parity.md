@@ -847,3 +847,17 @@ requires RandR 1.5. Scale is the X11 default of 1. Native Wayland and
 Mutter scaling remain open. Socket existence does not prove reachability.
 Refused connections, stale socket files, disconnected servers, request
 deadlines and multiple physical monitors still need comparison.
+
+## 0.42.0 · Windows display inventory
+
+`ci/test_windows.py` compares the full list-displays envelope with the
+pinned Windows CLI and checks the MCP result between a search and a live
+reference wait. The desktop fixture checks focus and pointer preservation.
+The Windows SDK callback copies monitor handles into a bounded buffer.
+Ferro reads monitor coordinates and effective DPI, then orders and formats
+the rows through the same code as Linux. Enumeration fails above 256
+monitors. Failure to read one monitor or its DPI fails the whole request.
+
+The hosted Windows runner covers a single monitor. Mixed DPI, physical
+multi-monitor layouts, device removal mid-call and exact failure
+diagnostics still need verification.

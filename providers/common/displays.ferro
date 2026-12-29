@@ -1,0 +1,47 @@
+namespace desktop;
+
+extern fn strcmp(left: Ptr, right: Ptr) -> i32
+
+pub struct Monitor {
+    pub name: str,
+    pub x: i64,
+    pub y: i64,
+    pub width: i64,
+    pub height: i64,
+    pub primary: bool,
+    pub scale: str,
+}
+
+// The primary monitor precedes the rest. Ties use the unescaped ID.
+pub fn insert_monitor(mut rows: str, monitor: Monitor) -> bool {
+    let name: str = monitor.name
+    let x: i64 = monitor.x
+    let y: i64 = monitor.y
+    let width: i64 = monitor.width
+    let height: i64 = monitor.height
+    let primary: bool = monitor.primary
+    let scale: str = monitor.scale
+    if width <= 0i64 || height <= 0i64 || name == "" || scale == "" { return false }
+    let id: str = quoted(name)
+    let flag: str = if primary { "true" } else { "false" }
+    let row: str = "{\"id\":${id},\"is_primary\":${flag},\"bounds\":{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}},\"scale\":${scale}}"
+    let offset: u64 = 0u64
+    while offset < rows.len() {
+        let end: u64 = value_end(rows,offset,0u64)
+        if end <= offset { return false }
+        let current: str = fragment(rows,offset,end)
+        let other: bool = member(current,"is_primary") == "true"
+        if primary && !other { break }
+        if primary == other && strcmp(name.as_cstr(),decode_target(member(current,"id")).as_cstr()) < 0i32 { break }
+        offset = end+1u64
+    }
+    if offset < rows.len() {
+        let left: str = fragment(rows,0u64,offset)
+        let right: str = fragment(rows,offset,rows.len())
+        rows = "${left}${row},${right}"
+    } else {
+        if rows != "" { rows.push(",") }
+        rows.push(row)
+    }
+    true
+}
