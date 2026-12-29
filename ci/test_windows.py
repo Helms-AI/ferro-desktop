@@ -920,6 +920,12 @@ class Windows(unittest.TestCase):
 
 class ScrollViewer(unittest.TestCase):
     def test_scroll_ancestor(self) -> None:
+        self.exercise(Windows.binary)
+
+    def test_scroll_ancestor_pin(self) -> None:
+        self.exercise(Windows.pin)
+
+    def exercise(self, binary: Path) -> None:
         with subprocess.Popen(["powershell.exe","-STA","-NoProfile","-NonInteractive","-File",
                                "tests/fixtures/scroll-window.ps1"]) as fixture:
             try:
@@ -928,7 +934,7 @@ class ScrollViewer(unittest.TestCase):
                     while time.monotonic() < until:
                         self.assertIsNone(fixture.poll())
                         rows: list[Window] = json.loads(subprocess.check_output(
-                            [Windows.binary,"list-windows","--app","powershell.exe"],timeout=6))["data"]
+                            [Windows.binary,"list-windows","--app","powershell.exe"],timeout=6,creationflags=subprocess.CREATE_NO_WINDOW))["data"]
                         for row in rows:
                             if row["pid"]==fixture.pid and row["title"]==title:
                                 return row
@@ -943,27 +949,29 @@ class ScrollViewer(unittest.TestCase):
                 until = time.monotonic()+4
                 while user.GetForegroundWindow()!=focus and time.monotonic()<until:
                     time.sleep(.05)
-                self.assertEqual(user.GetForegroundWindow(),focus)
+                time.sleep(.6)
+                self.assertEqual(user.GetForegroundWindow(),focus,("initial",window["id"]))
                 before = wintypes.POINT()
                 self.assertTrue(user.GetCursorPos(ctypes.byref(before)))
-                for binary in (Windows.pin,Windows.binary):
-                    with self.subTest(driver=binary.name):
-                        for name,end in (("Last record","bottom"),("First record","ready")):
-                            query = [binary,"find",*scope,"--name",name,"--exact","--first"]
-                            found = subprocess.run(query,capture_output=True,timeout=12)
-                            self.assertEqual(found.returncode,0,found.stdout[:400])
-                            token = json.loads(found.stdout)["data"]["match"]["ref_id"]
-                            result = subprocess.run([binary,"scroll-to",token,"--timeout-ms=3000"],capture_output=True,timeout=12)
-                            print("viewport",binary.name,result.stdout[:600],flush=True)
-                            self.assertEqual(result.returncode,0,result.stdout[:400])
-                            receipt = json.loads(result.stdout)["data"]
-                            self.assertEqual(receipt["steps"][0]["label"],"ScrollPattern")
-                            self.assertTrue(receipt["steps"][0]["verified"])
-                            self.assertEqual(wait_for("Ferro viewport "+end)["id"],window["id"])
-                            self.assertEqual(user.GetForegroundWindow(),focus)
-                            after = wintypes.POINT()
-                            self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
-                            self.assertEqual((before.x,before.y),(after.x,after.y))
+                for name,end in (("Last record","bottom"),("First record","ready")):
+                    query = [binary,"find",*scope,"--name",name,"--exact","--first"]
+                    found = subprocess.run(query,capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                    self.assertEqual(found.returncode,0,found.stdout[:400])
+                    token = json.loads(found.stdout)["data"]["match"]["ref_id"]
+                    self.assertEqual(user.GetForegroundWindow(),focus,("before scroll",window["id"]))
+                    result = subprocess.run([binary,"scroll-to",token,"--timeout-ms=3000"],capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+                    print("viewport",binary.name,result.stdout[:600],flush=True)
+                    self.assertEqual(result.returncode,0,result.stdout[:400])
+                    receipt = json.loads(result.stdout)["data"]
+                    self.assertEqual(receipt["steps"][0]["label"],"ScrollPattern")
+                    self.assertTrue(receipt["steps"][0]["verified"])
+                    self.assertEqual(receipt["steps"][0]["outcome"],"succeeded")
+                    self.assertEqual(receipt["disposition"],{"delivery":"delivered_verified","retry":"unsafe"})
+                    self.assertEqual(wait_for("Ferro viewport "+end)["id"],window["id"])
+                    self.assertEqual(user.GetForegroundWindow(),focus,("after scroll",window["id"]))
+                    after = wintypes.POINT()
+                    self.assertTrue(user.GetCursorPos(ctypes.byref(after)))
+                    self.assertEqual((before.x,before.y),(after.x,after.y))
             finally:
                 if fixture.poll() is None: fixture.terminate()
                 fixture.wait(timeout=6)
