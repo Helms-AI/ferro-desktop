@@ -9,6 +9,7 @@ $window.Width = 360
 $window.Height = 300
 [System.Windows.Controls.ScrollViewer]$viewer = [System.Windows.Controls.ScrollViewer]::new()
 $viewer.CanContentScroll = $false
+[System.Windows.Automation.AutomationProperties]::SetName($viewer, 'Records viewport')
 [System.Windows.Controls.StackPanel]$stack = [System.Windows.Controls.StackPanel]::new()
 foreach ($label in @('First record','Last record')) {
     [System.Windows.Controls.Button]$button = [System.Windows.Controls.Button]::new()
@@ -27,6 +28,8 @@ $viewer.Add_ScrollChanged({
         $window.Title = 'Ferro viewport bottom'
     } elseif ($viewer.VerticalOffset -le 1) {
         $window.Title = 'Ferro viewport ready'
+    } else {
+        $window.Title = 'Ferro viewport moving'
     }
 })
 [System.Windows.Window]$witness = [System.Windows.Window]::new()
