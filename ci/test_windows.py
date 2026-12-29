@@ -281,6 +281,7 @@ class Windows(unittest.TestCase):
 
     def test_checkbox(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
+        count = 0
         for binary in (self.binary,self.pin):
             with self.subTest(driver=binary.name):
                 ref = json.loads(self.cli(binary,"find",*scope,"--native-id","108","--first"))["data"]["match"]["ref_id"]
@@ -288,6 +289,11 @@ class Windows(unittest.TestCase):
                                           ("uncheck",0,False),("toggle",1,True),("uncheck",0,True)):
                     data = json.loads(self.cli(binary,cmd,ref))["data"]
                     self.assertEqual(self.native_checked(),value)
+                    count += int(changed)
+                    assert self.fixture.stdin and self.fixture.stdout
+                    self.fixture.stdin.write(b"events\n")
+                    self.fixture.stdin.flush()
+                    self.assertEqual(int(self.fixture.stdout.readline()),count)
                     self.assertEqual(data["steps"][0]["verified"],True)
                     if not changed:
                         self.assertEqual(data["steps"][0]["label"],"AlreadyInState")
@@ -602,10 +608,27 @@ if __name__ == "__main__":
                 if row>=10 and index==0:
                     mixed[str(100+row).encode()] = hwnd
                     ctypes.WinDLL("user32").SendMessageW(wintypes.HWND(hwnd),0xF1,2,0)
+        # Count BN_CLICKED notifications at the parent, independently of UIA.
+        common = ctypes.WinDLL("comctl32")
+        callback_type = ctypes.WINFUNCTYPE(ctypes.c_ssize_t,wintypes.HWND,wintypes.UINT,
+                                          wintypes.WPARAM,wintypes.LPARAM,ctypes.c_size_t,ctypes.c_size_t)
+        common.DefSubclassProc.argtypes = [wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+        common.DefSubclassProc.restype = ctypes.c_ssize_t
+        events: list[int] = []
+        @callback_type
+        def notify(window: int, message: int, param: int, child: int, ident: int, data: int) -> int:
+            if message==0x111 and param==108 and child==checkbox:
+                events.append(child)
+            return int(common.DefSubclassProc(window,message,param,child))
+        if not common.SetWindowSubclass(wintypes.HWND(root.winfo_id()),notify,1,0):
+            raise ctypes.WinError()
+
         def change_label() -> None:
             request = sys.stdin.buffer.readline().strip()
-            while request in mixed or request in (b"read",b"checked"):
-                if request==b"read":
+            while request in mixed or request in (b"read",b"checked",b"events"):
+                if request==b"events":
+                    print(len(events),flush=True)
+                elif request==b"read":
                     value = ctypes.create_unicode_buffer(512)
                     ctypes.WinDLL("user32").GetWindowTextW(wintypes.HWND(field),value,len(value))
                     print(json.dumps(value.value),flush=True)

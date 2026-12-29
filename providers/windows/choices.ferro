@@ -49,6 +49,29 @@ pub fn win_choice_ready(walk: WinWalk, element: Ptr, mut refs: References) -> bo
     win_target_matches(element,walk,50002i32) && fd_enabled(element,mut enabled) == 0i32 && enabled != 0i32 && fd_offscreen(element,mut hidden) == 0i32 && hidden == 0i32 && win_session(walk.read.session,"",mut refs) == walk.read.record
 }
 
+// A native automatic checkbox handles BM_CLICK itself, including its
+// normal parent notification. Never retry through UIA after a send.
+pub fn win_choice_send(walk: WinWalk, element: Ptr, pattern: Ptr) -> str {
+    let handle: u64 = 0u64
+    if fd_hwnd(element,mut handle) == 0i32 && handle != 0u64 {
+        let child: Ptr = Ptr.from_u64(handle)
+        let name: Ptr = Ptr.from_u64(walk.buffer.to_u64()+65536u64)
+        let length: i32 = GetClassNameW(child,name,256i32)
+        let style: i32 = GetWindowLongW(child,-16i32)
+        let kind: i32 = style & 15i32
+        if win_fold(win_text(name,walk.buffer,length)) == "button" && (kind == 3i32 || kind == 6i32) {
+            let wid: str = walk.query.window
+            let parent: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+            if (style & 134217728i32) != 0i32 || IsChild(parent,child) == 0i32 || win_owner(child) != decimal_digits(member(walk.read.record,"pid")).to_u32() { return "" }
+            let reply: u64 = 0u64
+            if SendMessageTimeoutW(child,245u32,0u64,Ptr.null(),34u32,1000u32,mut reply) == 0i64 { return "" }
+            return "BM_CLICK"
+        }
+    }
+    if fd_toggle(pattern) != 0i32 { return "" }
+    "TogglePattern.Toggle"
+}
+
 pub fn win_advance(walk: WinWalk, element: Ptr, pattern: Ptr, mut refs: References) -> str {
     let command: str = walk.read.command
     let state: str = win_toggle_state(pattern)
@@ -63,13 +86,14 @@ pub fn win_advance(walk: WinWalk, element: Ptr, pattern: Ptr, mut refs: Referenc
         if state == desired {
             return win_choice_receipt(command,element,state,choice_step("AlreadyInState",true,true),true)
         }
-        if fd_toggle(pattern) != 0i32 { return choice_failure(command,true) }
+        let route: str = win_choice_send(walk,element,pattern)
+        if route == "" { return choice_failure(command,true) }
         let after: str = win_transition(pattern,state)
         if after == "" || !win_choice_ready(walk,element,mut refs) || win_toggle_state(pattern) != after {
             return choice_failure(command,false)
         }
         if steps != "" { steps.push(",") }
-        steps.push(choice_step("TogglePattern.Toggle",false,after == desired))
+        steps.push(choice_step(route,false,after == desired))
         if after == desired { return win_choice_receipt(command,element,after,steps,false) }
         state = after
     }
