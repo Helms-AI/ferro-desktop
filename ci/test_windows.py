@@ -95,6 +95,37 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
+    def test_form_wait_element(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.binary,self.pin):
+            with self.subTest(driver=Path(binary).name):
+                def run(*args: str) -> str:
+                    result = subprocess.run([binary,*args],capture_output=True,timeout=10)
+                    self.assertEqual(result.returncode,0,result.stdout[:300])
+                    return result.stdout.decode()
+                ref = json.loads(run("find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
+                for kind in ("exists","enabled","visible","value","actionable"):
+                    args = [] if kind=="exists" else ["--predicate",kind]
+                    if kind=="value":
+                        args += ["--value","Initial"]
+                    if kind=="actionable":
+                        args += ["--action","set-value"]
+                    reply = run("wait","--element",ref,"--timeout","3000",*args)
+                    self.assertNotIn("Initial",reply)
+                    data = json.loads(reply)["data"]
+                    self.assertEqual((data["found"],data["ref"],data["predicate"]),(True,ref,kind))
+                    self.assertTrue(data["observed"]["matched" if kind=="value" else kind])
+                    if kind=="value":
+                        self.assertEqual(data["observed"],{"matched":True,"value_present":True,"expected_chars":7,"value_chars":7})
+                timeout = subprocess.run([binary,"wait","--element",ref,"--predicate","value","--value","secret 🌳","--timeout","550"],capture_output=True,timeout=10)
+                self.assertEqual(timeout.returncode,1)
+                self.assertNotIn(b"secret",timeout.stdout)
+                self.assertNotIn(b"Initial",timeout.stdout)
+                error = json.loads(timeout.stdout)["error"]
+                self.assertEqual(error["code"],"TIMEOUT")
+                self.assertEqual(error["details"]["last_observed"]["expected_chars"],8)
+                self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
+
     def test_wait(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         self.fixture.stdin.write(b"close\n")
@@ -607,6 +638,9 @@ class Windows(unittest.TestCase):
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"name":"Save order","first":True}})
                 match = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]
                 self.assertEqual(match["name"],"Save order")
+                query = json.dumps({"name":"desktop_wait","arguments":{"element":match["ref_id"],"predicate":"actionable","action":"click","timeout":3000}})
+                check = json.loads(call("tools/call",query))["result"]["structuredContent"]
+                self.assertTrue(check["data"]["observed"]["actionable"])
                 current = match["ref_id"]
                 query = json.dumps({"name":"desktop_click","arguments":{"ref_id":current}})
                 delivery = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]
