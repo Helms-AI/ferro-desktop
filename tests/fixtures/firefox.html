@@ -22,3 +22,15 @@ function count(label) {
   document.title = label + ' ' + (++deliveries)
 }
 </script>
+<div id="scroller" style="max-height:200px; overflow:auto">
+<div style="height:3200px"></div>
+<button id="returns" onclick="count('Unexpected')">Return policy</button>
+</div>
+<script>
+if (location.search === '?scroll') {
+  const returns = document.getElementById('returns')
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) document.title = 'Policy visible'
+  }, {threshold: 1}).observe(returns)
+}
+</script>

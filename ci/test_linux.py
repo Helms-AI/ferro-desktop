@@ -33,6 +33,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName.startswith("test_scroll"): flags = ["--scroll"]
         if self._testMethodName == "test_negative_origin": flags = ["--negative-origin"]
         if self._testMethodName == "test_inventory_depth": flags = ["--deep-inventory"]
         if self._testMethodName.startswith("test_surface"): flags = ["--surface"]
@@ -274,6 +275,49 @@ class LinuxDesktop(unittest.TestCase):
         self.assertLess(expected["x"],0)
         self.assertLess(expected["y"],0)
         self.assertEqual(json.loads(self.cli(*args))["data"][0]["bounds"],expected)
+
+    def scroll_fixture(self, binary: str) -> None:
+        scope = ["--app","FerroLinuxFixture"]
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            def run(*args: str) -> str:
+                return subprocess.check_output([binary,*args],env=env,text=True,timeout=10)
+            visible = json.loads(run("find",*scope,"--name","Product 0","--first"))["data"]["match"]["ref_id"]
+            reply = json.loads(run("scroll-to",visible,"--timeout-ms=1500"))["data"]
+            self.assertEqual(reply["steps"],[{"label":"Component.ScrollTo","mechanism":"semantic_api","outcome":"skipped","verified":True}])
+            token = json.loads(run("find",*scope,"--name","Product 25","--first"))["data"]["match"]["ref_id"]
+            proc = subprocess.run([binary,"scroll-to",token,"--timeout-ms=200"],env=env,capture_output=True,timeout=6)
+            self.assertEqual(proc.returncode,1,proc.stdout[:280])
+            failure = json.loads(proc.stdout)["error"]
+            self.assertEqual(failure["code"],"TIMEOUT")
+            self.assertEqual(failure["disposition"],{"delivery":"not_delivered","retry":"safe"})
+            self.assertEqual(failure["details"]["kind"],"actionability_timeout")
+            self.assertEqual(failure["details"]["last_report"]["report"]["checks"][0]["reason"],"live bounds unavailable")
+            self.assertNotEqual(json.loads(run("list-windows",*scope))["data"][0]["title"],"Last product visible")
+
+    def test_scroll_mcp(self) -> None:
+        client = self.rpc()
+        found = json.loads(self.invoke(client,"find",app="FerroLinuxFixture",name="Product 0",first=True))["result"]["structuredContent"]
+        ref = found["data"]["match"]["ref_id"]
+        for params in ({"timeout_ms":-1},{"timeout_ms":"1"},{"app":"unknown"},{"timeout_ms":False}):
+            invalid = json.loads(self.invoke(client,"scroll_to",ref_id=ref,**params))
+            self.assertEqual(invalid["error"]["code"],-32602)
+        result = json.loads(self.invoke(client,"scroll_to",ref_id=ref))["result"]["structuredContent"]
+        self.assertEqual(result["data"]["steps"][0]["outcome"],"skipped")
+        self.assertIn("--timeout-ms",self.cli("scroll-to","--help"))
+        other = self.rpc()
+        refused = json.loads(self.invoke(other,"scroll_to",ref_id=ref))["result"]["structuredContent"]
+        self.assertEqual(refused["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        self.assertEqual(refused["error"]["disposition"],{"delivery":"not_delivered","retry":"safe"})
+        invalid_cli = subprocess.run([self.bin,"scroll-to",ref,"--timeout-ms=1","--timeout-ms=2"],capture_output=True)
+        self.assertEqual(invalid_cli.returncode,2)
+
+    def test_scroll(self) -> None:
+        self.scroll_fixture(str(self.bin))
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_scroll_pin(self) -> None:
+        self.scroll_fixture(os.environ["AGENT_DESKTOP_LINUX"])
 
     def test_display_inventory(self) -> None:
         response = json.loads(self.cli("list-displays"))
@@ -750,6 +794,8 @@ class LinuxDesktop(unittest.TestCase):
         pages = {p["mcp_tool"]:p for p in catalog["commands"] if p["mcp_tool"]}
         self.assertEqual({k:v["input_schema"] for k,v in pages.items()},live)
         self.assertTrue(pages["desktop_click"]["mutates_ui"])
+        self.assertTrue(pages["desktop_scroll_to"]["mutates_ui"])
+        self.assertEqual(set(live["desktop_scroll_to"]["properties"]),{"ref_id","timeout_ms"})
         self.assertFalse(pages["desktop_snapshot"]["mutates_ui"])
         self.assertFalse(any(p["may_capture_pixels"] for p in catalog["commands"]))
         self.assertIn("AT-SPI",self.cli("snapshot","--help"))
@@ -757,7 +803,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("link",self.cli("click","--help"))
         self.assertIn("webarea",self.cli("snapshot","--help"))
         self.assertIn("--session",catalog["session"])
-        self.assertEqual(len(pages),19)
+        self.assertEqual(len(pages),20)
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:
             for prop in props:
                 self.assertIn(prop,self.cli(command,"--help"))

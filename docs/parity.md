@@ -869,3 +869,20 @@ a Tk window on Windows against the pin. `ci/test-linux-pin.sh` launches
 RandR monitors plus the server screen cover primary-first ordering,
 ID tie-breaking and negative coordinates on both axes. This exercises
 the shared renderer without assuming Windows hardware topology.
+
+## 0.43.0 · Linux accessible scroll-to
+
+The Linux CLI and MCP use the same qualified reference, session validation
+and AT-SPI Component.ScrollTo dispatch. Compare Firefox ESR in an offline
+profile with a separate focused window. A nested scroll area starts with
+the target more than 2500 pixels below the visible page. Check refusal
+with the window partly outside the display, a skipped visible control,
+one verified reveal and a skipped repeat. The fixture independently
+observes the target with IntersectionObserver. Check pointer coordinates
+and the focused X11 window after requests. GTK tests compare a visible
+target and a missing-bounds timeout against the pinned Linux CLI.
+
+Open cases include scrollbar value fallback, minimized or hidden windows,
+compositor differences, detailed wait telemetry, action leases and complete
+deadline equivalence. Timeout applies to bounds preflight. Verification
+can take another second. The operation does not inject wheel input.

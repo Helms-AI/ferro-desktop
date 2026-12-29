@@ -139,7 +139,7 @@ pub fn win_attempt(session: str, command: str, token: str, property: str, headed
 
 pub fn win_resolve(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
     if !disclosure_command(command) { return win_attempt(session,command,token,property,headed,mut refs) }
-    let budget: u64 = disclosure_budget(property)
+    let budget: u64 = timed_ref_budget(property)
     let end: u64 = GetTickCount64()+budget
     loop {
         let result: str = win_attempt(session,command,token,property,headed,mut refs)

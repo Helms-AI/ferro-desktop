@@ -77,7 +77,7 @@ pub fn apply_disclosure(element: Ptr, role: str, command: str) -> str {
 // Resolve while waiting without holding the global mutation lease. The
 // guarded path revalidates identity, support and enablement before delivery.
 pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -> str {
-    let budget: u64 = disclosure_budget(input)
+    let budget: u64 = timed_ref_budget(input)
     let end: u64 = monotonic_ms() + budget
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)

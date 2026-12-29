@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11 and libXrandr. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose nineteen operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11 and libXrandr. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose twenty operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -123,6 +123,15 @@ without arguments. Inspect `data[]` for monitor IDs, primary status,
 physical pixel bounds and scale (effective DPI divided by 96). Origins
 can be negative. Refresh the list after a monitor or scale change.
 The command reads geometry without capturing the screen.
+
+On Linux, reveal a control with `scroll-to REF --timeout-ms 2500` or call
+`desktop_scroll_to` with `ref_id` and optional `timeout_ms`. Obtain a
+qualified reference from `snapshot` or `find`. Use the same named session
+to switch between CLI and MCP. Already visible targets return `skipped`.
+The driver uses AT-SPI without clicking, moving the pointer or requesting
+keyboard focus. If a viewport crosses the edge of a display, bring it
+fully on-screen before retrying. Check fresh bounds after scrolling.
+If delivery is uncertain, inspect the page before sending another action.
 
 On Linux X11 with RandR 1.5, use `list-displays` or call
 `desktop_list_displays` without arguments. Read `data[]` for monitor IDs,
