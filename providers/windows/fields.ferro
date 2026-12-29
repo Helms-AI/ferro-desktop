@@ -1,0 +1,108 @@
+namespace desktop;
+
+extern fn fd_retain(element: Ptr) -> u32
+extern fn fd_readonly(pattern: Ptr, mut result: i32) -> i32
+extern fn fd_set_value(pattern: Ptr, value: Ptr) -> i32
+extern fn SysAllocStringLen(value: Ptr, units: u32) -> Ptr
+extern fn MultiByteToWideChar(page: u32, flags: u32, input: Ptr, bytes: i32, wide: Ptr, units: i32) -> i32
+
+extern fn fd_hwnd(element: Ptr, mut address: u64) -> i32
+extern fn GetClassNameW(window: Ptr, buffer: Ptr, size: i32) -> i32
+extern fn IsChild(parent: Ptr, child: Ptr) -> i32
+extern fn SendMessageTimeoutW(window: Ptr, message: u32, param: u64, value: Ptr, flags: u32, timeout: u32, mut reply: u64) -> i64
+
+pub fn win_edit(command: str) -> bool { command == "set-value" || command == "clear" }
+
+pub fn field_matches(element: Ptr, walk: WinWalk) -> bool {
+    let password: i32 = 1i32
+    let code: i32 = 0i32
+    if fd_password(element,mut password) != 0i32 || password != 0i32 || fd_role(element,mut code) != 0i32 || code != 50004i32 { return false }
+    let runtime: str = runtime_identity(element)
+    let text: u64 = 0u64
+    let automation: u64 = 0u64
+    let named: i32 = fd_name(element,mut text)
+    let identified: i32 = fd_native(element,mut automation)
+    let label: str = quoted(uia_string(text,walk.buffer))
+    let native: str = quoted(uia_string(automation,walk.buffer))
+    runtime != "" && named == 0i32 && identified == 0i32 && win_digest("[\"${runtime}\",${code},${label},${native}]",walk.buffer) == walk.read.signature
+}
+
+pub fn field_state(pattern: Ptr, walk: WinWalk) -> str {
+    let value: u64 = 0u64
+    let status: i32 = fd_value(pattern,mut value)
+    if value == 0u64 { return "unknown" }
+    let units: u32 = SysStringLen(Ptr.from_u64(value))
+    let current: str = uia_string(value,walk.buffer)
+    if status != 0i32 || (units != 0u32 && current == "") { return "unknown" }
+    if current == walk.read.property { return "equal" }
+    "different"
+}
+
+pub fn field_apply(walk: WinWalk, element: Ptr, pattern: Ptr, wide: Ptr, mut refs: References) -> str {
+    let command: str = walk.read.command
+    let locked: i32 = 1i32
+    if fd_readonly(pattern,mut locked) != 0i32 || locked != 0i32 {
+        return win_error(command,"ACTION_NOT_SUPPORTED","A writable field is required")
+    }
+    let before: str = field_state(pattern,walk)
+    if before == "unknown" { return win_error(command,"ACTION_FAILED","Unable to read the current field value") }
+    if !field_matches(element,walk) || win_session(walk.read.session,"",mut refs) != walk.read.record {
+        return win_error(command,"STALE_REF","Refresh the field reference")
+    }
+    if before == "equal" { return semantic_delivery(command,"AlreadyInState",true,true) }
+    // The stock EDIT ValuePattern activates background windows. Restrict
+    // WM_SETTEXT to the exact child returned by the resolved UIA element.
+    let handle: u64 = 0u64
+    if fd_hwnd(element,mut handle) == 0i32 && handle != 0u64 {
+        let child: Ptr = Ptr.from_u64(handle)
+        let name: Ptr = Ptr.from_u64(walk.buffer.to_u64()+65536u64)
+        let length: i32 = GetClassNameW(child,name,256i32)
+        if win_fold(win_text(name,walk.buffer,length)) == "edit" {
+            let wid: str = walk.query.window
+            let parent: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+            let style: i32 = GetWindowLongW(child,-16i32)
+            // WS_DISABLED | ES_READONLY | ES_PASSWORD
+            if style == 0i32 || (style & 134219808i32) != 0i32 || IsChild(parent,child) == 0i32 || win_owner(child) != decimal_digits(member(walk.read.record,"pid")).to_u32() {
+                return win_error(command,"STALE_REF","Native field changed")
+            }
+            let reply: u64 = 0u64
+            let sent: i64 = SendMessageTimeoutW(child,12u32,0u64,wide,34u32,1000u32,mut reply)
+            let confirmed: bool = sent != 0i64 && reply != 0u64 && field_matches(element,walk) && field_state(pattern,walk) == "equal"
+            return semantic_delivery(command,"WM_SETTEXT",confirmed,false)
+        }
+    }
+    let status: i32 = fd_set_value(pattern,wide)
+    let verified: bool = status == 0i32 && field_matches(element,walk) && field_state(pattern,walk) == "equal"
+    semantic_delivery(command,"ValuePattern.SetValue",verified,false)
+}
+
+pub fn win_write(walk: WinWalk, mut refs: References) -> str {
+    let element: Ptr = Ptr.from_u64(walk.target)
+    let command: str = walk.read.command
+    let value: str = walk.read.property
+    let enabled: i32 = 0i32
+    if !field_matches(element,walk) { return win_error(command,"ACTION_NOT_SUPPORTED","Choose an editable text field") }
+    if fd_enabled(element,mut enabled) != 0i32 || enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Field unavailable") }
+    for i in 0..value.len() {
+        if value.byte(i) == 0u8 { return win_error(command,"INVALID_ARGS","Embedded NUL is not supported") }
+    }
+    let wide: Ptr = LocalAlloc(64u32,65536u64)
+    if wide.is_null() { return win_error(command,"ACTION_FAILED","Unable to allocate text buffer") }
+    let result: str = win_error(command,"INVALID_ARGS","Expected up to 32767 UTF-16 units")
+    let units: i32 = MultiByteToWideChar(65001u32,8u32,value.as_cstr(),-1i32,wide,32768i32)
+    if units > 0i32 {
+        let address: u64 = 0u64
+        result = win_error(command,"ACTION_NOT_SUPPORTED","Value pattern unavailable")
+        if fd_value_pattern(element,mut address) == 0i32 && address != 0u64 {
+            let string: Ptr = SysAllocStringLen(wide,units.to_u32()-1u32)
+            if string.is_null() { result = win_error(command,"ACTION_FAILED","Unable to allocate field value") }
+            else {
+                result = field_apply(walk,element,Ptr.from_u64(address),string,mut refs)
+                SysFreeString(string)
+            }
+        }
+        uia_release(address)
+    }
+    let _ = LocalFree(wide)
+    result
+}

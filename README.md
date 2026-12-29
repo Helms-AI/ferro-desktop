@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 inspection.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 29 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -68,8 +68,17 @@ metadata under the volatile current-user registry key
 `HKCU\Software\FerroDesktopSessions`. No field contents are saved.
 References expire after 15 minutes. A complete snapshot or non-count
 search replaces the previous record for that session. Refresh on
-`STALE_REF` or `SNAPSHOT_NOT_FOUND`. Windows actions, capture and embedded
-libraries remain outstanding.
+`STALE_REF` or `SNAPSHOT_NOT_FOUND`. For a confirmed, writable text field in
+that session, use `set-value REF VALUE` or `clear REF`. The MCP equivalents
+are `desktop_set_value` with `ref_id` and `value`, and `desktop_clear` with
+`ref_id` alone. Use test data and keep secrets out of arguments. The
+provider can focus the field. No typing or clipboard fallback is used.
+
+Check `data.disposition.delivery` and verify the application outcome
+separately. A matching field value cannot confirm that the app saved
+the change. If delivery is uncertain, inspect the field before deciding
+whether another action is appropriate. Windows pointer input, keyboard
+input, screen capture and embedded libraries remain outstanding.
 
 ## Linux ARM64
 

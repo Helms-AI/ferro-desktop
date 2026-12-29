@@ -78,6 +78,7 @@ pub struct WinWalk {
     pub id: str,
     pub read: WinRead,
     pub keys: str,
+    pub target: u64,
     pub reply: str,
     pub visited: u64,
     pub count: u64,
@@ -177,7 +178,11 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
         if walk.read.command != "" {
             if walk.read.signature == signature {
                 if walk.reply != "" { walk.complete = false; return "" }
-                walk.reply = win_property(walk.read,element,walk.buffer,role,name,flags)
+                if win_edit(walk.read.command) {
+                    let _ = fd_retain(element)
+                    walk.target = element.to_u64()
+                    walk.reply = "pending"
+                } else { walk.reply = win_property(walk.read,element,walk.buffer,role,name,flags) }
             }
         } else { walk.keys.push(signature) }
         walk.count = walk.count + 1u64
@@ -236,9 +241,18 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, wa
     }
     let nonce: str = win_hex(buffer,16u64)
     let id: str = "s${nonce}"
-    let walk: WinWalk = WinWalk { read: read, keys: "", reply: "", query: query, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
+    let walk: WinWalk = WinWalk { read: read, keys: "", target: 0u64, reply: "", query: query, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
     let tree: str = uia_node(mut walk,root,0u64,"")
+    let result: str = uia_finish(walk,tree,command,row,window,mut refs)
+    uia_release(walk.target)
     let _ = LocalFree(buffer)
+    return result
+}
+
+pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr, mut refs: References) -> str {
+    let query: SnapshotQuery = walk.query
+    let read: WinRead = walk.read
+    let id: str = walk.id
     let pid: u32 = win_owner(window)
     if pid != decimal_digits(member(row,"pid")).to_u32() { return win_error(command,"WINDOW_NOT_FOUND","Window owner changed") }
     let handle: Ptr = OpenProcess(4096u32,0i32,pid)
@@ -250,6 +264,7 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, wa
         if walk.reply == "" || !walk.complete || win_session(read.session,"",mut refs) != read.record {
             return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
         }
+        if walk.target != 0u64 { return win_write(walk,mut refs) }
         return walk.reply
     }
     if walk.complete && query.filter.selection != "count" && !save_win_tree(walk,row,mut refs) {

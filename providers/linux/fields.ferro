@@ -95,21 +95,11 @@ pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states:
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}${extra}}}"
 }
 
-pub fn linux_delivery(command: str, label: str, verified: bool, same: bool) -> str {
-    if !verified {
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify delivery\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
-    }
-    let disposition: str = if same { "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}" } else { "{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}" }
-    let outcome: str = if same { "skipped" } else { "succeeded" }
-    let extra: str = if command == "focus" { "" } else { ",\"details\":{\"verification_scope\":\"element_value\",\"application_commit\":\"not_verified\"}" }
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":${disposition},\"steps\":[{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"${outcome}\",\"verified\":true}]${extra}}}"
-}
-
 pub fn linux_focus(obj: Ptr, headed: bool, focused: bool) -> str {
     if !headed {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"POLICY_DENIED\",\"message\":\"Keyboard focus requires --headed\",\"details\":{\"foreground_effect\":true},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
     }
-    if focused { return linux_delivery("focus", "AlreadyInState", true, true) }
+    if focused { return semantic_delivery("focus", "AlreadyInState", true, true) }
     let component: Ptr = atspi_accessible_get_component_iface(obj)
     if component.is_null() { return linux_failure("focus", "ACTION_NOT_SUPPORTED", "No component interface") }
     let sent: i32 = atspi_component_grab_focus(component, Ptr.null())
@@ -126,7 +116,7 @@ pub fn linux_focus(obj: Ptr, headed: bool, focused: bool) -> str {
         if consecutive == 2u64 { break }
         g_usleep(10000u64)
     }
-    linux_delivery("focus", "Component.GrabFocus", consecutive == 2u64, false)
+    semantic_delivery("focus", "Component.GrabFocus", consecutive == 2u64, false)
 }
 
 pub fn linux_write(obj: Ptr, command: str, input: str) -> str {
@@ -142,5 +132,5 @@ pub fn linux_write(obj: Ptr, command: str, input: str) -> str {
         if linux_text(obj) == expected { verified = true; break }
         g_usleep(10000u64)
     }
-    linux_delivery(command, "EditableText.SetTextContents", verified, false)
+    semantic_delivery(command, "EditableText.SetTextContents", verified, false)
 }
