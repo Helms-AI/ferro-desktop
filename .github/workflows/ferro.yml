@@ -1,0 +1,20 @@
+name: ferro
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+jobs:
+  ferro:
+    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-ci-desktop.yml@v1
+    with:
+      marketplace: Helms-AI/ferro-marketplace
+      plugin-path: plugin
+    secrets: inherit
