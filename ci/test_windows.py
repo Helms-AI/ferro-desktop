@@ -226,6 +226,58 @@ class Windows(unittest.TestCase):
         isolated = json.loads(subprocess.check_output([self.binary,"mcp"],input=request("get",ref_id=button),timeout=8))
         self.assertEqual(isolated["result"]["structuredContent"]["error"]["code"],"SNAPSHOT_NOT_FOUND")
 
+    def test_cache_contract(self) -> None:
+        import winreg
+        import hashlib
+        session = "ExpiryFixture"
+        scope = ["--session",session]
+        target = self.target()
+        response = json.loads(self.cli(self.binary,*scope,"find","--app",self.app,"--window-id",target,
+                                       "--name","Save order","--first"))["data"]
+        ref = response["match"]["ref_id"]
+        key = hashlib.sha256(session.encode()).hexdigest()
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\FerroDesktopSessions",0,
+                            winreg.KEY_QUERY_VALUE|winreg.KEY_SET_VALUE) as cache:
+            record,kind = winreg.QueryValueEx(cache,key)
+            self.assertEqual(kind,winreg.REG_SZ)
+            self.assertNotIn("Save order",record)
+            self.assertNotIn("secret-fixture",record)
+            data = json.loads(record)
+            self.assertEqual(set(data),{"time","id","window","pid","instance","keys"})
+            self.assertRegex(data["keys"],r"^(?:[0-9a-f]{64})+$")
+            self.assertEqual(data["id"],response["snapshot_id"])
+            data["time"] = 0
+            winreg.SetValueEx(cache,key,0,kind,json.dumps(data,separators=(",",":")))
+            stale = subprocess.run([self.binary,*scope,"get",ref],capture_output=True,timeout=10)
+            self.assertEqual(json.loads(stale.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+            winreg.DeleteValue(cache,key)
+
+    def test_live_edit(self) -> None:
+        target = self.target()
+        scope = ["--app",self.app,"--window-id",target]
+        found = json.loads(self.cli(self.binary,"find",*scope,"--native-id","104","--first"))["data"]["match"]
+        self.assertEqual(found["value"],"Initial")
+        ref = found["ref_id"]
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"edit\n")
+        self.fixture.stdin.flush()
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"edited")
+        for prop in ("text","value"):
+            data = json.loads(self.cli(self.binary,"get",ref,"--property",prop))["data"]
+            self.assertEqual(data["value"],"Updated café")
+        self.assertEqual(json.loads(self.cli(self.binary,"find",*scope,"--name","Other window","--count"))["data"]["count"],0)
+
+    def test_help_references(self) -> None:
+        manual = json.loads(self.cli(self.binary,"help","--json"))
+        self.assertIn("--session",manual["session"])
+        for command,props in (("get",("bounds","states","title","text","value","role")),
+                              ("is",("visible","focused","enabled","selected","checked","expanded"))):
+            page, = [page for page in manual["commands"] if page["mcp_tool"]=="desktop_"+command]
+            self.assertEqual(page["path"],command)
+            self.assertFalse(page["mutates_ui"])
+            for prop in props:
+                self.assertIn(prop,self.cli(self.binary,command,"--help"))
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
         self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.31.0"})
@@ -353,7 +405,7 @@ if __name__ == "__main__":
         root = tk.Tk()
         for index,item in enumerate((root,tk.Toplevel(root))):
             item.title(sys.argv[2+index])
-            item.geometry(f"270x140+{32+index*300}+50")
+            item.geometry(f"270x180+{32+index*300}+50")
             item.update_idletasks()
             create = ctypes.WinDLL("user32").CreateWindowExW
             create.restype = wintypes.HWND
@@ -362,15 +414,21 @@ if __name__ == "__main__":
                                wintypes.HMENU,wintypes.HINSTANCE,ctypes.c_void_p]
             controls = [("BUTTON","Save order" if index==0 else "Other window",0),
                         ("BUTTON","Unavailable",0x08000000),("STATIC","Passive status",0),
-                        ("EDIT","secret-fixture",0x20)]
+                        ("EDIT","secret-fixture",0x20),("EDIT","Initial",0)]
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
                     raise ctypes.WinError()
                 if row==0 and index==0:
                     save = hwnd
+                if row==4 and index==0:
+                    field = hwnd
         def change_label() -> None:
-            if sys.stdin.buffer.readline().strip()==b"rename":
+            request = sys.stdin.buffer.readline().strip()
+            if request==b"edit":
+                result = ctypes.WinDLL("user32").SetWindowTextW(wintypes.HWND(field),"Updated café")
+                print("edited" if result else "failed",flush=True)
+            if request==b"rename":
                 result = ctypes.WinDLL("user32").SetWindowTextW(wintypes.HWND(save),"Changed")
                 print("renamed" if result else "failed",flush=True)
         threading.Thread(target=change_label,daemon=True).start()
