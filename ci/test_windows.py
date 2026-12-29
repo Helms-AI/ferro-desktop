@@ -1,7 +1,7 @@
 """Run on a disposable Windows x64 runner with a locally owned Tk fixture."""
 import ctypes
 import json
-import os
+from ctypes import wintypes
 from pathlib import Path
 import subprocess
 import sys
@@ -50,10 +50,10 @@ class Windows(unittest.TestCase):
             return self.cli(binary,cmd,"--app",self.app)
         windows: list[Window] = json.loads(rows("list-windows"))["data"]
         apps: list[App] = json.loads(rows("list-apps"))["data"]["apps"]
-        owned = [w for w in windows if w["pid"] == os.getpid()]
+        owned = [w for w in windows if w["pid"] == self.fixture.pid]
         self.assertEqual({w["title"] for w in owned},set(self.names))
         self.assertEqual(len(owned),2)
-        process, = [a for a in apps if a["pid"] == os.getpid()]
+        process, = [a for a in apps if a["pid"] == self.fixture.pid]
         self.assertEqual(process["name"],self.app)
         for window in owned:
             self.assertRegex(window["id"],r"^w-[1-9][0-9]*$")
@@ -63,21 +63,25 @@ class Windows(unittest.TestCase):
             self.assertGreater(window["bounds"]["width"],100)
         return {"apps":[process],"windows":sorted(owned,key=lambda w:w["title"])}
 
+    def pointer_position(self) -> tuple[int,int]:
+        point = wintypes.POINT()
+        self.assertTrue(self.user.GetCursorPos(ctypes.byref(point)))
+        return point.x,point.y
+
     def setUp(self) -> None:
-        self.root = tk.Tk()
-        self.addCleanup(self.root.destroy)
         self.names = ['Ferro "Catalog" café 🚀','Ferro Δεύτερο']
-        for i,window in enumerate((self.root,tk.Toplevel(self.root))):
-            window.title(self.names[i])
-            window.geometry(f"270x140+{32+i*300}+50")
-        self.root.update()
+        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names],stdout=subprocess.PIPE)
+        self.addCleanup(self.fixture.wait,timeout=5)
+        self.addCleanup(self.fixture.terminate)
+        assert self.fixture.stdout
+        self.assertEqual(self.fixture.stdout.readline().strip(),b"ready")
         self.user = ctypes.WinDLL("user32")
         self.user.GetForegroundWindow.restype = ctypes.c_void_p
         self.foreground = self.user.GetForegroundWindow()
-        self.pointer = self.root.winfo_pointerxy()
+        self.pointer = self.pointer_position()
 
     def tearDown(self) -> None:
-        self.assertEqual(self.pointer,self.root.winfo_pointerxy())
+        self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
     def test_inventory(self) -> None:
@@ -121,4 +125,12 @@ class Windows(unittest.TestCase):
         self.assertEqual(proc.returncode,0)
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:2]==["--fixture"]:
+        root = tk.Tk()
+        for index,item in enumerate((root,tk.Toplevel(root))):
+            item.title(sys.argv[2+index])
+            item.geometry(f"270x140+{32+index*300}+50")
+        root.after(300,lambda: print("ready",flush=True))
+        root.mainloop()
+    else:
+        unittest.main()
