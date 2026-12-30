@@ -173,7 +173,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_batch` | `commands_json*`, `stop_on_error`, `timeout_ms` | — | `1635a1a8e4d0` | absent |
 | `desktop_check` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_clear` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
-| `desktop_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
+| `desktop_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
 | `desktop_clipboard_get` | `format`, `out` | — | `6209ca1257ff` | different schema |
 | `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `42d22b3bf120` | different schema |
@@ -383,7 +383,7 @@ Options shared across these pages include `-h, --help`.
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | same schema |
 | `desktop_check` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
-| `desktop_click` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
+| `desktop_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
 | `desktop_clipboard_get` | `format`, `out` | — | `7a28d30a6790` | same schema |
 | `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `ce08e7956e03` | same schema |

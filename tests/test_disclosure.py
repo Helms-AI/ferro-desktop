@@ -112,7 +112,7 @@ class Disclosures(unittest.TestCase):
 class DisclosureProtocol(unittest.TestCase):
     def test_disclosure_timeout_schema(self) -> None:
         response = run_driver("mcp", stdin=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list"})+"\n")
-        for name in ("desktop_expand","desktop_collapse","desktop_focus","desktop_check","desktop_uncheck","desktop_toggle"):
+        for name in ("desktop_expand","desktop_collapse","desktop_focus","desktop_check","desktop_uncheck","desktop_toggle","desktop_click"):
             tool = next(t for t in json.loads(response)["result"]["tools"] if t["name"] == name)
             self.assertEqual(tool["inputSchema"]["properties"]["timeout_ms"]["default"], 5000)
             for bad in (-1, True, 1.2, "50", None):

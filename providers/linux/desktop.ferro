@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.103.0" }
+pub fn product_version() -> str { "0.104.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -38,7 +38,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let mouse: str = linux_pointer_schema()
     let wheel: str = wheel_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced control via AT-SPI without moving the pointer. Verify delivery before continuing.")
-    let click: str = control_schema("desktop_click", "Invoke one enabled AT-SPI button or link")
+    let click: str = timed_ref_schema("desktop_click", "Invoke one enabled AT-SPI button or link")
     let focus: str = timed_ref_schema("desktop_focus", "Move application keyboard focus with --headed and verify it")
     let write: str = set_value_schema()
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
