@@ -31,7 +31,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let config: str = config_schema()
     let permissions_tool: str = permission_probe_schema()
     if legacy {
-        let update: str = dimension_schema()
+        let update: str = config_update_schema()
         let lifecycle: str = mcp_session_catalog()
         return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config},${update}]}" }
     let clipboard: str = clipboard_schemas()
@@ -246,7 +246,7 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     let sessions: StdioSessions = refs.sessions
     let config: DriverConfig = driver_config()
     if binding.dimension != "" { config.maximum = decimal_digits(binding.dimension) }
-    if tool == "set_config" { return update_dimension(request,raw,binding,sessions.db,config) }
+    if tool == "set_config" { return update_driver_config(request,raw,binding,sessions.db,config) }
     if tool == "get_config" { return rpc_result(request,inventory_wire(config_report(raw,config,false,"Driver configuration"))) }
     if tool == "get_window_state" && binding.generation == "" {
         return cua_scoped_request(request,params,tool,request.session,true,config,mut refs)

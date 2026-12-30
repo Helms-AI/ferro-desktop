@@ -114,6 +114,17 @@ class DirectSessions(unittest.TestCase):
                               ("get_config", {}), ("get_config", {"session": "new-default"}),
                               ("end_session", {"session": "42"}), ("start_session", {"session": "42"}),
                               ("get_config", {"session": "42"})])
+                cases.extend([
+                    ("set_config", {"get_window_state.max_depth": 3, "get_window_state.max_elements": 41,
+                                    "get_window_state.timeout_ms": 1500}),
+                    ("set_config", {"get_window_state.max_elements": 45, "get_window_state.timeout_ms": 120001}),
+                    ("set_config", {"get_window_state.max_depth": 26}),
+                    ("set_config", {"get_window_state.max_elements": -1}),
+                    ("set_config", {"get_window_state.max_depth": "2"}),
+                    ("set_config", {"get_window_state.timeout_ms": 99}),
+                    ("set_config", {"get_window_state.max_elements": 0, "get_window_state.timeout_ms": None,
+                                    "get_window_state.max_depth": "default"}),
+                    ("get_config", {})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")
