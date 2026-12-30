@@ -2199,3 +2199,21 @@ query with both Cua profiles. The CLI accepts positional and piped JSON,
 supports text output, and rejects duplicate flags and unknown fields.
 The direct CLI is process-local. It does not connect to a Cua socket
 or confer authorization. Daemon routing and attribution remain open.
+
+### Linux Cua stdio sessions (0.110.0)
+
+In private X11 with the Linux v0.87 reference binary, a named
+`list_windows` opened a session automatically. An ended label produced
+`session_ended` on lookup. The macOS pin returned `session_not_started`
+on lookup. Keep these responses separate. The Linux test covers both
+profiles, live PID and application filters around the routing field,
+pagination, refusal, revival, reserved labels, mixed-tool rejection
+and isolation across simultaneous connections. The system SQLite
+registry lives only in memory.
+
+This covers nine Linux tools. Remaining work includes window trees,
+element actions, recording, browser controls, daemon transport,
+cursor overlays, timed expiry and long-running resource tests.
+Linux release comparisons do not verify an exact source build.
+Cua upstream a91c8e41 is 361 commits ahead of the pin with no changes
+under libs/cua-driver since f3d32d8f. Agent upstream remains 433a9ca.

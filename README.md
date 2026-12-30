@@ -143,7 +143,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext, Cairo and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server include verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext, libsqlite3.so.0, Cairo and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server include verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -766,6 +766,20 @@ Use `call list_windows` with a JSON argument, piped JSON or the shorter `list_wi
 ~~~
 
 The MCP tool `list_windows` returns the native records under `structuredContent.windows` and a readable text summary. A larger numeric `z_index` means closer to the front of the filtered visible stack. Null means unknown. This interface uses numeric IDs. For `desktop_snapshot`, use the qualified `w-` ID returned by `desktop_list_windows`.
+
+## Private Cua sessions on Linux
+
+Run `ferro-desktop mcp --legacy-mcp` or `ferro-desktop mcp --text-only`.
+Both profiles expose the same nine tools. For example, call `list_windows`
+with `{"session":"review","pid":123}` using the target PID. Call
+`get_session` with `{"session":"review"}` to inspect that binding.
+The other desktop tools are `list_apps`, `get_desktop_state` for display
+or pointer metadata, `clipboard_read` and `set_window_frame`.
+
+Use `list_sessions` for this connection's active sessions. After
+`end_session`, explicitly call `start_session` to reuse that label.
+Closing stdin discards the in-memory registry. Labels confer no new
+desktop permissions. Use default MCP for AT-SPI controls.
 
 ## Private Cua sessions on macOS
 

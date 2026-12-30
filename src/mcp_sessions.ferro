@@ -14,10 +14,7 @@ pub fn open_stdio_sessions() -> StdioSessions {
         let _ = sqlite3_close(db)
         db = Ptr.null()
     }
-    let pool: Ptr = objc_autoreleasePoolPush()
-    let id: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
-    let implicit: str = "mcp-${id}"
-    objc_autoreleasePoolPop(pool)
+    let implicit: str = connection_label()
     StdioSessions { db:db,implicit:implicit }
 }
 
@@ -173,7 +170,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
     if !binding_at(sessions.db,label,now,mut binding) { return session_failure() }
     let key: str = if label == "" { sessions.implicit } else { label }
     if tool == "get_session" {
-        if !binding.active { return sdk_listing_error("session_not_started","Session has not started") }
+        if !binding.active { return inactive_session(label,binding.found) }
         return session_wire_ok("Session status",binding_summary(label,now-binding.touched))
     }
     if tool == "end_session" {
@@ -193,14 +190,40 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
     session_wire_ok("Session '${key}' active.","{\"session\":${name},\"active\":true,\"revived\":${revived}${echo}}")
 }
 
+// Remove only the validated top-level routing label. Keep all other fields,
+// including duplicates and unknown keys, for the provider's own validation.
+pub fn session_payload(raw: str) -> str {
+    if raw == "" { return "{}" }
+    let pos: u64 = whitespace(raw,1u64)
+    let first: u64 = pos
+    let separator: u64 = pos
+    while pos < raw.len() && raw.byte(pos) == 34u8 {
+        let end: u64 = string_end(raw,pos)
+        let start: u64 = whitespace(raw,whitespace(raw,end)+1u64)
+        let next: u64 = whitespace(raw,value_end(raw,start,0u64))
+        if decode_target(fragment(raw,pos,end)) == "session" {
+            if pos == first {
+                if next >= raw.len() || raw.byte(next) != 44u8 { return "{}" }
+                let tail: str = fragment(raw,next+1u64,raw.len())
+                return "{${tail}"
+            }
+            let prefix: str = fragment(raw,0u64,separator)
+            let suffix: str = fragment(raw,next,raw.len())
+            return "${prefix}${suffix}"
+        }
+        separator = next
+        pos = whitespace(raw,next+1u64)
+    }
+    raw
+}
+
 pub fn legacy_request(request: RequestContext, params: str, mut refs: References) -> str {
     if refs.sessions.db.is_null() { refs.sessions = open_stdio_sessions() }
     let sessions: StdioSessions = refs.sessions
     let tool: str = decode_target(member(params,"name"))
     let raw: str = member(params,"arguments")
-    if tool != "check_permissions" && !session_operation(tool) && !is_inventory(tool) && tool != "set_window_frame" &&
-        tool != "click" && tool != "set_value" && tool != "clipboard_read" && tool != "clipboard_write" {
-        return dispatch_tool(request,params,mut refs)
+    if !session_operation(tool) && !legacy_tool(tool) {
+        return rpc_error(request.id,32602u32,"Unknown tool")
     }
     let field: str = member(raw,"session")
     let label: str = if sdk_optional_null(field) { "" } else { decode_target(field) }
@@ -226,32 +249,17 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
         binding.generation = if request.session == "" { snapshot_id() } else { "" }
     }
     if !binding.active {
-        let message: str = if label == "" {
-            "this transport's unnamed session has ended; call start_session without a session label to start a new one"
-        } else {
-            "session '${label}' has ended; call start_session with session '${label}' to start it again, or use a new session label"
-        }
-        return rpc_result(request,inventory_wire(token_refusal("session_ended",message,"")))
+        return rpc_result(request,ended_session(label))
     }
     if !write_binding(sessions.db,label,now,binding.generation,true,"") { return rpc_result(request,session_failure()) }
-    if tool == "check_permissions" { return rpc_result(request,inventory_wire(permission_probe(raw))) }
-    if tool == "set_window_frame" {
-        let missing: str = missing_frame_field(raw)
-        if missing != "" {
-            let detail: str = "missing field `${missing}`"
-            let data: str = "{\"code\":\"invalid_arguments\",\"detail\":\"${detail}\",\"tool\":\"set_window_frame\"}"
-            let error: DiscoveryResult = DiscoveryResult { content:"set_window_frame: invalid arguments: ${detail}",structured:data,failed:true }
-            return rpc_result(request,inventory_wire(error))
-        }
+    bound_request(request,params,tool,raw,binding,mut refs)
+}
+
+pub fn ended_session(label: str) -> str {
+    let message: str = if label == "" {
+        "this transport's unnamed session has ended; call start_session without a session label to start a new one"
+    } else {
+        "session '${label}' has ended; call start_session with session '${label}' to start it again, or use a new session label"
     }
-    if binding.generation == "" || (tool != "get_window_state" && tool != "click" && tool != "set_value") { return dispatch_tool(request,params,mut refs) }
-    // A fresh generation never falls back to a previous token cache.
-    let private_refs: References = empty_refs()
-    private_refs.history = sessions.db
-    private_refs.text_only = refs.text_only
-    let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,mut private_refs)
-    // Keep only the bounded snapshot history between calls. Re-resolve native
-    // elements against the current session generation on every action.
-    discard(mut private_refs)
-    reply
+    inventory_wire(token_refusal("session_ended",message,""))
 }

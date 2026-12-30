@@ -82,48 +82,28 @@ pub fn list_sessions_schema() -> str {
     sdk_lifecycle_schema("list_sessions","list","List sessions visible to this caller.",list_sessions_fields)
 }
 
-pub fn permission_probe_schema() -> str {
-    let fields: str = "{\"session\":{\"type\":\"string\"},\"prompt\":{\"type\":\"boolean\",\"default\":false},\"probe_direct_capture\":{\"type\":\"boolean\"}}"
-    observation_schema("check_permissions","Read macOS grants and Secure Event Input. This transport refuses prompts and does not test direct capture.",fields)
+pub struct DiscoveryResult {
+    pub content: str,
+    pub structured: str,
+    pub failed: bool,
 }
 
-pub fn permission_probe(input: str) -> DiscoveryResult {
-    let failure: DiscoveryResult = DiscoveryResult { content:"Invalid permission check arguments",structured:"{\"code\":\"invalid_arguments\"}",failed:true }
-    let supplied: str = if input == "" { "{}" } else { input }
-    let first: u64 = whitespace(supplied,0u64)
-    if first >= supplied.len() || supplied.byte(first) != 123u8 { return failure }
-    let last: u64 = value_end(supplied,first,0u64)
-    if last > supplied.len() || whitespace(supplied,last) != supplied.len() { return failure }
-    let raw: str = fragment(supplied,first,last)
-    if lifecycle_fields(raw,false,false) != "" { return failure }
-    let field: str = member(raw,"session")
-    if !sdk_optional_null(field) {
-        let label: str = decode_target(field)
-        if field.byte(0u64) != 34u8 || label.len() > 1024u64 || (label == "" && field != "\"\"") || fragment(label,0u64,14u64) == "__cua_runtime_" { return failure }
-    }
-    let pos: u64 = whitespace(raw,1u64)
-    let seen: u64 = 0u64
-    let prompt: bool = false
-    while pos < raw.len() && raw.byte(pos) == 34u8 {
-        let end: u64 = string_end(raw,pos)
-        let key: str = decode_target(fragment(raw,pos,end))
-        let start: u64 = whitespace(raw,whitespace(raw,end)+1u64)
-        let stop: u64 = value_end(raw,start,0u64)
-        if key != "session" {
-            let flag: u64 = if key == "prompt" { 1u64 } else if key == "probe_direct_capture" { 2u64 } else { 0u64 }
-            let value: str = fragment(raw,start,stop)
-            if flag == 0u64 || (seen & flag) != 0u64 || (value != "true" && value != "false") {
-                return failure
-            }
-            seen = seen | flag
-            if key == "prompt" && value == "true" { prompt = true }
-        }
-        pos = whitespace(raw,stop)
-        if pos < raw.len() && raw.byte(pos) == 44u8 { pos = whitespace(raw,pos+1u64) }
-    }
-    if prompt { return token_refusal("policy_denied","This connection cannot request macOS permissions.","") }
-    let pool: Ptr = objc_autoreleasePoolPush()
-    let result: DiscoveryResult = permission_report()
-    objc_autoreleasePoolPop(pool)
-    result
+pub fn inventory_wire(result: DiscoveryResult) -> str {
+    let data: str = result.structured
+    let text: str = quoted(result.content)
+    let extra: str = if result.failed { ",\"isError\":true" } else { "" }
+    "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}${extra}}"
+}
+
+pub fn token_refusal(code: str, message: str, details: str) -> DiscoveryResult {
+    let text: str = quoted(message)
+    let data: str = "{\"status\":\"refused\",\"refusal\":{\"code\":\"${code}\",\"message\":${text}${details}}}"
+    DiscoveryResult { content: message, structured: data, failed: true }
+}
+
+pub fn sdk_lifecycle_schema(name: str, operation: str, description: str, fields: str) -> str {
+    let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r0\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    let input: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[],\"additionalProperties\":true}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":${input},\"capabilities\":[\"session.lifecycle.${operation}\"],\"risk\":${risk},\"annotations\":${annotations}}"
 }

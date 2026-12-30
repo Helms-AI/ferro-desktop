@@ -1,11 +1,5 @@
 namespace desktop;
 
-pub struct DiscoveryResult {
-    pub content: str,
-    pub structured: str,
-    pub failed: bool,
-}
-
 pub fn cua_window_schema() -> str {
     let fields: str = "{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}"
     discovery_schema("list_windows", "List macOS windows with numeric IDs. Filter by PID or app to limit disclosure. Includes off-screen windows by default.", fields, "window.list")
@@ -81,13 +75,6 @@ pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope
         return image_response(request, image, "", tail)
     }
     rpc_result(request, inventory_wire(result))
-}
-
-pub fn inventory_wire(result: DiscoveryResult) -> str {
-    let data: str = result.structured
-    let text: str = quoted(result.content)
-    let extra: str = if result.failed { ",\"isError\":true" } else { "" }
-    "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}${extra}}"
 }
 
 extern fn isatty(fd: i32) -> i32

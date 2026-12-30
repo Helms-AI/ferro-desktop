@@ -2152,6 +2152,55 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(self.app.stdout.readline().strip(),"Search café")
             self.assertFalse(events.select(.2))
 
+    def test_cua_sessions(self) -> None:
+        for profile in ("--legacy-mcp","--text-only"):
+            client = subprocess.Popen(
+                [self.bin,"mcp",profile],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+            self.addCleanup(client.communicate,timeout=5)
+            self.addCleanup(client.terminate)
+            def exchange(method: str,params: str) -> str:
+                assert client.stdin and client.stdout
+                frame = {"jsonrpc":"2.0","id":1,"method":method,"params":json.loads(params)}
+                client.stdin.write(json.dumps(frame)+"\n")
+                client.stdin.flush()
+                with selectors.DefaultSelector() as gate:
+                    gate.register(client.stdout,selectors.EVENT_READ)
+                    self.assertTrue(gate.select(4))
+                line = client.stdout.readline()
+                self.assertTrue(line,profile)
+                return line
+            def call(name: str,**args: str|int) -> str:
+                response = json.loads(exchange("tools/call",json.dumps({"name":name,"arguments":args})))
+                return json.dumps(response["result"]["structuredContent"])
+            tools = json.loads(exchange("tools/list","{}"))["result"]["tools"]
+            self.assertEqual({t["name"] for t in tools},{"get_session","start_session","list_sessions","end_session",
+                             "list_apps","list_windows","get_desktop_state","clipboard_read","set_window_frame"})
+            self.assertEqual({t["name"] for t in tools if "session" not in t["inputSchema"]["properties"]},{"list_sessions"})
+            self.assertEqual(json.loads(call("list_sessions"))["sessions"],[])
+            self.assertEqual(json.loads(call("get_session",session="test"))["code"],"session_not_started")
+            self.assertTrue(json.loads(call("start_session",session="test"))["active"])
+            self.assertFalse(json.loads(call("start_session",session="test"))["revived"])
+            self.assertEqual(json.loads(call("get_session",session="test"))["transport"],"mcp_stdio")
+            self.assertTrue(json.loads(call("start_session",session="sibling"))["active"])
+            self.assertEqual(json.loads(call("list_sessions",limit=1))["next_cursor"],"o:1")
+            self.assertEqual(json.loads(call("list_sessions",cursor="o:1"))["sessions"][0]["session"],"test")
+            self.assertFalse(json.loads(call("end_session",session="test"))["active"])
+            self.assertEqual(json.loads(call("list_windows",session="test"))["refusal"]["code"],"session_ended")
+            self.assertEqual(json.loads(call("get_session",session="test"))["refusal"]["code"],"session_ended")
+            self.assertTrue(json.loads(call("start_session",session="test"))["revived"])
+            self.assertEqual(json.loads(call("get_session",session="sibling"))["state"],"active")
+            self.assertEqual(json.loads(call("start_session",session="__cua_runtime_x"))["code"],"invalid_arguments")
+            self.assertIn("error",json.loads(exchange("tools/call",'{"name":"desktop_click","arguments":{}}')))
+            windows = json.loads(call("list_windows",session="live",pid=self.app.pid))["windows"]
+            self.assertEqual({row["pid"] for row in windows},{self.app.pid})
+            self.assertFalse(json.loads(call("get_session",session="live"))["implicit"])
+            for filters in (dict(pid=self.app.pid,session="live"),dict(pid=self.app.pid,session="live",app=windows[0]["app_name"])):
+                self.assertEqual(json.loads(call("list_windows",**filters))["windows"],windows)
+            self.assertIn("apps",json.loads(call("list_apps",session="live")))
+            other = subprocess.check_output([self.bin,"mcp",profile],text=True,timeout=5,
+                input='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_sessions","arguments":{}}}\n')
+            self.assertEqual(json.loads(other)["result"]["structuredContent"]["sessions"],[])
+
     def test_click(self) -> None:
         client = subprocess.Popen([self.bin,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         self.addCleanup(client.communicate,timeout=5)

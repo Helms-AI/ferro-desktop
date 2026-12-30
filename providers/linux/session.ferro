@@ -214,3 +214,31 @@ pub fn linux_dispatch(session: str, refs: References, command: str, args: Contro
         g_usleep(if end-now < 25u64 { (end-now)*1000u64 } else { 25000u64 })
     }
 }
+
+pub fn snapshot_id() -> str {
+    let raw: Ptr = g_uuid_string_random()
+    let text: str = Ptr.to_str(raw)
+    let result: str = fragment(text,0u64,text.len())
+    g_free(raw)
+    result
+}
+
+pub fn connection_label() -> str {
+    let id: str = snapshot_id()
+    "mcp-${id}"
+}
+
+pub fn legacy_tool(tool: str) -> bool {
+    tool == "list_windows" || tool == "list_apps" || tool == "get_desktop_state" ||
+        tool == "clipboard_read" || tool == "set_window_frame"
+}
+
+pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
+    let payload: str = session_payload(raw)
+    linux_tool(request,"{\"name\":\"${tool}\",\"arguments\":${payload}}",mut refs)
+}
+
+pub fn inactive_session(label: str, found: bool) -> str {
+    if found { return ended_session(label) }
+    sdk_listing_error("session_not_started","Session has not started")
+}

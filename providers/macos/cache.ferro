@@ -14,29 +14,11 @@ pub fn hexhash(bytes: [u8]) -> str {
 // CLI and named MCP sessions share this cache. No AX object, field value, title or permission is serialized.
 extern fn confstr(key: i32, buffer: Ptr, length: u64) -> u64
 extern fn umask(mask: u16) -> u16
-extern fn sqlite3_open_v2(path: Ptr, result: Ptr, flags: i32, vfs: Ptr) -> i32
-extern fn sqlite3_close(db: Ptr) -> i32
-extern fn sqlite3_busy_timeout(db: Ptr, millis: i32) -> i32
-extern fn sqlite3_exec(db: Ptr, sql: Ptr, callback: Ptr, arg: Ptr, err: Ptr) -> i32
-extern fn sqlite3_prepare_v2(db: Ptr, sql: Ptr, count: i32, statement: Ptr, tail: Ptr) -> i32
-extern fn sqlite3_bind_text(statement: Ptr, index: i32, text: Ptr, length: i32, destructor: Ptr) -> i32
-extern fn sqlite3_bind_int(statement: Ptr, index: i32, value: i32) -> i32
-extern fn sqlite3_step(statement: Ptr) -> i32
-extern fn sqlite3_column_text(statement: Ptr, column: i32) -> Ptr
-extern fn sqlite3_column_int(statement: Ptr, column: i32) -> i32
-extern fn sqlite3_finalize(statement: Ptr) -> i32
-
 pub struct SnapshotRecord {
     pub pid: i32,
     pub window: str,
     pub depth: u64,
     pub fingerprint: str,
-}
-
-pub fn buffer_of(size: u64) -> str {
-    let bytes: str = ""
-    while bytes.len() < size { bytes.push_byte(0u8) }
-    bytes
 }
 
 pub fn open_cache(create: bool) -> Ptr {
@@ -69,17 +51,6 @@ pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
     }
     let _ = sqlite3_busy_timeout(db, timeout)
     db
-}
-
-pub fn prepare(db: Ptr, sql: str) -> Ptr {
-    let slot: str = buffer_of(8u64)
-    if sqlite3_prepare_v2(db, sql.as_cstr(), -1i32, slot.as_cstr(), Ptr.null()) != 0i32 { return Ptr.null() }
-    Ptr.from_u64(little_word(slot, 0u64))
-}
-
-pub fn bind_string(stmt: Ptr, index: i32, value: str) -> bool {
-    let transient: Ptr = Ptr.from_u64(18446744073709551615u64)
-    sqlite3_bind_text(stmt, index, value.as_cstr(), value.len().to_i32(), transient) == 0i32
 }
 
 pub fn write_record(db: Ptr, lookup: str, record: SnapshotRecord) -> bool {
@@ -214,15 +185,6 @@ pub fn current_tokens(session: str, refs: References, history: Ptr) -> bool {
 
 pub fn remember(refs: References, session: str, depth: u64) -> bool {
     remember_in(refs, session, depth, Ptr.null())
-}
-
-pub fn connection_history() -> Ptr {
-    let slot: str = buffer_of(8u64)
-    let status: i32 = sqlite3_open_v2(":memory:".as_cstr(), slot.as_cstr(), 6i32, Ptr.null())
-    let db: Ptr = Ptr.from_u64(little_word(slot, 0u64))
-    if status == 0i32 { return db }
-    if !db.is_null() { let _ = sqlite3_close(db) }
-    Ptr.null()
 }
 
 pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> bool {
