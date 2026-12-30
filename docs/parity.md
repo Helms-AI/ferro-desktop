@@ -1980,3 +1980,15 @@ The [next five upstream Cua commits](https://github.com/trycua/cua/compare/abd06
 changed only the driver lockfile under libs/cua-driver. The checkout
 remains pinned. Cua was 344 commits ahead on 2026-12-30 and agent-desktop
 remained at 433a9ca.
+
+### Window focus in macOS CLI and MCP (0.97.0)
+
+[Live comparisons](../ci/test_placement_live.py) compare a two-window
+ambiguity, partial title match, explicit ID overriding a conflicting title
+and the focused sibling selected by app alone. Each command returns a
+fresh focused window record. Two reads at least 50 ms apart check the
+window ID, process generation and focus while holding the interaction
+lease. [Protocol cases](../tests/test_placement.py) cover missing targets,
+unknown keys and invalid selectors. A failure after activation may leave
+focus changed. Minimized windows, modal blockers, concurrent focus changes,
+Spaces, Linux and Windows remain open.

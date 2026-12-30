@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.97.0
+
+- Bring a macOS window forward with `focus-window` or
+  `desktop_focus_window`. Select by application, window ID or partial
+  title. The result includes a fresh window record after focus settles.
+
 ## 0.96.0
 
 - Focus one macOS window with `ad_focus_window_exact`. The embedded

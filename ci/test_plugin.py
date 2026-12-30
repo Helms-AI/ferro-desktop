@@ -91,10 +91,10 @@ class Package(unittest.TestCase):
                 stdout = subprocess.check_output(argv, input=frames, text=True,
                                                  cwd=root.parent, timeout=8, env={"PATH": "/usr/bin:/bin"})
                 tools, result = [json.loads(line)["result"] for line in stdout.splitlines()]
-                self.assertEqual(len(tools["tools"]), 43)
+                self.assertEqual(len(tools["tools"]), 44)
                 names = {tool["name"] for tool in tools["tools"]}
                 self.assertEqual(len(names),len(tools["tools"]))
-                self.assertTrue({"desktop_minimize","desktop_restore","desktop_maximize"} <= names)
+                self.assertTrue({"desktop_focus_window","desktop_minimize","desktop_restore","desktop_maximize"} <= names)
                 self.assertIn("desktop_status", {tool["name"] for tool in tools["tools"]})
                 self.assertEqual(result["structuredContent"]["data"]["version"], version)
 
