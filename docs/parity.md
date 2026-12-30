@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Capture regressions** — Recheck normal and text-only requests, explicit files, and both embedded headers. [Current checks](#interfaces-and-runtime)
+> **Working now · Full-suite stability** — Run the macOS suite on 0.175.0 and review the browser and capture results. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] Verify full-suite stability. The 0.174.0 macOS suite ran 224 tests and reported 10 failures and three errors. Investigate browser readiness, explicit text-only file output and profile feedback.
+- [ ] **Working now · Full-suite stability** — Run the full macOS suite on 0.175.0. In 0.174.0 the 224 tests reported 10 failures and three errors.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -163,7 +163,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
-- [ ] **Working now · Capture regressions** — Check normal and text-only requests, explicit files and embedded PNG behavior on 0.175.0.
+- [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -3493,3 +3493,5 @@ accepts quality only with JPEG. JPEG has no action capture ID.
 quality against explicit 85, different quantization at 15, both MCP
 profiles, unchanged CLI field names and no output file on invalid input.
 The encoders may produce different compressed bytes.
+
+The first combined comparison received one content block instead of two on one request. The earlier log did not identify the driver. The diagnostic now includes driver, format, quality, limit and error code without image data. The three live checks passed together on retry and three more paired Cua runs passed.
