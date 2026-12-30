@@ -1,11 +1,11 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.71.0" }
+pub fn product_version() -> str { "0.72.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let inventory: str = tool_schema("list_windows","List titled Windows desktop windows in front-to-back order","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
     let read: str = cua_clipboard_read_schema()
-    let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\"]}}",false)
+    let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
@@ -52,11 +52,11 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     if name == "clipboard_read" { return clipboard_read_rpc(request,member(params,"arguments")) }
     if name == "desktop_clipboard_get" {
-        let files: bool = false
-        if !clipboard_get_args(member(params,"arguments"),mut files) {
-            return rpc_error(request.id,32602u32,"Expected text or file_urls format")
+        let requested: ClipboardFormat = requested_clipboard_format("text")
+        if !clipboard_get_args(member(params,"arguments"),mut requested) {
+            return rpc_error(request.id,32602u32,"Expected text, file_urls or auto format")
         }
-        return tool_result(request,win_clipboard_get(files))
+        return tool_result(request,win_clipboard_get(requested))
     }
     if name == "desktop_wait" {
         let q: WaitQuery = new_wait()
@@ -147,8 +147,8 @@ pub fn main() -> u8 {
     let refs: References = empty_refs()
     if command == "clipboard-get" {
         let format: str = clipboard_cli_format(start,count-start)
-        if !clipboard_text_format(format) && !clipboard_file_format(format) { return help_error() }
-        response = win_clipboard_get(clipboard_file_format(format))
+        if !accepts_clipboard_format(format) { return help_error() }
+        response = win_clipboard_get(requested_clipboard_format(format))
     } else if command == "list-surfaces" {
         response = inventory_cli(start,count)
         if response == "" { return help_error() }

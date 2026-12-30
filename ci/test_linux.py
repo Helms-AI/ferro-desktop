@@ -34,6 +34,8 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
         if self._testMethodName.startswith("test_clipboard_cua"):
             flags.extend(["--target","UTF8_STRING","--trace-selection"])
+        if self._testMethodName == "test_clipboard_auto_pending_image":
+            flags.extend(["--target","image/png","--trace-selection"])
         if self._testMethodName.startswith("test_clipboard_files"):
             mode = self._testMethodName.split("_")[-1]
             flags.extend(["--target","x-special/gnome-copied-files" if mode=="gnome" else "text/uri-list"])
@@ -112,6 +114,28 @@ class LinuxDesktop(unittest.TestCase):
         self.assertNotIn("text",detail)
         self.assertTrue(recovered["result"]["tools"])
 
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_auto_pending_image(self) -> None:
+        proc = subprocess.run([self.bin,"clipboard-get","--format","auto"],capture_output=True,timeout=8)
+        self.assertEqual(proc.returncode,1)
+        self.assertEqual(json.loads(proc.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        assert self.app.stdout
+        with selectors.DefaultSelector() as check:
+            check.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertFalse(check.select(.1))
+
+    def check_auto(self, expected: str) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
+                if not binary: continue
+                out = subprocess.check_output([binary,"clipboard-get","--format=auto"],env=env,timeout=8)
+                self.assertEqual(json.loads(out)["data"],json.loads(expected))
+            frame = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                                "params":{"name":"desktop_clipboard_get","arguments":{"format":"auto"}}})
+            response = subprocess.check_output([self.bin,"mcp"],input=frame+"\n",text=True,timeout=8)
+            self.assertEqual(json.loads(response)["result"]["structuredContent"]["data"],json.loads(expected))
+
     def check_files(self, mode: str) -> None:
         for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
             if not binary: continue
@@ -129,6 +153,8 @@ class LinuxDesktop(unittest.TestCase):
                 else:
                     self.assertEqual(response["data"],{"type":"file_urls","file_urls":["/tmp/café #.txt","/tmp/second+item"]})
 
+        if mode in ("local","gnome"):
+            self.check_auto(json.dumps(response["data"]))
         requests = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
                                 "params":{"name":"desktop_clipboard_get","arguments":{"format":value}}})
                     for i,value in enumerate(("file_urls","fileurls","text"))]
@@ -191,6 +217,7 @@ class LinuxDesktop(unittest.TestCase):
                                           "text/plain","text/plain;charset=utf-8"])
         self.assertIsNone(formats["text"])
         expected = {"type":"text","text":'private "雪" 🌐\n'}
+        self.check_auto(json.dumps(expected))
         for args in ([],["--format=text"],["--format","plain_text"]):
             self.assertEqual(json.loads(self.cli("clipboard-get",*args))["data"],expected)
         frames = [json.dumps({"jsonrpc":"2.0","method":"tools/call","id":i,
@@ -211,6 +238,7 @@ class LinuxDesktop(unittest.TestCase):
         self.app.terminate()
         self.app.wait(timeout=3)
         self.assertEqual(json.loads(self.cli("clipboard-get"))["data"],{"type":"text","found":False})
+        self.check_auto('{"type":"auto","found":false}')
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_clipboard_limit(self) -> None:

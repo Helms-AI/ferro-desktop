@@ -115,7 +115,20 @@ pub fn clipboard_text_format(value: str) -> bool {
     value == "text" || value == "plaintext" || value == "plain_text"
 }
 
-pub fn clipboard_get_args(raw: str, mut files: bool) -> bool {
+pub struct ClipboardFormat {
+    pub files: bool,
+    pub automatic: bool,
+}
+
+pub fn requested_clipboard_format(value: str) -> ClipboardFormat {
+    ClipboardFormat { files:clipboard_file_format(value), automatic:value == "auto" }
+}
+
+pub fn accepts_clipboard_format(value: str) -> bool {
+    value == "auto" || clipboard_file_format(value) || clipboard_text_format(value)
+}
+
+pub fn clipboard_get_args(raw: str, mut requested: ClipboardFormat) -> bool {
     if raw == "" { return true }
     let first: u64 = whitespace(raw, 0u64)
     if first >= raw.len() || raw.byte(first) != 123u8 { return false }
@@ -129,8 +142,8 @@ pub fn clipboard_get_args(raw: str, mut files: bool) -> bool {
     if raw.byte(start) != 34u8 { return false }
     let finish: u64 = string_end(raw, start)
     let value: str = decode_target(fragment(raw,start,finish))
-    files = clipboard_file_format(value)
-    whitespace(raw, finish) == end - 1u64 && (files || clipboard_text_format(value))
+    requested = requested_clipboard_format(value)
+    whitespace(raw, finish) == end - 1u64 && accepts_clipboard_format(value)
 }
 
 pub fn clipboard_get_success(data: str) -> str {
@@ -207,4 +220,11 @@ pub fn clipboard_read_result(request: RequestContext, catalog: ClipboardCatalog,
     let failed: str = if member(output,"supported") == "true" { "false" } else { "true" }
     let summary: str = if failed == "true" { "Clipboard read is unavailable." } else { "Clipboard read succeeded (${count} available type(s); text ${mode})." }
     rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
+}
+
+pub fn clipboard_format_result(requested: ClipboardFormat, response: str) -> str {
+    if requested.automatic && member(response,"ok") == "true" && member(member(response,"data"),"found") == "false" {
+        return clipboard_get_success("{\"type\":\"auto\",\"found\":false}")
+    }
+    response
 }
