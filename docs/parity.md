@@ -1936,3 +1936,14 @@ endpoints in mixed plans. Scroll checks surface freshness and dimensions.
 Experimental push clients retain a broader frame check. Repaints inside
 and outside those regions and the separate push behavior remain unverified
 in Ferro. The agent-desktop head stayed at 433a9ca. Both pins are unchanged.
+
+### Search a macOS accessibility surface (0.94.0)
+
+[Surface fixture](../tests/test_snapshot_surfaces.py) counts match the pinned
+agent-desktop CLI. Window, focused and alert each yielded five nodes,
+menubar three, and menu, sheet and popover one each. CLI and MCP found
+one exact name per surface. An application menu needs no window ID.
+Counting kept a menu item reference readable. Closing the bar invalidated
+it and a new search reported the missing surface. These cases cover a
+controlled AppKit fixture. System surfaces, competing windows, changing
+focus, browser popovers and other platforms still need separate evidence.

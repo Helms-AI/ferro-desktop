@@ -20,11 +20,11 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         query.window = value
         return true
     }
-    if query.filter.active { return find_option(mut query.filter, key, value) }
     if key == "surface" && query.view.surface == "" && known_surface(value) {
         query.view.surface = value
         return true
     }
+    if query.filter.active { return find_option(mut query.filter, key, value) }
     view_option(mut query, key, value)
 }
 
@@ -86,10 +86,10 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
         if flag == "--root" { key = "root" }
         if flag == "--app" { key = "app" }
         if flag == "--window-id" { key = "window_id" }
+        if flag == "--surface" { key = "surface" }
         if !finding {
             if flag == "--include-bounds" { key = "include_bounds" }
             if flag == "-i" || flag == "--interactive-only" { key = "interactive_only" }
-            if flag == "--surface" { key = "surface" }
             if flag == "--compact" { key = "compact" }
             if flag == "--skeleton" { key = "skeleton" }
         }

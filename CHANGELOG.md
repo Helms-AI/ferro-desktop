@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.94.0
+
+- Search a specific macOS accessibility surface with `find --surface` or
+  the `surface` argument to `desktop_find`. Choose a window, focused
+  window, alert, sheet, popover, menu or menu bar.
+
 ## 0.93.0
 
 - Set deadlines for Windows and Linux accessibility searches and

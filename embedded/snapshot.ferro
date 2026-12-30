@@ -50,11 +50,11 @@ pub fn ad_snapshot(adapter: Ptr, app: Ptr, surface: i32, depth: u8, interactive:
     let query: SnapshotQuery = default_query()
     query.depth = depth.to_u64()
     if query.depth > 50u64 {
-        return command_envelope(out, surface_problem("INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
+        return command_envelope(out, surface_problem(false, "INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
     }
     query.view.surface = surface_name(surface)
     if query.view.surface == "" {
-        return command_envelope(out, surface_problem("PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
+        return command_envelope(out, surface_problem(false, "PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
     }
     if app.is_null() {
         let front: Ptr = send_object(refreshed_workspace(), selector("frontmostApplication"))

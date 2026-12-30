@@ -528,7 +528,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `call list_apps JSON` | `list_apps` | Cua-style running processes and installed applications, including launch paths |
 | `call list_windows JSON` | `list_windows` | Cua-style numeric window IDs, bounds and visible stacking order |
 | `snapshot --app NAME [--window-id ID] [--surface KIND] [--max-depth N] [--include-bounds]` | `desktop_snapshot` | A selected surface, up to 2,048 accessibility nodes and depth 50 (default 10) |
-| `find --app NAME [--window-id ID]` | `desktop_find` | Search by role, name, text, value, description or native ID |
+| `find --app NAME [--window-id ID] [--surface KIND]` | `desktop_find` | Search by role, name, text, value, description or native ID |
 | `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause or observe text, window titles, menu state, element predicates and lifecycle events |
 | `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
 | `is REF [--property KEY]` | `desktop_is` | Check visible (default), enabled, focused, selected, expanded or checked when applicable |
@@ -867,9 +867,11 @@ Each row has a path ID, type and optional title. Menus also report an item count
 
 Embedded callers can use `ad_list_surfaces_exact` with the target PID. [The C client](tests/fixtures/surfaces.c) shows the borrowed row lifetime. The list must be released even if its count is zero.
 
-### Choose a snapshot surface
+### Choose a macOS surface
 
-Use `snapshot --app "$APP" --surface sheet` or pass `surface` to `desktop_snapshot`. Choose `window`, `focused`, `sheet`, `popover` or `alert` for window content. Use `menu` or `menubar` for application menus. Menu snapshots omit the window field and allow inspection only. Omit the surface when drilling into a `--root` reference. A closed menu invalidates its references.
+Use `snapshot --app "$APP" --surface sheet` to inspect a sheet. To search only that sheet, run `find --app "$APP" --surface sheet --name Save --count`. Pass `surface` to `desktop_snapshot` or `desktop_find` over MCP.
+
+Omit `--window-id` for application menus. Choose `window`, `focused`, `sheet`, `popover` or `alert` for window content. Use `menu` or `menubar` for application menus. Menu snapshots omit the window field and allow inspection only. Omit the surface when drilling into a `--root` reference. A closed menu invalidates its references.
 
 Check `complete` before concluding that a control is missing. If false, inspect `nodes_observed` and `subtree_truncated` and narrow the next request. A requested depth boundary uses `children_count` and can still be complete.
 
