@@ -28,6 +28,11 @@ class PinnedInventory(unittest.TestCase):
         for name in ("start_session","list_sessions","get_session","end_session"):
             row = next(line for line in text.splitlines() if line.startswith("| `"+name+"` |"))
             self.assertIn("same schema",row)
+        own = result.stdout.split("## Ferro MCP",1)[1]
+        self.assertFalse("same schema" in own,"Local discovery must not report a self-match")
+        for profile in (legacy,text):
+            windows = next(line for line in profile.splitlines() if line.startswith("| `list_windows` |"))
+            self.assertIn("same schema",windows)
         self.assertNotIn(str(Path.cwd()), result.stdout)
         self.assertEqual(result.stdout, Path("docs/surfaces.md").read_text())
 

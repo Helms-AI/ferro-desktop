@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.113.0
+
+- Reopen idle sessions with fresh references on the next desktop call.
+  Keep explicit closure in effect until restart.
+- Accept scoped window listings in both macOS Cua profiles and report
+  the active Space when the system provides it.
+- Label local tool schemas separately from upstream comparisons.
+
 ## 0.112.0
 
 - macOS field reads distinguish readable text from literal contents.

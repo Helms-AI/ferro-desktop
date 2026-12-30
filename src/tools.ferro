@@ -4,8 +4,8 @@ pub fn observation_schema(name: str, description: str, properties: str) -> str {
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false,\"oneOf\":[{\"required\":[\"app\"]},{\"required\":[\"root\"]}],\"dependencies\":{\"window_id\":[\"app\"]}}}"
 }
 
-pub fn cua_read_tools() -> str {
-    let windows_tool: str = cua_window_schema()
+pub fn cua_read_tools(legacy: bool) -> str {
+    let windows_tool: str = cua_window_schema(legacy)
     let apps_tool: str = cua_app_schema()
     let metadata: str = metadata_schema()
     "${windows_tool},${apps_tool},${metadata}"
@@ -14,13 +14,13 @@ pub fn cua_read_tools() -> str {
 pub fn cua_embedded_catalog() -> str {
     let listing: str = list_sessions_schema()
     let status: str = get_session_schema()
-    let tools: str = cua_read_tools()
+    let tools: str = cua_read_tools(false)
     let placement: str = placement_schema()
     "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement},${listing},${status}]}"
 }
 
 pub fn tool_catalog(legacy: bool) -> str {
-    let read_tools: str = cua_read_tools()
+    let read_tools: str = cua_read_tools(legacy)
     let frame: str = frame_schema()
     let actions: str = token_catalog()
     let portable_clipboard: str = cua_clipboard_schemas()
@@ -201,6 +201,7 @@ pub fn legacy_tool(tool: str) -> bool {
 
 pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
     let sessions: StdioSessions = refs.sessions
+    if tool == "list_windows" { return rpc_result(request,inventory_wire(discover_windows(session_payload(raw)))) }
     if tool == "check_permissions" { return rpc_result(request,inventory_wire(permission_probe(raw))) }
     if tool == "set_window_frame" {
         let missing: str = missing_frame_field(raw)

@@ -75,6 +75,8 @@ class DirectSessions(unittest.TestCase):
                               ("get_session",{"session":"fresh"}),("end_session",{"session":"fresh"}),
                               ("check_permissions",{"session":"fresh"})])
                 results: list[str] = []
+                cases.extend([("list_windows",{"session":"inventory","pid":2147483647}),
+                              ("get_session",{"session":"inventory"})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")
@@ -82,6 +84,10 @@ class DirectSessions(unittest.TestCase):
                     response = json.loads(reply())
                     self.assertEqual(response["id"],seq)
                     data: SessionRow = response["result"]["structuredContent"]
+                    if tool == "list_windows" and args.get("session")=="inventory":
+                        self.assertEqual(data.get("windows"),[],binary.name)
+                        results.append(json.dumps(data,sort_keys=True))
+                        continue
                     if tool == "check_permissions" and "accessibility" in data:
                         self.assertEqual(data["direct_capture_status"],"not_checked")
                         self.assertIsNone(data["direct_capture_error"])

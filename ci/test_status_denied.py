@@ -26,6 +26,9 @@ class Denied(unittest.TestCase):
                            "CGPreflightScreenCaptureAccess","IsSecureEventInputEnabled"):
                 self.assertIn("@"+symbol+"(",raw)
                 raw = raw.replace("@"+symbol+"(","@fixture"+symbol+"(")
+            for name in ("SLSGetActiveSpace","CGSGetActiveSpace"):
+                self.assertIn(name,raw)
+                raw = raw.replace(name,"X"+name[1:])
             executable = stage/"permissions"
             denied = stage/"permissions.ll"
             denied.write_text(raw)
@@ -40,6 +43,11 @@ class Denied(unittest.TestCase):
             for key in ("accessibility","screen_recording","input_monitoring"):
                 self.assertIs(state[key],False)
             self.assertIs(state["secure_event_input_enabled"],True)
+            query = json.dumps({"pid":2147483647})
+            inventory = json.loads(subprocess.check_output([executable,"call","list_windows",query],
+                                                            text=True,timeout=5))
+            self.assertEqual(inventory["windows"],[])
+            self.assertIsNone(inventory["current_space_id"])
             self.assertEqual(state["direct_capture_status"],"not_checked")
             subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-dynamiclib","-O2",module,
                 ROOT/"tests/fixtures/status_denied.c",*flags,"-o",lib],check=True)

@@ -156,7 +156,8 @@ def build() -> None:
         name = "libferro_desktop.dylib"
         subprocess.run(["clang", "-target", "arm64-apple-macosx15.0.0", "-dynamiclib", "-O2",
                         "-Wl,-dead_strip", "-Wl,-exported_symbols_list," + str(exports),
-                        "-install_name", "@rpath/" + name, module, ROOT / "providers/macos/ax_timeout.ll", "-framework", "CoreGraphics",
+                        "-install_name", "@rpath/" + name, module, ROOT / "providers/macos/ax_timeout.ll",
+                        ROOT / "providers/macos/window_server.ll", "-framework", "CoreGraphics",
                         "-framework", "CoreFoundation", "-framework", "AppKit", "-framework",
                         "ApplicationServices", "-framework", "Carbon", "-framework", "ImageIO", "-lsqlite3", "-lz", "-o", stage / name], check=True)
         (stage / name).replace(BUILD / name)

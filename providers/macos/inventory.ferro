@@ -80,6 +80,24 @@ pub fn append_window(mut listing: WindowListing, info: Ptr, stack: Ptr) {
     listing.lines.push("\n- ${app} (pid ${pid}) ${heading} [window_id: ${id}] ${w}x${h}+${x}+${y}${suffix}")
 }
 
+extern fn fd_window_connection(function: Ptr) -> u32
+extern fn fd_active_space(function: Ptr, connection: u32) -> u64
+
+// Resolve optional system symbols only from the already loaded frameworks.
+// The active Space is global. It does not imply membership for a window.
+pub fn active_space_id() -> str {
+    let loaded: Ptr = Ptr.from_u64(18446744073709551614u64)
+    let main: Ptr = dlsym(loaded,"CGSMainConnectionID".as_cstr())
+    if main.is_null() { return "null" }
+    let active: Ptr = dlsym(loaded,"SLSGetActiveSpace".as_cstr())
+    if active.is_null() { active = dlsym(loaded,"CGSGetActiveSpace".as_cstr()) }
+    if active.is_null() { return "null" }
+    let connection: u32 = fd_window_connection(main)
+    if connection == 0u32 { return "null" }
+    let space: u64 = fd_active_space(active,connection)
+    if space == 0u64 { "null" } else { "${space}" }
+}
+
 pub fn native_window_inventory(query: WindowQuery) -> DiscoveryResult {
     let pool: Ptr = objc_autoreleasePoolPush()
     let all: Ptr = CGWindowListCopyWindowInfo(if query.visible_only { 17u32 } else { 16u32 }, 0u32)
@@ -100,8 +118,9 @@ pub fn native_window_inventory(query: WindowQuery) -> DiscoveryResult {
     if !query.visible_only && !visible.is_null() { CFRelease(visible) }
     CFRelease(all)
     objc_autoreleasePoolPop(pool)
+    let current: str = active_space_id()
     let count: u64 = listing.count
     let rows: str = listing.rows
     let lines: str = listing.lines
-    DiscoveryResult { content: "Found ${count} window(s).${lines}", structured: "{\"windows\":[${rows}],\"current_space_id\":null}", failed: false }
+    DiscoveryResult { content: "Found ${count} window(s).${lines}", structured: "{\"windows\":[${rows}],\"current_space_id\":${current}}", failed: false }
 }
