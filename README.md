@@ -303,10 +303,10 @@ or browser toolbar can invalidate the tree. Never automatically replay a click.
 The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, AT-SPI window ID, depth, timestamp and identity digests for the window and each reference. A changed window, target address, index, label or role requires a fresh search. A sibling label change alone leaves other targets usable. Take a new snapshot after updating from 0.25.0 or earlier. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
 
 On X11, `clipboard-get` and `desktop_clipboard_get` read shared
-UTF-8 text from the CLIPBOARD selection. A missing owner returns
+UTF-8 or Latin-1 STRING text from the CLIPBOARD selection. A missing owner returns
 `found: false`. Empty text returns an empty string. The read waits up
-to five seconds for the owner and only accepts direct transfers up to
-1 MiB. Incremental transfers, images, file references, setting text and
+to five seconds for the owner across the entire transfer and accepts
+up to 64 MiB, including incremental replies. Images, file references, setting text and
 Wayland clipboard access remain unsupported. With permission, use
 `clipboard-clear` or `desktop_clipboard_clear` to remove all CLIPBOARD
 formats. PRIMARY remains separate. Check the selection before retrying.

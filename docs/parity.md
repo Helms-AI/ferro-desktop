@@ -1292,3 +1292,24 @@ read forms and a clear receipt. The pin clears a populated selection
 and Ferro clears the empty selection. A separate MCP test verifies
 clearing populated GTK content, invalid input and refusal on Wayland.
 Races with other owners and clipboard managers remain unverified.
+
+## 0.62.0 · Linux X11 incremental text transfers
+
+The pinned agent-desktop and Ferro each read all six million Unicode
+characters (18 MB) from GTK under private Xvfb. A second test asks
+Ferro over MCP for 64 MiB plus one byte, checks the explicit size error
+and queries the catalog on the same connection after refusal.
+
+The requestor subscribes before deleting the INCR header, acknowledges
+each property and validates UTF-8 after assembly so a character can cross
+chunk boundaries. All chunks share the initial wait deadline. The 64 MiB
+limit applies to source bytes before JSON encoding. A blocked X server
+can still delay synchronous Xlib calls. Mid-transfer owner replacement,
+malformed chunks and cancellation still need dedicated
+tests. See [the Linux suite](../ci/test_linux.py).
+
+Ferro queries up to 4,096 advertised targets and prefers UTF8_STRING,
+then text/plain;charset=utf-8, text/plain and finally Latin-1 STRING.
+GTK owners offering each of the last three in isolation return the
+same accented text through both executables. Target list overflow,
+mixed offers, embedded NUL and malformed data need further comparison.

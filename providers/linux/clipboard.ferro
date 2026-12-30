@@ -45,28 +45,118 @@ pub fn x11_read_failed() -> str {
     linux_failure("clipboard-get", "ACTION_FAILED", "Clipboard owner changed or UTF-8 selection was unavailable")
 }
 
-pub fn x11_selection_data(query: SelectionRead) -> str {
+extern fn g_convert(bytes: Ptr, size: i64, to: Ptr, source: Ptr, read: Ptr, mut written: u64, error: Ptr) -> Ptr
+extern fn XSelectInput(display: Ptr, window: u64, mask: i64) -> i32
+extern fn XDeleteProperty(display: Ptr, window: u64, property: u64) -> i32
+extern fn g_string_sized_new(size: u64) -> Ptr
+extern fn g_string_append_len(buffer: Ptr, bytes: Ptr, length: i64) -> Ptr
+extern fn g_string_free(buffer: Ptr, release: i32) -> Ptr
+
+pub fn x11_chunk_ready(query: SelectionRead, event: Ptr, start: u64) -> bool {
+    while monotonic_ms() - start < 5000u64 {
+        if XCheckTypedWindowEvent(query.display, query.window, 28i32, event) == 0i32 { pause_ms(5u64); continue }
+        // XPropertyEvent on LP64, ignore our own PropertyDelete acknowledgements.
+        if stat_field(event,40u64,8u64) == query.property && stat_field(event,56u64,4u64) == 0u64 { return true }
+    }
+    false
+}
+
+pub fn x11_transfer(query: SelectionRead, event: Ptr, start: u64, buffer: Ptr) -> str {
+    let total: u64 = 0u64
+    let incremental: bool = false
+    while true {
+        if incremental && !x11_chunk_ready(query,event,start) {
+            return linux_failure("clipboard-get","TIMEOUT","Clipboard transfer did not finish within five seconds")
+        }
+        let actual: u64 = 0u64
+        let format: i32 = 0i32
+        let count: u64 = 0u64
+        let extra: u64 = 0u64
+        let address: u64 = 0u64
+        // Read the initial property without deletion so we can subscribe before
+        // acknowledging INCR. XGetWindowProperty lengths count 32-bit units.
+        let remove: i32 = if incremental { 1i32 } else { 0i32 }
+        let requested: u64 = if incremental { query.target } else { 0u64 }
+        let units: i64 = ((67108864u64 - total + 3u64) / 4u64).to_i64()
+        let status: i32 = XGetWindowProperty(query.display,query.window,query.property,0i64,units,remove,requested,mut actual,mut format,mut count,mut extra,mut address)
+        let bytes: Ptr = Ptr.from_u64(address)
+        let valid: bool = status == 0i32 && actual == query.target && format == 8i32 && extra == 0u64 && count <= 67108864u64 - total && !bytes.is_null()
+        if valid && count != 0u64 { let _ = g_string_append_len(buffer,bytes,count.to_i64()) }
+        if !bytes.is_null() { let _ = XFree(bytes) }
+        if XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
+        if !incremental && status == 0i32 && actual == XInternAtom(query.display,"INCR".as_cstr(),0i32) && format == 32i32 && count == 1u64 && extra == 0u64 {
+            let _ = XSelectInput(query.display,query.window,4194304i64)
+            let _ = XDeleteProperty(query.display,query.window,query.property)
+            let _ = XFlush(query.display)
+            incremental = true
+            continue
+        }
+        if status == 0i32 && actual == query.target && format == 8i32 && (extra != 0u64 || count > 67108864u64 - total) {
+            return linux_failure("clipboard-get","ACTION_FAILED","The clipboard holds more than the 64 MiB cap")
+        }
+        if !valid { return x11_read_failed() }
+        total = total + count
+        if !incremental || count == 0u64 { break }
+    }
+    // GString stores a pointer to its NUL-terminated bytes in the first field.
+    let data: Ptr = Ptr.from_u64(stat_field(buffer,0u64,8u64))
+    if query.target == 31u64 {
+        // XA_STRING is Latin-1. Validate the converted length before treating it as a C string.
+        let written: u64 = 0u64
+        let converted: Ptr = g_convert(data,total.to_i64(),"UTF-8".as_cstr(),"ISO-8859-1".as_cstr(),Ptr.null(),mut written,Ptr.null())
+        if converted.is_null() { return x11_read_failed() }
+        let result: str = x11_utf8_result(converted,written)
+        g_free(converted)
+        return result
+    }
+    x11_utf8_result(data,total)
+}
+
+pub fn x11_utf8_result(data: Ptr, total: u64) -> str {
+    if g_utf8_validate(data,total.to_i64(),Ptr.null()) == 0i32 { return x11_read_failed() }
+    let value: str = quoted(Ptr.to_str(data))
+    x11_clipboard_success("{\"type\":\"text\",\"text\":${value}}")
+}
+
+pub fn x11_text_target(query: SelectionRead, atoms: Ptr, count: u64) -> u64 {
+    let utf8: u64 = XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32)
+    let mime: u64 = XInternAtom(query.display,"text/plain;charset=utf-8".as_cstr(),0i32)
+    let plain: u64 = XInternAtom(query.display,"text/plain".as_cstr(),0i32)
+    let best: u64 = 0u64
+    let i: u64 = 0u64
+    while i < count {
+        // Xlib expands format-32 properties into native longs.
+        let atom: u64 = stat_field(atoms,i * 8u64,8u64)
+        if atom == utf8 { return utf8 }
+        if atom == mime { best = mime }
+        if atom == plain && best != mime { best = plain }
+        if atom == 31u64 && best == 0u64 { best = atom }
+        i = i + 1u64
+    }
+    best
+}
+
+pub fn x11_targets(query: SelectionRead, event: Ptr, start: u64) -> str {
     let actual: u64 = 0u64
     let format: i32 = 0i32
     let count: u64 = 0u64
     let extra: u64 = 0u64
     let address: u64 = 0u64
-    // XGetWindowProperty lengths count 32-bit units. Refuse partial and INCR payloads.
-    let status: i32 = XGetWindowProperty(query.display, query.window, query.property, 0i64, 262144i64, 1i32, query.target, mut actual, mut format, mut count, mut extra, mut address)
-    let bytes: Ptr = Ptr.from_u64(address)
-    let response: str = x11_read_failed()
-    if status == 0i32 && actual == query.target && format == 8i32 && extra == 0u64 && count <= 1048576u64 && !bytes.is_null() {
-        if g_utf8_validate(bytes, count.to_i64(), Ptr.null()) != 0i32 && XGetSelectionOwner(query.display, query.selection) == query.owner {
-            let value: str = quoted(Ptr.to_str(bytes))
-            response = x11_clipboard_success("{\"type\":\"text\",\"text\":${value}}")
-        }
+    let status: i32 = XGetWindowProperty(query.display,query.window,query.property,0i64,4096i64,1i32,4u64,mut actual,mut format,mut count,mut extra,mut address)
+    let atoms: Ptr = Ptr.from_u64(address)
+    let valid: bool = status == 0i32 && actual == 4u64 && format == 32i32 && extra == 0u64 && !atoms.is_null()
+    let target: u64 = if valid { x11_text_target(query,atoms,count) } else { 0u64 }
+    if !atoms.is_null() { let _ = XFree(atoms) }
+    if !valid || XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
+    if target == 0u64 { return x11_no_text() }
+    let chosen: SelectionRead = SelectionRead {
+        display: query.display, window: query.window, selection: query.selection,
+        owner: query.owner, target: target, property: query.property,
     }
-    if !bytes.is_null() { let _ = XFree(bytes) }
-    response
+    x11_wait_selection(chosen,event,start,false)
 }
 
-pub fn x11_wait_selection(query: SelectionRead, event: Ptr) -> str {
-    let start: u64 = monotonic_ms()
+pub fn x11_wait_selection(query: SelectionRead, event: Ptr, start: u64, listing: bool) -> str {
     let _ = XConvertSelection(query.display, query.selection, query.target, query.property, query.window, 0u64)
     let _ = XFlush(query.display)
     while monotonic_ms() - start < 5000u64 {
@@ -77,7 +167,11 @@ pub fn x11_wait_selection(query: SelectionRead, event: Ptr) -> str {
         let property: u64 = stat_field(event,56u64,8u64)
         if property == 0u64 { return x11_no_text() }
         if property != query.property { return x11_read_failed() }
-        return x11_selection_data(query)
+        if listing { return x11_targets(query,event,start) }
+        let buffer: Ptr = g_string_sized_new(256u64)
+        let response: str = x11_transfer(query,event,start,buffer)
+        let _ = g_string_free(buffer,1i32)
+        return response
     }
     linux_failure("clipboard-get", "TIMEOUT", "Clipboard owner did not answer within five seconds")
 }
@@ -90,11 +184,11 @@ pub fn x11_read_clipboard(display: Ptr) -> str {
     if window == 0u64 { return x11_read_failed() }
     let query: SelectionRead = SelectionRead {
         display: display, window: window, selection: selection, owner: owner,
-        target: XInternAtom(display,"UTF8_STRING".as_cstr(),0i32),
+        target: XInternAtom(display,"TARGETS".as_cstr(),0i32),
         property: XInternAtom(display,"_FERRO_CLIPBOARD".as_cstr(),0i32),
     }
     let event: Ptr = g_malloc0(192u64)
-    let response: str = x11_wait_selection(query, event)
+    let response: str = x11_wait_selection(query,event,monotonic_ms(),true)
     g_free(event)
     response
 }
