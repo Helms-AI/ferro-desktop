@@ -1,5 +1,7 @@
 """Compare placement on one disposable macOS window in two legacy servers."""
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -206,6 +208,68 @@ class LivePlacement(unittest.TestCase):
                         expected = observed
                     else:
                         self.assertEqual(observed,expected)
+
+    def test_window_inventory_deadline(self) -> None:
+        pinned("deps/agent-desktop")
+        name = "FerroInventoryDeadline"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            pin = Probe(AGENT,Path(directory))
+            local = Probe(FERRO,Path(directory))
+            for limit in (5000,0,86400001):
+                flags = ["list-windows","--app",name,"--timeout-ms",str(limit)]
+                expected: list[str] = []
+                for probe in (pin,local):
+                    env = {"PATH":os.defpath,"HOME":directory,"DO_NOT_TRACK":"1","NO_COLOR":"1"}
+                    result = subprocess.run([probe.binary,*flags],cwd=directory,env=env,
+                                            capture_output=True,text=True,timeout=8)
+                    self.assertEqual(result.returncode,0 if limit==5000 else 1,result.stderr[:170])
+                    payload = json.loads(result.stdout)
+                    call = {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_list_windows",
+                            "arguments":{"app":name,"timeout_ms":limit}}}
+                    init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                            "capabilities":{},"clientInfo":{"name":"ferro-fixture","version":"1"}}}
+                    lines = [json.dumps(init),'{"jsonrpc":"2.0","method":"notifications/initialized"}',json.dumps(call)]
+                    replies = probe.run("mcp",stdin="\n".join(lines)+"\n")
+                    reply = next(json.loads(row) for row in replies.splitlines() if json.loads(row).get("id")==2)
+                    self.assertIn("result",reply,reply)
+                    pair = [json.dumps(item,sort_keys=True) for item in (payload,reply["result"]["structuredContent"])]
+                    if probe==pin:
+                        expected = pair
+                    else:
+                        self.assertEqual(pair,expected)
+
+    def test_global_fixture_inventory(self) -> None:
+        pinned("deps/agent-desktop")
+        app = Fixture(build_fixture("FerroGlobalInventory","tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        target,sibling = sorted(windows(app.pid))
+        # Keep only the two owned rows. Never log or persist the desktop list.
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            def owned(binary: Path) -> list[str]:
+                result = subprocess.run([binary,"list-windows"],cwd=directory,
+                    env={"HOME":directory,"PATH":os.defpath,"DO_NOT_TRACK":"1"},stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,timeout=10)
+                self.assertEqual(result.returncode,0,binary.name)
+                items = json.loads(result.stdout)["data"]
+                return [json.dumps(item,sort_keys=True) for item in items if item["pid"]==app.pid]
+
+            expected = owned(AGENT)
+            self.assertEqual({json.loads(item)["id"] for item in expected},{f"w-{target}",f"w-{sibling}"})
+            self.assertEqual(owned(FERRO),expected)
+            init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                    "capabilities":{},"clientInfo":{"name":"ferro-fixture","version":"1"}}}
+            call = {"jsonrpc":"2.0","id":2,"method":"tools/call",
+                    "params":{"name":"desktop_list_windows","arguments":{}}}
+            lines = [json.dumps(init),'{"jsonrpc":"2.0","method":"notifications/initialized"}',json.dumps(call)]
+            for binary in (AGENT,FERRO):
+                replies = Probe(binary,Path(directory)).run("mcp",stdin="\n".join(lines)+"\n")
+                reply = next(json.loads(row) for row in replies.splitlines() if json.loads(row).get("id")==2)
+                items = reply["result"]["structuredContent"]["data"]
+                self.assertEqual([json.dumps(item,sort_keys=True) for item in items if item["pid"]==app.pid],expected)
 
     def test_schema(self) -> None:
         pinned("deps/cuda-drivers")

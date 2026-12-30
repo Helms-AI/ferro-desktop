@@ -25,7 +25,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `launch`
 - [ ] `close-app`
 - [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline and alias behavior remain open.
-- [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global inventory and ambiguous titles remain open.
+- [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global fixture checks and deadlines in 0.87.0. Ambiguous titles remain open.
 - [ ] `focus-window`
 - [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
 - [ ] `move-window` — macOS exact visible window tested in 0.83.0.
@@ -1826,3 +1826,22 @@ IDs before declaring placement parity.
 Upstream drift check on 2026-12-30. [Four more Cua commits](https://github.com/trycua/cua/compare/9fc468d9178718adf6d1c0513e552d8f7108917b...4d1b360de3b70dca0f005f0a88e12163df21195f)
 bring the difference to 323 commits ahead of the source pin without
 changing libs/cua-driver. agent-desktop remains at 433a9ca.
+
+### 0.87.0 · macOS window inventory deadlines
+
+[Live comparison](../ci/test_placement_live.py) checks a successful
+5000 ms scoped list, immediate timeout and an out-of-range timeout
+against agent-desktop on the CLI and MCP. The global comparison keeps
+only the two fixture rows. It cannot establish equivalence for every
+application on the desktop. The global route reads WindowServer metadata
+and restricts accessibility probing to the foreground application.
+Filtering by app requests that owner's accessibility state.
+
+[Protocol tests](../tests/test_interop.py) cover unsigned integer limits,
+negative and fractional durations, duplicate fields and empty selectors.
+The deadline covers enumeration and result checks. An in-progress OS call
+can overrun the deadline. A disposable AppKit owner blocks its main thread for two seconds. A
+175 ms request returns a timeout with no rows. The next ordinary request
+recovers both windows. Focus transitions, same-title windows, competing
+processes, accessibility denial and deadline overruns inside native calls
+need continued testing.

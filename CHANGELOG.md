@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.87.0
+
+- List macOS windows across applications through `list-windows` and
+  `desktop_list_windows`. Limit the query to one app for more detailed
+  accessibility state. Set a deadline with `--timeout-ms` or `timeout_ms`.
+
 ## 0.86.0
 
 - Inspect minimized macOS windows by app through the CLI, MCP or embedded

@@ -113,7 +113,27 @@ class Windows(unittest.TestCase):
     def test_windows_schema_and_geometry(self) -> None:
         catalog = json.loads(run_driver("mcp", stdin='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'))
         schema = next(t["inputSchema"] for t in catalog["result"]["tools"] if t["name"] == "desktop_list_windows")
-        self.assertEqual(schema.get("required"), ["app"])
+        self.assertNotIn("required",schema)
+        self.assertEqual(set(schema["properties"]),{"app","timeout_ms"})
+        self.assertFalse(schema["additionalProperties"])
+
+    def test_inventory_timeout_recovery(self) -> None:
+        self.app.lease.with_suffix(".busy").touch()
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"busy\n")
+            result = subprocess.run([".build/ferro-desktop","list-windows","--app","FerroWindowFixture",
+                                     "--timeout-ms","175"],capture_output=True,text=True,timeout=1.5)
+            self.assertEqual(result.returncode,1)
+            response = json.loads(result.stdout)
+            self.assertNotIn("data",response)
+            self.assertEqual(response["error"]["code"],"TIMEOUT")
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"available\n")
+        recovered = json.loads(run_driver("list-windows","--app","FerroWindowFixture","--timeout-ms","5000"))
+        self.assertEqual(len(recovered["data"]),2)
+        self.assertTrue(all(row["pid"]==self.app.pid and row["accessible"] for row in recovered["data"]))
 
     def test_coordinate_wire_type(self) -> None:
         for row in json.loads(run_driver("list-windows", "--app", "FerroWindowFixture"))["data"]:

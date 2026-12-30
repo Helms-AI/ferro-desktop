@@ -111,8 +111,8 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_list_windows" {
         return HelpPage {
-            path: "list-windows", usage: "ferro-desktop list-windows --app NAME",
-            options: "--app is required. Use the exact app name or bundle ID.",
+            path: "list-windows", usage: "ferro-desktop list-windows [--app NAME] [--timeout-ms MS]",
+            options: "Omit --app for all owners. --timeout-ms defaults to 5000 and accepts 0 to 86400000.",
             argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"\$APP\"]",
             output: "data[] lists app windows with id (w-N), pid, title, bounds and visibility. Use a returned id for --window-id.",
             effects: "Reads window metadata. Screen Recording can affect title availability.",

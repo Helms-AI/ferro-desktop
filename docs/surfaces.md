@@ -199,7 +199,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | absent |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
-| `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | different schema |
+| `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | same schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | same schema |
 | `desktop_minimize` | `app`, `window_id` | — | `855eed88057f` | same schema |
 | `desktop_mouse_click` | `button`, `count`, `modifiers`, `xy*` | — | `a572fb12fd11` | absent |
@@ -397,7 +397,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_apps` | `app` | — | `3b5023abf9aa` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
-| `desktop_list_windows` | `app*` | — | `83c66b39593c` | same schema |
+| `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | same schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | same schema |
 | `desktop_minimize` | `app`, `window_id` | — | `855eed88057f` | same schema |
 | `desktop_mouse_move` | `xy*` | — | `d28213b7a7e0` | same schema |
