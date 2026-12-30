@@ -65,10 +65,12 @@ pub fn write_default(db: Ptr, key: str, value: str) -> bool {
     ok
 }
 
-pub fn save_dimension(dimension: u64) -> bool {
+pub fn save_defaults(walk: SavedWalk, dimension: str) -> bool {
     let db: Ptr = settings_database(true)
     if db.is_null() { return false }
-    let committed: bool = write_default(db,"max_image_dimension","${dimension}") && session_sql(db,"COMMIT")
+    let committed: bool = write_default(db,"max_image_dimension",dimension) &&
+        write_default(db,"max_elements",walk.nodes) && write_default(db,"max_depth",walk.depth) &&
+        write_default(db,"timeout_ms",walk.timeout) && session_sql(db,"COMMIT")
     let _ = sqlite3_close(db)
     committed
 }

@@ -60,41 +60,58 @@ pub fn config_update_schema() -> str {
 
 extern fn sqlite3_changes(db: Ptr) -> i32
 
-pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBinding, db: Ptr, config: DriverConfig) -> str {
-    let args: str = session_payload(raw)
-    if has_walk_settings(args) { return update_walk_settings(request,args,config) }
-    let value: str = member(args,"max_image_dimension")
-    let start: u64 = whitespace(args,1u64)
-    if start >= args.len() { return rpc_result(request,session_input_error()) }
-    if args.byte(start) == 125u8 {
-        return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
-    }
-    let end: u64 = string_end(args,start)
-    let first: u64 = whitespace(args,whitespace(args,end)+1u64)
-    let stop: u64 = whitespace(args,value_end(args,first,0u64))
-    if value == "" || stop >= args.len() || args.byte(stop) != 125u8 { return rpc_result(request,session_input_error()) }
+pub fn dimension_update(value: str) -> str {
+    if value == "" { return "" }
     let digits: str = if value.byte(0u64) == 34u8 { decode_target(value) } else { value }
-    if digits == "" || digits_end(digits,0u64) != digits.len() {
-        return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
-    }
+    if digits == "" || digits_end(digits,0u64) != digits.len() { return "" }
     let offset: u64 = 0u64
     while offset+1u64 < digits.len() && digits.byte(offset) == 48u8 { offset = offset+1u64 }
-    let number: str = fragment(digits,offset,digits.len())
-    if number.len() > 10u64 || decimal_digits(number) > 4294967295u64 {
+    fragment(digits,offset,digits.len())
+}
+
+pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBinding, db: Ptr, config: DriverConfig) -> str {
+    let args: str = session_payload(raw)
+    if !valid_config_fields(args) { return rpc_result(request,session_input_error()) }
+    let number: str = dimension_update(member(args,"max_image_dimension"))
+    if number.len() > 10u64 || (number != "" && decimal_digits(number) > 4294967295u64) {
         return rpc_result(request,sdk_listing_error("tool_invocation_failed","max_image_dimension ${number} exceeds u32::MAX"))
     }
+    let edit: WalkEdit = walk_edit(args)
+    if edit.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",edit.error)) }
+    let changes: str = edit.summary
+    if number == "" && changes == "" {
+        return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
+    }
     let label: str = decode_target(member(raw,"session"))
-    let dimension: u64 = decimal_digits(number)
-    if label == "" {
-        if !save_dimension(dimension) {
-            return rpc_result(request,sdk_listing_error("tool_invocation_failed","Cannot save the private screenshot limit"))
+    let scoped: bool = number != "" && label != ""
+    let persistent: str = if scoped { "" } else { number }
+    let dimension: u64 = if number == "" { config.maximum } else { decimal_digits(number) }
+    // Keep the connection-local change reversible until the private store commits.
+    if scoped {
+        if !session_sql(db,"BEGIN") { return rpc_result(request,session_failure()) }
+        if !bind_dimension(db,binding,label,dimension) {
+            let _ = session_sql(db,"ROLLBACK")
+            return rpc_result(request,session_failure())
         }
-    } else if !bind_dimension(db,binding,label,dimension) {
+    }
+    if (persistent != "" || changes != "") && !save_defaults(edit.settings,persistent) {
+        if scoped { let _ = session_sql(db,"ROLLBACK") }
+        let detail: str = if changes == "" { "Cannot save the private screenshot limit" } else { "Cannot save window tree limits" }
+        return rpc_result(request,sdk_listing_error("tool_invocation_failed",detail))
+    }
+    if scoped && !session_sql(db,"COMMIT") {
+        let _ = session_sql(db,"ROLLBACK")
         return rpc_result(request,session_failure())
     }
-    let updated: DriverConfig = DriverConfig { limits:config.limits,saved:config.saved,maximum:dimension }
-    let summary: str = if label == "" { "Config updated: max_image_dimension=${dimension}" }
-        else { "Config updated: max_image_dimension=${dimension} (session-scoped; persisted default unchanged)" }
+    let updated: DriverConfig = if changes == "" { config } else { driver_config() }
+    updated.maximum = dimension
+    let summary: str = "Config updated: "
+    if changes != "" { summary.push("${changes} (applies now)") }
+    if number != "" {
+        if changes != "" { summary.push(", ") }
+        summary.push("max_image_dimension=${dimension}")
+        if scoped { summary.push(" (session-scoped; persisted default unchanged)") }
+    }
     rpc_result(request,inventory_wire(config_report("{}",updated,true,summary)))
 }
 

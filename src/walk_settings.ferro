@@ -20,12 +20,7 @@ pub fn walk_setting_schema() -> str {
     "${nodes},${depth},${timeout}"
 }
 
-pub fn has_walk_settings(args: str) -> bool {
-    member(args,"get_window_state.max_elements") != "" || member(args,"get_window_state.max_depth") != "" ||
-        member(args,"get_window_state.timeout_ms") != ""
-}
-
-pub fn valid_walk_fields(args: str) -> bool {
+pub fn valid_config_fields(args: str) -> bool {
     let pos: u64 = whitespace(args,1u64)
     let seen: u64 = 0u64
     while pos < args.len() && args.byte(pos) == 34u8 {
@@ -33,7 +28,8 @@ pub fn valid_walk_fields(args: str) -> bool {
         let key: str = decode_target(fragment(args,pos,end))
         let flag: u64 = if key == "get_window_state.max_elements" { 1u64 }
             else if key == "get_window_state.max_depth" { 2u64 }
-            else if key == "get_window_state.timeout_ms" { 4u64 } else { 0u64 }
+            else if key == "get_window_state.timeout_ms" { 4u64 }
+            else if key == "max_image_dimension" { 8u64 } else { 0u64 }
         if flag == 0u64 || (seen & flag) != 0u64 { return false }
         seen = seen | flag
         let start: u64 = whitespace(args,whitespace(args,end)+1u64)
@@ -72,21 +68,10 @@ pub fn walk_limit(args: str, key: str, low: u64, high: u64, mut edit: WalkEdit) 
     value
 }
 
-pub fn update_walk_settings(request: RequestContext, args: str, config: DriverConfig) -> str {
-    if !valid_walk_fields(args) { return rpc_result(request,session_input_error()) }
+pub fn walk_edit(args: str) -> WalkEdit {
     let edit: WalkEdit = WalkEdit { settings: SavedWalk { nodes:"",depth:"",timeout:"" },summary:"",error:"" }
     edit.settings.nodes = walk_limit(args,"get_window_state.max_elements",1u64,2000u64,mut edit)
     edit.settings.depth = walk_limit(args,"get_window_state.max_depth",1u64,25u64,mut edit)
     edit.settings.timeout = walk_limit(args,"get_window_state.timeout_ms",100u64,120000u64,mut edit)
-    if edit.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",edit.error)) }
-    let db: Ptr = settings_database(true)
-    let committed: bool = !db.is_null() && write_default(db,"max_elements",edit.settings.nodes) &&
-        write_default(db,"max_depth",edit.settings.depth) && write_default(db,"timeout_ms",edit.settings.timeout) &&
-        session_sql(db,"COMMIT")
-    if !db.is_null() { let _ = sqlite3_close(db) }
-    if !committed { return rpc_result(request,sdk_listing_error("tool_invocation_failed","Cannot save window tree limits")) }
-    let updated: DriverConfig = driver_config()
-    updated.maximum = config.maximum
-    let changes: str = edit.summary
-    rpc_result(request,inventory_wire(config_report("{}",updated,true,"Config updated: ${changes} (applies now)")))
+    edit
 }
