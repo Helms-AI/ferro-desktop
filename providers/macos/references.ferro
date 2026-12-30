@@ -211,10 +211,10 @@ pub fn control_result(refs: References, command: str, args: ControlArgs) -> str 
             let result: str = measured_control(refs,command,token,input,false,"",Ptr.null(),mut stats)
             if !disabled_before_delivery(result) { return result }
             let now: u64 = monotonic_ms()
-            if now >= end { return disabled_deadline(command,budget) }
+            if now >= end { return disabled_deadline(command,budget,end) }
             pause_ms(if end-now < 25u64 { end-now } else { 25u64 })
             let next: u64 = monotonic_ms()
-            if next >= end { return disabled_deadline(command,budget) }
+            if next >= end { return disabled_deadline(command,budget,end) }
             stats.remaining = end-next
         }
     }

@@ -2312,3 +2312,13 @@ On Windows a failed UI Automation enablement read produced a timeout
 for click, toggle and clear in the unavailable-provider fixture. Ferro
 now reports a stale reference on that path. Only a successful read
 that reports a disabled control can trigger the enablement wait.
+
+### Disabled control reports (0.116.0)
+
+The Linux comparison on a GTK button exposed a missing check reason
+at zero and missing recovery instructions at 90 and 5000 ms. The CLI
+now includes the live enablement failure in the immediate report or
+the final preflight report. Timed refusals include the measured wait,
+requested budget, fresh snapshot requirement and 250 ms retry advice.
+This guidance never initiates a retry. Other actionability checks and
+policy fingerprints still require comparisons.

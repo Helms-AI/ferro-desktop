@@ -92,6 +92,17 @@ class Choices(unittest.TestCase):
                 error = json.loads(result.stdout)["error"]
                 self.assertEqual(error["code"], code)
                 self.assertEqual(error["disposition"]["delivery"], "not_delivered")
+                details = error["details"]
+                if ms != "0":
+                    self.assertEqual(error["recovery"],{"strategy":"inspect_state_then_retry_original",
+                        "retryable":True,"requires_fresh_snapshot":True,"retry_after_ms":250})
+                    self.assertEqual(details["timeout_ms"],int(ms or "5000"))
+                    self.assertGreaterEqual(details["elapsed_ms"],details["timeout_ms"])
+                    self.assertEqual(details["last_report"]["phase"],"preflight")
+                    details = details["last_report"]["report"]
+                self.assertFalse(details["actionable"])
+                self.assertIn({"check":"enabled","reason":"live enabled state is false","status":"fail"},
+                              details["checks"])
         self.event("")
         ref = self.token("Subscribe")
         for action, value in (("check", "1"), ("toggle", "0")):
