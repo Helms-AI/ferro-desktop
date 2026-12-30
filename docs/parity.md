@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] **Working now · Full-suite stability** — Run all macOS tests on 0.174.0. The previous run passed 222 of 224, with errors in unfocused field delivery and menu dismissal.
+- [ ] **Working now · Full-suite stability** — Review the browser and text-only file capture failures in the 0.174.0 macOS run. The previous run passed 222 of 224, with errors in unfocused field delivery and menu dismissal.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -80,7 +80,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
-- [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed.
+- [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed in isolation and the full run.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment.
@@ -107,7 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
-- [x] 0.174.0 surface dismissal fixture — Five runs timed out with a fixed delay. Five retries passed after waiting for the second menu read. The five-second driver deadline and menu assertions are unchanged.
+- [x] 0.174.0 surface dismissal fixture — Five runs timed out with a fixed delay. Five retries passed after waiting for the second menu read. The full run also passed with the same five-second driver deadline and menu assertions.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
@@ -143,6 +143,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.173.0 — Marketplace 0.92.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
 - [x] Installed 0.172.0 — Marketplace 0.91.0 matched the tested Linux and Windows binaries. The macOS install passed 65-tool discovery, both clipboard header checks and eight settings and MCP tests.
 - [x] Installed 0.171.0 — Eight macOS checks passed from marketplace 0.90.0, including image preferences across connections and both MCP profiles.
 - [x] 0.171.0 packed image preferences — Both MCP profiles and 22 macOS lifecycle tests passed. Saved JPEG quality, resets and rejected changes matched pinned Cua. Image output remains separate.
@@ -161,6 +162,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
+- [ ] Cua `get_window_state` — Implement request-level JPEG at quality 1–95, default 85. Verify bytes, MIME type, resizing, explicit file output, rejection of quality without JPEG, and unchanged PNG defaults. [Pinned decoder](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/rust/crates/cua-driver-core/src/wire/decode.rs#L335-L354)
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -171,9 +173,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.91.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.91.0) carries 0.172.0 via [#191](https://github.com/Helms-AI/ferro-marketplace/pull/191) and [#192](https://github.com/Helms-AI/ferro-marketplace/pull/192). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
+- **Marketplace** — [0.92.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.92.0) carries 0.173.0 via [#193](https://github.com/Helms-AI/ferro-marketplace/pull/193) and [#194](https://github.com/Helms-AI/ferro-marketplace/pull/194). The installed headers and runtimes matched. All eight settings and MCP checks passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#155](https://github.com/Helms-AI/ferro-desktop/pull/155) merged in order after required checks. The newest runtime on main is 0.173.0.
-- **Verification in progress** — [0.173.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52838687141). The two macOS full-suite errors remain open.
+- **Verification in progress** — [#156](https://github.com/Helms-AI/ferro-desktop/pull/156) and macOS full-suite stability. Browser failures remain open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
