@@ -36,7 +36,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
 - [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
 - [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
-- [ ] Verify stable window state across repeated runs. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
+- [ ] Verify stable window state across repeated runs. In 0.168.0 the pinned minimize and focus calls failed, and Ferro returned no front window on three assertions. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -114,7 +114,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
 - [x] 0.168.0 settings checks — Offline tests, both MCP profiles, inventory checks in a clean clone and all four window tree tests passed across runs. WebKit required a separate retry.
-- [ ] **Working now · Mixed configuration updates** — Apply screenshot and tree settings together. Check named and unnamed scope and preserve earlier values after invalid updates.
+- [ ] **Working now · Mixed configuration updates** — Pinned Cua shares depth across sessions, keeps a named screenshot size private and preserves both values on overflow. Match this in Ferro.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -3311,3 +3311,8 @@ The first WebKit run missed observations and truncation details.
 A subsequent browser wait timed out. All four window tree tests
 passed across reruns with unchanged deadlines. Timing under load
 remains open. [PR #150](https://github.com/Helms-AI/ferro-desktop/pull/150).
+
+All nine embedded inventory checks passed. Of 13 placement tests,
+three had failures or errors. The reference failed to minimize or
+focus its test windows. Ferro missed the front window in three
+assertions. The stability item stays open.
