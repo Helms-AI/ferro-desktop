@@ -71,6 +71,14 @@ pub fn sdk_pointer(task: Ptr, key: str) -> Ptr {
 }
 
 pub fn sdk_execute(name: str, raw: str) -> str {
+    if name == "get_session" {
+        let label: str = member(raw,"session")
+        if !sdk_optional_null(label) && label.byte(0u64) != 34u8 { return sdk_listing_argument(name,label,"a string") }
+        return sdk_listing_error("session_not_started","Session has not started")
+    }
+    if name == "list_sessions" {
+        return sdk_listing_error("transport_lease_required","list_sessions requires an authenticated transport lease")
+    }
     if name == "set_window_frame" {
         if !sdk_standard_environment() { return sdk_refused("Unsupported host permission policy") }
         return inventory_wire(set_window_frame(raw))

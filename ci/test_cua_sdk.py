@@ -26,6 +26,53 @@ def client(source: str, include: Path, library: Path, args: tuple[str, ...] = ()
 
 
 class Sdk(unittest.TestCase):
+    def test_listing(self) -> None:
+        self.check_listing("list_sessions")
+
+    def test_get_session(self) -> None:
+        self.check_listing("get_session")
+
+    def check_listing(self, name: str) -> None:
+        listing = name == "list_sessions"
+        direct = "transport_lease_required" if listing else "session_not_started"
+        cases = (("invalid_limit","invalid_limit","invalid_cursor","invalid_arguments","invalid_arguments")
+                 if listing else ("second","second","second","first","second"))
+        reference: list[str] = []
+        for library, header in [(UPSTREAM, PIN), (LIBRARY, PIN), (LIBRARY, ROOT/"embedded")]:
+            if not header.exists() or (library == UPSTREAM and not UPSTREAM.exists()):
+                continue
+            with self.subTest(library=library.name,header=header.name):
+                rows = client("cua_listing.c", header, library,(name,))
+                self.assertEqual(len(rows),16)
+                normalized: list[str] = []
+                pages = ("first","empty","empty","invalid_cursor") if listing else ("first",)*4
+                for index, expected in enumerate((direct,"first","second","refused",*cases,"first",direct,
+                                                   direct if listing else "invalid_arguments",*pages)):
+                    self.assertNotIn("private-",rows[index])
+                    result = json.loads(rows[index])
+                    data = result["structuredContent"]
+                    if expected == "empty":
+                        self.assertEqual(data,{"sessions":[],"next_cursor":None})
+                    elif expected in ("first","second"):
+                        if listing:
+                            self.assertIsNone(data["next_cursor"])
+                            session, = data["sessions"]
+                        else:
+                            session = data
+                        remaining = session.pop("expires_in_seconds")
+                        self.assertTrue(0 < remaining <= 30)
+                        self.assertEqual(session,{"client_kind":"direct","cursor_visible":False,
+                            "idle_seconds":0,"implicit":False,"recording_active":False,
+                            "session":expected,"state":"active","transport":"daemon"})
+                    else:
+                        self.assertTrue(result["isError"])
+                        self.assertEqual(data.get("code",data.get("status")),expected)
+                    normalized.append(json.dumps(result,sort_keys=True))
+                if library == UPSTREAM:
+                    reference = normalized
+                elif reference:
+                    self.assertEqual(normalized,reference)
+
     def test_session(self) -> None:
         def refusal(message: str) -> str:
             return json.dumps({"content":[{"type":"text","text":message}],"isError":True,
@@ -79,11 +126,15 @@ class Sdk(unittest.TestCase):
                 self.assertEqual(len(names),len(set(names)))
                 self.assertIn("list_windows",names)
                 if library == LIBRARY:
-                    self.assertEqual(set(names),{"list_apps","list_windows","get_desktop_state","set_window_frame"})
+                    self.assertEqual(set(names),{"list_apps","list_windows","get_desktop_state","set_window_frame","list_sessions","get_session"})
                     frame = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
                     result = json.loads(subprocess.check_output([BUILD/"ferro-desktop","mcp","--legacy-mcp"],
                                                                  input=frame,text=True))["result"]
-                    self.assertEqual(listing["tools"],[t for t in result["tools"] if t["name"] in names])
+                    shared = [t for t in listing["tools"] if t["name"] not in ("get_session","list_sessions")]
+                    self.assertEqual(shared,[t for t in result["tools"] if t["name"] in names])
+                    listing_tool, = (t for t in listing["tools"] if t["name"] == "list_sessions")
+                    self.assertEqual(listing_tool["capabilities"],["session.lifecycle.list"])
+                    self.assertEqual(set(listing_tool["inputSchema"]["properties"]),{"cursor","limit"})
 
 
 if __name__ == "__main__":

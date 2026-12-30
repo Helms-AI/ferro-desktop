@@ -1947,3 +1947,20 @@ Counting kept a menu item reference readable. Closing the bar invalidated
 it and a new search reported the missing surface. These cases cover a
 controlled AppKit fixture. System surfaces, competing windows, changing
 focus, browser popovers and other platforms still need separate evidence.
+
+### Embedded session inspection on macOS arm64 (0.95.0)
+
+The [two-session caller](../tests/fixtures/cua_listing.c) binds two
+standard sessions to one driver. [SDK comparisons](../ci/test_cua_sdk.py)
+exercise both pinned and Ferro headers and compare replies with the pinned
+SDK. Each handle sees its own public label and no transport identifiers.
+Direct calls cannot read a bound session by name. The checks cover
+substitution, destroying one sibling, page boundaries, numeric overflow,
+bad limits and invalid argument types. Remaining lifetime is bounded
+in the comparison because elapsed time varies between processes.
+
+The embedded library now advertises six tools. The generated Cua portable
+table compares against the MCP catalog, which has a separate lifecycle.
+Session inspection over MCP, host administration, other authorization
+modes, expiry during queued work, exact schema descriptions and output
+schemas, and Windows and Linux SDKs remain open.
