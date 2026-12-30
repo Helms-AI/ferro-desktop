@@ -32,6 +32,11 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
     }
     if !matches_node(options, element, role, name, value) { return }
     if !select_match(mut matches) { return }
+    if matches.state.property == "handle" {
+        matches.state.matched = true
+        matches.state.element = CFAutorelease(CFRetain(element))
+        return
+    }
     if matches.state.property != "" {
         let key: str = if matches.state.property == "selected" { "AXSelected" } else if matches.state.property == "focused" { "AXFocused" } else { "AXEnabled" }
         let flag: i32 = ax_flag(element,key)

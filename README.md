@@ -575,7 +575,7 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 63 of the 89 pinned agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 67 of the 89 pinned agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
 On macOS arm64, use `ad_is_exact` to check `enabled`, `disabled`,
 `focused` or `selected` in a window from `ad_list_windows_exact`.
@@ -585,6 +585,14 @@ fields. Strict selection requires one match. First, last and zero-based
 nth selection are also available. Check the result code before reading
 the boolean. On failure the output is false. State predicates, descendant
 text and nested filters are unsupported.
+
+Use the same query with `ad_find_exact` and a zeroed `AdNativeHandle`.
+Keep the handle on its creating thread and adapter. Call `ad_get` with
+`bounds` for JSON or `value` for text. A successful call can return a null
+pointer when the property is unavailable or a field is secure. Release
+each returned string with `ad_free_string`. Call `ad_free_handle` before
+reusing the output slot or destroying the adapter. A copied handle is
+invalid as soon as the original is freed.
 
 On macOS, `ad_get_clipboard` returns an owned UTF-8 string. Free it with
 `ad_free_string` even when the pasteboard has no text and the result is empty.

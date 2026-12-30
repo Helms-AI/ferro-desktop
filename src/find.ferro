@@ -48,6 +48,7 @@ pub fn find_option(mut filter: FindOptions, key: str, value: str) -> bool {
 }
 
 pub struct StateObservation {
+    pub element: Ptr,
     pub property: str,
     pub deadline: u64,
     pub matched: bool,
@@ -65,7 +66,7 @@ pub struct Matches {
 }
 
 pub fn new_matches(options: FindOptions) -> Matches {
-    let state: StateObservation = StateObservation { property:"",deadline:0u64,matched:false,value:false }
+    let state: StateObservation = StateObservation { element:Ptr.null(),property:"",deadline:0u64,matched:false,value:false }
     Matches { state:state, options: options, total: 0u64, rows: "", complete: false, first_role: "null", first_ref: "null" }
 }
 

@@ -101,8 +101,8 @@ pub fn state_locator(query: Ptr, mut filter: FindOptions) -> i32 {
     0i32
 }
 
-pub fn exact_window_state(adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) -> i32 {
-    if adapter.is_null() || win.is_null() || query.is_null() || !valid_capture_text(property) {
+pub fn exact_window_state(finding: bool, adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() || query.is_null() || (!finding && !valid_capture_text(property)) {
         return abi_error(-10i32,"Invalid exact state arguments")
     }
     if abi_field(win,0u64,4u64) != 2u64 || abi_field(win,4u64,4u64) != 96u64 ||
@@ -116,8 +116,8 @@ pub fn exact_window_state(adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out
     if pid <= 0i32 || name == "" || instance == "" || saved_window_id(id) == 0u32 {
         return abi_error(-10i32,"Missing exact window identity")
     }
-    let key: str = Ptr.to_str(property)
-    if key != "enabled" && key != "disabled" && key != "selected" && key != "focused" {
+    let key: str = if finding { "handle" } else { Ptr.to_str(property) }
+    if !finding && key != "enabled" && key != "disabled" && key != "selected" && key != "focused" {
         return abi_error(-10i32,"Expected focused, disabled, enabled or selected")
     }
     let options: FindOptions = no_filter()
@@ -140,6 +140,7 @@ pub fn exact_window_state(adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out
     matches.state.deadline = deadline
     let refs: References = empty_refs()
     let failure: str = capture_tree(owner,search,"",Ptr.null(),false,mut matches,mut refs)
+    let root: Ptr = if finding && !refs.root.is_null() { CFAutorelease(CFRetain(refs.root)) } else { Ptr.null() }
     discard(mut refs)
     if failure != "" {
         let error: str = member(failure,"error")
@@ -148,6 +149,7 @@ pub fn exact_window_state(adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out
     if !matches.complete || monotonic_ms() >= deadline { return abi_error(-9i32,"Incomplete element traversal") }
     if !matches.state.matched { return abi_error(-2i32,"No matching element") }
     if abi_field(query,4u64,4u64) == 0u64 && matches.total != 1u64 { return abi_error(-15i32,"Multiple matching elements") }
+    if finding { return issue_native_handle(adapter,owner,root,matches.state.element,out) }
     if matches.state.value {
         let flag: str = ""
         flag.push_byte(1u8)
@@ -160,7 +162,7 @@ pub fn ad_is_exact(adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) 
     if out.is_null() { return abi_error(-10i32,"out is null") }
     let _ = copy_bytes(out,"".as_cstr(),1u64)
     let pool: Ptr = objc_autoreleasePoolPush()
-    let result: i32 = exact_window_state(adapter,win,query,property,out)
+    let result: i32 = exact_window_state(false,adapter,win,query,property,out)
     objc_autoreleasePoolPop(pool)
     result
 }

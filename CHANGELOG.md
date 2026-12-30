@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.81.0
+
+- Find an element in an exact macOS window, read its live bounds or
+  text and release it through the embedded C API. Each handle belongs
+  to one adapter and thread. Secure fields return no value.
+- Include the 0.80.0 state function in the generated symbol inventory.
+
 ## 0.80.0
 
 - Check macOS accessibility element state through the embedded
