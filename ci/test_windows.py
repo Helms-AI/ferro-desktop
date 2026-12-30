@@ -856,6 +856,17 @@ class Windows(unittest.TestCase):
                     if not ms:
                         self.assertGreaterEqual(time.monotonic()-started,4.8)
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+                    details = error["details"]
+                    if ms != "0":
+                        self.assertEqual(error["recovery"],{"strategy":"inspect_state_then_retry_original",
+                            "retryable":True,"requires_fresh_snapshot":True,"retry_after_ms":250})
+                        self.assertEqual(details["timeout_ms"],int(ms or "5000"))
+                        self.assertGreaterEqual(details["elapsed_ms"],details["timeout_ms"])
+                        self.assertEqual(details["last_report"]["phase"],"preflight")
+                        details = details["last_report"]["report"]
+                    self.assertFalse(details["actionable"])
+                    self.assertIn({"check":"enabled","reason":"live enabled state is false","status":"fail"},
+                                  details["checks"])
         self.assertEqual(self.action_count(),0)
 
     def test_unavailable_enablement(self) -> None:
@@ -1394,7 +1405,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.115.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.116.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

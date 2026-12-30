@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.116.0
+
+- Disabled controls report the failed enablement check. Timeouts include
+  elapsed time and guidance to refresh the snapshot before retrying.
+
 ## 0.115.0
 
 - A disabled control gets a five-second default enablement wait for
