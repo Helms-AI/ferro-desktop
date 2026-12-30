@@ -29,7 +29,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
-- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
+- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID. Source and installed builds passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
 - [x] The 0.164.0 paired CLI and MCP minimize, restore and maximize sequence passed on a fresh fixture. The window event check also passed again.
@@ -130,9 +130,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.83.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.83.0) carries 0.164.0 via [#175](https://github.com/Helms-AI/ferro-marketplace/pull/175) and [#176](https://github.com/Helms-AI/ferro-marketplace/pull/176). A fresh Codex install matched headers and platform runtimes and reported 65 tools.
+- **Marketplace** — [0.84.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.84.0) carries 0.165.0 via [#177](https://github.com/Helms-AI/ferro-marketplace/pull/177) and [#178](https://github.com/Helms-AI/ferro-marketplace/pull/178). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard and live app inventory deadline checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#147](https://github.com/Helms-AI/ferro-desktop/pull/147) merged in order after required checks. The newest runtime on main is 0.165.0.
-- **Verification in progress** — 0.166.0 configuration read isolation, 0.165.0 package checks and outstanding macOS regressions.
+- **Verification in progress** — 0.166.0 hosted checks, screenshot setting lifetimes and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
