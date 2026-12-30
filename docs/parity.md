@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit reference stability** — Verify production field edits, cross-process references and rejection of stale targets. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Compare visible windows and application selection with pinned Cua. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -19,16 +19,19 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
+- [x] 0.176.0 Windows Edge — The pinned agent-desktop field write failed its post-action check on the first main run. The unchanged [Windows job](https://github.com/Helms-AI/ferro-desktop/actions/runs/52846329208) passed on retry.
 - [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
-- [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
+- [x] 0.177.0 WebKit cold starts — Five rounds passed all 20 checks for CLI trees, navigation, stale-target rejection, field edits and text reads.
 - [x] 0.176.0 partial Cua trees — The 22-node fixture used 77 calls versus 137 on each fallback path. Editable field and role order matched. All six production tree tests passed, including the 15-node limit.
 - [x] 0.176.0 Cua tree regressions — All seven instrumented cases passed together. Six production tree tests and 11 token tests passed in one run.
 - [x] 0.176.0 macOS — Both scroll pointer checks and partial Cua references passed in the full suite.
 - [x] 0.177.0 parent-window lookup — One simulated temporary failure recovered after rechecking the original owner and root. Invalid, changed and persistently busy targets remained stale.
-- [ ] **Working now · WebKit reference stability** — Investigate stale references before field edits. The 0.176.0 suite passed 216 of 226 with seven failures and three errors. Nine reports involved browser tests and one involved an MCP image timeout.
+- [x] 0.177.0 macOS production checks — All ten passed together, including cross-process CLI references, MCP lookup, WebKit field edits and refusal of unsafe targets.
+- [x] 0.177.0 macOS regression — All 226 tests passed together in 286 seconds on the PR build, including MCP image delivery.
+- [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -169,7 +172,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] MCP — 4 MiB request boundary and recovery on macOS, Linux X11 and Windows. 0.157.0
 - [x] MCP — Eight concurrent duration waits and overload refusal on macOS. 0.158.0
 - [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
-- [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
+- [ ] **Working now · Packed MCP `apps`** — Compare application listing, selection, focus, launch and failures.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -238,7 +241,7 @@ published archives separately from development results.
 | 0.174.0 | Write verification stops starting reads after expiry. | Five WebKit field checks and a surface event retry passed. |
 | 0.175.0 | macOS per-request window JPEG and PNG compared with pinned Cua. | Packed MCP images remain open. |
 | 0.176.0 | Structural batches below the Cua depth boundary preserved 22-node role order. | Cold WebKit readiness remains open. |
-| 0.177.0 | A transient parent-window read recovered once. Wrong and unavailable parents were rejected. | Verify production references and field edits. |
+| 0.177.0 | A transient parent-window read recovered once. Wrong and unavailable parents were rejected. | All ten targeted checks and all 226 macOS regression tests passed. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
@@ -3540,3 +3543,7 @@ error. Target resolution retries that read once with the same process,
 window, title, root and parent checks. It never repeats the action.
 All four injected cases passed. This demonstrates one failure mode.
 The original full-run traces do not identify which identity check failed.
+
+All 29 WebKit methods passed in the 0.177.0 full run. This single pass does not establish the cause of earlier failures.
+
+Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fixture and MCP server. No stale reference interrupted a valid edit. The old submit reference after navigation was rejected in every round. The cause of the earlier intermittent failures remains unconfirmed.
