@@ -813,6 +813,31 @@ class Windows(unittest.TestCase):
             invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
             self.assertNotEqual(invalid.returncode,0)
 
+    def check_clipboard_files(self, home: str, previous: int) -> None:
+        files = [str(Path(home)/name) for name in ("café #.txt","雪 🌐.txt")]
+        script = ("Add-Type -AssemblyName System.Windows.Forms; "
+                  "$paths = New-Object System.Collections.Specialized.StringCollection; "
+                  "[void]$paths.Add($env:FIRST_PATH); [void]$paths.Add($env:SECOND_PATH); "
+                  "[System.Windows.Forms.Clipboard]::SetFileDropList($paths)")
+        env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+        self.assertEqual(self.user.GetClipboardSequenceNumber(),previous)
+        subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
+                       env={**env,"FIRST_PATH":files[0],"SECOND_PATH":files[1]},check=True,timeout=15)
+        self.assertTrue(self.user.IsClipboardFormatAvailable(15))
+        sequence = self.user.GetClipboardSequenceNumber()
+        for args in (["--format","file-urls"],["--format=fileurls"]):
+            pin = json.loads(subprocess.check_output([self.pin,"clipboard-get",*args],env=env,timeout=10))
+            self.assertEqual(pin["data"],{"type":"file_urls","file_urls":files})
+            self.assertEqual(json.loads(self.cli(self.binary,"clipboard-get",*args)),pin)
+        calls = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                             "params":{"name":"desktop_clipboard_get","arguments":{"format":fmt}}})
+                 for i,fmt in enumerate(("file_urls","text","file-urls"))]
+        output = subprocess.check_output([self.binary,"mcp"],input=("\n".join(calls)+"\n").encode(),timeout=10)
+        data = [json.loads(line)["result"]["structuredContent"]["data"] for line in output.splitlines()]
+        self.assertEqual(data,[pin["data"],{"type":"text","found":False},pin["data"]])
+        self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
+        self.assertTrue(all(not Path(name).exists() for name in files))
+
     def check_held_clipboard(self, has_text: bool) -> None:
         holder = tk.Tk()
         holder.withdraw()
@@ -895,6 +920,7 @@ class Windows(unittest.TestCase):
             for valid in replies[2:]:
                 self.assertEqual(valid["result"]["structuredContent"]["data"],{"type":"text","text":expected})
             self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
+            self.check_clipboard_files(home,sequence)
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
