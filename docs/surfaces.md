@@ -227,10 +227,10 @@ Options shared across these pages include `-h, --help`.
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | same schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_select` | `ref_id*`, `timeout_ms`, `value*` | — | `498a80a93a31` | absent |
-| `desktop_session_end` | `id` | — | `403e3b47c1e0` | absent |
+| `desktop_session_end` | `id` | — | `403e3b47c1e0` | different schema |
 | `desktop_session_gc` | `ended`, `older_than` | — | `498e36fa13a5` | absent |
-| `desktop_session_list` | — | — | `99334726611c` | absent |
-| `desktop_session_start` | `cursor`, `multi_agent`, `name`, `no_trace`, `screenshots` | — | `efa7bda7da7a` | absent |
+| `desktop_session_list` | — | — | `99334726611c` | same schema |
+| `desktop_session_start` | `cursor`, `multi_agent`, `name`, `no_trace`, `screenshots` | — | `efa7bda7da7a` | different schema |
 | `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | same schema |
 | `desktop_skills_get` | `full`, `name*`, `reference` | — | `64d327f4b3e1` | absent |
 | `desktop_skills_list` | — | — | `99334726611c` | absent |
@@ -238,8 +238,8 @@ Options shared across these pages include `-h, --help`.
 | `desktop_snapshot` | `app`, `compact`, `force_electron_a11y`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `surface`, `timeout_ms`, `window_id` | — | `62d08715b0f6` | different schema |
 | `desktop_status` | — | — | `99334726611c` | same schema |
 | `desktop_toggle` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
-| `desktop_trace_export` | `limit`, `out` | — | `26fe439cfd7f` | absent |
-| `desktop_trace_show` | `event`, `limit` | — | `90fd45bb5c5f` | absent |
+| `desktop_trace_export` | `limit`, `out` | — | `26fe439cfd7f` | different schema |
+| `desktop_trace_show` | `event`, `limit` | — | `90fd45bb5c5f` | different schema |
 | `desktop_triple_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
 | `desktop_type` | `interval_ms`, `ref_id*`, `text`, `timeout_ms` | — | `b714d42ba820` | absent |
 | `desktop_uncheck` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-46 advertised tools.
+51 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -411,10 +411,15 @@ Options shared across these pages include `-h, --help`.
 | `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `de38341c2c92` | local schema |
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | local schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
+| `desktop_session_end` | `id` | — | `edd8801ebbe0` | local schema |
+| `desktop_session_list` | — | — | `99334726611c` | local schema |
+| `desktop_session_start` | `name`, `no_trace` | — | `908432f1765f` | local schema |
 | `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | local schema |
 | `desktop_snapshot` | `app`, `compact`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `surface`, `timeout_ms`, `window_id` | — | `3d39f8477d20` | local schema |
 | `desktop_status` | — | — | `99334726611c` | local schema |
 | `desktop_toggle` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
+| `desktop_trace_export` | `limit`, `out` | — | `d79815e992e1` | local schema |
+| `desktop_trace_show` | `event`, `limit` | — | `83081a6bd048` | local schema |
 | `desktop_uncheck` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_version` | — | — | `99334726611c` | local schema |
 | `desktop_wait` | `action`, `app`, `count`, `element`, `event`, `menu`, `menu_closed`, `ms`, `predicate`, `text`, `timeout`, `value`, `window`, `window_id` | — | `3400e037256a` | local schema |

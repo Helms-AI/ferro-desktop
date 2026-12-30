@@ -84,6 +84,103 @@ class McpEnvelope(TypedDict):
     command: str
 
 class AgentConnection(unittest.TestCase):
+    def test_lifecycle_rejections(self) -> None:
+        build = Path(".build").resolve()
+        with tempfile.TemporaryDirectory(dir=build) as tmp:
+            env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath}
+            binary = build/"ferro-desktop"
+            sid: str = json.loads(subprocess.check_output(
+                [binary,"session","start"],cwd=tmp,env=env,timeout=10))["data"]["session_id"]
+            cases = [
+                ("session_start",'{"name":"two","name":"other"}'),
+                ("session_start",'{"no_trace":true,"no_trace":false}'),
+                ("session_start",'{"screenshots":true}'),
+                ("session_end",'{"id":"bad/session"}'),
+                ("session_end",'{"id":null}'),
+                ("session_list",'{"session":"other"}'),
+                ("trace_export",'{"out":"unsafe\\u0000file"}'),
+                ("trace_show",'{"event":"a","event":"b"}'),
+                ("trace_show",'{"limit":-1}'),
+                ("trace_show",'{"limit":2147483648}'),
+                ("trace_show",'{"limit":0.1}'),
+                ("trace_show",'{"limit":"1"}'),
+            ]
+            lines = [f'{{"jsonrpc":"2.0","id":{i},"method":"tools/call","params":{{"name":"desktop_{name}","arguments":{args}}}}}'
+                     for i,(name,args) in enumerate(cases)]
+            raw = subprocess.check_output([binary,"--session",sid,"mcp"],cwd=tmp,env=env,timeout=10,
+                                          text=True,input="\n".join(lines)+"\n")
+            self.assertEqual(len(raw.splitlines()),len(cases))
+            for row,(name,args) in zip(raw.splitlines(),cases,strict=True):
+                with self.subTest(tool=name,args=args):
+                    self.assertEqual(json.loads(row)["error"]["code"],-32602)
+            self.assertFalse(Path(tmp,"unsafe").exists())
+            listing: Session = json.loads(subprocess.check_output(
+                [binary,"session","list"],cwd=tmp,env=env,timeout=10))["data"]
+            self.assertEqual([(row["session_id"],row["ended_at"]) for row in listing["sessions"]],[(sid,None)])
+
+    def test_mcp_lifecycle(self) -> None:
+        build = Path(".build").resolve()
+        for binary in (build/"agent-pin/target/debug/agent-desktop",build/"ferro-desktop"):
+            with self.subTest(binary=binary.name), tempfile.TemporaryDirectory(dir=build) as tmp:
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                sid: str = json.loads(subprocess.check_output(
+                    [binary,"session","start"],cwd=tmp,env=env,timeout=10))["data"]["session_id"]
+                commands = [
+                    ("session_start",{"name":"café","no_trace":True}),("session_list",{}),
+                    ("trace_show",{"event":"command.","limit":1}),
+                    ("trace_export",{"out":"report.html","limit":2}),
+                    ("session_end",{}),("session_end",{}),("session_list",{}),
+                ]
+                messages = [
+                    json.dumps({"id":1,"jsonrpc":"2.0","method":"initialize","params":{
+                        "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}),
+                    '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+                    '{"jsonrpc":"2.0","method":"tools/list","id":2}',
+                ]
+                for index,(name,args) in enumerate(commands,3):
+                    messages.append(json.dumps({"jsonrpc":"2.0","id":index,"method":"tools/call",
+                                               "params":{"name":"desktop_"+name,"arguments":args}}))
+                frames: dict[int,str] = {}
+                with subprocess.Popen([binary,"--session",sid,"mcp"],cwd=tmp,env=env,text=True,
+                                      stdin=subprocess.PIPE,stdout=subprocess.PIPE) as process:
+                    assert process.stdin and process.stdout
+                    try:
+                        for message in messages:
+                            process.stdin.write(message+"\n")
+                            process.stdin.flush()
+                            if "id" not in json.loads(message):
+                                continue
+                            self.assertTrue(select.select([process.stdout],[],[],6)[0])
+                            reply = process.stdout.readline()
+                            self.assertEqual(json.loads(reply)["id"],json.loads(message)["id"])
+                            frames[json.loads(reply)["id"]] = reply
+                    finally:
+                        process.stdin.close()
+                        try:
+                            process.wait(timeout=3)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=3)
+                catalog = {t["name"] for t in json.loads(frames[2])["result"]["tools"]}
+                self.assertFalse({"desktop_"+name for name,_ in commands}-catalog)
+                def payload(index: int) -> str:
+                    return json.dumps(json.loads(frames[index])["result"]["structuredContent"])
+                start: Session = json.loads(payload(3))["data"]
+                self.assertEqual((start["name"],start["trace"]),("café","off"))
+                listing: Session = json.loads(payload(4))["data"]
+                self.assertEqual({row["session_id"] for row in listing["sessions"]},{sid,start["session_id"]})
+                page: TracePage = json.loads(payload(5))["data"]
+                self.assertEqual(page["session_id"],sid)
+                self.assertTrue(page["truncated"])
+                self.assertEqual([e["command"] for e in page["events"]],["trace"])
+                export: TraceExport = json.loads(payload(6))["data"]
+                self.assertEqual(export["event_count"],2)
+                self.assertEqual(Path(tmp,"report.html").stat().st_size,export["bytes"])
+                end: Session = json.loads(payload(7))["data"]
+                self.assertEqual(end["session_id"],sid)
+                self.assertEqual(end,json.loads(payload(8))["data"])
+                self.assertEqual(json.loads(payload(9))["error"]["code"],"INVALID_ARGS")
+
     def test_mcp_run(self) -> None:
         build = Path(".build").resolve()
         for binary in (build/"agent-pin/target/debug/agent-desktop",build/"ferro-desktop"):

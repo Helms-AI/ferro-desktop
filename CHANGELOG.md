@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.130.0
+
+- Start, list and end macOS sessions through MCP, inspect their events
+  and export private HTML timelines. Each tool has a CLI help entry.
+
 ## 0.129.0
 
 - Recheck macOS agent runs on MCP calls. Status returns the public ID

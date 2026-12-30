@@ -162,6 +162,10 @@ pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
         if i+1u64 == limit { request.target = std.sys.Env.raw_arg(i) }
         if i+1u64 < limit || !valid_session(request.target) { return lifecycle_error("Supply a valid session ID") }
     } else if operation != "list" || i != limit { return lifecycle_error("Expected start, list or end") }
+    execute_agent_session(request)
+}
+
+pub fn execute_agent_session(request: AgentSessionRequest) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = agent_session_database()
     let response: str = lifecycle_storage_error()

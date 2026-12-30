@@ -2560,3 +2560,17 @@ The server now resolves the public ID on each supported agent call.
 Session management over MCP, operations already in progress at end,
 error details, arbitrary label collisions and trace event completeness
 still require verification. Cua bindings use their separate lifecycle.
+
+### MCP run management and exports
+
+The paired MCP lifecycle case in [agent sessions](../ci/test_agent_sessions.py)
+sends each request after its predecessor responds. A batched probe
+showed that agent-desktop can complete independent requests out of order.
+Both servers start a named no-trace run, list both runs, keep the
+original binding for filtered traces and export, and return the same
+timestamp for repeated end. A subsequent list on that binding fails.
+Ferro rejects duplicate fields, invalid limits, embedded NUL paths
+and per-call binding overrides. The legacy Cua catalog stays separate.
+
+Cursor, multi-agent and screenshot options, session GC, concurrent
+request scheduling, cancellation and cross-platform behavior remain open.
