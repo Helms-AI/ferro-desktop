@@ -1009,9 +1009,9 @@ class Windows(unittest.TestCase):
             self.check_held_clipboard(False)
         expected = 'Ferro "雪" 🌐'
         with tempfile.TemporaryDirectory() as home:
+            self.check_changing_clipboard(home)
             with self.subTest(case="stalled owner"):
                 self.check_stalled_owner(home)
-            self.check_changing_clipboard(home)
             script = ("Add-Type -AssemblyName System.Windows.Forms; "
                       "[System.Windows.Forms.Clipboard]::SetText($env:FIXTURE_TEXT)")
             subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
@@ -1040,7 +1040,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.70.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.71.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -1566,7 +1566,8 @@ if __name__ == "__main__":
         def arm_clipboard(changes: int) -> None:
             probe.armed = False
             if not refresh_empty_clipboard(root.winfo_id()):
-                print("unavailable",flush=True)
+                print("unavailable",ui.CountClipboardFormats(),ui.IsWindow(wintypes.HWND(root.winfo_id())),
+                      os.environ.get("RUNNER_ENVIRONMENT"),flush=True)
                 return
             probe.remaining = changes
             probe.samples = 0
@@ -1599,7 +1600,7 @@ if __name__ == "__main__":
             user.GetFocus.restype = wintypes.HWND
             print(user.GetDlgCtrlID(wintypes.HWND(user.GetFocus())),flush=True)
 
-        ui = ctypes.WinDLL("user32")
+        ui = ctypes.WinDLL("user32",use_last_error=True)
         ui.GetParent.restype = wintypes.HWND
         owner_hwnd = wintypes.HWND(ui.GetParent(wintypes.HWND(root.winfo_id())))
         def popup() -> None:

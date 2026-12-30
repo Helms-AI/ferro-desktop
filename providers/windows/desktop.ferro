@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.70.0" }
+pub fn product_version() -> str { "0.71.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let inventory: str = tool_schema("list_windows","List titled Windows desktop windows in front-to-back order","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
