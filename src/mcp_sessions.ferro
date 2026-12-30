@@ -185,19 +185,33 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     let sessions: StdioSessions = refs.sessions
     let tool: str = decode_target(member(params,"name"))
     let raw: str = member(params,"arguments")
-    let label: str = decode_target(member(raw,"session"))
+    if !session_operation(tool) && !is_inventory(tool) && tool != "set_window_frame" &&
+        tool != "click" && tool != "set_value" && tool != "clipboard_read" && tool != "clipboard_write" {
+        return dispatch_tool(request,params,mut refs)
+    }
+    let field: str = member(raw,"session")
+    let label: str = if sdk_optional_null(field) { "" } else { decode_target(field) }
     let reserved: str = "__cua_runtime_"
     if label.len() >= reserved.len() && fragment(label,0u64,reserved.len()) == reserved {
         return rpc_result(request,sdk_listing_error("invalid_arguments","reserved session identifier"))
     }
     if session_operation(tool) { return rpc_result(request,lifecycle_request(sessions,tool,raw)) }
+    if (raw != "" && !lifecycle_fields(raw,false,false)) || label.len() > 1024u64 ||
+        (!sdk_optional_null(field) && (field.byte(0u64) != 34u8 || (label == "" && field != "\"\""))) {
+        return rpc_result(request,session_input_error())
+    }
 
     let now: u64 = monotonic_ms()
     let binding: StdioBinding = StdioBinding { found:false,active:false,generation:"",touched:0u64 }
     if sessions.db.is_null() || !binding_at(sessions.db,label,now,mut binding) {
         return rpc_result(request,session_failure())
     }
-    if !binding.found { return dispatch_tool(request,params,mut refs) }
+    // A known tool opens a binding even if the target later fails validation.
+    // Only an explicitly named CLI connection may use the persistent cache.
+    if !binding.found {
+        binding.active = true
+        binding.generation = if request.session == "" { snapshot_id() } else { "" }
+    }
     if !binding.active {
         let message: str = if label == "" {
             "this transport's unnamed session has ended; call start_session without a session label to start a new one"
@@ -207,7 +221,16 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
         return rpc_result(request,inventory_wire(token_refusal("session_ended",message,"")))
     }
     if !write_binding(sessions.db,label,now,binding.generation,true,"") { return rpc_result(request,session_failure()) }
-    if tool != "get_window_state" && tool != "click" && tool != "set_value" { return dispatch_tool(request,params,mut refs) }
+    if tool == "set_window_frame" {
+        let missing: str = missing_frame_field(raw)
+        if missing != "" {
+            let detail: str = "missing field `${missing}`"
+            let data: str = "{\"code\":\"invalid_arguments\",\"detail\":\"${detail}\",\"tool\":\"set_window_frame\"}"
+            let error: DiscoveryResult = DiscoveryResult { content:"set_window_frame: invalid arguments: ${detail}",structured:data,failed:true }
+            return rpc_result(request,inventory_wire(error))
+        }
+    }
+    if binding.generation == "" || (tool != "get_window_state" && tool != "click" && tool != "set_value") { return dispatch_tool(request,params,mut refs) }
     // A fresh generation never falls back to a previous token cache.
     let private_refs: References = empty_refs()
     private_refs.history = sessions.db
