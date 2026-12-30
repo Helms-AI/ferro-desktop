@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window stability** — Check foreground and focus reports during the full macOS regression run. [Current checks](#apps-and-windows)
+> **Working now · WebKit regressions** — Reproduce missing accessibility content and timeouts in the 0.171.0 run. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -21,7 +21,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
-- [ ] Verify stability in a full run. The 0.168.0 run reported six failures and six errors across 221 tests.
+- [ ] Verify stability in a full run. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -43,7 +43,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.171.0 macOS window state — AppKit reported the expected state through three minimize and restore cycles per driver. The sibling stayed visible. The minimized inventory and embedded window tests passed on fresh fixtures.
 - [x] 0.171.0 macOS size — Four CLI cycles and four MCP cycles per driver produced the same width after maximize and resize. The sibling remained unchanged.
 - [x] 0.171.0 paired window-state retry — The original CLI and MCP sequence matched exactly, including maximized width and sibling geometry.
-- [ ] **Working now · Window stability** — Recheck focus and foreground detection. The pinned focus and embedded minimize calls failed again, and the witness reported no focused row after a Ferro request. Timing and geometry under load remain open.
+- [ ] Recheck focus and foreground detection. The pinned focus and embedded minimize calls failed again, and the witness reported no focused row after a Ferro request. Timing and geometry under load remain open.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -63,6 +63,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
 - [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
+- [ ] **Working now · WebKit regressions** — Investigate 26 browser failure and error reports. Check missing content and references, search, navigation and waits.
+- [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
 ### Controls and text
@@ -75,6 +77,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
+- [ ] Investigate three disclosure failures across CLI, MCP and rejection paths in 0.171.0.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
 - [x] `scroll-to` and directional `scroll` — Accessibility cases on Linux, Windows and macOS. 0.43.0–0.45.0, 0.47.0, 0.50.0–0.51.0
 - [ ] Compare Cua scroll targeting, nested containers and end-of-range behavior.
@@ -94,6 +97,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
+- [ ] Recheck window and surface event delivery after two 0.171.0 errors.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
 ### Clipboard
@@ -109,6 +113,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `session` — macOS CLI, MCP and embedded lifecycle, isolation and cleanup. 0.124.0, 0.128.0–0.130.0, 0.133.0–0.134.0
 - [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
 - [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
+- [ ] Recheck seven token errors covering filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
 ### Configuration and permissions
@@ -156,7 +161,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.90.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.90.0) carries 0.171.0 via [#189](https://github.com/Helms-AI/ferro-marketplace/pull/189) and [#190](https://github.com/Helms-AI/ferro-marketplace/pull/190). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#153](https://github.com/Helms-AI/ferro-desktop/pull/153) merged in order after required checks. The newest runtime on main is 0.171.0.
-- **Verification in progress** — Full macOS regression run and intermittent window focus checks.
+- **Verification in progress** — macOS regression triage and intermittent window focus checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3388,3 +3393,12 @@ Four additional MCP cycles per driver matched at both samples after
 each call. Both reported 1686 points after maximize and 340 after
 resize. The combined sequence remains open. Its next run stopped at
 a pinned restore timeout before reaching maximize.
+
+The paired sequence matched on a fresh run. Separate focus and
+foreground checks still failed intermittently. The 0.171.0 macOS
+regression run finished in 1122.596 seconds with 28 failures and
+14 errors across 224 tests. The reports affected 41 distinct methods.
+Browser tests accounted for 26 reports, tokens seven, disclosure three,
+feedback three, events two and scrolling one. The host was heavily
+loaded. These results remain open until the causes are established
+and the checks pass. No test deadline was increased.
