@@ -21,6 +21,7 @@ pub fn open_stdio_sessions() -> StdioSessions {
 pub struct StdioBinding {
     pub found: bool,
     pub active: bool,
+    pub expired: bool,
     pub generation: str,
     pub touched: u64,
 }
@@ -34,14 +35,16 @@ pub fn binding_at(db: Ptr, label: str, now: u64, mut binding: StdioBinding) -> b
         binding.generation = fragment(generation,0u64,generation.len())
         binding.touched = decimal_digits(Ptr.to_str(sqlite3_column_text(stmt,2i32)))
         binding.found = true
-        binding.active = sqlite3_column_int(stmt,0i32) == 1i32 && now >= binding.touched && now-binding.touched < 300000u64
+        let open: bool = sqlite3_column_int(stmt,0i32) == 1i32
+        binding.expired = open && now >= binding.touched && now-binding.touched >= 300000u64
+        binding.active = open && now >= binding.touched && !binding.expired
     }
     let _ = sqlite3_finalize(stmt)
     result == 100i32 || result == 101i32
 }
 
 pub fn write_binding(db: Ptr, label: str, now: u64, generation: str, active: bool, badge: str) -> bool {
-    let sql: str = "INSERT INTO sessions VALUES(?, ?, ?, ?, ?) ON CONFLICT(label) DO UPDATE SET touched=excluded.touched, active=excluded.active, generation=excluded.generation, badge=CASE WHEN excluded.badge=-1 AND sessions.active=1 THEN sessions.badge ELSE excluded.badge END"
+    let sql: str = "INSERT INTO sessions VALUES(?, ?, ?, ?, ?) ON CONFLICT(label) DO UPDATE SET touched=excluded.touched, active=excluded.active, generation=excluded.generation, badge=CASE WHEN excluded.badge=-1 AND sessions.active=1 AND sessions.generation=excluded.generation THEN sessions.badge ELSE excluded.badge END"
     let stmt: Ptr = prepare(db,sql)
     if stmt.is_null() { return false }
     let visible: i32 = if badge == "false" { 0i32 } else if badge == "true" { 1i32 } else { -1i32 }
@@ -166,7 +169,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
         visible = member(badge,"show_session_label")
         if !sdk_optional_null(visible) && visible != "true" && visible != "false" { return sdk_listing_argument(tool,visible,"a boolean") }
     }
-    let binding: StdioBinding = StdioBinding { found:false,active:false,generation:"",touched:0u64 }
+    let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64 }
     if !binding_at(sessions.db,label,now,mut binding) { return session_failure() }
     let key: str = if label == "" { sessions.implicit } else { label }
     if tool == "get_session" {
@@ -179,6 +182,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
         return session_wire_ok("Session '${key}' ended.","{\"session\":${ended},\"active\":false}")
     }
     let generation: str = if binding.active { binding.generation } else { snapshot_id() }
+    if !binding.active && generation == "" { return session_failure() }
     if !write_binding(sessions.db,label,now,generation,true,visible) { return session_failure() }
     let revived: str = if binding.found && !binding.active { "true" } else { "false" }
     let name: str = quoted(label)
@@ -194,7 +198,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
 // including duplicates and unknown keys, for the provider's own validation.
 pub fn session_payload(raw: str) -> str {
     if raw == "" { return "{}" }
-    let pos: u64 = whitespace(raw,1u64)
+    let pos: u64 = whitespace(raw,whitespace(raw,0u64)+1u64)
     let first: u64 = pos
     let separator: u64 = pos
     while pos < raw.len() && raw.byte(pos) == 34u8 {
@@ -238,15 +242,18 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     }
 
     let now: u64 = monotonic_ms()
-    let binding: StdioBinding = StdioBinding { found:false,active:false,generation:"",touched:0u64 }
+    let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64 }
     if sessions.db.is_null() || !binding_at(sessions.db,label,now,mut binding) {
         return rpc_result(request,session_failure())
     }
     // A known tool opens a binding even if the target later fails validation.
     // Only an explicitly named CLI connection may use the persistent cache.
-    if !binding.found {
+    if !binding.found || binding.expired {
+        // An idle connection must never regain the previous token cache.
+        let fresh: bool = binding.expired || request.session == ""
+        binding.generation = if fresh { snapshot_id() } else { "" }
+        if fresh && binding.generation == "" { return rpc_result(request,session_failure()) }
         binding.active = true
-        binding.generation = if request.session == "" { snapshot_id() } else { "" }
     }
     if !binding.active {
         return rpc_result(request,ended_session(label))

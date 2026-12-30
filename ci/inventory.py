@@ -166,14 +166,14 @@ def cli_rows(version: str, entries: list[Help]) -> list[str]:
     return lines + [""]
 
 
-def tool_rows(label: str, tools: tuple[Tool, ...], implemented: tuple[Tool, ...]) -> list[str]:
-    local = {t.name: t for t in implemented}
+def tool_rows(label: str, tools: tuple[Tool, ...], implemented: tuple[Tool, ...] | None) -> list[str]:
+    local = {t.name: t for t in (implemented or ())}
     lines = [f"## {label}", "", f"{len(tools)} advertised tools.", "",
              "| Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |",
              "| --- | --- | --- | --- | --- |"]
     for tool in tools:
         match = local.get(tool.name)
-        status = "absent"
+        status = "local schema" if implemented is None else "absent"
         if match:
             status = "same schema" if match.digest == tool.digest else "different schema"
         fields = ", ".join(map(code, tool.fields)) or "—"
@@ -198,7 +198,7 @@ def generate(home: Path) -> str:
              f"- {cv} at {code(pinned('deps/cuda-drivers'))}",
              f"- Cua portable contract {contract['contract_version']}", "",
              "Help pages and tool discovery establish what is advertised. They do not prove behavior. A trailing asterisk marks a required top-level field. Fingerprints are the first 12 hex characters of SHA-256 over sorted compact input schema JSON, including descriptions and nested options. Risk labels are supplied by the server. A dash means no value was advertised.", "",
-             "Cua discovery uses a direct process with the overlay disabled and no extra grants. The legacy and text-only tables compare with the matching Ferro profiles. Other tables compare against default Ferro MCP. Daemon, embedded, restricted-policy and other OS inventories remain open.", ""]
+             "Cua discovery uses a direct process with the overlay disabled and no extra grants. The legacy and text-only tables compare with the matching Ferro profiles. Other upstream tables compare against default Ferro MCP. The three local tables record what Ferro advertises without comparing a tool to itself. Daemon, embedded, restricted-policy and other OS inventories remain open.", ""]
     lines.extend(cli_rows(av, agent.cli()))
     lines.extend(cli_rows(cv, cua.cli()))
     for label, tools in [("agent-desktop MCP", agent.discover()), ("Cua portable SDK", portable),
@@ -206,10 +206,12 @@ def generate(home: Path) -> str:
                          ("Cua legacy MCP", cua.discover("--direct", "--no-overlay", "--legacy-mcp")),
                          ("Cua text-only MCP", cua.discover("--direct", "--no-overlay", "--text-only")),
                          ("Ferro MCP", ferro), ("Ferro legacy MCP", legacy), ("Ferro text-only MCP",text_only)]:
-        profile = ferro
-        if label in ("Cua legacy MCP","Ferro legacy MCP"):
+        profile: tuple[Tool, ...] | None = ferro
+        if label.startswith("Ferro "):
+            profile = None
+        elif label == "Cua legacy MCP":
             profile = legacy
-        elif label in ("Cua text-only MCP","Ferro text-only MCP"):
+        elif label == "Cua text-only MCP":
             profile = text_only
         lines.extend(tool_rows(label,tools,profile))
     return "\n".join(lines)

@@ -108,6 +108,25 @@ class Sdk(unittest.TestCase):
                 for line in lines[:-1]:
                     self.assertEqual(json.loads(line), result)
 
+    def test_window_bindings(self) -> None:
+        for library, header in [(UPSTREAM,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")]:
+            if not header.exists() or (library == UPSTREAM and not UPSTREAM.exists()):
+                continue
+            with self.subTest(library=library.name,header=header.name):
+                lines = client("cua_listing.c",header,library,("list_windows",))
+                self.assertEqual(len(lines),6)
+                for index,line in enumerate(lines):
+                    result = json.loads(line)
+                    content = result["structuredContent"]
+                    if index in (2,5):
+                        self.assertTrue(result["isError"])
+                        self.assertEqual(content["refusal"]["code"],"permission_denied")
+                        self.assertEqual(content["refusal"]["message"],"session requires its original handle"
+                                         if index==2 else "public session substitution is forbidden")
+                    else:
+                        self.assertFalse(result.get("isError",False))
+                        self.assertEqual(content["windows"],[])
+
     def test_driver(self) -> None:
         version = json.loads(subprocess.check_output([BUILD/"ferro-desktop","version"]))["data"]["version"]
         for library, header in [(UPSTREAM, PIN), (LIBRARY, PIN), (LIBRARY, ROOT/"embedded")]:

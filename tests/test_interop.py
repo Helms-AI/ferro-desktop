@@ -76,7 +76,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.112.0",
+                "version": "0.113.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -160,7 +160,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.112.0"})
+                             {"name": "ferro-desktop", "version": "0.113.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -240,7 +240,10 @@ class Interop(unittest.TestCase):
         tool = catalog["tools"][0]
         self.assertTrue(tool["annotations"]["readOnlyHint"])
         self.assertEqual(tool["capabilities"], ["window.list"])
-        self.assertEqual(set(tool["inputSchema"]["properties"]), {"pid", "app", "on_screen_only"})
+        self.assertEqual(set(tool["inputSchema"]["properties"]), {"pid", "app", "on_screen_only", "session"})
+        mixed = json.loads(run_driver("mcp",stdin=frames))["result"]["tools"]
+        ordinary = next(entry for entry in mixed if entry["name"]=="list_windows")
+        self.assertEqual(set(ordinary["inputSchema"]["properties"]), {"pid", "app", "on_screen_only"})
         self.assertEqual(tool["risk"]["class"], "r2")
         forbidden = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_click","arguments":{}}}\n'
         self.assertIn("Unknown tool", run_driver("mcp", "--legacy-mcp", stdin=forbidden))
