@@ -113,7 +113,8 @@ pub fn win_choice(walk: WinWalk, mut refs: References) -> str {
     let element: Ptr = Ptr.from_u64(walk.target)
     if !win_target_matches(element,walk,50002i32) { return win_error(command,"ACTION_NOT_SUPPORTED","Expected a checkbox") }
     let enabled: i32 = 0i32
-    if fd_enabled(element,mut enabled) != 0i32 || enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Checkbox unavailable") }
+    if fd_enabled(element,mut enabled) != 0i32 { return win_error(command,"STALE_REF","Cannot verify availability") }
+    if enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Checkbox unavailable") }
     let pattern: u64 = 0u64
     let result: str = win_error(command,"ACTION_NOT_SUPPORTED","Toggle pattern unavailable")
     if fd_toggle_pattern(element,mut pattern) == 0i32 && pattern != 0u64 {

@@ -2307,3 +2307,8 @@ The macOS interaction lease retains its default contention behavior.
 This is a preflight wait. It does not interrupt a native call already
 in flight. Full actionability, cancellation, detailed recovery evidence
 and active-session fairness still require separate checks.
+
+On Windows a failed UI Automation enablement read produced a timeout
+for click, toggle and clear in the unavailable-provider fixture. Ferro
+now reports a stale reference on that path. Only a successful read
+that reports a disabled control can trigger the enablement wait.
