@@ -103,7 +103,7 @@ pub fn linux_select_window(app: Ptr, count: i32, requested: str) -> Ptr {
     chosen
 }
 
-// A scoped AT-SPI frame needs native client evidence. The Cua window
+// An AT-SPI frame needs native client evidence. The Cua window
 // inventory separately supports a raw X11 tree when no manager is present.
 pub fn missing_client_list() -> bool {
     if std.sys.Env.var("DISPLAY") == "" || std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" { return false }

@@ -88,7 +88,7 @@ pub fn linux_listing(command: str, listing: InventoryRequest, mut refs: Referenc
     let timeout: u64 = listing.timeout
     if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
     let start: u64 = monotonic_ms()
-    let unverified: bool = listing.app != "" && missing_client_list()
+    let unverified: bool = missing_client_list()
     let result: str = linux_query_until(command,listing.app,"",default_query(),start+timeout,unverified,mut refs)
     // AT-SPI timeouts are process-wide. Restore normal values before serving another call.
     if !refs.root.is_null() { atspi_set_timeout(1000i32,2000i32) }
@@ -169,7 +169,10 @@ pub fn linux_query_until(command: str, query: str, requested: str, options: Snap
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-apps\",\"data\":{\"apps\":[${apps}]}}"
     }
     if command == "list-windows" {
-        if query != "" && matches == 0i32 { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }
+        if query != "" && matches == 0i32 {
+            let message: str = quoted("No running application matches '${query}'")
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"list-windows\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${message},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+        }
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-windows\",\"data\":[${apps}]}"
     }
     if selected.is_null() { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }
