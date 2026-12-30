@@ -1,6 +1,7 @@
 """Run on a disposable Windows x64 runner with a locally owned Tk fixture."""
 import ctypes
 import json
+import os
 from ctypes import wintypes
 from pathlib import Path
 import subprocess
@@ -812,6 +813,32 @@ class Windows(unittest.TestCase):
             invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
             self.assertNotEqual(invalid.returncode,0)
 
+    @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
+                         os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
+                         "Only a disposable hosted runner may seed a clipboard")
+    def test_clipboard_get(self) -> None:
+        self.assertEqual(self.user.CountClipboardFormats(),0,"A fresh test clipboard is required")
+        expected = 'Ferro "雪" 🌐'
+        with tempfile.TemporaryDirectory() as home:
+            script = ("import tkinter as tk; r=tk.Tk(); r.withdraw(); r.clipboard_clear(); "
+                      "r.clipboard_append("+repr(expected)+"); r.update(); r.destroy()")
+            subprocess.run([sys.executable,"-c",script],check=True,timeout=10)
+            sequence = self.user.GetClipboardSequenceNumber()
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            for args in ([],["--format","text"],["--format=plaintext"]):
+                pin = json.loads(subprocess.check_output([self.pin,"clipboard-get",*args],env=env,timeout=12))
+                self.assertEqual(pin["data"],{"type":"text","text":expected})
+                self.assertEqual(json.loads(self.cli(self.binary,"clipboard-get",*args)),pin)
+            frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                 "params":{"name":"desktop_clipboard_get","arguments":arg}})
+                      for i,arg in enumerate(({"text":True},{"format":"image"},{"format":"plain_text"},{}))]
+            replies = list(map(json.loads,subprocess.check_output([self.binary,"mcp"],
+                               input=("\n".join(frames)+"\n").encode(),timeout=12).splitlines()))
+            for invalid in replies[:2]: self.assertEqual(invalid["error"]["code"],-32602)
+            for valid in replies[2:]:
+                self.assertEqual(valid["result"]["structuredContent"]["data"],{"type":"text","text":expected})
+            self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
         self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.66.0"})
@@ -836,7 +863,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
