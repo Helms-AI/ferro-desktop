@@ -1,0 +1,59 @@
+namespace desktop;
+
+extern fn g_uri_unescape_string(text: Ptr, illegal: Ptr) -> Ptr
+extern fn g_ascii_strcasecmp(lhs: Ptr, rhs: Ptr) -> i32
+
+pub fn x11_file_format(value: str) -> bool {
+    value == "file_urls" || value == "file-urls" || value == "fileurls"
+}
+
+pub fn x11_file_target(query: SelectionRead, atoms: Ptr, count: u64) -> u64 {
+    let uri: u64 = XInternAtom(query.display,"text/uri-list".as_cstr(),0i32)
+    let gnome: u64 = XInternAtom(query.display,"x-special/gnome-copied-files".as_cstr(),0i32)
+    let fallback: u64 = 0u64
+    let index: u64 = 0u64
+    while index < count {
+        let atom: u64 = stat_field(atoms,index * 8u64,8u64)
+        if atom == uri { return uri }
+        if atom == gnome { fallback = atom }
+        index = index + 1u64
+    }
+    fallback
+}
+
+pub fn x11_local_uri(line: str) -> str {
+    if line.len() < 8u64 || fragment(line,0u64,7u64) != "file://" { return "" }
+    let slash: u64 = 7u64
+    while slash < line.len() && line.byte(slash) != 47u8 { slash = slash + 1u64 }
+    if slash == line.len() { return "" }
+    if slash > 7u64 && g_ascii_strcasecmp(fragment(line,7u64,slash).as_cstr(),"localhost".as_cstr()) != 0i32 { return "" }
+    fragment(line,slash,line.len())
+}
+
+pub fn x11_bad_list() -> str {
+    linux_failure("clipboard-get","ACTION_FAILED","Clipboard file list contains an invalid path or escape")
+}
+
+pub fn x11_file_list(bytes: Ptr, count: u64) -> str {
+    if g_utf8_validate(bytes,count.to_i64(),Ptr.null()) == 0i32 { return x11_bad_list() }
+    let text: str = Ptr.to_str(bytes)
+    let paths: str = "["
+    let start: u64 = 0u64
+    while start < count {
+        let end: u64 = start
+        while end < count && text.byte(end) != 10u8 { end = end + 1u64 }
+        let stop: u64 = if end > start && text.byte(end - 1u64) == 13u8 { end - 1u64 } else { end }
+        let path: str = x11_local_uri(fragment(text,start,stop))
+        start = end + 1u64
+        if path == "" { continue }
+        let decoded: Ptr = g_uri_unescape_string(path.as_cstr(),Ptr.null())
+        if decoded.is_null() { return x11_bad_list() }
+        if g_utf8_validate(decoded,-1i64,Ptr.null()) == 0i32 { g_free(decoded); return x11_bad_list() }
+        if paths.len() > 1u64 { paths.push(",") }
+        paths.push(quoted(Ptr.to_str(decoded)))
+        g_free(decoded)
+    }
+    if paths.len() == 1u64 { return x11_missing(true) }
+    paths.push("]")
+    x11_clipboard_success("{\"type\":\"file_urls\",\"file_urls\":${paths}}")
+}

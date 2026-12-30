@@ -306,7 +306,10 @@ On X11, `clipboard-get` and `desktop_clipboard_get` read shared
 UTF-8 or Latin-1 STRING text from the CLIPBOARD selection. A missing owner returns
 `found: false`. Empty text returns an empty string. The read waits up
 to five seconds for the owner across the entire transfer and accepts
-up to 64 MiB, including incremental replies. Images, file references, setting text and
+up to 64 MiB, including incremental replies. Choose `--format file-urls`
+or MCP `{"format":"file_urls"}` for paths from URI lists or GNOME copied
+files. This skips remote hosts and returns local paths without opening them.
+A malformed local escape fails the entire read. Images, setting text and
 Wayland clipboard access remain unsupported. With permission, use
 `clipboard-clear` or `desktop_clipboard_clear` to remove all CLIPBOARD
 formats. PRIMARY remains separate. Check the selection before retrying.

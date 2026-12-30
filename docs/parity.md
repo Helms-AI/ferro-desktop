@@ -1313,3 +1313,17 @@ then text/plain;charset=utf-8, text/plain and finally Latin-1 STRING.
 GTK owners offering each of the last three in isolation return the
 same accented text through both executables. Target list overflow,
 mixed offers, embedded NUL and malformed data need further comparison.
+
+## 0.63.0 · Linux clipboard file references
+
+The private GTK fixture advertises either text/uri-list or
+x-special/gnome-copied-files. The CLI and pinned agent-desktop agree on
+accented local paths, spaces, an escaped hash, a literal plus sign,
+case-insensitive localhost, mixed line endings and skipped remote hosts.
+They report absent content for a remote-only list and reject a malformed
+escape after valid paths. MCP tests cover both file aliases, refusal
+without partial data and requesting text after a file read.
+
+The reader never opens or normalizes a path. Mixed-target priority,
+auto format selection, image handling, encoded NUL, owner replacement
+and native Wayland remain open. See [the Linux suite](../ci/test_linux.py).
