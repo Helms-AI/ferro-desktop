@@ -103,7 +103,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         let search: SnapshotQuery = default_query()
         search.filter.active = name == "desktop_find"
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
-        return tool_result(request,win_search(search,recording(request.session),mut refs))
+        return tool_result(request,win_observation(search,recording(request.session),mut refs))
     }
     if name == "desktop_list_windows" || name == "desktop_list_apps" {
         let command: str = if name == "desktop_list_apps" { "list-apps" } else { "list-windows" }
@@ -206,7 +206,7 @@ pub fn main() -> u8 {
         let search: SnapshotQuery = default_query()
         search.filter.active = command == "find"
         if !search_cli(start,count,mut search) { return help_error() }
-        response = win_search(search,recording(session),mut refs)
+        response = win_observation(search,recording(session),mut refs)
     } else if command == "scroll" {
         let options: ScrollOptions = scroll_options()
         if !parse_scroll_cli(start,count,mut options) || fragment(options.token,0u64,2u64) != "@s" { return help_error() }
