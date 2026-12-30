@@ -4,8 +4,10 @@
 
 ## Combined functionality checklist
 
+**Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
+
 > [!IMPORTANT]
-> **Working now · Window accessibility** — Run regression and package checks for `get_window_state` verbose diagnostics in 0.164.0. [PR #145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged · [Test results](#01640--verbose-cua-tree-reads)
+> **Working now · Installed window reads** — Compare the 0.164.0 marketplace installation with Cua on native and WebKit windows. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -13,7 +15,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Window accessibility
 
-- [ ] **Working now · `get_window_state`** — Complete 0.164.0 regression and package checks for verbose reads.
+- [x] 0.164.0 package contents and discovery matched a clean marketplace install.
+- [ ] **Working now · `get_window_state`** — Verify installed 0.164.0 verbose reads.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
@@ -25,6 +28,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify `open-system-surface`, `invoke_menu`, nested menus and protected surfaces.
 
 ### Apps and windows
+
+- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
+- [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
+- [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
+- [ ] Recheck minimized inventory and window state after two failures of the pinned minimize command.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -115,9 +123,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.82.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.82.0) carries 0.163.0 via [#172](https://github.com/Helms-AI/ferro-marketplace/pull/172) and [#173](https://github.com/Helms-AI/ferro-marketplace/pull/173). A fresh Codex install matched the headers and platform runtimes, reported 65 tools and passed private clipboard checks. Marketplace main CI passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged in order after required checks passed, through 0.164.0. Package verification is tracked separately.
-- **Verification in progress** — [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) passed paired native and WebKit tree comparisons on a fresh run. All five related CLI checks passed across runs. Full macOS regression testing is underway.
+- **Marketplace** — [0.83.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.83.0) carries 0.164.0 via [#175](https://github.com/Helms-AI/ferro-marketplace/pull/175) and [#176](https://github.com/Helms-AI/ferro-marketplace/pull/176). A fresh Codex install matched headers and platform runtimes and reported 65 tools.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#146](https://github.com/Helms-AI/ferro-desktop/pull/146) merged in order after required checks. The newest runtime is 0.164.0.
+- **Verification in progress** — 0.165.0 partial inventory reporting and outstanding macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -157,6 +165,7 @@ published archives separately from development results.
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
+| 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
@@ -3149,3 +3158,41 @@ The pinned agent-desktop adapter returned -9 instead of -3 and session
 start timed out during the first regression run. All 15 session tests
 passed on rerun. Inventory, help, ABI checks, MCP sessions and Windows
 object compilation passed. Both upstream heads were unchanged.
+
+The clean checkout passed 15 session tests, the text-only comparison
+and nine embedded inventory checks. The placement suite reported six
+failures and three errors across 13 tests. The pinned driver failed two
+minimize calls. Ferro missed expected foreground windows and an activation
+field. App inventory deadline responses differed. The remaining macOS
+suites did not run in this pass.
+
+On focused retest, window focus and foreground activation passed.
+The pinned minimize command failed twice again. The app inventory
+comparison reproduced a missing partial result. The pin reported an
+invalid AppKit process ID of -1. Ferro omitted the record without
+marking the list incomplete. This needs a deterministic fixture.
+
+The embedded window operations test also failed an assertion in the
+pinned agent-desktop library. The separate snapshot, action and wait
+adapter checks and seven Cua SDK tests passed.
+
+## 0.165.0 — Partial macOS app inventories
+
+Both filtered CLI and MCP tests initially returned an empty list
+without a partial result. The first fix exposed unsigned rendering of
+-1. The corrected build returns -1 and 0 with their original indices,
+sets `complete` to false and leaves complete responses unchanged.
+The fixture runs in a disposable executable. Other invalid AppKit
+fields and stability during process churn still need comparison.
+
+The [inventory fixture](../ci/test_app_inventory.py) also preserved a valid
+GUI application between two invalid process IDs. Both filtered transports
+passed with and without invalid rows. The plugin build runs this test.
+
+
+The first live comparison returned a partial result where the pin had
+already recovered. A transient invalid row reproduced the mismatch.
+Ferro now refreshes a partial result once within the original deadline.
+The fixture passed, followed by the live agent-desktop CLI and MCP
+deadline comparison and 31 interop tests. Full inventory stabilization
+across repeated changes is still open.
