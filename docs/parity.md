@@ -2502,3 +2502,21 @@ Still open are nested events such as ref.resolve.start and
 ref.resolve.error, structured failure codes, remaining command families,
 explicit retention and GC, export, cross-transport recording, artifacts,
 monotonic recovery across clock changes and non-macOS support.
+
+### Embedded macOS trace reads
+
+[The C client](../tests/fixtures/trace_reader.c) reads a CLI-created
+session against both SDKs. The paired test verifies a disabled session,
+invalid pointers and encoding, prefix filtering, truncation, two reads
+from the same process and owned strings after adapter destruction.
+The second read exposed a duplicate sequence number in Ferro. Writer
+transactions now allocate the next number within the process segment.
+Embedded trace export and tracing other adapter operations remain open.
+
+### Upstream check on December 30
+
+agent-desktop HEAD remained at 433a9ca. Cua HEAD 2492289c was 386 commits
+ahead of the pinned repository revision. Include the changes from
+422ec01b and 1838873d in follow-up comparisons for macOS paint-driven
+wakeups, native press verification and unlocked screen input checks.
+These behaviors remain unverified against the newer revision.

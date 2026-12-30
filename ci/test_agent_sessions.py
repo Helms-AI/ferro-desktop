@@ -107,6 +107,37 @@ class AgentSessions(unittest.TestCase):
             self.assertEqual(len({result["data"]["ended_at"] for result in replies}),1)
             self.assertTrue(all(item.stat().st_mode & 0o077 == 0 for item in root.iterdir()))
 
+    def test_embedded_trace(self) -> None:
+        from test_embedded_inventory import BUILD, LIBRARY, PIN, REFERENCE, ROOT, compile_client
+        original = BUILD/"agent-pin/target/debug/agent-desktop"
+        for library, header in ((REFERENCE,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")):
+            with self.subTest(library=library.name,header=header.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                binary = original if library == REFERENCE else BUILD/"ferro-desktop"
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                def start(*options: str) -> str:
+                    data: Session = json.loads(subprocess.check_output(
+                        [binary,"session","start",*options],cwd=tmp,env=env,text=True,timeout=10))["data"]
+                    return data["session_id"]
+                client = Path(tmp,"reader")
+                compile_client(header,library,client,"trace_reader.c")
+                sid = start()
+                off = start("--no-trace")
+                subprocess.check_output([binary,"--session",sid,"session","list"],cwd=tmp,env=env,timeout=10)
+                rows = subprocess.check_output([client,sid,off],cwd=tmp,env=env,text=True,timeout=12).splitlines()
+                self.assertEqual(len(rows),3)
+                error: Reply = json.loads(rows[0])
+                self.assertEqual(error["error"]["code"],"INVALID_ARGS")
+                first: TracePage = json.loads(rows[1])["data"]
+                last: TracePage = json.loads(rows[2])["data"]
+                self.assertEqual(first["session_id"],sid)
+                self.assertEqual([e["event"] for e in first["events"]],
+                                 ["command.start","command.end","command.start"])
+                self.assertEqual([item["event_count"] for item in last["segments"]],[3,4])
+                self.assertEqual(last["events"][0]["seq"],3)
+                self.assertEqual(last["matched_events"],3)
+                self.assertEqual(last["events"][0]["command"],"trace")
+                self.assertTrue(last["truncated"])
+
     def test_trace_migration(self) -> None:
         binary = Path(".build/ferro-desktop").resolve()
         with tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as home:

@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.126.0
+
+- Read macOS CLI session events from C with `ad_trace_show`. Repeated
+  reads share the process segment and preserve event order.
+
 ## 0.125.0
 
 - New macOS agent sessions record command events by default. Inspect

@@ -68,6 +68,17 @@ pub fn append_trace(db: Ptr, trace: AgentTrace, seq: i32, kind: str, extra: str)
     ok
 }
 
+// Resolve sequence numbers inside the writer transaction. Embedded callers
+// share a process segment, including concurrent readers on separate adapters.
+pub fn next_trace_sequence(db: Ptr, trace: AgentTrace) -> i32 {
+    let stmt: Ptr = prepare(db,"SELECT coalesce(max(seq)+1,0) FROM events WHERE run=? AND segment=?")
+    if stmt.is_null() { return -1i32 }
+    let ready: bool = bind_string(stmt,1i32,trace.id) && bind_string(stmt,2i32,trace.segment) && sqlite3_step(stmt) == 100i32
+    let seq: i32 = if ready { sqlite3_column_int(stmt,0i32) } else { -1i32 }
+    let _ = sqlite3_finalize(stmt)
+    seq
+}
+
 pub fn begin_trace(mut trace: AgentTrace) -> bool {
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = trace_database()
@@ -83,9 +94,11 @@ pub fn begin_trace(mut trace: AgentTrace) -> bool {
         trace.started = started
         trace.segment = segment
         trace.clock = monotonic_ms()
-        ok = started != 0u64 && session_sql(db,"BEGIN IMMEDIATE") &&
-            append_trace(db,trace,0i32,"trace.meta","\"os\":\"macos\",\"pid\":${pid},\"proc_start_ms\":${started},\"schema\":1,\"version\":\"${version}\"") &&
-            append_trace(db,trace,1i32,"command.start","\"command\":\"${command}\"") && session_sql(db,"COMMIT")
+        let locked: bool = started != 0u64 && session_sql(db,"BEGIN IMMEDIATE")
+        let seq: i32 = if locked { next_trace_sequence(db,trace) } else { -1i32 }
+        ok = seq >= 0i32 && (seq > 0i32 ||
+            append_trace(db,trace,0i32,"trace.meta","\"os\":\"macos\",\"pid\":${pid},\"proc_start_ms\":${started},\"schema\":1,\"version\":\"${version}\"")) &&
+            append_trace(db,trace,if seq == 0i32 { 1i32 } else { seq },"command.start","\"command\":\"${command}\"") && session_sql(db,"COMMIT")
         let _ = sqlite3_close(db)
     }
     objc_autoreleasePoolPop(pool)
@@ -99,7 +112,10 @@ pub fn finish_trace(trace: AgentTrace, result: u8) {
         let elapsed: u64 = monotonic_ms() - trace.clock
         let command: str = trace.command
         let ok: str = if result == 0u8 { "true" } else { "false" }
-        let _ = append_trace(db,trace,2i32,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}")
+        if session_sql(db,"BEGIN IMMEDIATE") {
+            let seq: i32 = next_trace_sequence(db,trace)
+            let _ = seq > 0i32 && append_trace(db,trace,seq,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}") && session_sql(db,"COMMIT")
+        }
         let _ = sqlite3_close(db)
     }
     objc_autoreleasePoolPop(pool)
@@ -147,13 +163,21 @@ pub fn trace_show_command(start: u64, limit: u64, trace: AgentTrace) -> str {
         } else { return trace_problem("Invalid trace show options") }
         i = i+2u64
     }
+    read_agent_trace(trace.id,prefix,count)
+}
+
+pub fn read_agent_trace(id: str, prefix: str, count: u64) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = trace_database()
     let result: str = reference_error("trace","INTERNAL","Cannot open the trace store")
     if !db.is_null() {
-        result = trace_page(db,trace.id,prefix,count)
+        result = trace_page(db,id,prefix,count)
         let _ = sqlite3_close(db)
     }
     objc_autoreleasePoolPop(pool)
     result
+}
+
+pub fn new_agent_trace(id: str, command: str) -> AgentTrace {
+    AgentTrace { id:id,segment:"",pid:0i32,command:command,started:0u64,clock:0u64 }
 }

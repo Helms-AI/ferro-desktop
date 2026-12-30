@@ -846,6 +846,12 @@ desktop permissions. Use default MCP for AT-SPI controls.
 
 ## Agent sessions on macOS
 
+A C client can open a CLI session with `ad_adapter_create_with_session`
+and read its trace with `ad_trace_show`. Pass zero for all events, a
+negative limit for the default page or a positive limit for the latest
+matches. Pass NULL for all event types or a prefix such as `command.`.
+Free each returned JSON string with `ad_free_string`, including errors.
+
 Run `ferro-desktop session start --no-trace --name review` to create a
 private run. Use its generated `session_id` with `--session ID` on each
 command or set `AGENT_DESKTOP_SESSION` for CLI actions. An explicit ID
