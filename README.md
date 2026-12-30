@@ -1008,7 +1008,7 @@ Pass the following options to `cua_driver_session_create_v1`, then use the retur
 
 Use `get_session` to read status and `list_sessions` to inspect the current binding through the authenticated handle. Both return lifecycle metadata. A direct driver call cannot use a public label to inspect a binding. The [two-session client](tests/fixtures/cua_listing.c) exercises isolation, invalid limits and cursor handling.
 
-The label cannot authorize a call. Keep the session handle private to the host. Expiry denies further work and keeps the label reserved until `cua_driver_session_destroy_v1`. Direct and standard session calls support the inventory queries and `set_window_frame`. Explicit policy files, capability manifests, bounded and unrestricted modes remain unsupported here.
+The label cannot authorize a call. Keep the session handle private to the host. Expiry denies further work and keeps the label reserved until `cua_driver_session_destroy_v1`. Direct and standard session calls support inventory reads, `set_window_frame` and `bring_to_front`. Use the owning session handle when a public label is bound. Activation leaves keyboard focus on the target. Check the verified window ID before sending input. Explicit policy files, capability manifests, bounded and unrestricted modes remain unsupported here.
 
 ### Observe transient accessibility surfaces
 

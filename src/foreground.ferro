@@ -41,6 +41,14 @@ pub fn resolve_foreground(mut query: PlacementQuery) -> str {
 pub fn bring_to_front(raw: str) -> DiscoveryResult {
     let query: PlacementQuery = empty_placement()
     if !parse_placement(raw,"bring_to_front",mut query) { return token_refusal("invalid_arguments","Provide a pid and optional window_id","") }
+    if query.id != 0u32 && live_application(query.pid).is_null() && process_instance(query.pid) == "" {
+        let pid: i32 = query.pid
+        let id: u32 = query.id
+        let message: str = "the process is not running."
+        let failure: str = "{\"code\":\"operation_failed\",\"message\":\"${message}\"}"
+        let data: str = "{\"status\":\"failed\",\"code\":\"operation_failed\",\"effect\":\"none\",\"reason\":\"process_not_found\",\"pid\":${pid},\"window_id\":${id},\"refusal\":${failure}}"
+        return DiscoveryResult { content:message,structured:data,failed:true }
+    }
     if query.id == 0u32 {
         let problem: str = resolve_foreground(mut query)
         if problem != "" { return DiscoveryResult { content:"Choose one window from list_windows.",structured:problem,failed:true } }
