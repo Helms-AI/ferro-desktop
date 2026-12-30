@@ -15,6 +15,13 @@ class Summary(TypedDict):
 
 
 class SessionData(TypedDict, total=False):
+    accessibility: bool
+    accessibility_scope: str
+    screen_recording: bool
+    secure_event_input_enabled: bool
+    input_monitoring: bool
+    direct_capture_status: str
+    screen_recording_capturable: bool | None
     refusal: dict[str,str]
     sessions: list[Summary]
     session: str | None
@@ -41,6 +48,24 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual("code" in data or "refusal" in data,frame["result"].get("isError",False))
             results.append(data)
         return results
+
+    def test_check_permissions(self) -> None:
+        name = "check_permissions"
+        state,live,denied,invalid,closed,late = self.calls(
+            (name,{"session":"probe","prompt":False,"probe_direct_capture":False}),
+            ("get_session",{"session":"probe"}),(name,{"session":"probe","prompt":True}),
+            (name,{"session":"probe","prompt":"yes"}),("end_session",{"session":"probe"}),
+            (name,{"session":"probe"}))
+        for key in ("accessibility","screen_recording","input_monitoring","secure_event_input_enabled"):
+            self.assertIs(type(state[key]),bool)
+        self.assertEqual(state["direct_capture_status"],"not_checked")
+        self.assertIsNone(state["screen_recording_capturable"])
+        self.assertIn(state["accessibility_scope"],("none","all_apps","per_app"))
+        self.assertEqual(live["session"],"probe")
+        self.assertEqual(denied["refusal"]["code"],"policy_denied")
+        self.assertEqual(invalid["code"],"invalid_arguments")
+        self.assertFalse(closed["active"])
+        self.assertEqual(late["refusal"]["code"],"session_ended")
 
     def test_ownership(self) -> None:
         alpha: dict[str,str|int|None] = {"session":"A 🌳"}

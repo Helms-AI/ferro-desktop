@@ -2160,3 +2160,22 @@ apply, including the Windows field limit of 32767 UTF-16 units.
 Other stdin commands, cancellation while a writer remains open,
 full diagnostic equivalence and platform-specific multiline behavior
 remain separate checks. No input content belongs in a receipt.
+
+### Read-only Cua permission checks (0.107.0)
+
+On macOS, legacy and text-only sessions expose check_permissions.
+The pinned direct comparison covers the live grant fields, separate
+direct capture status, session activation and refusal after end.
+A linked test provider denies all grants and enables Secure Event
+Input. The check requests no grants, synthesizes no input and captures
+no pixels. The optional per-app trust query disables prompting.
+
+Per-app grants still need a live restricted host. The source record
+identifies the current and parent processes. Responsibility-chain
+attribution, prompt-capable setup, direct capture readiness and
+other platforms remain open. Invalid flag types are rejected even
+when the upstream driver ignores an unused probe option.
+
+[Drift](https://github.com/trycua/cua/compare/29ec1086c480faa2c56ad57d3b34c3749d579f50...f3d32d8f9114e356d5411b2e64bdcb3cad8774c3)
+on 2026-12-30 brought Cua to 358 commits ahead. Only the Rust lockfile
+changed under libs/cua-driver. agent-desktop remains at 433a9ca.

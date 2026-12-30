@@ -81,3 +81,36 @@ pub fn list_sessions_schema() -> str {
     let list_sessions_fields: str = "{\"cursor\":{\"description\":\"Opaque continuation cursor returned by a previous call.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of content-free summaries to return (default 50, max\\n100). Ordinary agent transports are scoped to their own lease.\",\"minimum\":0,\"type\":\"integer\"}}"
     sdk_lifecycle_schema("list_sessions","list","List sessions visible to this caller.",list_sessions_fields)
 }
+
+pub fn permission_probe_schema() -> str {
+    let fields: str = "{\"session\":{\"type\":\"string\"},\"prompt\":{\"type\":\"boolean\",\"default\":false},\"probe_direct_capture\":{\"type\":\"boolean\"}}"
+    observation_schema("check_permissions","Read macOS grants and Secure Event Input. This transport refuses prompts and does not test direct capture.",fields)
+}
+
+pub fn permission_probe(raw: str) -> str {
+    let pos: u64 = whitespace(raw,1u64)
+    let seen: u64 = 0u64
+    let prompt: bool = false
+    while pos < raw.len() && raw.byte(pos) == 34u8 {
+        let end: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,end))
+        let start: u64 = whitespace(raw,whitespace(raw,end)+1u64)
+        let stop: u64 = value_end(raw,start,0u64)
+        if key != "session" {
+            let flag: u64 = if key == "prompt" { 1u64 } else if key == "probe_direct_capture" { 2u64 } else { 0u64 }
+            let value: str = fragment(raw,start,stop)
+            if flag == 0u64 || (seen & flag) != 0u64 || (value != "true" && value != "false") {
+                return sdk_listing_error("invalid_arguments","Invalid permission check arguments")
+            }
+            seen = seen | flag
+            if key == "prompt" && value == "true" { prompt = true }
+        }
+        pos = whitespace(raw,stop)
+        if pos < raw.len() && raw.byte(pos) == 44u8 { pos = whitespace(raw,pos+1u64) }
+    }
+    if prompt { return inventory_wire(token_refusal("policy_denied","This connection cannot request macOS permissions.","")) }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = permission_report()
+    objc_autoreleasePoolPop(pool)
+    result
+}
