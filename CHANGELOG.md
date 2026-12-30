@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.114.0
+
+- Report macOS window Space membership, including the current Space
+  of the window's display when available. Missing or malformed system
+  data leaves the affected fields unknown.
+
 ## 0.113.0
 
 - Reopen idle sessions with fresh references on the next desktop call.
