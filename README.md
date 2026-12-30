@@ -545,6 +545,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
+| `--headed drag --from-xy X,Y --to-xy X,Y` | `desktop_drag` | Drag between two screen points. Inspect the destination afterwards. |
 | `--headed mouse-wheel --x X --y Y` | `desktop_mouse_wheel` | Send wheel events at a point. Check the scroll position afterwards. |
 | `--headed mouse-click --xy X,Y` | `desktop_mouse_click` | Send physical clicks at a point. Verify the effect separately. |
 | `mouse-down` and `mouse-up` | `desktop_mouse_down` and `desktop_mouse_up` | Validate the request and refuse stateless holds. |
@@ -1221,6 +1222,17 @@ To remove matching visible alerts, use
 `desktop_dismiss_all_notifications` on a headed server. Omitting the app
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
+
+### Coordinate dragging on macOS
+
+With explicit consent, use `--headed drag --from-xy X,Y --to-xy X,Y`
+or `desktop_drag` with `from_xy` and `to_xy` on a headed MCP host.
+This version accepts screen coordinates only. Confirm both points
+on active displays first. Pickup takes 200 ms. Movement defaults to
+300 ms and the drop delay to 500 ms. Use `--duration`, `--drop-delay`
+and `--timeout-ms` to adjust the timing. Allow time for the whole
+operation. If interrupted, inspect the source and destination before
+deciding whether to retry.
 
 ### Wheel scrolling on macOS
 

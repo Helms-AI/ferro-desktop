@@ -48,7 +48,7 @@ pub fn traceable_command(command: str) -> bool {
     command == "session" || command == "trace" || command == "get" || command == "is" ||
         command == "snapshot" || command == "find" || command == "wait" || command == "scroll" ||
         timed_reference(command) || command == "list-apps" || command == "list-windows" ||
-        command == "mouse-wheel" || command == "mouse-click" || command == "mouse-down" || command == "mouse-up" || command == "dismiss-all-notifications" || command == "dismiss-notification" || command == "notification-action" || command == "list-notifications" || command == "list-displays" || command == "list-surfaces" || command == "permissions" ||
+        command == "drag" || command == "mouse-wheel" || command == "mouse-click" || command == "mouse-down" || command == "mouse-up" || command == "dismiss-all-notifications" || command == "dismiss-notification" || command == "notification-action" || command == "list-notifications" || command == "list-displays" || command == "list-surfaces" || command == "permissions" ||
         command == "status" || command == "focus-window" || state_command(command) ||
         command == "move-window" || command == "resize-window" || command == "screenshot"
 }

@@ -1,0 +1,144 @@
+namespace desktop;
+
+pub struct DragOptions {
+    pub source: str, pub destination: str, pub duration: str, pub dwell: str, pub timeout: str,
+}
+
+pub fn new_drag_options() -> DragOptions {
+    DragOptions { source:"",destination:"",duration:"",dwell:"",timeout:"" }
+}
+
+pub fn drag_schema() -> str {
+    let points: str = "\"from_xy\":{\"type\":\"string\",\"description\":\"Source coordinates as x,y; requires --headed; write a negative value with = (--from-xy=-100,50)\"},\"to_xy\":{\"type\":\"string\",\"description\":\"Destination coordinates as x,y; requires --headed; write a negative value with = (--to-xy=-100,50)\"}"
+    let timing: str = "\"duration\":{\"type\":\"integer\",\"description\":\"Drag duration in milliseconds\"},\"drop_delay\":{\"type\":\"integer\",\"description\":\"Hold over the destination in milliseconds\"},\"timeout_ms\":{\"type\":\"integer\",\"default\":5000,\"description\":\"Budget for pickup, movement and drop\"}"
+    "{\"name\":\"desktop_drag\",\"description\":\"Drag between two screen points with --headed. Inspect the destination after delivery.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"from_xy\",\"to_xy\"],\"properties\":{${points},${timing}}}}"
+}
+
+pub fn drag_field(key: str, value: str, mut options: DragOptions) -> bool {
+    if value == "" { return false }
+    if key == "from_xy" && options.source == "" { options.source = value; return true }
+    if key == "to_xy" && options.destination == "" { options.destination = value; return true }
+    let numeric: u64 = 0u64
+    if !parse_read_timeout(value,mut numeric) { return false }
+    if key == "duration" && options.duration == "" { options.duration = value; return true }
+    if key == "drop_delay" && options.dwell == "" { options.dwell = value; return true }
+    if key == "timeout_ms" && options.timeout == "" { options.timeout = value; return true }
+    false
+}
+
+pub fn drag_cli(start: u64, end: u64, headed: bool) -> str {
+    let invalid: str = reference_error("drag","INVALID_ARGS","Expected --from-xy X,Y and --to-xy X,Y with optional timing")
+    let options: DragOptions = new_drag_options()
+    let i: u64 = start
+    while i < end {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i+1u64
+        if arg.len() < 3u64 || fragment(arg,0u64,2u64) != "--" { return invalid }
+        let split: u64 = 2u64
+        let key: str = ""
+        while split < arg.len() && arg.byte(split) != 61u8 {
+            let b: u8 = arg.byte(split)
+            key.push_byte(if b == 45u8 { 95u8 } else { b })
+            split = split+1u64
+        }
+        let value: str = ""
+        if split < arg.len() { value = fragment(arg,split+1u64,arg.len()) }
+        else {
+            if i >= end { return invalid }
+            value = std.sys.Env.raw_arg(i)
+            i = i+1u64
+        }
+        if !drag_field(key,value,mut options) { return invalid }
+    }
+    drag_result(options,headed)
+}
+
+pub fn drag_call(request: RequestContext, args: str) -> str {
+    let invalid: str = rpc_error(request.id,32602u32,"Expected from_xy and to_xy with optional timing")
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return invalid }
+    let options: DragOptions = new_drag_options()
+    let i: u64 = whitespace(args,1u64)
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        i = whitespace(args,whitespace(args,end)+1u64)
+        if i >= args.len() { return invalid }
+        let point: bool = key == "from_xy" || key == "to_xy"
+        let stop: u64 = if point { string_end(args,i) } else { digits_end(args,i) }
+        if stop > args.len() { return invalid }
+        let raw: str = fragment(args,i,stop)
+        let value: str = if point { decode_target(raw) } else { raw }
+        if !drag_field(key,value,mut options) { return invalid }
+        i = whitespace(args,stop)
+        if i >= args.len() || args.byte(i) != 44u8 { break }
+        i = whitespace(args,i+1u64)
+    }
+    if i+1u64 != args.len() || args.byte(i) != 125u8 || options.source == "" || options.destination == "" { return invalid }
+    tool_result(request,drag_result(options,request.headed))
+}
+
+pub fn drag_result(options: DragOptions, headed: bool) -> str {
+    let source: PointerRequest = default_pointer()
+    let destination: PointerRequest = default_pointer()
+    if !parse_pointer_xy(options.source,mut source) || !parse_pointer_xy(options.destination,mut destination) {
+        return reference_error("drag","INVALID_ARGS","Provide two finite screen points")
+    }
+    if !headed { return reference_error("drag","POLICY_DENIED","Physical input requires --headed") }
+    let duration: u64 = decimal_digits(options.duration)
+    let dwell: u64 = decimal_digits(options.dwell)
+    let timeout: u64 = decimal_digits(options.timeout)
+    if timeout == 0u64 { timeout = 5000u64 }
+    if duration > 60000u64 || dwell > 10000u64 || timeout > 86400000u64 || duration+dwell >= timeout {
+        return reference_error("drag","INVALID_ARGS","The drag timing exceeds the allowed budget")
+    }
+    let request: DragRequest = DragRequest { start:source.point,end:destination.point,deadline:monotonic_ms()+timeout,
+        duration:if options.duration == "" { 300u64 } else if duration == 0u64 { 1u64 } else { duration },
+        dwell:if options.dwell == "" { 500u64 } else { dwell } }
+    if !pointer_display(request.start).visible || !pointer_display(request.end).visible {
+        return reference_error("drag","INVALID_ARGS","Both endpoints must be on active displays")
+    }
+    if AXIsProcessTrusted() == 0u8 { return reference_error("drag","PERM_DENIED","Accessibility access required") }
+    let delay: u64 = if timeout < 1500u64 { timeout } else { 1500u64 }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,delay.to_i32())
+    if lease.is_null() { return reference_error("drag","INTERNAL","Cannot open interaction lease") }
+    let status: i32 = if session_sql(lease,"BEGIN IMMEDIATE") { visible_drag(request) } else { -9i32 }
+    let _ = sqlite3_close(lease)
+    if status == -9i32 { return reference_error("drag","TIMEOUT","Insufficient time to complete the drag") }
+    if status == -14i32 { return reference_error("drag","POLICY_DENIED","Screen feedback unavailable") }
+    if status != 0i32 {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"drag\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Interrupted drag. Inspect the source and destination.\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+    }
+    let start: str = drag_point_json(request.start)
+    let end: str = drag_point_json(request.end)
+    let timing: str = if options.dwell == "" { "" } else { ",\"drop_delay_ms\":${dwell}" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"drag\",\"data\":{\"action\":\"drag\",\"from\":${start},\"to\":${end}${timing},\"target\":{\"kind\":\"drag\",\"from\":${start},\"to\":${end}},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_drag\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
+}
+
+pub fn drag_point_json(point: ScreenPoint) -> str {
+    let x: str = screen_number(point.x)
+    let y: str = screen_number(point.y)
+    "{\"x\":${x},\"y\":${y}}"
+}
+
+pub fn visible_drag(request: DragRequest) -> i32 {
+    if monotonic_ms()+200u64+request.duration+request.dwell >= request.deadline { return -9i32 }
+    let order: DisplayOrder = display_order()
+    let point: ScreenPoint = request.start
+    let status: i32 = -14i32
+    let i: u32 = 0u32
+    while i < order.count {
+        let rect: ScreenRect = CGDisplayBounds(display_id(order,i))
+        if point.x >= rect.x && point.y >= rect.y && point.x < rect.x+rect.width && point.y < rect.y+rect.height {
+            let panel: Ptr = show_feedback(rect,point,0i64)
+            if !panel.is_null() {
+                if send_flag(panel,selector("isVisible")) != 0u8 { status = dispatch_drag(request) }
+                close_feedback(panel)
+            }
+            break
+        }
+        i = i+1u32
+    }
+    if !order.storage.is_null() { CFRelease(order.storage) }
+    if status == 0i32 { remember_cursor(request.end) }
+    status
+}

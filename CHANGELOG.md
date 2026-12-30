@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.150.0
+
+- Add coordinate dragging on macOS for headed CLI and MCP clients.
+  Check the display bounds and time budget before pickup. Report
+  uncertain delivery if movement is interrupted.
+
 ## 0.149.0
 
 - Add headed macOS wheel input with horizontal and vertical deltas,

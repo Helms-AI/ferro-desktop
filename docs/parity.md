@@ -24,6 +24,7 @@ can ship together. Each release still needs platform and failure checks.
 | [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
 | [0.148.0](https://github.com/Helms-AI/ferro-desktop/pull/129) | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
 | [0.149.0](https://github.com/Helms-AI/ferro-desktop/pull/130) | The wheel schema matches the pin. CLI and MCP default vertical and modified horizontal sequences passed in the recorder. | The pinned Windows Edge client reported a field readback mismatch on the first run. The same commit passed the Windows job on retry. Verify real application scroll response and other platforms. |
+| 0.150.0 | CLI and MCP coordinate drags, timing refusals and interrupted release passed in the macOS recorder. | Element references, wait scope, live delivery and other platforms remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [dbb7ba28](https://github.com/trycua/cua/compare/3c90423c5763eb5fe45cdb028deb8a2bfafca423...dbb7ba28b065361fc632233f033b5603dd0210d9).
@@ -123,7 +124,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 ### Mouse
 
 - [ ] `hover`
-- [ ] `drag` — 0.137.0 covers C event construction in the macOS recorder. Physical delivery remains open.
+- [ ] `drag` — 0.137.0 covers C event construction. 0.150.0 adds recorded CLI and MCP coordinate drags. Reference endpoints and physical delivery remain open.
 - [ ] `mouse-move` — 0.135.0 covers macOS C moves and interruption in a recorder. Physical delivery remains open.
 - [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. 0.148.0 adds recorded CLI and MCP clicks. Physical delivery remains open.
 - [ ] `mouse-down` — 0.147.0 covers macOS CLI and MCP stateless refusal. Other platforms remain open.
@@ -2855,3 +2856,16 @@ sent chunks of 10 and 2 with no vertical movement. Responses preserve
 requested deltas and mark application effects unverified. Tests also
 reject zero motion, nonfinite values and deltas beyond the line limit.
 No system event posting symbol was present in the recording executable.
+
+## 0.150.0 — macOS coordinate dragging
+
+The headless CLI initially returned status 2. It now matches the pinned
+policy denial. The headed recording executable verified pickup, movement,
+dwell and release for CLI and MCP. It also verified that simulated loss of
+permission during movement triggered a return to the source and button
+release. Interrupted delivery is uncertain and unsafe to retry automatically.
+
+The recorder checked invalid timing and a deadline too short for pickup.
+The CLI and MCP accept coordinate endpoints only. Reference resolution,
+post-action wait scope and actual drop effects remain open. An explicit
+zero duration currently uses one millisecond for the movement step.

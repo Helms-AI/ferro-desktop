@@ -184,7 +184,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_dismiss_all_notifications` | `app` | — | `10801de2b230` | same schema |
 | `desktop_dismiss_notification` | `app`, `expected_app`, `expected_title`, `index*` | — | `03654f0f03b7` | same schema |
 | `desktop_double_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
-| `desktop_drag` | `drop_delay`, `duration`, `from`, `from_xy`, `timeout_ms`, `to`, `to_xy`, `wait_for_scope` | — | `63aa7f7c9d40` | absent |
+| `desktop_drag` | `drop_delay`, `duration`, `from`, `from_xy`, `timeout_ms`, `to`, `to_xy`, `wait_for_scope` | — | `63aa7f7c9d40` | different schema |
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `surface`, `text`, `timeout_ms`, `value`, `window_id` | — | `64a208c5273c` | different schema |
 | `desktop_focus` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-60 advertised tools.
+61 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -392,6 +392,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_dismiss_all_notifications` | `app` | — | `10801de2b230` | local schema |
 | `desktop_dismiss_notification` | `app`, `expected_app`, `expected_title`, `index*` | — | `03654f0f03b7` | local schema |
+| `desktop_drag` | `drop_delay`, `duration`, `from_xy*`, `timeout_ms`, `to_xy*` | — | `4aaf9163dc97` | local schema |
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `surface`, `text`, `timeout_ms`, `value`, `window_id` | — | `23c602f2e126` | local schema |
 | `desktop_focus` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
