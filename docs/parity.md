@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Saved tree limits** — Verify the pinned ranges, reset rules and effects on subsequent accessibility walks. [Current checks](#configuration-and-permissions)
+> **Working now · Saved tree limits** — Trace the live macOS node and element count differences. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -111,7 +111,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
 - [x] `set_config` — 0.167.0 saves the unnamed macOS screenshot limit across connections. Named overrides stay isolated. A one-call override produced PNGs with longest edges of 144, 192 and 144 pixels.
 - [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
-- [ ] **Working now · Saved walk limits** — Verify node, depth and timeout settings, validation, reset and the effect on subsequent reads.
+- [ ] **Working now · Saved walk limits** — Both MCP profiles passed configuration, reset and rejection checks. Two of eight live macOS comparisons passed. Full output, query and explicit limits still differ.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -132,9 +132,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.84.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.84.0) carries 0.165.0 via [#177](https://github.com/Helms-AI/ferro-marketplace/pull/177) and [#178](https://github.com/Helms-AI/ferro-marketplace/pull/178). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard and live app inventory deadline checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#148](https://github.com/Helms-AI/ferro-desktop/pull/148) merged in order after required checks. The newest runtime on main is 0.166.0.
-- **Verification in progress** — 0.167.0 settings recovery, 0.166.0 package checks and outstanding macOS regressions.
+- **Marketplace** — [0.85.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.85.0) carries 0.166.0 via [#179](https://github.com/Helms-AI/ferro-marketplace/pull/179) and [#180](https://github.com/Helms-AI/ferro-marketplace/pull/180). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#149](https://github.com/Helms-AI/ferro-desktop/pull/149) merged in order after required checks. The newest runtime on main is 0.167.0.
+- **Verification in progress** — 0.168.0 saved tree limits, 0.167.0 package checks and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -177,6 +177,7 @@ published archives separately from development results.
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
 | 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests passed. Installed package verification is pending. |
+| 0.168.0 | Saved node, depth and timeout values passed both MCP profiles on macOS. | Six live comparisons disagree on visited nodes or element counts. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
@@ -3282,3 +3283,14 @@ a foreign SQLite database, a corrupt file, a non-private file, a hard
 link and symlinks to a file and directory. The tests verified refusal
 and unchanged contents. The offline suite passed through Windows object
 compilation.
+
+On Linux, the paired Xvfb run reported 21 failures and two errors.
+Key holds differed in window activation and two disclosure checks hit
+timing failures. All three affected tests passed in isolation with
+unchanged deadlines. All ten offline Firefox tests passed.
+
+## 0.168.0 — Saved accessibility limits
+
+On macOS, legacy and text-only MCP passed the saved settings comparisons
+against pinned Cua. The live window test passed both one-node reads.
+Six other cases differed on node visits or element counts. Investigation continues.
