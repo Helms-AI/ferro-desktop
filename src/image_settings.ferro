@@ -1,0 +1,56 @@
+namespace desktop;
+
+pub struct ImageDefaults {
+    pub format: str,
+    pub quality: u64,
+}
+
+pub struct ImageEdit {
+    pub format: str,
+    pub quality: str,
+    pub summary: str,
+    pub error: str,
+}
+
+pub fn image_setting_schema() -> str {
+    let format: str = "\"image.format\":{\"type\":\"string\",\"enum\":[\"png\",\"jpeg\",\"default\"],\"description\":\"Saved packed screenshot format. Legacy screenshots remain PNG.\"}"
+    let quality: str = "\"image.quality\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":95,\"description\":\"Saved JPEG quality for packed screenshots.\"}"
+    "${format},${quality}"
+}
+
+pub fn image_quality(raw: str) -> str {
+    let text: str = if raw.byte(0u64) == 34u8 { exact_trim(decode_target(raw)) } else { raw }
+    let start: u64 = if text.len() > 0u64 && text.byte(0u64) == 43u8 { 1u64 } else { 0u64 }
+    while start < text.len() && text.byte(start) == 48u8 { start = start + 1u64 }
+    if start >= text.len() || text.len() - start > 2u64 || digits_end(text,start) != text.len() { return "" }
+    let number: str = fragment(text,start,text.len())
+    if decimal_digits(number) > 95u64 { return "" }
+    number
+}
+
+pub fn image_edit(args: str) -> ImageEdit {
+    let edit: ImageEdit = ImageEdit { format:"", quality:"", summary:"", error:"" }
+    let format: str = member(args,"image.format")
+    if format != "" {
+        let mode: str = if format.byte(0u64) == 34u8 { decode_target(format) } else { "" }
+        if mode != "png" && mode != "jpeg" && mode != "default" {
+            edit.error = "image.format must be png, jpeg or default"
+            return edit
+        }
+        edit.format = mode
+        edit.summary = "image.format=\"${mode}\""
+    }
+    let quality: str = member(args,"image.quality")
+    if quality != "" {
+        let reset: bool = quality.byte(0u64) == 34u8 && decode_target(quality) == "default"
+        edit.quality = if reset { "default" } else { image_quality(quality) }
+        if edit.quality == "" {
+            edit.error = "image.quality must be an integer from 1 to 95 or default"
+            return edit
+        }
+        let value: str = if reset { "\"default\"" } else { edit.quality }
+        if edit.summary != "" { edit.summary.push(", ") }
+        edit.summary.push("image.quality=${value}")
+    }
+    edit
+}

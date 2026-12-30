@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.171.0
+
+- Save and reset macOS packed image preferences across connections.
+  Legacy screenshots remain PNG. Packed image delivery is still open.
+
 ## 0.170.0
 
 - Save and reset the macOS cursor badge preference across sessions.

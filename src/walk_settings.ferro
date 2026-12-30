@@ -30,7 +30,9 @@ pub fn valid_config_fields(args: str) -> bool {
             else if key == "get_window_state.max_depth" { 2u64 }
             else if key == "get_window_state.timeout_ms" { 4u64 }
             else if key == "max_image_dimension" { 8u64 }
-            else if key == "cursor.badges" { 16u64 } else { 0u64 }
+            else if key == "cursor.badges" { 16u64 }
+            else if key == "image.format" { 32u64 }
+            else if key == "image.quality" { 64u64 } else { 0u64 }
         if flag == 0u64 || (seen & flag) != 0u64 { return false }
         seen = seen | flag
         let start: u64 = whitespace(args,whitespace(args,end)+1u64)
