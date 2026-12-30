@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Verify packed catalog discovery, isolation and malformed requests. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed MCP `apps`** — Compare windows on other Spaces and distinguish them from hidden windows. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -154,6 +154,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.177.0 — Marketplace 0.96.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
 - [x] Installed 0.176.0 — Marketplace 0.95.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
 - [x] Installed 0.175.0 — JPEG, rejection, PNG and text-only explicit file checks passed.  Marketplace 0.94.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
 - [x] Installed 0.174.0 — Marketplace 0.93.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
@@ -174,7 +175,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] MCP — Eight concurrent duration waits and overload refusal on macOS. 0.158.0
 - [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
 - [x] 0.178.0 macOS packed apps — Pinned Cua and Ferro listed both fixture windows, identified the front window, selected the app and preserved selection after an invalid PID. Both refused focus by default. A separate Ferro connection started unselected.
-- [ ] **Working now · Packed MCP `apps`** — Check discovery, invalid input, other Spaces, focus, launch, browser hints and other operating systems.
+- [x] 0.178.0 packed discovery and refusals — The isolated catalog advertised only `apps`. Seven malformed requests and one default-only tool call returned invalid parameters. [Interface inventory](surfaces.md#ferro-packed-mcp)
+- [x] 0.178.0 macOS regression — All 228 tests passed together in 293 seconds, including both packed app cases.
+- [ ] **Working now · Packed MCP `apps`** — Verify other Spaces, focus, launch, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -189,9 +192,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.95.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.95.0) carries 0.176.0 via [#200](https://github.com/Helms-AI/ferro-marketplace/pull/200) and [#201](https://github.com/Helms-AI/ferro-marketplace/pull/201). The installed headers and runtimes matched. All eight settings and MCP checks passed.
+- **Marketplace** — [0.96.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.96.0) carries 0.177.0 via [#202](https://github.com/Helms-AI/ferro-marketplace/pull/202) and [#203](https://github.com/Helms-AI/ferro-marketplace/pull/203). The installed headers and runtimes matched. All eight settings and MCP checks passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#159](https://github.com/Helms-AI/ferro-desktop/pull/159) merged in order after required checks. The newest runtime on main is 0.177.0.
-- **Verification in progress** — [#159](https://github.com/Helms-AI/ferro-desktop/pull/159) merged with a clean macOS regression run. Package checks are pending for 0.177.0.
+- **Verification in progress** — [#160](https://github.com/Helms-AI/ferro-desktop/pull/160) passed all 228 macOS tests. Protected verification is in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -244,6 +247,7 @@ published archives separately from development results.
 | 0.175.0 | macOS per-request window JPEG and PNG compared with pinned Cua. | Packed MCP images remain open. |
 | 0.176.0 | Structural batches below the Cua depth boundary preserved 22-node role order. | Cold WebKit readiness remains open. |
 | 0.177.0 | A transient parent-window read recovered once. Wrong and unavailable parents were rejected. | All ten targeted checks and all 226 macOS regression tests passed. |
+| 0.178.0 | macOS packed app listing, selection, invalid input and connection isolation. | Focus grants, launch and other Spaces remain open. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
