@@ -5,7 +5,7 @@
 ## Combined functionality checklist
 
 > [!IMPORTANT]
-> **Working now · macOS app inventory** — Verify mixed valid and invalid records for `list-apps` and `desktop_list_apps`. [Current checks](#apps-and-windows) · [Test results](#01650--partial-macos-app-inventories)
+> **Working now · macOS app inventory** — Compare `list-apps` and `desktop_list_apps` deadlines against agent-desktop. [Current checks](#apps-and-windows) · [Test results](#01650--partial-macos-app-inventories)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -27,8 +27,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
-- [ ] **Working now · `list-apps`** — Verify that valid rows survive alongside invalid AppKit process IDs and rerun live inventory tests.
-- [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. Complete filtered inventories retain the existing response.
+- [ ] **Working now · `list-apps`** — Run live inventory deadline comparisons and regression checks.
+- [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
 - [ ] Recheck minimized inventory and window state after two failures of the pinned minimize command.
 
@@ -163,7 +163,7 @@ published archives separately from development results.
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
-| 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadline comparisons pending. |
+| 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records passed. Live deadline comparisons pending. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
@@ -3182,3 +3182,7 @@ without a partial result. The first fix exposed unsigned rendering of
 sets `complete` to false and leaves complete responses unchanged.
 The fixture runs in a disposable executable. Other invalid AppKit
 fields and stability during process churn still need comparison.
+
+The [inventory fixture](../ci/test_app_inventory.py) also preserved a valid
+GUI application between two invalid process IDs. Both filtered transports
+passed with and without invalid rows. The plugin build runs this test.
