@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.169.0
+
+- Update screenshot size and tree limits in one macOS MCP call.
+  Keep named screenshot overrides private and restore them if the
+  settings store refuses a write.
+
 ## 0.168.0
 
 - Save and reset macOS window tree limits across sessions. Reject

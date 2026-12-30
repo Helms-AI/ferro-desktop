@@ -73,6 +73,28 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(len(lines), len(cases))
         return [json.loads(line)["result"]["structuredContent"] for line in lines]
 
+    def test_mixed_settings(self) -> None:
+        with tempfile.TemporaryDirectory(dir=".build") as root:
+            home = Path(root).resolve()
+            read: tuple[str, dict[str, str | int]] = ("get_config", {})
+            rows = self.config_exchange(home,
+                ("set_config", {"max_image_dimension": 420, "get_window_state.max_depth": 3}),
+                ("set_config", {"session": "private", "max_image_dimension": 100, "get_window_state.max_depth": 4}),
+                ("set_config", {"session": "private", "max_image_dimension": 222, "get_window_state.max_depth": 26}),
+                ("get_config", {"session": "private"}), read)
+            self.assertEqual(rows[0].get("max_image_dimension"), 420)
+            self.assertEqual(rows[1]["max_image_dimension"], 100)
+            self.assertEqual(rows[2]["code"], "tool_invocation_failed")
+            self.assertEqual(rows[3]["max_image_dimension"], 100)
+            self.assertEqual(rows[4]["max_image_dimension"], 420)
+            for row in rows[3:]:
+                self.assertEqual(row["get_window_state"]["saved"]["max_depth"], 4)
+            fresh = self.config_exchange(home,
+                ("set_config", {"max_image_dimension": 4294967296, "get_window_state.max_depth": 5}), read)
+            self.assertEqual(fresh[0]["code"], "tool_invocation_failed")
+            self.assertEqual(fresh[1]["max_image_dimension"], 420)
+            self.assertEqual(fresh[1]["get_window_state"]["max_depth"], 4)
+
     def test_saved_walk(self) -> None:
         with tempfile.TemporaryDirectory(dir=".build") as root:
             home = Path(root).resolve()
@@ -139,6 +161,13 @@ class Lifecycle(unittest.TestCase):
             reply = self.config_exchange(home, ("set_config", {"max_image_dimension": 731}), ("get_config", {}))
             self.assertEqual(reply[0].get("code"), "tool_invocation_failed")
             self.assertEqual(reply[1]["max_image_dimension"], 1366)
+            mixed = self.config_exchange(home,
+                ("set_config", {"session": "one", "max_image_dimension": 220}),
+                ("set_config", {"session": "one", "max_image_dimension": 221, "get_window_state.max_depth": 2}),
+                ("get_config", {"session": "one"}))
+            self.assertEqual(mixed[1].get("code"), "tool_invocation_failed")
+            self.assertEqual(mixed[2]["max_image_dimension"], 220)
+            self.assertEqual(mixed[2]["get_window_state"]["max_depth"], 25)
             self.assertEqual(target.read_text(), "keep")
 
     def test_unowned_settings(self) -> None:
