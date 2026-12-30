@@ -7,23 +7,23 @@ extern fn CFNullGetTypeID() -> u64
 
 // Attribute names are autoreleased strings in the capture pool. This array
 // borrows them until the traversal is complete.
-pub fn structural_attributes() -> Ptr {
+pub fn tree_attributes(states: bool) -> Ptr {
     let keys: Ptr = CFArrayCreateMutable(Ptr.null(),5i64,Ptr.null())
     if keys.is_null() { return Ptr.null() }
     let role: Ptr = ns_string("AXRole")
-    let subrole: Ptr = ns_string("AXSubrole")
-    let title: Ptr = ns_string("AXTitle")
-    let description: Ptr = ns_string("AXDescription")
-    let children: Ptr = ns_string("AXChildren")
-    if role.is_null() || subrole.is_null() || title.is_null() || description.is_null() || children.is_null() {
+    let second: Ptr = ns_string(if states { "AXEnabled" } else { "AXSubrole" })
+    let third: Ptr = ns_string(if states { "AXFocused" } else { "AXTitle" })
+    let fourth: Ptr = ns_string(if states { "AXExpanded" } else { "AXDescription" })
+    let fifth: Ptr = ns_string(if states { "AXDisclosing" } else { "AXChildren" })
+    if role.is_null() || second.is_null() || third.is_null() || fourth.is_null() || fifth.is_null() {
         CFRelease(keys)
         return Ptr.null()
     }
     CFArrayAppendValue(keys,role)
-    CFArrayAppendValue(keys,subrole)
-    CFArrayAppendValue(keys,title)
-    CFArrayAppendValue(keys,description)
-    CFArrayAppendValue(keys,children)
+    CFArrayAppendValue(keys,second)
+    CFArrayAppendValue(keys,third)
+    CFArrayAppendValue(keys,fourth)
+    CFArrayAppendValue(keys,fifth)
     keys
 }
 
@@ -45,7 +45,7 @@ pub fn optional_text(value: Ptr) -> str {
 
 // Validate each position before using any result. A failed batch falls
 // back to the same scalar reads as the original snapshot traversal.
-pub fn structural_values(element: Ptr, keys: Ptr) -> Ptr {
+pub fn tree_values(element: Ptr, keys: Ptr, states: bool) -> Ptr {
     if element.is_null() || keys.is_null() { return Ptr.null() }
     let slot: str = buffer_of(8u64)
     let status: i32 = AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr())
@@ -57,6 +57,15 @@ pub fn structural_values(element: Ptr, keys: Ptr) -> Ptr {
         return Ptr.null()
     }
     let role: Ptr = CFArrayGetValueAtIndex(values,0i64)
+    if states {
+        if !role.is_null() && CFGetTypeID(role) == CFStringGetTypeID()
+            && optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFBooleanGetTypeID())
+            && optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFBooleanGetTypeID())
+            && optional_attribute(CFArrayGetValueAtIndex(values,3i64),CFBooleanGetTypeID())
+            && optional_attribute(CFArrayGetValueAtIndex(values,4i64),CFBooleanGetTypeID()) { return values }
+        CFRelease(values)
+        return Ptr.null()
+    }
     if role.is_null() || CFGetTypeID(role) != CFStringGetTypeID()
         || !optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFStringGetTypeID())
         || !optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFStringGetTypeID())
@@ -70,6 +79,7 @@ pub fn structural_values(element: Ptr, keys: Ptr) -> Ptr {
 
 pub struct WalkState {
     pub structural_keys: Ptr,
+    pub state_keys: Ptr,
     pub plan: TreeReadPlan,
     pub view: TreeView,
     pub focused: Ptr,
@@ -122,6 +132,26 @@ pub fn passive_reference(element: Ptr, name: str, role: str, location: str, mut 
     ",\"ref_id\":\"${token}\",\"available_actions\":[]"
 }
 
+pub fn state_flag(values: Ptr, index: i64) -> i32 {
+    let flag: Ptr = CFArrayGetValueAtIndex(values,index)
+    if CFGetTypeID(flag) != CFBooleanGetTypeID() { return -1i32 }
+    CFBooleanGetValue(flag).to_i32()
+}
+
+pub fn snapshot_states(element: Ptr, choice: str, keys: Ptr) -> str {
+    let values: Ptr = tree_values(element,keys,true)
+    if values.is_null() { return element_states(element,choice) }
+    let enabled: i32 = state_flag(values,1i64)
+    let focused: i32 = state_flag(values,2i64)
+    let expanded: i32 = state_flag(values,3i64)
+    if expanded < 0i32 { expanded = state_flag(values,4i64) }
+    if expanded < 0i32 && native_text(CFArrayGetValueAtIndex(values,0i64)) == "AXDisclosureTriangle" {
+        expanded = disclosure_state(element)
+    }
+    CFRelease(values)
+    render_states(enabled,focused,expanded,choice)
+}
+
 pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
     let disclosure: bool = supports_disclosure(element, role, subrole)
     if role == "menuitem" && walk.view.surface != "" {
@@ -153,7 +183,7 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
         if ax_flag(element, "AXEnabled") == 0i32 { return ",\"ref_id\":\"${token}\"" }
         return ",\"ref_id\":\"${token}\",\"available_actions\":[${actions}]"
     }
-    let flags: str = element_states(element, if choice_role(role) { value } else { "" })
+    let flags: str = snapshot_states(element, if choice_role(role) { value } else { "" }, walk.state_keys)
     let states: str = if flags == "[]" { "" } else { ",\"states\":${flags}" }
     ",\"ref_id\":\"${token}\",\"available_actions\":[${actions}]${states}"
 }
@@ -238,7 +268,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     let filtering: bool = walk.projection.query != ""
     walk.visited = walk.visited + 1u64
     if !filtering { walk.remaining = walk.remaining - 1u64 }
-    let values: Ptr = structural_values(element,walk.structural_keys)
+    let values: Ptr = tree_values(element,walk.structural_keys,false)
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
     let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
@@ -512,8 +542,10 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
             CFRelease(process)
         }
     }
-    let keys: Ptr = if plan.structural || filter.active { structural_attributes() } else { Ptr.null() }
+    let keys: Ptr = if plan.structural || filter.active { tree_attributes(false) } else { Ptr.null() }
+    let state_keys: Ptr = if plan.serialize { tree_attributes(true) } else { Ptr.null() }
     let walk: WalkState = WalkState {
+        state_keys: state_keys,
         structural_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
         id: id, refs: 0u64, visited: 0u64, pending: 0u64, remaining: budget, complete: true,
@@ -521,6 +553,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
     let elapsed: u64 = monotonic_ms() - started
     if !keys.is_null() { CFRelease(keys) }
+    if !state_keys.is_null() { CFRelease(state_keys) }
     CFRelease(selected)
     if !focus.is_null() { CFRelease(focus) }
     let current: WindowSelection = no_selection()

@@ -7,6 +7,7 @@
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     fputs("scalar\n", stderr);
+    if (CFEqual(key, kAXFocusedAttribute)) fputs("focused\n", stderr);
     if (CFEqual(key, kAXExpandedAttribute)) fputs("expanded\n", stderr);
     return AXUIElementCopyAttributeValue(node, key, result);
 }

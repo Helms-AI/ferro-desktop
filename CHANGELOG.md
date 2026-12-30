@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.173.0
+
+- Read enabled, focused and expansion states together when rendering
+  macOS snapshots. Fall back to individual reads on invalid batches.
+
 ## 0.172.0
 
 - Read macOS accessibility structure in batches for fresh snapshots,

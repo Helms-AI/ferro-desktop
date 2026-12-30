@@ -14,6 +14,7 @@ class Observation(NamedTuple):
     tree: str
     scalars: int
     batches: int
+    focus_reads: int
 
 
 class SnapshotReads(unittest.TestCase):
@@ -51,7 +52,7 @@ class SnapshotReads(unittest.TestCase):
         self.assertNotIn("unguarded value", result.stderr)
         tree = json.dumps(json.loads(result.stdout)["data"]["tree"], sort_keys=True)
         return Observation(re.sub(r"@s[a-z0-9]+:", "@snapshot:", tree),
-                           result.stderr.count("scalar\n"), result.stderr.count("batch\n"))
+                           result.stderr.count("scalar\n"), result.stderr.count("batch\n"), result.stderr.count("focused\n"))
 
     def compare(self, name: str, source: str, ready: str, label: str) -> None:
         fixture = Fixture(build_fixture(name, source))
@@ -68,6 +69,8 @@ class SnapshotReads(unittest.TestCase):
         self.assertIn(label, normal.tree)
         fallback = self.observe(name, "scalar")
         self.assertEqual(normal.tree, fallback.tree)
+        self.assertGreater(fallback.focus_reads, 0)
+        self.assertEqual(normal.focus_reads, 0, "Fresh snapshots read focus separately for each control")
         self.assertEqual(normal.tree, self.observe(name, "short").tree)
         self.assertLess(normal.scalars + normal.batches, fallback.scalars)
         print(name, normal.scalars, "scalar +", normal.batches, "batch vs", fallback.scalars, "scalar")

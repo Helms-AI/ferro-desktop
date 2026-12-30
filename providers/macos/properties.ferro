@@ -44,13 +44,17 @@ pub fn bounds_json(element: Ptr) -> str {
 }
 
 pub fn element_states(element: Ptr, choice: str) -> str {
+    render_states(ax_flag(element,"AXEnabled"),ax_flag(element,"AXFocused"),disclosure_state(element),choice)
+}
+
+pub fn render_states(enabled: i32, focused: i32, expanded: i32, choice: str) -> str {
     let flags: str = ""
-    if ax_flag(element, "AXEnabled") == 0i32 { flags.push("\"disabled\"") }
-    if ax_flag(element, "AXFocused") == 1i32 {
+    if enabled == 0i32 { flags.push("\"disabled\"") }
+    if focused == 1i32 {
         if flags != "" { flags.push(",") }
         flags.push("\"focused\"")
     }
-    if disclosure_state(element) == 1i32 {
+    if expanded == 1i32 {
         if flags != "" { flags.push(",") }
         flags.push("\"expanded\"")
     }
