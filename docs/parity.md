@@ -1384,3 +1384,25 @@ client-list fallback still needs direct tests. Nested frame traversal,
 XRes fallback, window-manager diversity,
 malformed properties, races, bounded cancellation, exact source-pin
 comparison and native Wayland are open. The property limit is 64 KiB.
+
+## 0.66.0 · Linux app discovery
+
+The Linux CLI and MCP expose `list_apps` separately from the accessibility
+inventory. A private XDG home overrides a duplicate system launcher.
+The [GTK tests](../ci/test_linux.py) cover hidden entries, a non-application
+entry, field code removal, the launcher timestamp, two windows belonging
+to the fixture PID, case-insensitive StartupWMClass and invalid arguments.
+
+In the isolated Linux arm64 comparison with Cua Driver 0.87.0, filter
+both responses to the test process and fixture desktop IDs and sort
+by PID. Without a matching class the two rows matched. With a matching
+StartupWMClass the single merged entry matched. These comparisons do
+not verify the entire catalog, ordering or exact source pin.
+
+Ferro reads process status and regular desktop files up to 1 MiB.
+Tests exclude symlinks, pipes, oversized files and embedded NUL. It
+does not read process command lines. Executable-based association,
+multi-process launchers, overlapping window classes, desktop file
+symlinks, localized entries, missing window providers, race handling,
+restricted process visibility and native Wayland remain open. Never
+use a desktop entry or client-supplied PID to grant control.

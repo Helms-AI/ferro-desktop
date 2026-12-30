@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.66.0
+
+- Discover running Linux processes and installed desktop entries with
+  `list_apps`. Group X11 windows by PID and use matching window classes
+  to associate launchers with running applications.
+
 ## 0.65.0
 
 - Inspect native X11 client windows through `list_windows` with optional

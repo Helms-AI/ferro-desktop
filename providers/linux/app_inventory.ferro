@@ -1,0 +1,239 @@
+namespace desktop;
+
+extern fn g_dir_open(path: Ptr, flags: u32, error: Ptr) -> Ptr
+extern fn g_dir_read_name(directory: Ptr) -> Ptr
+extern fn g_dir_close(directory: Ptr)
+extern fn g_key_file_new() -> Ptr
+extern fn g_key_file_free(file: Ptr)
+extern fn g_key_file_load_from_data(file: Ptr, bytes: Ptr, length: u64, flags: u32, error: Ptr) -> i32
+extern fn pread(fd: i32, buffer: Ptr, size: u64, offset: i64) -> i64
+extern fn g_key_file_get_string(file: Ptr, group: Ptr, name: Ptr, error: Ptr) -> Ptr
+extern fn g_key_file_get_boolean(file: Ptr, group: Ptr, name: Ptr, error: Ptr) -> i32
+extern fn g_date_time_new_from_unix_utc(seconds: i64) -> Ptr
+extern fn g_date_time_format(date: Ptr, pattern: Ptr) -> Ptr
+extern fn g_date_time_unref(date: Ptr)
+extern fn g_get_user_data_dir() -> Ptr
+extern fn g_get_system_data_dirs() -> Ptr
+
+pub struct AppCatalog {
+    pub rows: str,
+    pub seen: str,
+    pub claimed: str,
+    pub windows: str,
+}
+
+pub fn app_item(mut catalog: AppCatalog, row: str) {
+    if catalog.rows != "" { catalog.rows.push(",") }
+    catalog.rows.push(row)
+}
+
+pub fn process_field(status: str, field: str) -> str {
+    let pos: u64 = 0u64
+    while pos < status.len() {
+        let stop: u64 = pos
+        while stop < status.len() && status.byte(stop) != 10u8 { stop = stop + 1u64 }
+        if stop - pos > field.len() && fragment(status,pos,pos+field.len()) == field {
+            let start: u64 = whitespace(status,pos+field.len())
+            if start >= stop { return "" }
+            return fragment(status,start,stop)
+        }
+        pos = stop + 1u64
+    }
+    ""
+}
+
+pub fn process_windows(rows: str, pid: str) -> str {
+    let result: str = "["
+    let pos: u64 = 1u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos || end > rows.len() { break }
+        let row: str = fragment(rows,pos,end)
+        if member(row,"pid") == pid {
+            if result.len() > 1u64 { result.push(",") }
+            result.push(row)
+        }
+        pos = end + 1u64
+    }
+    result.push("]")
+    result
+}
+
+pub fn app_processes(windows: str, mut catalog: AppCatalog) -> bool {
+    let directory: Ptr = g_dir_open("/proc".as_cstr(),0u32,Ptr.null())
+    if directory.is_null() { return false }
+    while true {
+        let item: Ptr = g_dir_read_name(directory)
+        if item.is_null() { break }
+        let pid: str = Ptr.to_str(item)
+        if pid.len() > 10u64 || digits_end(pid,0u64) != pid.len() { continue }
+        if catalog.claimed.contains("\n${pid}\n") { continue }
+        let path: str = "/proc/${pid}/status"
+        let status: str = linux_read(path)
+        if process_field(status,"Tgid:") != pid { continue }
+        let state: str = process_field(status,"State:")
+        if state == "" || state.byte(0u64) == 90u8 || state.byte(0u64) == 88u8 { continue }
+        let name: str = process_field(status,"Name:")
+        if name == "" || g_utf8_validate(name.as_cstr(),-1i64,Ptr.null()) == 0i32 { continue }
+        let title: str = quoted(name)
+        let owned: str = process_windows(windows,pid)
+        app_item(mut catalog,"{\"pid\":${pid},\"name\":${title},\"active\":false,\"running\":true,\"bundle_id\":null,\"kind\":null,\"last_used\":null,\"launch_path\":null,\"windows\":${owned}}")
+    }
+    g_dir_close(directory)
+    true
+}
+
+pub fn desktop_string(file: Ptr, key: str) -> str {
+    take_text(g_key_file_get_string(file,"Desktop Entry".as_cstr(),key.as_cstr(),Ptr.null()))
+}
+
+pub fn desktop_flag(file: Ptr, key: str) -> bool {
+    g_key_file_get_boolean(file,"Desktop Entry".as_cstr(),key.as_cstr(),Ptr.null()) != 0i32
+}
+
+pub fn desktop_command(raw: str) -> str {
+    let value: str = ""
+    let i: u64 = whitespace(raw,0u64)
+    while i < raw.len() {
+        if raw.byte(i) == 37u8 { i = i + 2u64; continue }
+        value.push_byte(raw.byte(i))
+        i = i + 1u64
+    }
+    let end: u64 = value.len()
+    while end > 0u64 && whitespace(value,end-1u64) == end { end = end - 1u64 }
+    fragment(value,0u64,end)
+}
+
+pub struct LauncherIdentity {
+    pub startup: str,
+    pub id: str,
+    pub stem: str,
+    pub executable: str,
+}
+
+pub fn launcher_identity(startup: str, id: str, command: str) -> LauncherIdentity {
+    let start: u64 = id.len()
+    while start > 0u64 && id.byte(start-1u64) != 46u8 { start = start - 1u64 }
+    let end: u64 = 0u64
+    while end < command.len() && command.byte(end) > 32u8 { end = end + 1u64 }
+    let executable: str = take_text(g_path_get_basename(fragment(command,0u64,end).as_cstr()))
+    LauncherIdentity { startup:startup, id:id, stem:fragment(id,start,id.len()), executable:executable }
+}
+
+pub fn class_matches(identity: LauncherIdentity, value: str) -> bool {
+    if value == "" { return false }
+    let raw: Ptr = value.as_cstr()
+    g_ascii_strcasecmp(raw,identity.startup.as_cstr()) == 0i32 || g_ascii_strcasecmp(raw,identity.id.as_cstr()) == 0i32
+        || g_ascii_strcasecmp(raw,identity.stem.as_cstr()) == 0i32 || g_ascii_strcasecmp(raw,identity.executable.as_cstr()) == 0i32
+}
+
+pub fn launcher_windows(identity: LauncherIdentity, rows: str, mut owner: str) -> str {
+    let result: str = "["
+    let pos: u64 = 1u64
+    while pos < rows.len() && rows.byte(pos) == 123u8 {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos || end > rows.len() { break }
+        let row: str = fragment(rows,pos,end)
+        pos = end + 1u64
+        let pid: str = member(row,"pid")
+        if pid == "" || (owner != "0" && owner != pid) { continue }
+        if !class_matches(identity,decode_target(member(row,"app_name"))) { continue }
+        if owner == "0" && linux_instance(decimal_digits(pid).to_u32()) == "" { continue }
+        owner = pid
+        if result.len() > 1u64 { result.push(",") }
+        result.push(row)
+    }
+    result.push("]")
+    result
+}
+
+pub fn load_desktop_entry(file: Ptr, path: str, mut modified: u64) -> bool {
+    // Linux arm64 O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC.
+    // Inspect the opened descriptor and never reopen the path during parsing.
+    let fd: i32 = openat(-100i32,path.as_cstr(),559104i32,0i32)
+    if fd < 0i32 { return false }
+    let info: Ptr = g_malloc0(256u64)
+    let valid: bool = statx(fd,"".as_cstr(),4096i32,2047u32,info) == 0i32 && stat_field(info,28u64,2u64) / 4096u64 == 8u64
+    let size: u64 = stat_field(info,40u64,8u64)
+    modified = stat_field(info,112u64,8u64)
+    g_free(info)
+    if !valid || size == 0u64 || size > 1048576u64 { let _ = g_close(fd,Ptr.null()); return false }
+    let bytes: Ptr = g_malloc0(size + 1u64)
+    let count: u64 = 0u64
+    while count <= size {
+        let amount: i64 = pread(fd,Ptr.from_u64(bytes.to_u64()+count),size+1u64-count,count.to_i64())
+        if amount < 0i64 { valid = false; break }
+        if amount == 0i64 { break }
+        count = count + amount.to_u64()
+    }
+    let _ = g_close(fd,Ptr.null())
+    let loaded: bool = valid && count == size && g_utf8_validate(bytes,size.to_i64(),Ptr.null()) != 0i32
+        && g_key_file_load_from_data(file,bytes,size,0u32,Ptr.null()) != 0i32
+    g_free(bytes)
+    loaded
+}
+
+pub fn desktop_entry(path: str, id: str, mut catalog: AppCatalog) {
+    let key: str = quoted(id)
+    let marker: str = "\n${key}\n"
+    if catalog.seen.contains(marker) { return }
+    let modified: u64 = 0u64
+    let file: Ptr = g_key_file_new()
+    if !load_desktop_entry(file,path,mut modified) || desktop_flag(file,"Hidden") || desktop_flag(file,"NoDisplay") {
+        g_key_file_free(file)
+        return
+    }
+    let kind: str = desktop_string(file,"Type")
+    let name: str = desktop_string(file,"Name")
+    let startup: str = desktop_string(file,"StartupWMClass")
+    let command: str = desktop_command(desktop_string(file,"Exec"))
+    g_key_file_free(file)
+    if name == "" || command == "" || (kind != "" && kind != "Application") { return }
+    let date: Ptr = g_date_time_new_from_unix_utc(modified.to_i64())
+    let used: str = "null"
+    if !date.is_null() {
+        used = quoted(take_text(g_date_time_format(date,"%Y-%m-%dT%H:%M:%SZ".as_cstr())))
+        g_date_time_unref(date)
+    }
+    let label: str = quoted(name)
+    let launch: str = quoted(command)
+    catalog.seen.push(marker)
+    let owner: str = "0"
+    let owned: str = launcher_windows(launcher_identity(startup,id,command),catalog.windows,mut owner)
+    let running: str = if owner != "0" { "true" } else { "false" }
+    if owner != "0" { catalog.claimed.push("\n${owner}\n") }
+    app_item(mut catalog,"{\"pid\":${owner},\"name\":${label},\"active\":false,\"running\":${running},\"bundle_id\":${key},\"kind\":\"desktop\",\"last_used\":${used},\"launch_path\":${launch},\"windows\":${owned}}")
+}
+
+pub fn desktop_entries(root: str, mut catalog: AppCatalog) {
+    if root.len() == 0u64 || root.byte(0u64) != 47u8 { return }
+    let path: str = "${root}/applications"
+    let directory: Ptr = g_dir_open(path.as_cstr(),0u32,Ptr.null())
+    if directory.is_null() { return }
+    while true {
+        let item: Ptr = g_dir_read_name(directory)
+        if item.is_null() { break }
+        if g_utf8_validate(item,-1i64,Ptr.null()) == 0i32 { continue }
+        let name: str = Ptr.to_str(item)
+        if name.len() <= 8u64 || fragment(name,name.len()-8u64,name.len()) != ".desktop" { continue }
+        desktop_entry("${path}/${name}",fragment(name,0u64,name.len()-8u64),mut catalog)
+    }
+    g_dir_close(directory)
+}
+
+pub fn linux_app_catalog() -> str {
+    let windows: str = member(x_list_windows("{}"),"windows")
+    let catalog: AppCatalog = AppCatalog { rows:"",seen:"",claimed:"",windows:windows }
+    desktop_entries(Ptr.to_str(g_get_user_data_dir()),mut catalog)
+    let roots: Ptr = g_get_system_data_dirs()
+    let i: u64 = 0u64
+    while !roots.is_null() {
+        let address: u64 = stat_field(roots,i*8u64,8u64)
+        if address == 0u64 { break }
+        desktop_entries(Ptr.to_str(Ptr.from_u64(address)),mut catalog)
+        i = i + 1u64
+    }
+    if !app_processes(windows,mut catalog) { return "{\"code\":\"unavailable\",\"tool\":\"list_apps\"}" }
+    let rows: str = catalog.rows
+    "{\"apps\":[${rows}]}"
+}
