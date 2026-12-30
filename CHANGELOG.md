@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.155.0
+
+- Add Linux X11 key-down and key-up refusals to CLI and MCP, including
+  shortcut policy for virtual terminal changes and window management.
+
 ## 0.154.0
 
 - Validate macOS key-down and key-up through CLI and MCP. Report blocked

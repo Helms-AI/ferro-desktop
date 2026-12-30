@@ -53,7 +53,7 @@ pub fn key_hold_result(command: str, input: KeyHold) -> str {
             part = ""
         } else if b != 32u8 { part.push_byte(if b >= 65u8 && b <= 90u8 { b+32u8 } else { b }) }
     }
-    if part == "" { return reference_error(command,"INVALID_ARGS","Empty key combo") }
+    if part == "" { return hold_refusal(command,"INVALID_ARGS","Empty key combo","") }
     if !input.force && blocked_shortcut(mask,part) {
         let recovery: str = ",\"recovery\":{\"requires_fresh_snapshot\":false,\"retryable\":true,\"strategy\":\"request_explicit_policy_then_retry_original\"},\"suggestion\":\"Use an explicit mouse/focus command if physical interaction is intended\""
         return hold_refusal(command,"POLICY_DENIED","Key combo '${raw}' is blocked for safety; pass --force to override",recovery)
@@ -72,7 +72,7 @@ pub fn key_hold_cli(command: str, start: u64, end: u64) -> str {
     let input: KeyHold = KeyHold { combo:"",force:false }
     let seen: bool = false
     let literal: bool = false
-    let invalid: str = reference_error(command,"INVALID_ARGS","Expected one combo and optional --force")
+    let invalid: str = hold_refusal(command,"INVALID_ARGS","Expected one combo and optional --force","")
     for i in start..end {
         let arg: str = std.sys.Env.raw_arg(i)
         if !literal && arg == "--" { literal = true }

@@ -56,7 +56,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName=="test_windows_cua_minimized": flags.append("--minimize-peer")
         if self._testMethodName.startswith("test_windows_event_rename"): flags.append("--rename-window")
         if self._testMethodName.startswith("test_scroll"): flags = ["--scroll"]
-        if self._testMethodName.startswith("test_wheel"): flags = ["--scroll","--wheel"]
+        if self._testMethodName.startswith("test_wheel") or self._testMethodName=="test_key_holds": flags = ["--scroll","--wheel"]
         if self._testMethodName=="test_wheel_takeover": flags.append("--takeover")
         if self._testMethodName=="test_wheel_interruption": flags.append("--interrupt")
         if self._testMethodName == "test_negative_origin": flags = ["--negative-origin"]
@@ -806,6 +806,34 @@ class LinuxDesktop(unittest.TestCase):
                 self.assertEqual(halo,0)
             client.communicate(timeout=3)
         self.assertEqual(self.wheel_state("glow"),(0,0))
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_key_holds(self) -> None:
+        cases=(("shift",False,"ACTION_NOT_SUPPORTED"),("bad+x",True,"INVALID_ARGS"),
+               ("option+F4",False,"POLICY_DENIED"),("ctrl+alt+f12",False,"POLICY_DENIED"),
+               ("control+option+delete",False,"POLICY_DENIED"),("win+tab",False,"POLICY_DENIED"),
+               ("super",False,"POLICY_DENIED"),("alt+f4",True,"ACTION_NOT_SUPPORTED"),
+               ("cmd+q",False,"ACTION_NOT_SUPPORTED"),("ctrl+alt+f13",False,"ACTION_NOT_SUPPORTED"))
+        with tempfile.TemporaryDirectory() as home:
+            before=self.wheel_state()
+            for command in ("key-down","key-up"):
+                client=self.rpc()
+                for combo,force,code in cases:
+                    with self.subTest(command=command,combo=combo,force=force):
+                        args=[command,combo,*(["--force"] if force else [])]
+                        result=subprocess.run([self.bin,*args],capture_output=True,text=True,timeout=5)
+                        self.assertEqual(result.returncode,1,result.stdout[:120])
+                        expected=json.loads(result.stdout)
+                        self.assertEqual(expected["error"]["code"],code)
+                        pin=os.environ.get("AGENT_DESKTOP_LINUX")
+                        if pin:
+                            paired=subprocess.run([pin,*args],text=True,capture_output=True,timeout=5,
+                                env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                            self.assertEqual(paired.returncode,1)
+                            self.assertEqual(expected,json.loads(paired.stdout))
+                        raw=json.loads(self.invoke(client,command.replace("-","_"),combo=combo,force=force))
+                        self.assertEqual(raw["result"]["structuredContent"],expected)
+                        self.assertEqual(self.wheel_state(),before)
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_wheel_holds(self) -> None:
@@ -1958,7 +1986,10 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),34)
+        self.assertEqual(len(pages),36)
+        for name in ("desktop_key_down","desktop_key_up"):
+            self.assertFalse(pages[name]["mutates_ui"])
+            self.assertEqual(set(live[name]["properties"]),{"combo","force"})
         for name in ("desktop_mouse_down","desktop_mouse_up"):
             self.assertFalse(pages[name]["mutates_ui"])
             self.assertEqual(set(live[name]["properties"]),{"xy","button","modifiers"})

@@ -16,7 +16,7 @@ pub fn close_connection(mut refs: References) {
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db); refs.sessions.db = Ptr.null() }
     close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.154.0" }
+pub fn product_version() -> str { "0.155.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -45,6 +45,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
     let choices: str = checkbox_schemas()
     let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 5000)\"},\"window_id\":{\"type\":\"string\"},"), true)
+    let key_down: str = key_hold_schema("desktop_key_down")
+    let key_up: str = key_hold_schema("desktop_key_up")
     let down: str = pointer_schema("desktop_mouse_down")
     let up: str = pointer_schema("desktop_mouse_up")
     let mouse: str = linux_pointer_schema()
@@ -56,7 +58,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = timed_ref_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${activation},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${down},${up},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${activation},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${key_down},${key_up},${down},${up},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -100,6 +102,8 @@ pub fn linux_tool(request: RequestContext, params: str, mut refs: References) ->
         requested.session = request.session
         return tool_result(request,linux_clipboard("clipboard-get",requested))
     }
+    if name == "desktop_key_down" { return key_hold_call("key-down",request,member(params,"arguments")) }
+    if name == "desktop_key_up" { return key_hold_call("key-up",request,member(params,"arguments")) }
     if name == "desktop_mouse_down" || name == "desktop_mouse_up" {
         let input: PointerRequest = default_pointer()
         if !pointer_options(member(params,"arguments"),false,mut input) { return rpc_error(request.id,32602u32,"Expected xy, optional button and distinct modifiers") }
@@ -167,6 +171,7 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
     if (command == "version" || command == "--version") && count == 1u64 { return linux_version() }
     let start: u64 = first + 1u64
     if command == "screenshot" { return shot_cli(start,first+count) }
+    if command == "key-down" || command == "key-up" { return key_hold_cli(command,start,first+count) }
     if command == "mouse-down" || command == "mouse-up" {
         let input: PointerRequest = default_pointer()
         if !pointer_options(pointer_fields(command,start,first+count),false,mut input) {
