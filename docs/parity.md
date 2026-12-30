@@ -1647,3 +1647,20 @@ provider object with a separate output path. It reports (-1920, -45)
 to exercise signed JSON and CLI text without moving a physical cursor.
 The hosted single-display comparison covers the normal Windows binary.
 A real mixed-DPI multi-monitor run remains open.
+
+## 0.80.0 · Embedded macOS element state
+
+Build the pinned agent-desktop-ffi library with Cargo's locked dependency
+graph in .build/agent-pin/target. Run ci/test_embedded_inventory.py against
+the same two-window AppKit fixture with both libraries. The C client
+checks query size and field offsets, focused, selected, enabled and
+disabled properties, strict ambiguity, missing targets, first, last and
+nth selection, malformed records and a replaced process identity. Ferro
+also checks destroyed adapters and unsupported predicate rejection.
+No input or persistent references are created by the state query.
+
+The traversal checks the deadline between nodes and before returning.
+A blocked accessibility call can still exceed it. Predicates on state,
+descendant text and nested containment fail closed. Empty strings, title
+changes, non-AppKit roles, selected items, permission loss, cancellation
+and concurrent adapter destruction need further differential tests.

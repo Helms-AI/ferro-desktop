@@ -225,6 +225,11 @@ pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -
 }
 
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
+    if matches.state.deadline != 0u64 && monotonic_ms() >= matches.state.deadline {
+        walk.complete = false
+        walk.remaining = 0u64
+        return ""
+    }
     walk.remaining = walk.remaining - 1u64
     let values: Ptr = restore_values(element,walk.restore_keys)
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
@@ -307,7 +312,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             // An explicit logical boundary is a complete result. An internal
             // resource limit must be visible to the caller, even on a wrapper.
             if walk.plan.structural && raw >= 50u64 && (wrapper || depth > 0u64) { cut = true }
-            if projecting || matches.options.selection == "wait" { walk.complete = false }
+            if projecting || matches.options.selection == "wait" || matches.state.property != "" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
             let child_depth: u64 = if wrapper { depth } else { depth - 1u64 }
@@ -500,6 +505,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         return observation_error(filter.active, "WINDOW_NOT_FOUND", "The target changed during capture")
     }
     if plan.identity_only { return "" }
+    if matches.state.property != "" { matches.complete = walk.complete; return "" }
     if filter.selection == "wait" {
         matches.complete = walk.complete
         return ""

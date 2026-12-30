@@ -41,6 +41,50 @@ static void errors(void) {
     assert(ad_list_windows_exact(a, "FerroInventoryFixture", false, &windows) == AD_RESULT_ERR_INVALID_ARGS && !windows);
 }
 
+_Static_assert(sizeof(AdFindQuery) == 112, "find query");
+_Static_assert(offsetof(AdFindQuery, filter.exact) == 104, "exact flag");
+
+static void state(struct AdAdapter *adapter, const AdExactWindowInfo *record) {
+    AdFindQuery query = {0};
+    query.control.version = AD_FIND_QUERY_VERSION;
+    query.filter.identity.role = "button";
+    query.filter.identity.name = strstr(record->window.title, "One") ? "Select One" : "Select Two";
+    query.filter.exact = true;
+    bool value = false;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_OK && value);
+    assert(ad_is_exact(adapter, record, &query, "disabled", &value) == AD_RESULT_OK && !value);
+    assert(ad_is_exact(adapter, record, &query, "selected", &value) == AD_RESULT_OK && !value);
+    value = true;
+    assert(ad_is_exact(adapter, record, &query, "unknown", &value) == AD_RESULT_ERR_INVALID_ARGS && !value);
+    assert(ad_is_exact(adapter, record, &query, "enabled", NULL) == AD_RESULT_ERR_INVALID_ARGS);
+    query.filter.identity.name = "No such control";
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_ERR_ELEMENT_NOT_FOUND && !value);
+    query.filter.identity.name = NULL;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_ERR_AMBIGUOUS_TARGET && !value);
+    query.control.selection.kind = AD_FIND_SELECTION_KIND_FIRST;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_OK && value);
+    query.control.selection.kind = AD_FIND_SELECTION_KIND_NTH;
+    query.control.selection.nth = 0;
+    assert(ad_is_exact(adapter, record, &query, "focused", &value) == AD_RESULT_OK);
+    value = true;
+    query.control.selection.kind = 42;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_ERR_INVALID_ARGS && !value);
+    query.control.selection.kind = AD_FIND_SELECTION_KIND_NTH;
+    query.control.selection.nth = 99;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_ERR_ELEMENT_NOT_FOUND && !value);
+    query.control.selection.kind = AD_FIND_SELECTION_KIND_LAST;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_OK);
+    value = true;
+    query.control.version = 0;
+    assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_ERR_INVALID_ARGS && !value);
+    query.control.version = AD_FIND_QUERY_VERSION;
+    AdExactWindowInfo stale = *record;
+    stale.process_instance = "replaced";
+    assert(ad_is_exact(adapter, &stale, &query, "enabled", &value) != AD_RESULT_OK && !value);
+    stale.version = 0;
+    assert(ad_is_exact(adapter, &stale, &query, "enabled", &value) == AD_RESULT_ERR_INVALID_ARGS && !value);
+}
+
 static void live(uint32_t pid, bool capture) {
     struct AdAdapter *a = ad_adapter_create_with_session("inventory");
     struct AdAppList *apps = NULL;
@@ -79,7 +123,20 @@ static void live(uint32_t pid, bool capture) {
         if (w->is_focused) focused_count++;
         printf("%s\t%s\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%d\n", w->id, w->title,
                record->process_instance, w->bounds.x, w->bounds.y, w->bounds.width, w->bounds.height, w->is_focused);
+        state(consumer, record);
         if (capture) {
+            AdFindQuery compound = {0};
+            compound.control.version = AD_FIND_QUERY_VERSION;
+            compound.control.selection.kind = AD_FIND_SELECTION_KIND_FIRST;
+            compound.filter.identity.role = "button";
+            compound.filter.has = &compound;
+            bool state_value = true;
+            assert(ad_is_exact(consumer, record, &compound, "enabled", &state_value) == AD_RESULT_ERR_ACTION_NOT_SUPPORTED && !state_value);
+            compound.filter.has = NULL;
+            compound.filter.states.count = 1;
+            assert(ad_is_exact(consumer, record, &compound, "enabled", &state_value) == AD_RESULT_ERR_INVALID_ARGS && !state_value);
+            compound.filter.states.count = 0;
+            assert(ad_is_exact(a, record, &compound, "enabled", &state_value) == AD_RESULT_ERR_INVALID_ARGS && !state_value);
             struct AdImageBuffer *image = NULL;
             assert(ad_screenshot_window_exact(consumer, record, &image) == AD_RESULT_OK && image);
             assert(ad_image_buffer_width(image) > 0 && ad_image_buffer_height(image) > 0);

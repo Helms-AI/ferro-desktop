@@ -32,6 +32,14 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
     }
     if !matches_node(options, element, role, name, value) { return }
     if !select_match(mut matches) { return }
+    if matches.state.property != "" {
+        let key: str = if matches.state.property == "selected" { "AXSelected" } else if matches.state.property == "focused" { "AXFocused" } else { "AXEnabled" }
+        let flag: i32 = ax_flag(element,key)
+        let state: bool = if matches.state.property == "disabled" { flag == 0i32 } else if matches.state.property == "enabled" { flag != 0i32 } else { flag == 1i32 }
+        matches.state.matched = true
+        matches.state.value = state
+        return
+    }
     let token: str = if ref == "" { "null" } else { quoted(ref) }
     let interactive: str = if ref == "" || (role == "group" && !supports_disclosure(element, role, ax_text(element, "AXSubrole"))) { "false" } else { "true" }
     let label: str = if name == "" { "null" } else { quoted(name) }

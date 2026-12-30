@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.80.0
+
+- Check macOS accessibility element state through the embedded
+  `ad_is_exact` C function with a process-bound window and identity filters.
+
 ## 0.79.0
 
 - Choose an X11 display for PNG capture by its index in `list-displays`.
