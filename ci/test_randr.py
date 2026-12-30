@@ -49,6 +49,12 @@ class MonitorContract(unittest.TestCase):
         self.assertEqual(rows[1]["bounds"]["y"], -100)
         self.assertEqual(rows[2]["bounds"]["x"], -300)
         self.assertEqual(json.loads(read_monitors(os.environ["FERRO_TEST_RUNTIME"])), expected)
+        for args in ([],["--screen","0"],["--screen","2"]):
+            blocked = subprocess.run([os.environ["FERRO_TEST_RUNTIME"],"screenshot",*args],
+                                     capture_output=True,timeout=6)
+            self.assertEqual(blocked.returncode,1)
+            self.assertNotIn("data",json.loads(blocked.stdout))
+            self.assertNotIn(b"iVBOR",blocked.stdout)
 
 
 if __name__ == "__main__":

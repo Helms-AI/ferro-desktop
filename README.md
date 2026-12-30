@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 27 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext, Cairo and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 27 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -348,8 +348,15 @@ These CLI and MCP requests never capture pixels or move the cursor.
 On X11, run `ferro-desktop call get_desktop_state '{"metadata_only":"display"}'`
 to read the default screen dimensions and scale. Choose `pointer` for
 the current root coordinates in pixels. The MCP tool accepts the same
-arguments. Both modes read metadata only. Screenshot requests, native
-Wayland and independent X screens are unsupported.
+arguments. Both modes read metadata only. Use the separate screenshot command for pixels. Native
+Wayland and independent X screens remain unsupported.
+
+Use accessibility first. With permission to capture everything visible
+on a single X11 display, use `screenshot --screen 0` or the MCP tool
+`desktop_screenshot`. For file output, pass a new absolute path as the
+CLI argument or as `output_path`. Otherwise the CLI returns base64 and
+MCP returns an image. Only 24-bit TrueColor displays up to 8,388,608
+pixels are supported. App and window selectors are refused.
 
 On X11 with a compatible window manager, use `list_windows` over MCP or
 `ferro-desktop call list_windows '{"pid":123,"on_screen_only":true}'`
@@ -389,7 +396,7 @@ without requesting their contents. Use `{"include_text":true}` only when
 authorized. The MCP summary omits text even when the structured result
 includes it. Session labels do not create private clipboard selections.
 
-The Linux runtime has no screen capture or embedded API yet. The commands below describe macOS unless stated otherwise.
+The Linux embedded API remains open. The commands below describe macOS unless stated otherwise.
 
 For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests. Run `sh ci/test-firefox.sh` next for an isolated Firefox ESR profile with a local test page.
 

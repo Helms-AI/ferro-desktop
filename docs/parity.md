@@ -1613,3 +1613,20 @@ For text-only clients compare display and pointer summaries from MCP
 with CLI --text on Windows and X11. The Windows test compares content
 directly to the hosted reference. X11 checks explicit text at a known
 cursor position, numeric scale formatting and duplicate flag refusal.
+
+## 0.78.0 · Single-display X11 capture
+
+The isolated GTK test decodes the PNG and compares every RGB byte
+against agent-desktop 1.3.1. It also checks CLI and MCP image delivery,
+private files with Unicode paths, refusal of overwrites, invalid scopes,
+missing displays and simulated Wayland, and recovery on one connection.
+The XCB read is limited to a single active RandR monitor covering the
+root, little-endian 24-bit TrueColor in 32-bit pixels, at most 16,384
+pixels per side and 8,388,608 total. Cairo encodes into anonymous memory
+through /proc/self/fd. File output uses the exclusive PNG publisher.
+Screen capture exposes unrelated windows, so use it only with permission.
+
+Multi-monitor and window selection, other visual formats, native Wayland,
+cursor overlays from other processes, compositor behavior, display
+changes during capture, cancellation, slow servers, permission denial
+and resource exhaustion still need work.
