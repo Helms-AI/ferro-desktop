@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-88 of 89 declared names exported.
+89 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_mouse_event` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *)` | same spelling | exported |
 | `ad_mouse_event_with_modifiers` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *, const int32_t *, uint32_t)` | same spelling | exported |
 | `ad_mouse_wheel` | `AdResult (const struct AdAdapter *, struct AdPoint, double, double, uint32_t)` | same spelling | exported |
-| `ad_notification_action` | `AdResult (const struct AdAdapter *, const struct AdNotificationActionRequest *, struct AdActionResult *)` | absent | absent |
+| `ad_notification_action` | `AdResult (const struct AdAdapter *, const struct AdNotificationActionRequest *, struct AdActionResult *)` | same spelling | exported |
 | `ad_notification_list_count` | `uint32_t (const struct AdNotificationList *)` | same spelling | exported |
 | `ad_notification_list_free` | `void (struct AdNotificationList *)` | same spelling | exported |
 | `ad_notification_list_get` | `const struct AdNotificationInfo *(const struct AdNotificationList *, uint32_t)` | same spelling | exported |

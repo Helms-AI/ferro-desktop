@@ -22,6 +22,8 @@ class NotificationABI(unittest.TestCase):
             source = source.replace("call i32 @fd_ax_timeout(", "call i32 @fixtureTimeout(")
             source = source.replace("@AXUIElementCopyAttributeValue(","@fixtureRead(")
             self.assertNotIn("AXUIElementCopyAttributeValue",source)
+            source = source.replace("@AXUIElementPerformAction(","@fixturePress(")
+            self.assertNotIn("AXUIElementPerformAction",source)
             module.write_text(source)
             lib = stage/"recording.dylib"
             flags: list[str] = json.loads((ROOT/"plugger.lock").read_text())["targets"]["macos-arm64"]["link_flags"]
@@ -34,6 +36,7 @@ class NotificationABI(unittest.TestCase):
             for path in (lib,client):
                 imports = subprocess.check_output(["nm","-u",path],text=True)
                 self.assertNotIn("AXUIElementCopyAttributeValue",imports)
+                self.assertNotIn("AXUIElementPerformAction",imports)
             subprocess.run([client],timeout=10,cwd=stage,check=True)
 
 

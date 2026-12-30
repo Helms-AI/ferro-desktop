@@ -860,3 +860,8 @@ on refresh. Treat notification text as private. Free the list with
 Both C dismissal calls use headless policy on macOS. Valid requests
 return `AD_RESULT_ERR_POLICY_DENIED` and leave notifications intact.
 Single dismissal requires a positive index and an expected app or title.
+
+For a named action, pass `ad_notification_action` the observed row index,
+app and title. Keep Notification Center open. Focus fallback or headed
+policy is required. A successful press has an unverified outcome.
+Do not automatically retry it. Release results with `ad_free_action_result`.

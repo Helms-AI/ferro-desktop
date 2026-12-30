@@ -19,6 +19,7 @@ typedef enum AdResult {
     AD_RESULT_ERR_STALE_REF = -6,
     AD_RESULT_ERR_TIMEOUT = -9,
     AD_RESULT_ERR_POLICY_DENIED = -14,
+    AD_RESULT_ERR_NOTIFICATION_NOT_FOUND = -11,
     AD_RESULT_ERR_AMBIGUOUS_TARGET = -15,
     AD_RESULT_ERR_WINDOW_NOT_FOUND = -7,
     AD_RESULT_ERR_INVALID_ARGS = -10,
@@ -444,6 +445,14 @@ typedef struct AdActionResult {
     const char *details_json;
     AdDeliverySemantics disposition;
 } AdActionResult;
+typedef struct AdNotificationIdentity { const char *app, *title; } AdNotificationIdentity;
+typedef struct AdNotificationActionRequest {
+    uint32_t index;
+    int32_t policy;
+    const char *action_name;
+    AdNotificationIdentity identity;
+} AdNotificationActionRequest;
+AdResult ad_notification_action(const struct AdAdapter *adapter, const struct AdNotificationActionRequest *request, struct AdActionResult *out);
 #define AD_FIND_QUERY_VERSION 1
 #define AD_FIND_QUERY_SIZE 112
 #define AD_FIND_CONTROL_SIZE 24

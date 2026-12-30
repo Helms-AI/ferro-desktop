@@ -6,7 +6,7 @@ pub fn ad_notification_list_free(list: Ptr) { if !list.is_null() { CFRelease(lis
 
 pub struct NotificationScan {
     pub app: str, pub text: str, pub limit: u32, pub index: u32,
-    pub deadline: u64, pub records: Ptr, pub status: i32,
+    pub deadline: u64, pub records: Ptr, pub status: i32, pub target: u32, pub row: Ptr,
 }
 
 pub fn notification_windows(deadline: u64) -> Ptr {
@@ -23,7 +23,7 @@ pub fn ad_list_notifications(adapter: Ptr, filter: Ptr, out: Ptr) -> i32 {
     output_pointer(out,Ptr.null())
     if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
     let scan: NotificationScan = NotificationScan { app:"",text:"",limit:4294967295u32,index:0u32,
-        deadline:monotonic_ms()+5000u64,records:class_call("NSMutableArray","array"),status:0i32 }
+        deadline:monotonic_ms()+5000u64,records:class_call("NSMutableArray","array"),status:0i32,target:0u32,row:Ptr.null() }
     if !filter.is_null() {
         if !valid_wait_string(filter,0u64) || !valid_wait_string(filter,8u64) { return abi_error(-10i32,"Invalid notification filter") }
         let app: Ptr = Ptr.from_u64(abi_field(filter,0u64,8u64))
@@ -59,6 +59,7 @@ pub fn scan_notifications(nodes: Ptr, depth: u64, mut scan: NotificationScan) {
                 let subrole: str = ax_text(node,"AXSubrole")
                 if subrole == "AXNotificationCenterAlert" || subrole == "AXNotificationCenterBanner" || ax_text(node,"AXStackingIdentifier") != "" {
                     matched = read_notification(ax_text(node,"AXDescription"),children,mut scan)
+                    if matched && scan.index == scan.target { scan.row = CFRetain(node) }
                 }
             }
             if !matched { scan_notifications(children,depth+1u64,mut scan) }
@@ -174,4 +175,98 @@ pub fn ad_dismiss_all_notifications(adapter: Ptr, filter: Ptr, dismissed: Ptr, f
 pub fn ad_dismiss_all_notifications_free(dismissed: Ptr, failed: Ptr) {
     ad_notification_list_free(dismissed)
     if failed.to_u64() != dismissed.to_u64() { ad_notification_list_free(failed) }
+}
+
+pub struct NotificationAction {
+    pub index: u32, pub action: str, pub app: Ptr, pub title: Ptr, pub deadline: u64,
+}
+
+pub fn ad_notification_action(adapter: Ptr, request: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"Missing notification result") }
+    reset_native_result(out)
+    if request.is_null() || access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        return abi_error(-10i32,"Invalid notification request")
+    }
+    let index: u32 = abi_field(request,0u64,4u64).to_u32()
+    let policy: u64 = abi_field(request,4u64,4u64)
+    let action: Ptr = Ptr.from_u64(abi_field(request,8u64,8u64))
+    let app: Ptr = Ptr.from_u64(abi_field(request,16u64,8u64))
+    let title: Ptr = Ptr.from_u64(abi_field(request,24u64,8u64))
+    if index == 0u32 || policy > 2u64 || !valid_capture_text(action) || !valid_notification_identity(app,title) {
+        return abi_error(-10i32,"Provide an action, a positive index, an identity and a valid policy")
+    }
+    if policy == 0u64 { return notification_policy_denied() }
+    let wanted: NotificationAction = NotificationAction { index:index,action:Ptr.to_str(action),app:app,title:title,deadline:monotonic_ms()+5000u64 }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return abi_error(-12i32,"Cannot open interaction lease") }
+    let status: i32 = if session_sql(lease,"BEGIN IMMEDIATE") { find_notification_action(wanted,out) } else { abi_error(-9i32,"Interaction lease unavailable") }
+    let _ = sqlite3_close(lease)
+    status
+}
+
+pub fn find_notification_action(wanted: NotificationAction, out: Ptr) -> i32 {
+    let windows: Ptr = notification_windows(wanted.deadline)
+    if windows.is_null() || CFArrayGetCount(windows) == 0i64 {
+        if !windows.is_null() { CFRelease(windows) }
+        return abi_error(-5i32,"Open Notification Center before invoking an action")
+    }
+    let scan: NotificationScan = NotificationScan { app:"",text:"",limit:wanted.index,index:0u32,deadline:wanted.deadline,
+        records:class_call("NSMutableArray","array"),status:0i32,target:wanted.index,row:Ptr.null() }
+    scan_notifications(windows,0u64,mut scan)
+    CFRelease(windows)
+    if scan.status != 0i32 {
+        if !scan.row.is_null() { CFRelease(scan.row) }
+        return abi_error(scan.status,"Cannot resolve notification")
+    }
+    if scan.row.is_null() { return abi_error(-11i32,"Notification no longer present") }
+    let children: Ptr = ax_copy(scan.row,"AXChildren",CFArrayGetTypeID())
+    let status: i32 = -11i32
+    if !children.is_null() {
+        let current: NotificationScan = NotificationScan { app:"",text:"",limit:1u32,index:0u32,deadline:wanted.deadline,
+            records:class_call("NSMutableArray","array"),status:0i32,target:0u32,row:Ptr.null() }
+        if read_notification(ax_text(scan.row,"AXDescription"),children,mut current) && current.status == 0i32 {
+            let item: Ptr = inventory_item(current.records,0u32)
+            if !item.is_null() && notification_matches(item,wanted) { status = press_notification(children,wanted,out) }
+        } else if current.status != 0i32 { status = abi_error(current.status,"Cannot refresh notification") }
+        CFRelease(children)
+    }
+    CFRelease(scan.row)
+    if status == -11i32 { return abi_details(status,"Notification identity changed","List notifications again before choosing an action","") }
+    status
+}
+
+pub fn notification_matches(item: Ptr, wanted: NotificationAction) -> bool {
+    let app: Ptr = Ptr.from_u64(abi_field(item,8u64,8u64))
+    let title: Ptr = Ptr.from_u64(abi_field(item,16u64,8u64))
+    (wanted.app.is_null() || Ptr.to_str(wanted.app) == Ptr.to_str(app)) &&
+        (wanted.title.is_null() || Ptr.to_str(wanted.title) == Ptr.to_str(title))
+}
+
+pub fn press_notification(children: Ptr, wanted: NotificationAction, out: Ptr) -> i32 {
+    for i in 0..CFArrayGetCount(children).to_u64() {
+        let child: Ptr = CFArrayGetValueAtIndex(children,i.to_i64())
+        if !limit_ax_read(child,wanted.deadline) { return abi_error(-9i32,"Notification action timed out") }
+        if ax_text(child,"AXRole") == "AXButton" && matches_text(ax_text(child,"AXIdentifier"),"action_button",true) {
+            let name: str = ax_text(child,"AXTitle")
+            if name == "" { name = ax_text(child,"AXDescription") }
+            if name != "" && wanted.action != "" && matches_text(name,wanted.action,true) {
+                let data: Ptr = inventory_storage(wanted.action.len()+1u64)
+                if data.is_null() { return abi_error(-12i32,"Cannot allocate action result") }
+                let result: NativeOutcome = NativeOutcome { action:store_label(CFDataGetMutableBytePtr(data),0u64,wanted.action),
+                    reference:Ptr.null(),state:Ptr.null(),steps:Ptr.null(),count:0u64,details:Ptr.null(),delivery:3u32,retry:2u32 }
+                if !limit_ax_read(child,wanted.deadline) { CFRelease(data); return abi_error(-9i32,"Notification action timed out") }
+                if AXUIElementPerformAction(child,ns_string("AXPress")) != 0i32 {
+                    CFRelease(data)
+                    let error: i32 = abi_error(-4i32,"Could not confirm the notification action")
+                    put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(8589934594u64))
+                    return error
+                }
+                own_native_result(result.action,data)
+                let _ = publish_native_outcome(out,mut result,ad_action_result_size())
+                CFRelease(data)
+                return 0i32
+            }
+        }
+    }
+    abi_error(-4i32,"Requested notification action not found")
 }
