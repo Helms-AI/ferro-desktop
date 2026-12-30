@@ -9,9 +9,9 @@
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.81.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.81.0) carries 0.149.0. A fresh Codex install matched runtime and headers, reported 60 tools and passed the private clipboard checks. [#161](https://github.com/Helms-AI/ferro-marketplace/pull/161), [#162](https://github.com/Helms-AI/ferro-marketplace/pull/162) and [#163](https://github.com/Helms-AI/ferro-marketplace/pull/163) delivered 0.139.0, 0.144.0 and 0.149.0 respectively. The delayed 0.147.0 proposal was superseded. Marketplace main has since integrated packages through [0.158.0](https://github.com/Helms-AI/ferro-marketplace/pull/169).
+- **Marketplace** — [0.81.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.81.0) carries 0.149.0. A fresh Codex install matched runtime and headers, reported 60 tools and passed the private clipboard checks. [#161](https://github.com/Helms-AI/ferro-marketplace/pull/161), [#162](https://github.com/Helms-AI/ferro-marketplace/pull/162) and [#163](https://github.com/Helms-AI/ferro-marketplace/pull/163) delivered 0.139.0, 0.144.0 and 0.149.0 respectively. The delayed 0.147.0 proposal was superseded. Marketplace main has since integrated packages through [0.162.0](https://github.com/Helms-AI/ferro-marketplace/pull/171).
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#144](https://github.com/Helms-AI/ferro-desktop/pull/144) merged in order after required checks passed, through 0.163.0. Package verification is tracked separately.
-- **Verification in progress** — 0.163.0 passed hosted checks and matched eight Cua walk budgets. Local live regressions under load remain open.
+- **Verification in progress** — 0.163.0 passed hosted checks and matched eight Cua walk budgets. Local live regressions under load remain open. A repeat missed fixture content or responses on all five browser checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -52,8 +52,8 @@ published archives separately from development results.
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[f907ae75](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...f907ae754b3eaf434320e096ab187166f416ca55),
-410 commits ahead of the pin. The latest commit releases cua-spacesd 0.28.4. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
+417 commits ahead of the pin. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
@@ -242,6 +242,7 @@ Reconcile the [MCP catalog](https://cua.ai/docs/cua-driver/reference/mcp-tools) 
 - [ ] Linux parallel pointer operations
 - [ ] Check reuse of the active input gate for focused Wayland clicks against [11477](https://github.com/trycua/cua/pull/11477).
 - [ ] Check paint-triggered wakeups and native press verification against [11448](https://github.com/trycua/cua/pull/11448).
+- [ ] Check stale skill detection, update behavior and CLI reporting against [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Daemon lifecycle, embedded host, permission manifests and session recovery
 
 ## Evidence required per case
