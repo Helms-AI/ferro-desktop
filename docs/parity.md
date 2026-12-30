@@ -1,4 +1,39 @@
-# Parity inventory
+# Ferro Desktop versioned parity log
+
+[Latest development evidence](https://github.com/Helms-AI/ferro-desktop/blob/parity-progress/docs/parity.md) · [Merged evidence](https://github.com/Helms-AI/ferro-desktop/blob/main/docs/parity.md) · [Published packages](https://github.com/Helms-AI/ferro-desktop/releases)
+
+## Current evidence
+
+**Functional parity remains open for both products.** The table distinguishes
+a published package from changes tested on a development branch. Version
+headings below identify when a behavior was introduced. Several changes
+can ship together. Each release still needs platform and failure checks.
+
+| Version | Evidence | Remaining work |
+| --- | --- | --- |
+| [0.122.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.122.0) | Published via marketplace 0.70.0. Installed macOS native handle, field and foreground checks passed. | Broader application and permission coverage |
+| [0.123.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.123.0) | Published via 0.71.0. Installed focus, choice and disclosure tests passed. | Pinned window minimization failed twice before passing on a fresh fixture. |
+| [0.129.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.129.0) | Published via 0.72.0. Includes 0.124.0–0.128.0. Installed CLI, C and MCP session checks passed. | An initial focus comparison chose the other fixture window. All 13 placement tests passed on a new fixture. Cause remains open. |
+| 0.130.0 | MCP lifecycle and trace tools passed hosted checks. Release held for macOS regression verification. | Global cursor changes affected AppKit, WebKit and pointer metadata tests. All five scroll tests passed with system input posting disabled. |
+| 0.131.0–0.134.0 | Development tests cover error traces, callbacks and cleanup of ended runs. The 0.134.0 checks include live commands without tracing. | Ship the 0.133.0 cleanup changes with the 0.134.0 liveness fix. Verify installed behavior. |
+| 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
+| 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
+| 0.141.0–0.143.0 | Synthetic notification listing, waits and named actions passed across CLI and MCP. The recorder uses an isolated interaction database. | Live alerts, automatic opening and focus restoration, Windows and Linux equivalents |
+
+### Package verification
+
+Downloaded archives matched the published SHA-256 checksums and source tags.
+The installed Linux and Windows executables matched the CI artifacts.
+Windows execution used the hosted runner. Linux UI checks used private X11
+fixtures. macOS live checks used disposable applications.
+
+| Desktop | Source | Archive SHA-256 |
+| --- | --- | --- |
+| 0.122.0 | `41b36d3` | `6a975bd58c61dd77612076a9c50914561b9f600a3ecebe9e181c50555f363b7f` |
+| 0.123.0 | `ed93059` | `4e8bd44caaf81a10f2fce39c089781734ffdfff498bd488abf473cec20266863` |
+| 0.129.0 | `bc1c850` | `9fc91f92970a4a8ec183c4b22522df127359d118e3710ab98bc15916b5d20481` |
+
+## Parity inventory
 
 Unchecked entries are incomplete. These are discovery lists from the pinned sources. Expand each entry into test cases per platform, transport, option and failure mode before claiming support. Count shared behavior once while retaining each interface mapping.
 
@@ -75,19 +110,19 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 ### Mouse
 
 - [ ] `hover`
-- [ ] `drag`
-- [ ] `mouse-move`
-- [ ] `mouse-click`
+- [ ] `drag` — 0.137.0 covers C event construction in the macOS recorder. Physical delivery remains open.
+- [ ] `mouse-move` — 0.135.0 covers macOS C moves and interruption in a recorder. Physical delivery remains open.
+- [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. Physical delivery remains open.
 - [ ] `mouse-down`
 - [ ] `mouse-up`
-- [ ] `mouse-wheel`
+- [ ] `mouse-wheel` — 0.136.0 covers the macOS C recorder. Physical routing and application response remain open.
 
 ### Notifications
 
-- [ ] `list-notifications`
-- [ ] `dismiss-notification`
-- [ ] `dismiss-all-notifications`
-- [ ] `notification-action`
+- [ ] `list-notifications` — 0.138.0 C and 0.141.0 CLI and MCP pass synthetic macOS reads. Live layouts remain open.
+- [ ] `dismiss-notification` — 0.139.0 matches macOS C headless denial. Foreground dismissal remains open.
+- [ ] `dismiss-all-notifications` — 0.139.0 covers C filter validation and headless denial. Bulk outcomes remain open.
+- [ ] `notification-action` — 0.140.0 C and 0.143.0 CLI and MCP cover visible synthetic rows. Automatic opening and live effects remain open.
 
 ### Clipboard
 
@@ -97,7 +132,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 
 ### Wait
 
-- [ ] `wait`
+- [ ] `wait` — 0.142.0 covers synthetic notification arrival and timeout. Transient alerts, cancellation and live timing remain open.
 
 ### System
 
@@ -105,9 +140,9 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `permissions` — macOS read-only probes tested. Request and guide flows remain open.
 - [ ] `version` — initial macOS arm64 CLI and MCP payloads tested in `tests/test_interop.py`. Cross-platform identity remains open.
 - [ ] `skills`
-- [ ] `session`
+- [ ] `session` — 0.129.0 includes the macOS CLI lifecycle and cross-process scope checks. See 0.130.0 and 0.134.0 for management and cleanup.
 - [ ] `cursor-overlay`
-- [ ] `trace`
+- [ ] `trace` — 0.129.0 includes recording, reading and HTML export. See 0.131.0 for cached reference failures.
 
 ### Sandboxes
 
@@ -2503,7 +2538,7 @@ ref.resolve.error, structured failure codes, remaining command families,
 explicit retention and GC, export, cross-transport recording, artifacts,
 monotonic recovery across clock changes and non-macOS support.
 
-### Embedded macOS trace reads
+### Embedded macOS trace reads (0.126.0)
 
 [The C client](../tests/fixtures/trace_reader.c) reads a CLI-created
 session against both SDKs. The paired test verifies a disabled session,
@@ -2521,7 +2556,7 @@ ahead of the pinned repository revision. Include the changes from
 wakeups, native press verification and unlocked screen input checks.
 These behaviors remain unverified against the newer revision.
 
-### Trace HTML export on macOS
+### Trace HTML export on macOS (0.127.0)
 
 The [session tests](../ci/test_agent_sessions.py) compare private
 default output, a nested UTF-8 path, all events and a truncated tail
@@ -2536,7 +2571,7 @@ warning details, export of interrupted segments and other platforms
 still require comparison. The HTML is a static timeline with expandable
 event details.
 
-### Generated session IDs in the agent adapter
+### Generated session IDs in the agent adapter (0.128.0)
 
 The paired [adapter probe](../tests/fixtures/run_adapter.c) checks
 status, zero-delay wait, missing app and missing snapshot in one
@@ -2550,7 +2585,7 @@ Remaining work includes mid-operation end, MCP lifetime checks,
 nested reference events, CLI failure codes and coverage of the other
 adapter functions.
 
-### MCP lifetime on macOS
+### MCP lifetime on macOS (0.129.0)
 
 A [paired stdio test](../ci/test_agent_sessions.py) starts a CLI run,
 checks status and its trace event over a long-lived server, then ends
@@ -2561,7 +2596,7 @@ Session management over MCP, operations already in progress at end,
 error details, arbitrary label collisions and trace event completeness
 still require verification. Cua bindings use their separate lifecycle.
 
-### MCP run management and exports
+### MCP run management and exports (0.130.0)
 
 The paired MCP lifecycle case in [agent sessions](../ci/test_agent_sessions.py)
 sends each request after its predecessor responds. A batched probe
@@ -2575,7 +2610,7 @@ and per-call binding overrides. The legacy Cua catalog stays separate.
 Cursor, multi-agent and screenshot options, session GC, concurrent
 request scheduling, cancellation and cross-platform behavior remain open.
 
-### Cached reference failures in macOS traces
+### Cached reference failures in macOS traces (0.131.0)
 
 Paired tests exercise missing references through CLI get and click,
 an MCP get and C execute-by-reference. Lookup start and error events
@@ -2583,7 +2618,7 @@ agree in order and code. The recorder omits supplied IDs and live
 names. Successful lookup details, in-memory references, scroll, wait,
 other CLI failures and interrupted reads still need comparison.
 
-### Embedded debug callbacks
+### Embedded debug callbacks (0.132.0)
 
 The [C callback probe](../tests/fixtures/log_callback.c) compares
 registration, replacement, removal, four concurrent host threads,
@@ -2594,7 +2629,7 @@ Ferro separately exercises nested reference actions and unregistering
 inside a callback with recursive delivery suppressed. Other upstream
 diagnostics, levels, unload coordination and platform coverage remain open.
 
-### Ended macOS run cleanup
+### Ended macOS run cleanup (0.133.0)
 
 [Disposable store tests](../ci/test_agent_sessions.py) compare CLI and
 MCP cleanup with the pin. They cover recent event protection, explicit
@@ -2611,7 +2646,7 @@ and non-macOS cleanup remain open.
 Cua HEAD 18f20547 reached 388 commits ahead of the pin with no new
 driver changes since 2492289c. Agent HEAD remained 433a9ca.
 
-### Session cleanup during command execution
+### Session cleanup during command execution (0.134.0)
 
 A [paired wait and cleanup test](../ci/test_agent_sessions.py) starts
 a 12-second wait and ends its run from another process. Explicit cleanup
@@ -2723,3 +2758,12 @@ uses the app name, title, body and ordered actions. The original row
 number stays in the result. Polling can miss transient alerts between
 reads. Long waits, wakeups, cancellation, denial and resource usage
 still need comparisons against a live isolated account.
+
+## 0.143.0 — Named macOS notification actions through CLI and MCP
+
+The synthetic notification test first failed because the CLI did not
+recognize the command. It now checks a missing fingerprint, headless
+denial, changed title and a successful named press through the headed
+CLI and MCP server. A successful accessibility press reports unverified
+delivery and unsafe retry. The test replaces the system press function.
+Actual effects and automatic opening of Notification Center remain open.
