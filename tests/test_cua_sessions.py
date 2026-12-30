@@ -1,8 +1,9 @@
 """Public stdio lifecycle checks. Every invocation owns a separate transport."""
 import json
 import unittest
+import subprocess
 from typing import TypedDict
-from test_interop import run_driver
+from test_interop import BINARY, run_driver
 
 
 class Summary(TypedDict):
@@ -48,6 +49,22 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual("code" in data or "refusal" in data,frame["result"].get("isError",False))
             results.append(data)
         return results
+
+    def test_permission_call(self) -> None:
+        state = json.loads(run_driver("call","check_permissions","{}"))
+        piped = json.loads(run_driver("call","check_permissions",stdin=' {"prompt": false}\n'))
+        frame = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check_permissions","arguments":{}}}
+        default = json.loads(run_driver("mcp",stdin=json.dumps(frame)+"\n"))["result"]["structuredContent"]
+        for key in ("accessibility","screen_recording","input_monitoring","accessibility_scope","direct_capture_status"):
+            self.assertEqual(state[key],piped[key])
+            self.assertEqual(state[key],default[key])
+        self.assertIn("Direct capture",run_driver("call","check_permissions","--text"))
+        for raw in ('[]','{} {}','{"prompt":true}','{"prompt":true,"prompt":false}','{"session":42}','{"unexpected":1}'):
+            proc = subprocess.run([BINARY,"call","check_permissions",raw],capture_output=True,timeout=3)
+            self.assertEqual(proc.returncode,1)
+            self.assertFalse(proc.stdout)
+            data = json.loads(proc.stderr)
+            self.assertTrue("code" in data or "refusal" in data)
 
     def test_check_permissions(self) -> None:
         name = "check_permissions"

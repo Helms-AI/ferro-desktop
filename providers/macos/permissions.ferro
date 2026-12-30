@@ -80,7 +80,7 @@ pub fn trust_scope() -> str {
     if AXIsProcessTrusted() != 0u8 { "per_app" } else { "none" }
 }
 
-pub fn permission_report() -> str {
+pub fn permission_report() -> DiscoveryResult {
     let scope: str = trust_scope()
     let access: str = if scope == "none" { "false" } else { "true" }
     let screen: str = if CGPreflightScreenCaptureAccess() != 0u8 { "true" } else { "false" }
@@ -90,5 +90,5 @@ pub fn permission_report() -> str {
     let parent: i32 = getppid()
     let source: str = "{\"direct_runtime\":true,\"embedded\":false,\"pid\":${pid},\"parent_pid\":${parent}}"
     let data: str = "{\"accessibility\":${access},\"accessibility_scope\":\"${scope}\",\"screen_recording\":${screen},\"input_monitoring\":${listen},\"secure_event_input_enabled\":${secure},\"direct_capture_error\":null,\"direct_capture_status\":\"not_checked\",\"screen_recording_capturable\":null,\"source\":${source}}"
-    session_wire_ok("Accessibility scope ${scope}. Screen Recording granted ${screen}. Input Monitoring granted ${listen}. Secure Event Input active ${secure}. Direct capture was not tested.",data)
+    DiscoveryResult { content:"Accessibility scope ${scope}. Screen Recording granted ${screen}. Input Monitoring granted ${listen}. Secure Event Input active ${secure}. Direct capture was not tested.",structured:data,failed:false }
 }

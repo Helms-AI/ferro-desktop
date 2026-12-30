@@ -374,10 +374,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-44 advertised tools.
+45 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | — | `6522eeaa23c1` | same schema |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | same schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | same schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | same schema |

@@ -2191,3 +2191,11 @@ checks field content, enabled state and invalid property precedence
 against the pinned CLI. Windows compares the two valid option forms
 on its edit fixture. Property-specific applicability, live bounds and
 content across all roles remain separate behavioral checks.
+
+### Local Cua permission call (0.109.0)
+
+CLI and default MCP clients now share the macOS read-only permission
+query with both Cua profiles. The CLI accepts positional and piped JSON,
+supports text output, and rejects duplicate flags and unknown fields.
+The direct CLI is process-local. It does not connect to a Cua socket
+or confer authorization. Daemon routing and attribution remain open.

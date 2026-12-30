@@ -33,9 +33,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     let portable_clipboard: str = cua_clipboard_schemas()
     let placement: str = placement_schema()
     let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement}"
+    let permissions_tool: str = permission_probe_schema()
     if legacy {
         let lifecycle: str = mcp_session_catalog()
-        let permissions_tool: str = permission_probe_schema()
         return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
@@ -69,7 +69,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = timed_ref_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = timed_ref_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = set_value_schema()
-    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    "{\"tools\":[${version},${health},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -79,6 +79,9 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
 
 pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
+    if name == "\"check_permissions\"" {
+        return rpc_result(request,inventory_wire(permission_probe(member(params,"arguments"))))
+    }
     if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows", mut refs) }
     if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps", mut refs) }
     if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state", mut refs) }

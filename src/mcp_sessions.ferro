@@ -234,7 +234,7 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
         return rpc_result(request,inventory_wire(token_refusal("session_ended",message,"")))
     }
     if !write_binding(sessions.db,label,now,binding.generation,true,"") { return rpc_result(request,session_failure()) }
-    if tool == "check_permissions" { return rpc_result(request,permission_probe(raw)) }
+    if tool == "check_permissions" { return rpc_result(request,inventory_wire(permission_probe(raw))) }
     if tool == "set_window_frame" {
         let missing: str = missing_frame_field(raw)
         if missing != "" {
