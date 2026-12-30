@@ -19,7 +19,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
-- [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
+- [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
 - [x] `get` and `is` — Live property and state checks on native controls. 0.28.0, 0.31.0, 0.80.0, 0.108.0
@@ -135,9 +135,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.85.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.85.0) carries 0.166.0 via [#179](https://github.com/Helms-AI/ferro-marketplace/pull/179) and [#180](https://github.com/Helms-AI/ferro-marketplace/pull/180). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard checks.
+- **Marketplace** — [0.86.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.86.0) carries 0.167.0 via [#181](https://github.com/Helms-AI/ferro-marketplace/pull/181) and [#182](https://github.com/Helms-AI/ferro-marketplace/pull/182). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#149](https://github.com/Helms-AI/ferro-desktop/pull/149) merged in order after required checks. The newest runtime on main is 0.167.0.
-- **Verification in progress** — 0.168.0 saved tree limits, 0.167.0 package checks and outstanding macOS regressions.
+- **Verification in progress** — 0.168.0 saved tree limits and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -179,7 +179,7 @@ published archives separately from development results.
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
-| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests passed. Installed package verification is pending. |
+| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests and a clean marketplace 0.86.0 install passed. |
 | 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | Broader regression checks are running. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
