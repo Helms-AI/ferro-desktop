@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.122.0
+
+- macOS native handle clients can press buttons and links or set and
+  clear nonsecure text fields. Results retain the delivery status,
+  step evidence and field readback until released.
+
 ## 0.121.0
 
 - The embedded macOS SDK supports bring_to_front through a direct

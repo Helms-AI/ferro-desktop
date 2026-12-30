@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-71 of 89 declared names exported.
+74 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -44,14 +44,14 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_exact_window_list_count` | `uint32_t (const struct AdExactWindowList *)` | same spelling | exported |
 | `ad_exact_window_list_free` | `void (struct AdExactWindowList *)` | same spelling | exported |
 | `ad_exact_window_list_get` | `const struct AdExactWindowInfo *(const struct AdExactWindowList *, uint32_t)` | same spelling | exported |
-| `ad_execute_action` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, struct AdActionResult *)` | absent | absent |
-| `ad_execute_action_with_policy` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, int32_t, struct AdActionResult *)` | absent | absent |
+| `ad_execute_action` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, struct AdActionResult *)` | `AdResult (const struct AdAdapter *, const AdNativeHandle *, const AdAction *, AdActionResult *)` | exported |
+| `ad_execute_action_with_policy` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, int32_t, struct AdActionResult *)` | `AdResult (const struct AdAdapter *, const AdNativeHandle *, const AdAction *, int32_t, AdActionResult *)` | exported |
 | `ad_execute_by_ref` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, char **)` | same spelling | exported |
 | `ad_execute_by_ref_timeout` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, int64_t, char **)` | same spelling | exported |
 | `ad_execute_ref_action_exact_with_policy` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, const struct AdAction *, int32_t, struct AdActionResult *)` | same spelling | exported |
 | `ad_find_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, const AdFindQuery *, AdNativeHandle *)` | exported |
 | `ad_focus_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *)` | exported |
-| `ad_free_action_result` | `void (struct AdActionResult *)` | absent | absent |
+| `ad_free_action_result` | `void (struct AdActionResult *)` | `void (AdActionResult *)` | exported |
 | `ad_free_handle` | `AdResult (const struct AdAdapter *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, AdNativeHandle *)` | exported |
 | `ad_free_string` | `void (char *)` | same spelling | exported |
 | `ad_free_tree` | `void (struct AdNodeTree *)` | `void (AdNodeTree *)` | exported |

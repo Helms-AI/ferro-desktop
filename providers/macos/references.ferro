@@ -279,7 +279,13 @@ pub fn write_field(element: Ptr, input: str, command: str) -> str {
     let verified: bool = false
     let attempt: u64 = 0u64
     while status == 0i32 && attempt < 25u64 {
-        if ax_text(element, "AXValue") == input { verified = true; break }
+        // Missing AXValue cannot prove a successful clear.
+        let value: Ptr = ax_copy(element,"AXValue",CFStringGetTypeID())
+        if !value.is_null() {
+            verified = native_text(value) == input
+            CFRelease(value)
+            if verified { break }
+        }
         sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
         attempt = attempt + 1u64
     }

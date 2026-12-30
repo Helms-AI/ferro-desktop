@@ -256,7 +256,18 @@ pub fn owned_window(pid: i32, name: str, window: str) -> WindowSelection {
     let id: u32 = saved_window_id(window)
     if pid <= 0i32 || name == "" || id == 0u32 { return no_selection() }
     let app: Ptr = live_application(pid)
-    if app.is_null() { return no_selection() }
+    // Launch Services can temporarily miss a running application just
+    // after registration. Retry only lookup and require the same process.
+    if app.is_null() {
+        let original: str = process_instance(pid)
+        if original == "" { return no_selection() }
+        let start: u64 = monotonic_ms()
+        while app.is_null() && monotonic_ms() - start < 100u64 {
+            sleep_for(objc_getClass("NSThread".as_cstr()),selector("sleepForTimeInterval:"),0.01)
+            app = live_application(pid)
+        }
+        if app.is_null() || process_instance(pid) != original { return no_selection() }
+    }
     let localized: Ptr = send_object(app,selector("localizedName"))
     if localized.is_null() || native_text(localized) != name { return no_selection() }
     let instance: str = process_instance(pid)

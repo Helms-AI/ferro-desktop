@@ -740,6 +740,18 @@ each returned string with `ad_free_string`. Call `ad_free_handle` before
 reusing the output slot or destroying the adapter. A copied handle is
 invalid as soon as the original is freed.
 
+On macOS arm64, initialize `AdAction` to zero and choose its `kind`.
+Pass the action and a live handle to `ad_execute_action`. Use click for
+a button or link, or set-value and clear for a nonsecure text field.
+For set-value, supply
+UTF-8 in `text`. The default uses accessibility only. The explicit
+`ad_execute_action_with_policy` accepts the semantic path for headless
+and focus-fallback policies. Headed delivery and fallback input are
+unavailable. Release each successful `AdActionResult` with
+`ad_free_action_result` before reusing its storage. A successful press
+records delivery only. Field readback verifies the element value.
+Check the application effect before deciding whether to retry.
+
 On macOS, `ad_get_clipboard` returns an owned UTF-8 string. Free it with
 `ad_free_string` even when the pasteboard has no text and the result is empty.
 `ad_set_clipboard` replaces all formats with plain text. `ad_clear_clipboard`

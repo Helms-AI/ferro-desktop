@@ -20,6 +20,10 @@ pub fn command_error_number(code: str) -> i32 {
 pub fn command_envelope(out: Ptr, response: str) -> i32 {
     let status: i32 = abi_envelope(out, response)
     if status != 0i32 || member(response, "ok") == "true" { return status }
+    record_action_error(response)
+}
+
+pub fn record_action_error(response: str) -> i32 {
     let error: str = member(response, "error")
     let code: i32 = command_error_number(decode_target(member(error, "code")))
     let result: i32 = abi_details(code, decode_target(member(error, "message")), decode_target(member(error, "suggestion")), member(error, "details"))
