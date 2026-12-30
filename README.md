@@ -749,7 +749,24 @@ Use `call list_windows` with a JSON argument, piped JSON or the shorter `list_wi
 
 The MCP tool `list_windows` returns the native records under `structuredContent.windows` and a readable text summary. A larger numeric `z_index` means closer to the front of the filtered visible stack. Null means unknown. This interface uses numeric IDs. For `desktop_snapshot`, use the qualified `w-` ID returned by `desktop_list_windows`.
 
-`mcp --legacy-mcp` exposes only the Cua-compatible subset, currently `list_apps`, `list_windows`, `get_window_state`, `click`, `set_value` and the metadata modes of `get_desktop_state`. Space membership is unavailable, window session arguments are rejected and Cua policy enforcement is not implemented. The default mixed server exposes the same operations alongside the existing `desktop_*` tools.
+## Private Cua sessions on macOS
+
+Run `ferro-desktop mcp --legacy-mcp` and call `start_session` with
+`{"session":"review"}`. Use the same label for `get_session`,
+`get_window_state`, `click`, `set_value` and `end_session`. Omitting
+the label selects the connection's implicit session. Use `list_sessions`
+with a limit of 1 to 100 and pass a returned `next_cursor` as `cursor`.
+The default page size is 50.
+
+Explicit sessions belong to one stdio connection. Ending a session
+retires its element tokens. After restart, revival or five minutes of
+inactivity, start the session and obtain a fresh tree. A session grants
+no permissions. The CLI's `--session NAME` remains a separate handoff
+mechanism. The mixed MCP server does not offer lifecycle calls.
+
+Cursor badges have no visible effect in this build. Window enumeration
+rejects session arguments. Space membership and Cua policy enforcement
+remain unavailable.
 
 ## Search and use a reference
 

@@ -1,0 +1,86 @@
+"""Public stdio lifecycle checks. Every invocation owns a separate transport."""
+import json
+import unittest
+from typing import TypedDict
+from test_interop import run_driver
+
+
+class Summary(TypedDict):
+    session: str | None
+    implicit: bool
+    expires_in_seconds: int
+    idle_seconds: int
+    client_kind: str
+    transport: str
+
+
+class SessionData(TypedDict, total=False):
+    sessions: list[Summary]
+    session: str | None
+    code: str
+    active: bool
+    revived: bool
+    next_cursor: str | None
+    implicit: bool
+
+
+class Lifecycle(unittest.TestCase):
+    def calls(self,*cases: tuple[str,dict[str,str|int|None]]) -> list[SessionData]:
+        request = "".join(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+            "params":{"name":name,"arguments":args}})+"\n" for i,(name,args) in enumerate(cases))
+        lines = run_driver("mcp","--legacy-mcp",stdin=request).splitlines()
+        self.assertEqual(len(lines),len(cases))
+        results: list[SessionData] = []
+        for i,line in enumerate(lines):
+            frame = json.loads(line)
+            self.assertEqual(frame["id"],i)
+            self.assertIn("result",frame)
+            data: SessionData = frame["result"]["structuredContent"]
+            self.assertEqual("code" in data,frame["result"].get("isError",False))
+            results.append(data)
+        return results
+
+    def test_ownership(self) -> None:
+        alpha: dict[str,str|int|None] = {"session":"A 🌳"}
+        beta: dict[str,str|int|None] = {"session":"beta"}
+        rows = self.calls(("get_session",alpha),("start_session",beta),("start_session",alpha),
+            ("start_session",alpha),("get_session",{}),("list_sessions",{"limit":1}),
+            ("list_sessions",{"cursor":"o:1"}),("end_session",alpha),("get_session",alpha),
+            ("get_session",beta),("start_session",alpha),("list_sessions",{}))
+        self.assertEqual(rows[0]["code"],"session_not_started")
+        self.assertEqual(rows[2],dict(alpha,active=True,revived=False))
+        self.assertEqual(rows[3],rows[2])
+        self.assertEqual(rows[4]["code"],"session_not_started")
+        self.assertEqual(rows[5]["next_cursor"],"o:1")
+        self.assertIsNone(rows[6]["next_cursor"])
+        self.assertEqual(rows[7],dict(alpha,active=False))
+        self.assertEqual(rows[8]["code"],"session_not_started")
+        self.assertEqual(rows[9]["session"],"beta")
+        self.assertTrue(rows[10]["revived"])
+        for row,label in zip(rows[5:7],("A 🌳","beta")):
+            item, = row["sessions"]
+            self.assertEqual(item["session"],label)
+            self.assertFalse(item["implicit"])
+            self.assertEqual((item["client_kind"],item["transport"]),("mcp","mcp_stdio"))
+            self.assertTrue(0 <= item["idle_seconds"] < 10)
+            self.assertTrue(289 <= item["expires_in_seconds"] <= 300)
+        self.assertEqual(len(rows[11]["sessions"]),2)
+        self.assertEqual(self.calls(("list_sessions",{})),[{"sessions":[],"next_cursor":None}])
+
+    def test_implicit(self) -> None:
+        rows = self.calls(("start_session",{}),("get_session",{}),("end_session",{}),
+                          ("get_session",{}),("start_session",{}))
+        self.assertEqual(rows[0],{"active":True,"revived":False,"session":""})
+        self.assertIsNone(rows[1]["session"])
+        self.assertTrue(rows[1]["implicit"])
+        self.assertFalse(rows[2]["active"])
+        self.assertEqual(rows[3]["code"],"session_not_started")
+        self.assertTrue(rows[4]["revived"])
+
+    def test_validation(self) -> None:
+        rows = self.calls(("list_sessions",{"limit":0}),("list_sessions",{"limit":101}),
+            ("list_sessions",{"limit":-1}),("list_sessions",{"cursor":"o:18446744073709551616"}),
+            ("start_session",{"session":12}),("start_session",{"cursor_badge":"x"}),("list_sessions",{}))
+        self.assertEqual([r["code"] for r in rows[:-1]],["invalid_limit","invalid_limit",
+            "invalid_arguments","invalid_cursor","invalid_arguments","invalid_arguments"])
+        self.assertEqual(rows[-1]["sessions"],[])

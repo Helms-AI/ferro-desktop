@@ -13,6 +13,7 @@ extern fn sleep_for(thread: Ptr, selector: Ptr, seconds: f64)
 pub struct References {
     // Owned by serve. Replacing a native selection preserves the connection history.
     pub history: Ptr,
+    pub sessions: StdioSessions,
     pub limits: TreeLimits,
     pub tokens: str,
     pub revision: str,
@@ -26,7 +27,7 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -289,6 +290,7 @@ pub fn focus_control(element: Ptr) -> str {
 }
 
 pub fn close_connection(mut refs: References) {
+    if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db) }
     if !refs.history.is_null() { let _ = sqlite3_close(refs.history) }
     discard(mut refs)
 }

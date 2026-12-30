@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.100.0
+
+- Start, inspect, list and end private sessions with `mcp --legacy-mcp`
+  on macOS. Ending a session retires its element tokens. Other sessions
+  and named CLI handoffs keep their own references.
+
 ## 0.99.0
 
 - Accept `focus REF --timeout-ms MS` and MCP `desktop_focus.timeout_ms`.

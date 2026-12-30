@@ -171,6 +171,31 @@ class Tokens(unittest.TestCase):
         self.assertFalse(result.get("isError"), result)
         self.assertEqual(read_event(self.browser), "fixture://catalog/new active=false")
 
+    def test_private_session_preserves_cli_handoff(self) -> None:
+        self.start("--legacy-mcp","--session","cua-local")
+        self.assertFalse(self.request("start_session",session="private").get("isError"))
+        private = self.request("get_window_state",**self.args,session="private")["structuredContent"]
+        self.assertFalse(self.request("end_session",session="private").get("isError"))
+        denied = self.request("click",session="private",element_token=link(private))
+        self.assertEqual(denied["structuredContent"]["code"],"session_ended")
+        cli = ("--session","cua-local","call")
+        shared: State = json.loads(run_driver(*cli,"get_window_state",json.dumps(self.args)))
+        result = self.request("click",element_token=link(shared))
+        self.assertFalse(result.get("isError"),result)
+        self.assertEqual(read_event(self.browser),"fixture://catalog/new active=false")
+
+    def test_cua_session_end_retires_only_its_tokens(self) -> None:
+        for label in ("first","second"):
+            self.assertFalse(self.request("start_session",session=label).get("isError"))
+        first = self.request("get_window_state",**self.args,session="first")["structuredContent"]
+        second = self.request("get_window_state",**self.args,session="second")["structuredContent"]
+        self.assertFalse(self.request("end_session",session="first").get("isError"))
+        self.assertFalse(self.request("start_session",session="first").get("isError"))
+        stale = self.request("click",session="first",element_token=link(first))
+        self.assertEqual(stale["structuredContent"]["refusal"]["code"],"stale_element_token")
+        self.assertFalse(self.request("click",session="second",element_token=link(second)).get("isError"))
+        self.assertEqual(read_event(self.browser),"fixture://catalog/new active=false")
+
     def test_cua_token_labels_are_isolated(self) -> None:
         state = self.request("get_window_state", **self.args, session="first")["structuredContent"]
         wrong = self.request("click", element_token=link(state), session="second")

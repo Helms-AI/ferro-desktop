@@ -1,0 +1,83 @@
+"""Compare one private, overlay-free stdio transport per driver."""
+import json
+import os
+from pathlib import Path
+import selectors
+import subprocess
+import tempfile
+from typing import TypedDict
+import unittest
+from inventory import BUILD, CUA, FERRO, pinned
+
+
+class SessionRow(TypedDict, total=False):
+    idle_seconds: int
+    expires_in_seconds: int
+    sessions: list["SessionRow"]
+
+
+class DirectSessions(unittest.TestCase):
+    def exchange(self, binary: Path, home: str) -> list[str]:
+        env = {"HOME":home,"CUA_HOME":home+"/.cua","PATH":os.defpath,"CUA_TELEMETRY":"0","DO_NOT_TRACK":"1"}
+        options = ["--direct","--no-overlay"] if binary == CUA else []
+        with subprocess.Popen([binary,"mcp",*options,"--legacy-mcp"],cwd=home,env=env,
+                stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as server:
+            assert server.stdin and server.stdout
+            def reply() -> str:
+                assert server.stdout
+                with selectors.DefaultSelector() as ready:
+                    ready.register(server.stdout,selectors.EVENT_READ)
+                    self.assertTrue(ready.select(8))
+                return server.stdout.readline()
+
+            try:
+                init = {"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-06-18",
+                        "capabilities":{},"clientInfo":{"name":"ferro-test","version":"1.0.0"}}}
+                server.stdin.write(json.dumps(init)+"\n")
+                server.stdin.flush()
+                self.assertEqual(json.loads(reply())["id"],1)
+                server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+                a = {"session":"A 🌳"}
+                b = {"session":"beta"}
+                cases = [("get_session",a),("list_sessions",{}),("start_session",b),("start_session",a),
+                         ("start_session",a),("get_session",{}),("get_session",a),("list_sessions",{"limit":1}),
+                         ("list_sessions",{"cursor":"o:1"}),("list_sessions",{"cursor":"invalid"}),
+                         ("list_sessions",{"limit":101}),("list_sessions",{"limit":-1}),
+                         ("get_session",{"session":7}),("start_session",{"cursor_badge":"bad"}),
+                         ("end_session",a),("get_session",a),("get_session",b),("start_session",a),
+                         ("end_session",a),("end_session",b),("list_sessions",{})]
+                results: list[str] = []
+                for seq,(tool,args) in enumerate(cases,2):
+                    request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
+                    server.stdin.write(json.dumps(request)+"\n")
+                    server.stdin.flush()
+                    response = json.loads(reply())
+                    self.assertEqual(response["id"],seq)
+                    data: SessionRow = response["result"]["structuredContent"]
+                    for row in data.get("sessions",[data]):
+                        if "idle_seconds" in row:
+                            self.assertIn(row.pop("idle_seconds"),range(10))
+                            self.assertIn(row.pop("expires_in_seconds"),range(290,301))
+                    results.append(json.dumps(response,sort_keys=True))
+                return results
+            finally:
+                server.stdin.close()
+                try:
+                    server.wait(5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+                    raise
+
+    def test_direct(self) -> None:
+        pinned("deps/cuda-drivers")
+        with tempfile.TemporaryDirectory(dir=BUILD) as first, tempfile.TemporaryDirectory(dir=BUILD) as second:
+            reference = self.exchange(CUA,first)
+            actual = self.exchange(FERRO,second)
+            for index,expected in enumerate(reference):
+                with self.subTest(step=index):
+                    self.assertEqual(actual[index],expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

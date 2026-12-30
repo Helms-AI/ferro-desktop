@@ -1,0 +1,83 @@
+namespace desktop;
+
+pub fn sdk_decimal(raw: str) -> u64 {
+    if raw.len() > 20u64 || digits_end(raw, 0u64) != raw.len() { return 0u64 }
+    let value: u64 = 0u64
+    for i in 0..raw.len() {
+        let d: u64 = raw.byte(i).to_u64() - 48u64
+        if value > 1844674407370955161u64 || (value == 1844674407370955161u64 && d > 5u64) { return 0u64 }
+        value = value * 10u64 + d
+    }
+    value
+}
+
+pub fn sdk_optional_null(value: str) -> bool { value == "" || value == "null" }
+
+pub fn sdk_listing_error(code: str, message: str) -> str {
+    let data: str = "{\"code\":\"${code}\"}"
+    inventory_wire(DiscoveryResult { content: message, structured: data, failed: true })
+}
+
+pub fn sdk_listing_argument(tool: str, raw: str, expected: str) -> str {
+    let first: u8 = raw.byte(0u64)
+    let issue: str = "type"
+    let kind: str = ""
+    if first == 34u8 {
+        let value: str = quoted(decode_target(raw))
+        kind = "string ${value}"
+    } else if first == 123u8 { kind = "map" }
+    else if first == 91u8 { kind = "sequence" }
+    else if raw == "true" || raw == "false" { kind = "boolean `${raw}`" }
+    else {
+        let start: u64 = if first == 45u8 { 1u64 } else { 0u64 }
+        if digits_end(raw,start) == raw.len() {
+            kind = "integer `${raw}`"
+            if expected == "u32" { issue = "value" }
+        } else { kind = "floating point `${raw}`" }
+    }
+    let detail: str = "invalid ${issue}: ${kind}, expected ${expected}"
+    let text: str = quoted(detail)
+    let data: str = "{\"code\":\"invalid_arguments\",\"detail\":${text},\"tool\":\"${tool}\"}"
+    inventory_wire(DiscoveryResult { content: "${tool}: invalid arguments: ${detail}", structured: data, failed: true })
+}
+
+pub fn mcp_session_catalog() -> str {
+    // Public input metadata from the pinned direct Cua MCP contract.
+    let start_session_fields: str = "{\"cursor_badge\":{\"additionalProperties\":false,\"description\":\"Optional initial cursor badge settings. The host applies them before the cursor is\\nfirst made visible. Omitted fields keep the session's current value; a new session\\nshows its label. A later `set_agent_cursor` call wins.\",\"properties\":{\"show_session_label\":{\"description\":\"`false` hides the session label beneath the cursor. The cursor still shows. Omit to\\nkeep the current value (`true` for a new session).\",\"type\":\"boolean\"}},\"required\":[],\"type\":\"object\"},\"session\":{\"description\":\"Optional stable public label for this run (e.g. \\\"research-run-1\\\").\\nWhen omitted, the authenticated transport lease's implicit session is\\ncreated or returned.\",\"type\":\"string\"}}"
+    let end_session_fields: str = "{\"session\":{\"description\":\"Optional public label to end. When omitted, end the caller's attached\\nimplicit session.\",\"type\":\"string\"}}"
+    let start: str = lifecycle_change("start","Start a private session. Cursor overlays are unavailable.",start_session_fields,false)
+    let end: str = lifecycle_change("end","End this connection’s session and retire its references.",end_session_fields,true)
+    let get: str = get_session_schema()
+    let list: str = list_sessions_schema()
+    "${start},${get},${list},${end}"
+}
+
+pub fn lifecycle_change(operation: str, description: str, fields: str, ending: bool) -> str {
+    let flag: str = if ending { "true" } else { "false" }
+    let hints: str = "{\"readOnlyHint\":false,\"destructiveHint\":${flag},\"idempotentHint\":true,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    let input: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[],\"additionalProperties\":${flag}}"
+    "{\"name\":\"${operation}_session\",\"description\":\"${description}\",\"inputSchema\":${input},\"capabilities\":[\"session.lifecycle.${operation}\"],\"risk\":${risk},\"annotations\":${hints}}"
+}
+
+pub fn session_wire_ok(content: str, data: str) -> str {
+    inventory_wire(DiscoveryResult { content:content,structured:data,failed:false })
+}
+
+pub fn session_input_error() -> str {
+    sdk_listing_error("invalid_arguments","Invalid session arguments")
+}
+
+pub fn session_failure() -> str {
+    sdk_listing_error("internal_error","Session storage unavailable")
+}
+
+pub fn get_session_schema() -> str {
+    let get_session_fields: str = "{\"session\":{\"description\":\"Optional public label. When omitted, inspect the caller's attached\\nimplicit session.\",\"type\":\"string\"}}"
+    sdk_lifecycle_schema("get_session","read","Read the current session status.",get_session_fields)
+}
+
+pub fn list_sessions_schema() -> str {
+    let list_sessions_fields: str = "{\"cursor\":{\"description\":\"Opaque continuation cursor returned by a previous call.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of content-free summaries to return (default 50, max\\n100). Ordinary agent transports are scoped to their own lease.\",\"minimum\":0,\"type\":\"integer\"}}"
+    sdk_lifecycle_schema("list_sessions","list","List sessions visible to this caller.",list_sessions_fields)
+}
