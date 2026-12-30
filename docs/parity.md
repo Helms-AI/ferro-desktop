@@ -3240,3 +3240,18 @@ shared session parser referenced a macOS-only source file. Moving the
 read argument helper into the shared module fixed the Windows build.
 The macOS paired comparison and all 46 interop and lifecycle tests
 passed again. Linux CI must confirm the correction.
+
+### Open configuration cases from the Cua reference
+
+In a disposable home, three direct stdio connections confirmed that
+the unnamed screenshot limit survives reconnection, including zero.
+A named override of 808 took precedence over a default of 640. Ending
+and restarting that named session restored 640.
+
+The pinned macOS driver accepted saved element limits of 1–2000,
+depth limits of 1–25 and timeout limits of 100–120000 ms according to
+its validation messages. It accepted decimal strings. Zero, null and
+`default` reset the depth. An invalid timeout rejected the entire update,
+including a valid element limit. A named change to the walk limits
+affected an unnamed read and a later connection. These are reference
+observations. The corresponding Ferro checks remain open.
