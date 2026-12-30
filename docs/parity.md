@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Cua tree regressions** — Check reference ownership, token isolation and cold WebKit reads. [Current checks](#window-accessibility)
+> **Working now · Full-suite stability** — Verify the complete macOS run on 0.176.0, especially cold trees and scroll pointer checks. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -25,8 +25,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
 - [x] 0.176.0 partial Cua trees — The 22-node fixture used 77 calls versus 137 on each fallback path. Editable field and role order matched. All six production tree tests passed, including the 15-node limit.
-- [ ] **Working now · Cua tree regressions** — Check token isolation and repeat the complete provider suite. Two earlier attempts failed while waiting for the WebKit label.
-- [ ] Full-suite stability — 0.175.0 passed 223 of 226 tests. Both scrolling cases saw pointer movement and passed on a later retry. The source of the movement is unresolved.
+- [x] 0.176.0 Cua tree regressions — All seven instrumented cases passed together. Six production tree tests and 11 token tests passed in one run.
+- [ ] **Working now · Full-suite stability** — Recheck the 0.175.0 partial-tree timeout and both scroll pointer reports in the complete macOS suite.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -3520,3 +3520,5 @@ the 22-node traversal made 77 calls versus 137 individual calls in both
 fallback modes. Two combined runs failed before the comparison while
 waiting for WebKit readiness. The isolated comparison and all six
 production Cua tree cases passed with the original deadlines.
+
+The seven combined provider checks passed on retry. Production checks passed 17 cases across tree limits, navigation, querying, partial references, CLI handoff and token isolation.
