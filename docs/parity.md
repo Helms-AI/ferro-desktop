@@ -1500,3 +1500,14 @@ MCP and CLI results, including a visible tool palette, a hidden window
 and an absent PID. Immersive shell order, restricted processes, Unicode
 case folding in app filters, minimized geometry, recycled handles, exact
 summary text and multiple displays remain open.
+
+### 0.71.0 Windows clipboard sequence changes
+
+In run 52685525097 the hosted fixture changed its empty clipboard during
+the first or both owner probes. The agent-desktop pin sampled twice. It
+returned missing text after one change and TIMEOUT after two. Ferro
+originally sampled only once. The shared agent-desktop CLI and MCP read
+now checks the sequence around the entire request and discards unstable
+successes. Other failures return immediately. Cua format discovery has
+a separate single-lock contract. Changes during delayed rendering,
+hard cancellation and sequence wraparound are still unverified.

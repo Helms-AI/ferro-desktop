@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.71.0
+
+- Retry Windows `clipboard-get` once if the clipboard changes during a
+  successful read. Report a timeout if both observations change.
+
 ## 0.70.0
 
 - Inspect titled Windows desktop windows with Cua-style `list_windows`.
