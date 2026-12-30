@@ -33,13 +33,15 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if snapshot_switch(key) || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
+        if query.filter.active && key == "states" {
+            if !state_predicates(raw,mut query.filter.predicates) { return false }
+        } else if snapshot_switch(key) || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
             if raw.byte(0u64) == 34u8 { return false }
         } else if key != "max_depth" {
             if raw.byte(0u64) != 34u8 { return false }
             value = decode_target(raw)
         }
-        if !apply_option(mut query, key, value) { return false }
+        if (!query.filter.active || key != "states") && !apply_option(mut query, key, value) { return false }
         pos = whitespace(args, stop)
         if pos == args.len() - 1u64 { break }
         pos = whitespace(args, pos + 1u64)
@@ -64,6 +66,11 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
     let i: u64 = start
     while i < count {
         let flag: str = std.sys.Env.raw_arg(i)
+        if finding && flag.len() >= 8u64 && fragment(flag,0u64,8u64) == "--state=" {
+            state_predicate(fragment(flag,8u64,flag.len()),mut query.filter.predicates)
+            i = i+1u64
+            continue
+        }
         let key: str = ""
         if flag == "--root" { key = "root" }
         if flag == "--app" { key = "app" }
@@ -91,7 +98,8 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
             }
         }
         if i + 1u64 >= count { break }
-        if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
+        if finding && key == "state" { state_predicate(std.sys.Env.raw_arg(i+1u64),mut query.filter.predicates) }
+        else if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
         i = i + 2u64
     }
     if i != count || !valid_target(query) {
@@ -104,6 +112,7 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
 }
 
 pub fn observe(request: SnapshotQuery, mut refs: References, session: str, persist: bool) -> str {
+    if request.filter.predicates.error != "" { return request.filter.predicates.error }
     let query: SnapshotQuery = request
     if query.root != "" { query.view.skeleton = "" }
     if query.view.skeleton == "true" && query.depth > 3u64 { query.depth = 3u64 }

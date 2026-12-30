@@ -36,7 +36,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 ### Observation
 
 - [ ] `snapshot` — AppKit and WebKit filtering tested on macOS arm64. Full anchor selection, identity evidence, platform and surface coverage remain open.
-- [ ] `find`
+- [ ] `find` — state predicates in 0.91.0. Full state reporting, surface targeting and traversal deadlines remain open.
 - [ ] `get`
 - [ ] `is`
 - [ ] `screenshot`
@@ -1891,3 +1891,18 @@ open.
 [Upstream comparison](https://github.com/trycua/cua/compare/8fa3b1286cd9711b095a48529753dc7d5c66e5f9...2b181474c5e4bc318468a4a0e1b100f77140ce07)
 on 2026-12-30 found three further Cua commits, 329 ahead of the pin.
 None touched libs/cua-driver. agent-desktop stayed at 433a9ca.
+
+### Accessibility search by state (0.91.0)
+
+[WebKit](../tests/test_browser.py) checks the exact counts for checked,
+unchecked and contradictory filters, then changes a checkbox using the
+returned reference. A count between check and uncheck preserves the same
+reference. [GTK](../ci/test_linux.py) compares seven filter combinations
+and diagnostics against the pinned CLI. The [Windows test](../ci/test_windows.py)
+uses one disabled control inside an explicit fixture window. Boolean
+suffixes accept `true`, `false`, `1` and `0`. An omitted suffix means true.
+
+A match depends on the states the provider reports. The common vocabulary
+does not prove the provider reports every state accurately. In particular
+busy, required, modal, pressed, hidden, read-only and offscreen states need
+broader evidence. The MCP schema still lacks `surface` and `timeout_ms`.

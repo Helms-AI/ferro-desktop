@@ -6,6 +6,7 @@ extern fn atspi_accessible_get_accessible_id(obj: Ptr, error: Ptr) -> Ptr
 pub fn search_window_key(value: str) -> bool { linux_window_key(value) }
 
 pub fn linux_find(search: SnapshotQuery, session: str, mut refs: References) -> str {
+    if search.filter.predicates.error != "" { return search.filter.predicates.error }
     if !search.filter.active { return linux_capture("snapshot", search.app, search.window, session, search, mut refs) }
     // Counting never retires a caller's last interactive tree.
     if search.filter.selection == "count" {
@@ -34,6 +35,7 @@ pub fn linux_match(mut matches: Matches, obj: Ptr, role: str, name: str, editabl
     let plain: str = if value == "null" { "" } else { decode_target(value) }
     if !app_match(plain, filter.value, filter.exact) { return }
     if filter.text != "" && !app_match(name, filter.text, false) && !app_match(plain, filter.text, false) && !app_match(description, filter.text, false) { return }
+    if !states_match(filter.predicates,flags) { return }
     if !select_match(mut matches) { return }
     let token: str = if ref == "" { "null" } else { quoted(ref) }
     let active: str = if ref == "" { "false" } else { "true" }

@@ -516,6 +516,26 @@ class Windows(unittest.TestCase):
         missing = subprocess.run([self.binary,"snapshot","--app","MissingUIA.exe","--window-id",target],capture_output=True,timeout=8)
         self.assertEqual(json.loads(missing.stdout)["error"]["code"],"APP_NOT_FOUND")
 
+    def test_find_states(self) -> None:
+        target = self.target()
+        for states,count in ((["disabled"],1),(["disabled=false"],0),(["disabled=1","focused=0"],1),
+                             (["disabled","disabled=0"],0)):
+            flags = [part for flag in states for part in ("--state",flag)]
+            expected = ""
+            for binary in (self.pin,self.binary):
+                raw = self.cli(binary,"find","--app",self.app,"--window-id",target,
+                               "--name","Unavailable","--exact","--count",*flags)
+                payload = json.loads(raw)
+                self.assertEqual(payload["data"],{"count":count})
+                if expected:
+                    self.assertEqual(json.dumps(payload,sort_keys=True),expected)
+                expected = json.dumps(payload,sort_keys=True)
+            frame = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_find",
+                     "arguments":{"app":self.app,"window_id":target,"name":"Unavailable","exact":True,
+                                  "count":True,"states":states}}}
+            response = subprocess.check_output([self.binary,"mcp"],encoding="utf-8",input=json.dumps(frame)+"\n",timeout=10)
+            self.assertEqual(json.dumps(json.loads(response)["result"]["structuredContent"],sort_keys=True),expected)
+
     def test_find(self) -> None:
         args = ["find","--app",self.app,"--window-id",self.target()]
         for binary in (self.pin,self.binary):
@@ -1178,7 +1198,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.90.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.91.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

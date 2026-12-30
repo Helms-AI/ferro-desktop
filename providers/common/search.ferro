@@ -11,6 +11,11 @@ pub fn search_cli(start: u64, end: u64, mut search: SnapshotQuery) -> bool {
     let i: u64 = start
     while i < end {
         let flag: str = std.sys.Env.raw_arg(i)
+        if search.filter.active && flag.len() >= 8u64 && fragment(flag,0u64,8u64) == "--state=" {
+            state_predicate(fragment(flag,8u64,flag.len()),mut search.filter.predicates)
+            i = i+1u64
+            continue
+        }
         if flag != "-i" && fragment(flag, 0u64, 2u64) != "--" { return false }
         let key: str = fragment(flag, 2u64, flag.len())
         if key == "window-id" { key = "window_id" }
@@ -25,7 +30,8 @@ pub fn search_cli(start: u64, end: u64, mut search: SnapshotQuery) -> bool {
             value = std.sys.Env.raw_arg(i)
             i = i + 1u64
         }
-        if !search_option(mut search, key, value) { return false }
+        if search.filter.active && key == "state" { state_predicate(value,mut search.filter.predicates) }
+        else if !search_option(mut search, key, value) { return false }
     }
     search.app != ""
 }
@@ -40,11 +46,13 @@ pub fn search_rpc(args: str, mut search: SnapshotQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if !find_flag(key) && key != "limit" && key != "nth" && !snapshot_switch(key) && key != "max_depth" {
+        if search.filter.active && key == "states" {
+            if !state_predicates(raw,mut search.filter.predicates) { return false }
+        } else if !find_flag(key) && key != "limit" && key != "nth" && !snapshot_switch(key) && key != "max_depth" {
             if raw.byte(0u64) != 34u8 { return false }
             value = decode_target(raw)
         }
-        if !search_option(mut search, key, value) { return false }
+        if (!search.filter.active || key != "states") && !search_option(mut search, key, value) { return false }
         pos = whitespace(args, stop)
         if pos == args.len() - 1u64 { break }
         pos = whitespace(args, pos + 1u64)

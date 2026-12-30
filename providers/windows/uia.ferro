@@ -121,6 +121,7 @@ pub fn uia_match(mut walk: WinWalk, element: Ptr, role: str, name: str, native: 
     }
     if !win_matches(plain,filter.value,filter.exact) { return }
     if !win_matches(name,filter.text,false) && !win_matches(plain,filter.text,false) && !win_matches(description,filter.text,false) { return }
+    if !states_match(filter.predicates,flags) { return }
     if !select_match(mut walk.matches) { return }
     let ref: str = if token == "" { "null" } else { quoted(token) }
     let active: str = if token == "" { "false" } else { "true" }
@@ -307,6 +308,7 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
 }
 
 pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> str {
+    if query.filter.predicates.error != "" { return query.filter.predicates.error }
     let command: str = if query.filter.active { "find" } else { "snapshot" }
     if read.command != "" { command = read.command }
     let requested: str = if read.command == "" { "" } else { query.window }
