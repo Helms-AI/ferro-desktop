@@ -67,13 +67,17 @@ pub fn parse_placement(raw: str, command: str, mut query: PlacementQuery) -> boo
         let first: u64 = whitespace(raw,whitespace(raw,name_end)+1u64)
         let stop: u64 = value_end(raw,first,0u64)
         let value: str = fragment(raw,first,stop)
-        if command == "set_window_frame" {
+        if command == "bring_to_front" {
+            if key != "pid" && key != "window_id" { return false }
+            if !placement_field(mut query,key,value) { return false }
+        } else if command == "set_window_frame" {
             if !placement_field(mut query,key,value) { return false }
         } else if !agent_placement_field(mut query,command,key,value) { return false }
         pos = whitespace(raw,stop)
         if pos == end-1u64 { break }
         pos = whitespace(raw,pos+1u64)
     }
+    if command == "bring_to_front" { return query.pid > 0i32 }
     if state_command(command) { return true }
     if command == "move-window" { return query.has_x && query.has_y }
     if command == "resize-window" { return query.frame.width > 0.0 && query.frame.height > 0.0 }

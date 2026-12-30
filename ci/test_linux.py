@@ -1702,6 +1702,57 @@ class LinuxDesktop(unittest.TestCase):
                                      json.loads(json.dumps(expected["tree"]).replace(expected["snapshot_id"],"ID")))
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
+    def test_windows_activation(self) -> None:
+        pid = self.app.pid
+        def focused() -> str:
+            rows = json.loads(self.cli("list-windows","--app","FerroLinuxFixture"))["data"]
+            active, = [r["title"] for r in rows if r["is_focused"]]
+            return str(active)
+        def activate(raw: str) -> subprocess.CompletedProcess[str]:
+            return subprocess.run([self.bin,"call","bring_to_front",raw],capture_output=True,text=True,timeout=6)
+        rows = json.loads(self.cli("call","list_windows",json.dumps({"pid":pid})))["windows"]
+        windows = {str(row["title"]):int(row["window_id"]) for row in rows}
+        if not os.environ.get("FERRO_TEST_WM"):
+            reply = activate(json.dumps({"pid":pid,"window_id":next(iter(windows.values()))}))
+            self.assertEqual(reply.returncode,1)
+            self.assertEqual(json.loads(reply.stderr)["refusal"]["code"],"foreground_unavailable")
+            self.assertIn("managed X11",json.loads(reply.stderr)["refusal"]["message"])
+            return
+        initial = focused()
+        other, = [name for name in windows if name!=initial]
+        target = windows[other]
+        raw = json.dumps({"pid":pid,"window_id":target})
+        for invalid in (raw[:-1]+',"pid":1}',raw[:-1]+',"extra":false}',"{}",
+                        json.dumps({"pid":pid+1,"window_id":target}),
+                        json.dumps({"pid":pid,"window_id":target+(1<<32)})):
+            self.assertNotEqual(activate(invalid).returncode,0)
+            self.assertEqual(focused(),initial)
+        for env in ({"WAYLAND_DISPLAY":"wayland-test"},{"XDG_SESSION_TYPE":"wayland"},{"DISPLAY":""}):
+            blocked = subprocess.run([self.bin,"call","bring_to_front",raw],env={**os.environ,**env},
+                                     capture_output=True,timeout=6)
+            self.assertEqual(blocked.returncode,1)
+            self.assertEqual(focused(),initial)
+        for previous in (windows[initial],target):
+            response = activate(raw)
+            self.assertEqual(response.returncode,0,response.stderr)
+            data = json.loads(response.stdout)
+            self.assertEqual(data,{"pid":pid,"window_id":target,"previous_window_id":previous,
+                             "front_window_id":target,"activated":True,"request_accepted":True,
+                             "unminimized":False,"path":"x11_net_active_window","status":"activated",
+                             "exact_window_effect":{"verified":True}})
+            self.assertEqual(focused(),other)
+        for profile in ("--legacy-mcp","--text-only"):
+            frame = {"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":"bring_to_front",
+                     "arguments":{"pid":pid,"window_id":windows[initial],"session":"win"}}}
+            response = json.loads(subprocess.check_output([self.bin,"mcp",profile],input=json.dumps(frame)+"\n",
+                                                          text=True,timeout=6))
+            self.assertTrue(response["result"]["structuredContent"]["activated"])
+            self.assertEqual(focused(),initial)
+        result = activate(json.dumps({"pid":pid}))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads(result.stdout)["front_window_id"],windows[focused()])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
     def test_windows_frame(self) -> None:
         def frames() -> dict[int,dict[str,int]]:
             listed = json.loads(self.cli("call","list_windows",json.dumps({"pid":self.app.pid})))
@@ -1781,6 +1832,13 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(blocked.returncode,1)
             self.assertNotIn("windows",json.loads(blocked.stdout))
 
+        if os.environ.get("FERRO_TEST_WM"):
+            target = next(row["window_id"] for row in rows if not row["is_on_screen"])
+            data = json.loads(self.cli("call","bring_to_front",json.dumps({"pid":self.app.pid,"window_id":target})))
+            self.assertEqual(data["front_window_id"],target)
+            restored = json.loads(self.cli("list_windows",json.dumps({"pid":self.app.pid,"on_screen_only":True})))
+            self.assertIn(target,[row["window_id"] for row in restored["windows"]])
+
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private Linux session required")
     def test_windows_apps(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1847,6 +1905,7 @@ class LinuxDesktop(unittest.TestCase):
         pages = {p["mcp_tool"]:p for p in catalog["commands"] if p["mcp_tool"]}
         self.assertEqual({k:v["input_schema"] for k,v in pages.items()},live)
         self.assertTrue(pages["desktop_click"]["mutates_ui"])
+        self.assertTrue(pages["bring_to_front"]["mutates_ui"])
         self.assertTrue(pages["set_window_frame"]["mutates_ui"])
         self.assertFalse(live["set_window_frame"]["additionalProperties"])
         self.assertTrue(pages["desktop_scroll_to"]["mutates_ui"])
@@ -1862,7 +1921,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),31)
+        self.assertEqual(len(pages),32)
         self.assertTrue(pages["desktop_focus_window"]["mutates_ui"])
         self.assertEqual(set(live["desktop_focus_window"]["properties"]),{"app","window_id","title"})
         self.assertEqual(live["get_desktop_state"]["required"],["metadata_only"])
@@ -2220,7 +2279,7 @@ class LinuxDesktop(unittest.TestCase):
                 return json.dumps(response["result"]["structuredContent"])
             tools = json.loads(exchange("tools/list","{}"))["result"]["tools"]
             self.assertEqual({t["name"] for t in tools},{"get_session","start_session","list_sessions","end_session",
-                             "list_apps","list_windows","get_desktop_state","clipboard_read","set_window_frame"})
+                             "list_apps","list_windows","get_desktop_state","clipboard_read","set_window_frame","bring_to_front"})
             self.assertEqual({t["name"] for t in tools if "session" not in t["inputSchema"]["properties"]},{"list_sessions"})
             self.assertEqual(json.loads(call("list_sessions"))["sessions"],[])
             self.assertEqual(json.loads(call("get_session",session="test"))["code"],"session_not_started")

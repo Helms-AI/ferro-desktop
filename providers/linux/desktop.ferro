@@ -16,7 +16,7 @@ pub fn close_connection(mut refs: References) {
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db); refs.sessions.db = Ptr.null() }
     close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.117.0" }
+pub fn product_version() -> str { "0.118.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -29,13 +29,14 @@ pub fn tool_catalog(legacy: bool) -> str {
     let applications: str = tool_schema("list_apps","List Linux processes, client windows and desktop entries","{${label}}",false)
     let capture: str = tool_schema("desktop_screenshot","Capture the selected X11 display as a PNG. May include private content.","{\"screen\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"output_path\":{\"type\":\"string\"}}",false)
     let metadata: str = desktop_metadata_schema("Read X11 screen dimensions or pointer coordinates in pixels without image capture.")
+    let activation: str = "{\"name\":\"bring_to_front\",\"description\":\"Activate a managed X11 window and confirm keyboard focus\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"pid\"],\"properties\":{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2147483647},\"window_id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295}${extra}}}}"
     let placement: str = placement_schema()
     let window_focus: str = focus_window_schema()
     let inventory: str = tool_schema("list_windows","List X11 client windows in stacking order when available","{\"app\":{\"type\":\"string\"},\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"on_screen_only\":{\"type\":\"boolean\"}${extra}}",false)
     let read: str = cua_clipboard_read_schema()
     if legacy {
         let sessions: str = mcp_session_catalog()
-        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${applications},${inventory},${metadata},${read},${placement},${sessions}]}"
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${applications},${inventory},${metadata},${read},${placement},${activation},${sessions}]}"
     }
     let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
     let clipboard: str = tool_schema("desktop_clipboard_get","Read X11 text or file references, or export a PNG to a new absolute path","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\",\"image\",\"png\"]},\"out\":{\"type\":\"string\"}}",false)
@@ -53,7 +54,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = timed_ref_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${activation},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -66,10 +67,10 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
 
 pub fn linux_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params, "name"))
-    if name == "set_window_frame" {
-        let result: str = x_placement(member(params,"arguments"))
+    if name == "set_window_frame" || name == "bring_to_front" {
+        let result: str = x_window_action(name,member(params,"arguments"))
         let failed: str = if member(result,"refusal") != "" { "true" } else { "false" }
-        let message: str = if failed == "true" { member(member(result,"refusal"),"message") } else { member(result,"summary") }
+        let message: str = if failed == "true" { member(member(result,"refusal"),"message") } else if name == "bring_to_front" { "\"Activated window and confirmed keyboard focus.\"" } else { member(result,"summary") }
         return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${message}}],\"structuredContent\":${result},\"isError\":${failed}}")
     }
     if name == "list_windows" || name == "list_apps" || name == "get_desktop_state" {
@@ -239,10 +240,10 @@ pub fn main() -> u8 {
         return serve(session,false,false)
     }
     let tool: str = if command == "call" && first + 1u64 < limit { std.sys.Env.raw_arg(first+1u64) } else { command }
-    if tool == "set_window_frame" {
+    if tool == "set_window_frame" || tool == "bring_to_front" {
         let start: u64 = if command == "call" { first + 2u64 } else { first + 1u64 }
         if start + 1u64 != limit { return help_error() }
-        let output: str = x_placement(std.sys.Env.raw_arg(start))
+        let output: str = x_window_action(tool,std.sys.Env.raw_arg(start))
         if member(output,"refusal") != "" { std.sys.Stdio.write_err("${output}\n"); return 1u8 }
         std.sys.Stdio.write_out("${output}\n")
         return 0u8
