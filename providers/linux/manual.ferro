@@ -101,6 +101,16 @@ pub fn help_page(tool: str) -> HelpPage {
             effects:"PNG export creates a private file. Request clipboard contents only when authorized."
         }
     }
+    if tool == "desktop_mouse_down" || tool == "desktop_mouse_up" {
+        let command: str = if tool == "desktop_mouse_down" { "mouse-down" } else { "mouse-up" }
+        return HelpPage {
+            path:command,usage:"ferro-desktop --headed ${command} --xy X,Y [--button BUTTON] [--modifiers KEY]...",
+            options:"Choose left, right or middle and distinct modifiers.",
+            argv:"[\"ferro-desktop\",\"--headed\",\"${command}\",\"--xy\",\"40,50\"]",
+            output:"Reports POLICY_DENIED without --headed and ACTION_NOT_SUPPORTED in headed mode.",
+            effects:"Stateless commands cannot guarantee release. No input is sent.",
+        }
+    }
     if tool == "desktop_mouse_move" {
         return HelpPage {
             path:"mouse-move", usage:"ferro-desktop --headed mouse-move --xy X,Y",

@@ -808,6 +808,43 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(self.wheel_state("glow"),(0,0))
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_holds(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            before=self.wheel_state()
+            for command in ("mouse-down","mouse-up"):
+                for prefix,code in (([],"POLICY_DENIED"),(["--headed"],"ACTION_NOT_SUPPORTED")):
+                    for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),str(self.bin)):
+                        if binary is None:
+                            continue
+                        with self.subTest(command=command,code=code,binary=binary):
+                            result=subprocess.run([binary,*prefix,command,"--xy","222,312","--modifiers","shift"],
+                                text=True,capture_output=True,timeout=5,
+                                env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                            self.assertEqual(result.returncode,1,result.stdout[:120])
+                            self.assertEqual(json.loads(result.stdout)["error"]["code"],code)
+                    client=self.rpc(*prefix)
+                    raw=json.loads(self.invoke(client,command.replace("-","_"),xy="222,312",button="middle"))
+                    self.assertEqual(raw["result"]["structuredContent"]["error"]["code"],code)
+                    self.assertEqual(self.wheel_state(),before)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_wheel_holds_stale_wayland(self) -> None:
+        before=self.wheel_state()
+        with tempfile.TemporaryDirectory() as home:
+            env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1","XDG_SESSION_TYPE":"wayland",
+                 "WAYLAND_DISPLAY":str(Path(home)/"absent.sock")}
+            for command in ("mouse-down","mouse-up"):
+                for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),str(self.bin)):
+                    if binary is None:
+                        continue
+                    with self.subTest(command=command,binary=binary):
+                        result=subprocess.run([binary,"--headed",command,"--xy","222,312"],
+                                              text=True,capture_output=True,timeout=5,env=env)
+                        self.assertEqual(result.returncode,1)
+                        self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+                        self.assertEqual(self.wheel_state(),before)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_wheel_mouse(self) -> None:
         with tempfile.TemporaryDirectory() as home:
             for binary in [os.environ.get("AGENT_DESKTOP_LINUX"),str(self.bin)]:
@@ -1921,7 +1958,10 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),32)
+        self.assertEqual(len(pages),34)
+        for name in ("desktop_mouse_down","desktop_mouse_up"):
+            self.assertFalse(pages[name]["mutates_ui"])
+            self.assertEqual(set(live[name]["properties"]),{"xy","button","modifiers"})
         self.assertTrue(pages["desktop_focus_window"]["mutates_ui"])
         self.assertEqual(set(live["desktop_focus_window"]["properties"]),{"app","window_id","title"})
         self.assertEqual(live["get_desktop_state"]["required"],["metadata_only"])

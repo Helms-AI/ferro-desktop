@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.152.0
+
+- Validate Linux X11 mouse-down and mouse-up requests through CLI and
+  MCP. Refuse stateless holds without sending button events.
+
 ## 0.151.0
 
 - Add macOS coordinate hover for headed CLI and MCP clients with

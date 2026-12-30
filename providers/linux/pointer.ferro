@@ -54,3 +54,23 @@ pub fn move_pixel(display: Ptr, x: str, y: str, mut refs: References) -> str {
     let actual_y: i32 = target.y
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-move\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":${sent},\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${actual_x},\"y\":${actual_y}}}"
 }
+
+pub fn exact_trim(text: str) -> str {
+    let start: u64 = whitespace(text,0u64)
+    let end: u64 = text.len()
+    while end > start {
+        let b: u8 = text.byte(end-1u64)
+        if b != 32u8 && b != 9u8 && b != 10u8 && b != 13u8 { break }
+        end = end-1u64
+    }
+    fragment(text,start,end)
+}
+
+pub fn pointer_flags(mask: u32) -> u64 { mask.to_u64() }
+pub fn pointer_decimal(value: str) -> str { exact_trim(value) }
+
+pub fn linux_hold(command: str, headed: bool) -> str {
+    if !headed { return linux_failure(command,"POLICY_DENIED","Physical input requires --headed") }
+    // A stateless hold is refused before a display or input backend is opened.
+    linux_failure(command,"ACTION_NOT_SUPPORTED","Stateless input cannot guarantee button release")
+}
