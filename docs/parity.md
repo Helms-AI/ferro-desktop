@@ -225,8 +225,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.103.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.103.0) carries 0.184.0 via [#216](https://github.com/Helms-AI/ferro-marketplace/pull/216) and [#217](https://github.com/Helms-AI/ferro-marketplace/pull/217). The installed headers and runtimes matched. Eight settings and session checks and five packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#166](https://github.com/Helms-AI/ferro-desktop/pull/166) merged in order after required checks. The newest runtime on main is 0.184.0.
-- **Verification in progress** — [#167](https://github.com/Helms-AI/ferro-desktop/pull/167) passed all 231 macOS tests.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#167](https://github.com/Helms-AI/ferro-desktop/pull/167) merged in order after required checks. The newest runtime on main is 0.185.0.
+- **Verification in progress** — [0.185.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52862057078) is running. All 231 local macOS tests passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3646,3 +3646,5 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 ## 0.185.0 — Delayed first window
 
 [The paired test](../ci/test_launch.py) starts a private app and waits for its readiness signal. The app displays a window after two seconds. Pinned Cua selected its PID. Ferro initially returned “No process to select yet.” With the same 3.75-second allowance as a new process, Ferro selected the original PID and retained it on the next list call. The embedded launch path keeps its immediate check for running applications.
+
+[PR #167](https://github.com/Helms-AI/ferro-desktop/pull/167) merged after all five checks passed. Duplicate instance selection is next.
