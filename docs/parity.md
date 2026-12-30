@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window stability** — Recheck minimize, focus, front window selection and embedded actions on fresh macOS fixtures. [Current checks](#apps-and-windows)
+> **Working now · Window stability** — Compare minimize and restore with independent window state checks. [Current checks](#apps-and-windows)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -39,7 +39,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
 - [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
 - [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
-- [ ] **Working now · Window stability** — Recheck window state, focus, front window selection and embedded actions. On 0.168.0 the pin failed to minimize and focus windows. Ferro missed the front window on three assertions.
+- [x] 0.168.0 fresh macOS fixtures — Focus, front window selection and the embedded action comparison passed on retry. The 11 clipboard checks passed.
+- [ ] **Working now · Window stability** — Repeat minimize and restore. The pinned driver reported a successful minimize step but timed out reading `AXMinimized` (−25204). Its embedded minimize assertion also failed.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
