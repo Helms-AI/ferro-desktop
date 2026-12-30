@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.132.0
+
+- Register a macOS C log callback for snapshot requests and missing
+  snapshot diagnostics. Messages omit app names and reference IDs.
+
 ## 0.131.0
 
 - Record macOS cached reference lookup starts and failures in CLI,

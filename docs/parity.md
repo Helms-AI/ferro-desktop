@@ -2582,3 +2582,14 @@ an MCP get and C execute-by-reference. Lookup start and error events
 agree in order and code. The recorder omits supplied IDs and live
 names. Successful lookup details, in-memory references, scroll, wait,
 other CLI failures and interrupted reads still need comparison.
+
+### Embedded debug callbacks
+
+The [C callback probe](../tests/fixtures/log_callback.c) compares
+registration, replacement, removal, four concurrent host threads,
+quiet status reads and a level 4 snapshot message. Ferro omits the
+snapshot ID from missing-snapshot messages. The pinned library raised
+a tracing borrow error when the listener called the library again.
+Ferro separately exercises nested reference actions and unregistering
+inside a callback with recursive delivery suppressed. Other upstream
+diagnostics, levels, unload coordination and platform coverage remain open.

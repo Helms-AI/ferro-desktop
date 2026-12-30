@@ -49,6 +49,7 @@ pub fn ad_snapshot(adapter: Ptr, app: Ptr, surface: i32, depth: u8, interactive:
     }
     let run: AdapterRun = adapter_run(adapter,"snapshot")
     if run.error != 0i32 { return run.error }
+    snapshot_debug(depth,interactive,compact)
     let session: str = run.key
     let query: SnapshotQuery = default_query()
     query.depth = depth.to_u64()
