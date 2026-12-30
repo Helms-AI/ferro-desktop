@@ -1,6 +1,7 @@
 #include "agent_desktop.h"
 #include <assert.h>
 #include <stddef.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,12 +45,73 @@ static void errors(void) {
 _Static_assert(sizeof(AdFindQuery) == 112, "find query");
 _Static_assert(offsetof(AdFindQuery, filter.exact) == 104, "exact flag");
 
+typedef struct ThreadProbe {
+    struct AdAdapter *owner;
+    AdNativeHandle copy;
+} ThreadProbe;
+
+static void *probe_thread(void *argument) {
+    ThreadProbe *probe = argument;
+    char *out = NULL;
+    assert(ad_get(probe->owner,&probe->copy,"bounds",&out)==AD_RESULT_ERR_INVALID_ARGS && !out);
+    assert(ad_free_handle(probe->owner,&probe->copy)==AD_RESULT_ERR_INVALID_ARGS && probe->copy.ptr);
+    return NULL;
+}
+
+static void handle_checks(struct AdAdapter *owner, const AdExactWindowInfo *record, const AdFindQuery *query) {
+    AdNativeHandle handle = {0};
+    assert(ad_find_exact(owner,record,query,&handle)==AD_RESULT_OK && handle.ptr);
+    AdNativeHandle stale = handle;
+    char *result = NULL;
+    assert(ad_get(owner,&handle,"bounds",&result)==AD_RESULT_OK && result);
+    assert(strstr(result,"\"width\":") && strstr(result,"\"height\":") && strstr(result,"\"x\":"));
+    ad_free_string(result);
+    result = (char *)(uintptr_t)1;
+    assert(ad_get(owner,&handle,"unknown",&result)==AD_RESULT_ERR_INVALID_ARGS && !result);
+    struct AdAdapter *other = ad_adapter_create();
+    assert(other);
+    assert(ad_get(other,&handle,"bounds",&result)==AD_RESULT_ERR_INVALID_ARGS && !result);
+    assert(ad_free_handle(other,&handle)==AD_RESULT_ERR_INVALID_ARGS && handle.ptr==stale.ptr);
+    ThreadProbe probe = {owner,handle};
+    pthread_t thread;
+    assert(!pthread_create(&thread,NULL,probe_thread,&probe));
+    assert(!pthread_join(thread,NULL));
+    assert(ad_get(owner,&handle,"value",&result)==AD_RESULT_OK && !result);
+    AdFindQuery field = *query;
+    field.filter.identity.role = "textfield";
+    field.filter.identity.name = NULL;
+    field.filter.identity.native_id = "plain";
+    AdNativeHandle text = {0};
+    assert(ad_find_exact(other,record,&field,&text)==AD_RESULT_OK && text.ptr);
+    assert(ad_get(other,&text,"value",&result)==AD_RESULT_OK && result);
+    assert(!strcmp(result,strstr(record->window.title,"One") ? "café One" : "café Two"));
+    ad_free_string(result);
+    field.filter.identity.native_id = "masked";
+    AdNativeHandle masked = {0};
+    assert(ad_find_exact(owner,record,&field,&masked)==AD_RESULT_OK && masked.ptr);
+    result = (char *)(uintptr_t)1;
+    assert(ad_get(owner,&masked,"value",&result)==AD_RESULT_OK && !result);
+    assert(ad_free_handle(owner,&masked)==AD_RESULT_OK);
+    ad_adapter_destroy(other);
+    result = NULL;
+    assert(ad_get(owner,&text,"value",&result)==AD_RESULT_ERR_INVALID_ARGS && !result);
+    assert(ad_free_handle(owner,&handle)==AD_RESULT_OK && !handle.ptr);
+    assert(ad_free_handle(owner,&handle)==AD_RESULT_OK);
+    assert(ad_free_handle(owner,NULL)==AD_RESULT_OK);
+    assert(ad_get(owner,&stale,"bounds",&result)==AD_RESULT_ERR_INVALID_ARGS && !result);
+    assert(ad_free_handle(owner,&stale)==AD_RESULT_ERR_INVALID_ARGS);
+    AdFindQuery missing = *query;
+    missing.filter.identity.name = "No such control";
+    assert(ad_find_exact(owner,record,&missing,&stale)==AD_RESULT_ERR_ELEMENT_NOT_FOUND && !stale.ptr);
+}
+
 static void state(struct AdAdapter *adapter, const AdExactWindowInfo *record) {
     AdFindQuery query = {0};
     query.control.version = AD_FIND_QUERY_VERSION;
     query.filter.identity.role = "button";
     query.filter.identity.name = strstr(record->window.title, "One") ? "Select One" : "Select Two";
     query.filter.exact = true;
+    handle_checks(adapter,record,&query);
     bool value = false;
     assert(ad_is_exact(adapter, record, &query, "enabled", &value) == AD_RESULT_OK && value);
     assert(ad_is_exact(adapter, record, &query, "disabled", &value) == AD_RESULT_OK && !value);

@@ -43,7 +43,7 @@ class EmbeddedInventory(unittest.TestCase):
 
     def test_live(self) -> None:
         name = "FerroInventoryFixture"
-        fixture = Fixture(build_fixture(name, "tests/fixtures/Windows.swift"))
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Windows.swift"), "--textfield")
         self.addCleanup(fixture.close)
         self.assertEqual(read_event(fixture), "ready")
         items = json.loads(subprocess.check_output([BUILD / "ferro-desktop", "list-windows","--app",name]))["data"]

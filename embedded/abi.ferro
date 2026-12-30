@@ -129,7 +129,10 @@ pub fn access_adapter(action: HandleAction, token: Ptr, session: Ptr) -> Ptr {
             let value: Ptr = send_argument(map, selector("objectForKey:"), name)
             if !value.is_null() { result = CFRetain(value) }
         },
-        .Destroy => { append_object(map, selector("removeObjectForKey:"), name) },
+        .Destroy => {
+            append_object(map, selector("removeObjectForKey:"), ns_string(native_bucket(token)))
+            append_object(map, selector("removeObjectForKey:"), name)
+        },
     }
     let _ = objc_sync_exit(host)
     objc_autoreleasePoolPop(pool)

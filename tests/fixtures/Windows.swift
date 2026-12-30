@@ -35,6 +35,16 @@ struct Windows {
             let button = NSButton(title: "Select \(name)", target: counter, action: #selector(Counter.selectButton(_:)))
             button.frame = NSRect(x: 40, y: 30, width: 180, height: 40)
             window.contentView?.addSubview(button)
+            if CommandLine.arguments.contains("--textfield") {
+                let field = NSTextField(string: "café \(name)")
+                field.frame = NSRect(x: 40, y: 88, width: 220, height: 24)
+                field.setAccessibilityIdentifier("plain")
+                window.contentView?.addSubview(field)
+                let secure = NSSecureTextField(frame: NSRect(x: 265, y: 88, width: 60, height: 24))
+                secure.setAccessibilityIdentifier("masked")
+                secure.stringValue = "fixture"
+                window.contentView?.addSubview(secure)
+            }
             window.orderBack(nil)
             return window
         }

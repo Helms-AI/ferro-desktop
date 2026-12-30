@@ -1664,3 +1664,28 @@ A blocked accessibility call can still exceed it. Predicates on state,
 descendant text and nested containment fail closed. Empty strings, title
 changes, non-AppKit roles, selected items, permission loss, cancellation
 and concurrent adapter destruction need further differential tests.
+
+## 0.81.0 · Embedded macOS element handles
+
+Run ci/test_embedded_inventory.py with the reference library built as
+above. The same client links to the pin and to Ferro with either header.
+Two windows hold buttons, Unicode text and secure fields. Check bounds
+keys, text by window, absent and masked values, unsupported properties,
+a failed lookup clearing the output, a second thread, a foreign adapter,
+release through a stale copy, repeated release and a null handle.
+The client leaves a text handle with its adapter at destruction and
+checks that another adapter cannot use it.
+
+Ferro checks process generation, window title, root and element parent
+before returning live data. More work remains on title changes, replaced
+controls, numeric values, equality of geometry, thread exit, concurrent
+destruction and memory use under repeated find and release. The current
+implementation releases outstanding records on adapter destruction.
+Compound predicates and execution through a native handle remain open.
+The symbol inventory checks declarations and exports separately from
+these behavior tests.
+
+Upstream check on 2026-12-30. agent-desktop remained at 433a9ca.
+[Cua advanced nine commits](https://github.com/trycua/cua/compare/44e318e0f5009c9c853479b1e76f2ffdbb8d9ba1...115f42f8a318c9f2099fc21a4037084bbefe83aa)
+to 312 commits ahead of the source pin. The intervening diff has no
+changes under libs/cua-driver. The pinned baseline remains unchanged.
