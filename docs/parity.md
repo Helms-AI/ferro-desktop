@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit regressions** — Reproduce missing accessibility content and timeouts in the 0.171.0 run. [Current checks](#screens-and-browsers)
+> **Working now · WebKit regressions** — Measure accessibility calls on fresh snapshots and verify that fallback preserves the tree. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -63,7 +63,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
 - [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
-- [ ] **Working now · WebKit regressions** — Two isolated 0.171.0 checks reproduced the issue. The CLI snapshot exceeded five seconds and the Cua tree test could not find “Search catalog”. Check fixture readiness and traversal time before changing behavior.
+- [ ] **Working now · WebKit regressions** — Two isolated 0.171.0 checks reproduced the issue. The CLI snapshot exceeded five seconds and the Cua tree test could not find “Search catalog”. Compare native calls per node, secure fields and fallback when attributes are unavailable.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
@@ -210,8 +210,8 @@ published archives separately from development results.
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[478fe6bd](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...478fe6bd117db61cb93f7c108315c2920345e67f),
-427 commits ahead of the pin. The five latest commits did not change `libs/cua-driver`. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
+432 commits ahead of the pin. The five latest commits changed only the Rust lockfile under `libs/cua-driver`. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
