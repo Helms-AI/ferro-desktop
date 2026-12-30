@@ -1,11 +1,5 @@
 namespace desktop;
 
-pub struct WindowQuery {
-    pub pid: u64,
-    pub app: str,
-    pub visible_only: bool,
-}
-
 pub struct DiscoveryResult {
     pub content: str,
     pub structured: str,
@@ -26,41 +20,6 @@ pub fn discovery_schema(name: str, description: str, fields: str, capability: st
     let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
     let risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"additionalProperties\":false},\"annotations\":${annotations},\"capabilities\":[\"${capability}\"],\"risk\":${risk}}"
-}
-
-pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
-    let start: u64 = whitespace(raw, 0u64)
-    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
-    let end: u64 = value_end(raw, start, 0u64)
-    if whitespace(raw, end) != raw.len() { return false }
-    let pos: u64 = whitespace(raw, start + 1u64)
-    let has_visible: bool = false
-    while pos < end - 1u64 {
-        let key_end: u64 = string_end(raw, pos)
-        let key: str = decode_target(fragment(raw, pos, key_end))
-        let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
-        let stop: u64 = value_end(raw, first, 0u64)
-        let value: str = fragment(raw, first, stop)
-        if key == "pid" && query.pid == 0u64 {
-            if value.len() > 10u64 || digits_end(value, 0u64) != value.len() { return false }
-            query.pid = decimal_digits(value)
-            if query.pid == 0u64 || query.pid > 4294967295u64 { return false }
-        } else if key == "app" && query.app == "" && raw.byte(first) == 34u8 {
-            let app: str = decode_target(value)
-            let left: u64 = whitespace(app, 0u64)
-            let right: u64 = app.len()
-            while right > left && whitespace(app, right - 1u64) == right { right = right - 1u64 }
-            query.app = fragment(app, left, right)
-            if query.app == "" { return false }
-        } else if key == "on_screen_only" && !has_visible && (value == "true" || value == "false") {
-            query.visible_only = value == "true"
-            has_visible = true
-        } else { return false }
-        pos = whitespace(raw, stop)
-        if pos == end - 1u64 { break }
-        pos = whitespace(raw, pos + 1u64)
-    }
-    true
 }
 
 pub fn discovery_failure(tool: str, code: str, detail: str) -> DiscoveryResult {

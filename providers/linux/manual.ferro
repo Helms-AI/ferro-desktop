@@ -20,6 +20,15 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "list_windows" {
+        return HelpPage {
+            path:"list_windows", usage:"ferro-desktop call list_windows '{}'",
+            options:"Optional positive pid and on_screen_only boolean.",
+            argv:"[\"ferro-desktop\",\"call\",\"list_windows\",\"{}\"]",
+            output:"Read windows for X11 IDs, titles and client bounds.",
+            effects:"Reads window titles. Filter by PID to limit disclosure."
+        }
+    }
     if tool == "clipboard_read" {
         return HelpPage {
             path:"clipboard_read", usage:"ferro-desktop call clipboard_read '{}'",
