@@ -2647,3 +2647,14 @@ point, both axes, modifier flags, small fractions, half-line rounding,
 ten-line chunking, zero and excessive deltas and takeover between
 chunks. Physical scrolling, focus routing and application response
 remain open. Run the two pointer checks from the preceding section.
+
+## 0.137.0 — Embedded macOS drag
+
+The paired pointer client checks null arguments, nonfinite endpoints,
+excessive timing and the five-second combined limit. The isolated
+recorder checks pickup, dragging, dwell and release. Simulated loss of
+permission or another pressed button during movement triggers an
+attempt to return to the origin and release. These checks verify event
+construction and order. They cannot confirm that macOS permits cleanup
+after permission loss. Compare physical drop outcomes, path timing,
+process interruption and interactions with real button state separately.

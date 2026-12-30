@@ -1,0 +1,86 @@
+namespace desktop;
+
+pub struct DragRequest {
+    pub start: ScreenPoint, pub end: ScreenPoint, pub duration: u64, pub dwell: u64, pub deadline: u64,
+}
+
+pub fn ad_drag(adapter: Ptr, params: Ptr) -> i32 {
+    let deadline: u64 = monotonic_ms()+5000u64
+    if params.is_null() || access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        return abi_error(-10i32,"Invalid drag arguments")
+    }
+    let start: ScreenPoint = ScreenPoint { x:window_number_field(params,0u64),y:window_number_field(params,8u64) }
+    let end: ScreenPoint = ScreenPoint { x:window_number_field(params,16u64),y:window_number_field(params,24u64) }
+    let duration: u64 = abi_field(params,32u64,8u64)
+    let dwell: u64 = abi_field(params,40u64,8u64)
+    if duration > 60000u64 || dwell > 10000u64 || duration+dwell >= 5000u64 {
+        return abi_error(-10i32,"Drag timing exceeds the interaction budget")
+    }
+    if !pointer_display(start).visible || !pointer_display(end).visible {
+        return abi_error(-10i32,"Drag endpoints must be on active displays")
+    }
+    if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility access required") }
+    let request: DragRequest = DragRequest { start:start,end:end,deadline:deadline,
+        duration:if duration == 0u64 { 300u64 } else { duration },dwell:if dwell == 0u64 { 500u64 } else { dwell } }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return abi_error(-12i32,"Cannot open interaction lease") }
+    let status: i32 = if session_sql(lease,"BEGIN IMMEDIATE") { dispatch_drag(request) } else { abi_error(-9i32,"Interaction lease unavailable") }
+    let _ = sqlite3_close(lease)
+    status
+}
+
+pub fn drag_event(kind: u32, point: ScreenPoint) -> Ptr {
+    let event: Ptr = CGEventCreateMouseEvent(Ptr.null(),kind,point,0u32)
+    if !event.is_null() { CGEventSetFlags(event,0u64) }
+    event
+}
+
+pub fn dispatch_drag(request: DragRequest) -> i32 {
+    if monotonic_ms()+200u64+request.duration+request.dwell >= request.deadline {
+        return abi_error(-9i32,"Insufficient time for pickup, movement and drop")
+    }
+    if !pointer_available() { return abi_error(-4i32,"Release all mouse buttons first") }
+    let down: Ptr = drag_event(1u32,request.start)
+    let back: Ptr = drag_event(6u32,request.start)
+    let cancel: Ptr = drag_event(2u32,request.start)
+    let release: Ptr = drag_event(2u32,request.end)
+    let status: i32 = 0i32
+    if down.is_null() || back.is_null() || cancel.is_null() || release.is_null() {
+        status = abi_error(-12i32,"Cannot prepare drag events")
+    } else {
+        CGEventPost(0u32,down)
+        pause_ms(200u64)
+        if drag_path(request) {
+            CGEventPost(0u32,release)
+        } else {
+            CGEventPost(0u32,back)
+            CGEventPost(0u32,cancel)
+            status = pointer_interruption()
+        }
+    }
+    if !down.is_null() { CFRelease(down) }
+    if !back.is_null() { CFRelease(back) }
+    if !cancel.is_null() { CFRelease(cancel) }
+    if !release.is_null() { CFRelease(release) }
+    status
+}
+
+pub fn drag_path(request: DragRequest) -> bool {
+    let steps: u64 = (request.duration+15u64)/16u64
+    let previous: ScreenPoint = request.start
+    let time: u64 = monotonic_ms()
+    for i in 0..steps+(request.dwell+15u64)/16u64 {
+        if !pointer_buttons_clear(1u32) || !pointer_at(previous) || monotonic_ms() >= request.deadline { return false }
+        let point: ScreenPoint = glide_point(request.start,request.end,i+1u64,steps)
+        let event: Ptr = drag_event(6u32,point)
+        if event.is_null() { return false }
+        CGEventPost(0u32,event)
+        CFRelease(event)
+        previous = point
+        let offset: u64 = if i < steps { request.duration*(i+1u64)/steps } else { request.duration+16u64*(i+1u64-steps) }
+        let target: u64 = time+if offset > request.duration+request.dwell { request.duration+request.dwell } else { offset }
+        let now: u64 = monotonic_ms()
+        if target > now { pause_ms(target-now) }
+    }
+    pointer_buttons_clear(1u32) && pointer_at(request.end) && monotonic_ms() < request.deadline
+}

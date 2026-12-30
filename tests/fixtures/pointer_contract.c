@@ -38,6 +38,19 @@ int main(void) {
     assert(ad_mouse_wheel(adapter,e.point,1,0,16)==AD_RESULT_ERR_INVALID_ARGS);
     e.point.y=NAN;
     assert(ad_mouse_wheel(adapter,e.point,1,0,0)==AD_RESULT_ERR_INVALID_ARGS);
+    AdDragParams drag={.from={20,30},.to={80,50},.duration_ms=60001};
+    assert(ad_drag(NULL,&drag)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_drag(adapter,NULL)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_drag(adapter,&drag)==AD_RESULT_ERR_INVALID_ARGS);
+    drag.duration_ms=4000;
+    drag.drop_delay_ms=1000;
+    assert(ad_drag(adapter,&drag)==AD_RESULT_ERR_INVALID_ARGS);
+    drag.duration_ms=1;
+    drag.drop_delay_ms=10001;
+    assert(ad_drag(adapter,&drag)==AD_RESULT_ERR_INVALID_ARGS);
+    drag.drop_delay_ms=1;
+    drag.to.x=NAN;
+    assert(ad_drag(adapter,&drag)==AD_RESULT_ERR_INVALID_ARGS);
     ad_adapter_destroy(adapter);
     return 0;
 }

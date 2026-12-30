@@ -270,8 +270,12 @@ pub fn dispatch_pointer(request: PointerRequest) -> i32 {
 }
 
 pub fn pointer_available() -> bool {
+    pointer_buttons_clear(0u32)
+}
+
+pub fn pointer_buttons_clear(first: u32) -> bool {
     if AXIsProcessTrusted() == 0u8 { return false }
-    let button: u32 = 0u32
+    let button: u32 = first
     while button < 32u32 {
         if CGEventSourceButtonState(0i32,button) != 0u8 { return false }
         button = button+1u32
@@ -295,8 +299,9 @@ pub fn pointer_interruption() -> i32 {
     status
 }
 
-pub fn send_pointer_request(request: PointerRequest) -> i32 {
-    let point: ScreenPoint = request.point
+pub struct PointerDisplay { pub visible: bool, pub approach_x: f64 }
+
+pub fn pointer_display(point: ScreenPoint) -> PointerDisplay {
     let order: DisplayOrder = display_order()
     let visible: bool = false
     let approach_x: f64 = point.x-1.0
@@ -310,7 +315,14 @@ pub fn send_pointer_request(request: PointerRequest) -> i32 {
         index = index+1u32
     }
     if !order.storage.is_null() { CFRelease(order.storage) }
-    if !visible { return abi_error(-10i32,"Point is outside active displays") }
+    PointerDisplay { visible:visible,approach_x:approach_x }
+}
+
+pub fn send_pointer_request(request: PointerRequest) -> i32 {
+    let point: ScreenPoint = request.point
+    let display: PointerDisplay = pointer_display(point)
+    let approach_x: f64 = display.approach_x
+    if !display.visible { return abi_error(-10i32,"Point is outside active displays") }
     if !pointer_available() { return abi_error(-4i32,"Release all mouse buttons first") }
     let button: u32 = request.button
     let down: u32 = if button == 0u32 { 1u32 } else if button == 1u32 { 3u32 } else { 25u32 }
