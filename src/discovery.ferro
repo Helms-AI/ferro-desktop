@@ -238,3 +238,37 @@ pub fn clipboard_format_result(requested: ClipboardFormat, response: str) -> str
     }
     response
 }
+
+pub fn desktop_metadata_schema(description: str) -> str {
+    let fields: str = "{\"metadata_only\":{\"type\":\"string\",\"enum\":[\"display\",\"pointer\"]},\"session\":{\"type\":\"string\"}}"
+    let schema: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[\"metadata_only\"],\"additionalProperties\":false}"
+    let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r3\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "{\"name\":\"get_desktop_state\",\"description\":\"${description}\",\"inputSchema\":${schema},\"annotations\":${annotations},\"capabilities\":[\"screen.dimensions\",\"screen.cursor.position\"],\"risk\":${risk}}"
+}
+
+pub struct MetadataQuery { pub mode: str, pub label: bool }
+
+pub fn parse_metadata(raw: str, desktop_state: bool, mut query: MetadataQuery) -> bool {
+    let start: u64 = whitespace(raw, 0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw, start, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw, start + 1u64)
+    while pos < end - 1u64 {
+        let key_end: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, key_end))
+        let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
+        if raw.byte(first) != 34u8 { return false }
+        let stop: u64 = string_end(raw, first)
+        if key == "session" && !query.label { query.label = true }
+        else if desktop_state && key == "metadata_only" && query.mode == "" {
+            query.mode = decode_target(fragment(raw, first, stop))
+            if query.mode != "display" && query.mode != "pointer" { return false }
+        } else { return false }
+        pos = whitespace(raw, stop)
+        if pos == end - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    !desktop_state || query.mode != ""
+}

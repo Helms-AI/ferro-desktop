@@ -127,7 +127,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `drag`
 - [ ] `end_session`
 - [ ] `get_agent_cursor_state`
-- [ ] `get_desktop_state` — display and pointer metadata on macOS.
+- [ ] `get_desktop_state` — display and pointer metadata on macOS and X11.
 - [ ] `get_session`
 - [ ] `get_window_state`
 - [ ] `hover`
@@ -1576,3 +1576,14 @@ nine additional filters. These included the window class, a title-only
 substring, the interpreter name, an absent name, empty and whitespace
 names, Unicode padding and PID and visibility combinations. All 52
 decoded responses and exit statuses matched on Linux arm64.
+
+## 0.76.0 · X11 desktop metadata
+
+The Linux provider reuses the macOS metadata schema and parser. A private
+Xvfb test checks the default screen against display inventory, reads a
+known pointer position, and exercises both modes over MCP after malformed
+requests. Missing displays and simulated Wayland fail closed. Neither
+path captures pixels or needs XTEST. The test uses XTEST only to set up
+the pointer position. Optional session labels do not select another display.
+Independent screens, fractional scaling, live display changes, native
+Wayland, screenshots, annotation and session routing remain open.

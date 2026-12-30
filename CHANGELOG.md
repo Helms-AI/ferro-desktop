@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.76.0
+
+- Read X11 display dimensions and pointer coordinates through
+  `get_desktop_state` in CLI and MCP without capturing an image.
+
 ## 0.75.0
 
 - Filter X11 `list_windows` results by application name with the CLI
