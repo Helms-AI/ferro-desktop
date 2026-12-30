@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.61.0
+
+- Read UTF-8 text or clear the shared clipboard with the Linux X11 CLI or MCP server.
+  Distinguish missing content from empty text, time out a stalled
+  selection owner and reject Wayland sessions without querying X11.
+
 ## 0.60.0
 
 - Request graceful or forced application exit through the macOS embedded
