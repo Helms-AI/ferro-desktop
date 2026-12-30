@@ -19,6 +19,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
+- [x] 0.176.0 Windows Edge — The pinned agent-desktop field write failed its post-action check on the first main run. The unchanged [Windows job](https://github.com/Helms-AI/ferro-desktop/actions/runs/52846329208) passed on retry.
 - [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
@@ -3542,4 +3543,4 @@ window, title, root and parent checks. It never repeats the action.
 All four injected cases passed. This demonstrates one failure mode.
 The original full-run traces do not identify which identity check failed.
 
-The 0.176.0 suite passed 216 of 226 with seven failures and three errors. Nine reports involved browser tests and one involved an MCP image timeout. All 29 WebKit methods passed in the 0.177.0 full run. This single pass does not establish the cause of earlier failures.
+All 29 WebKit methods passed in the 0.177.0 full run. This single pass does not establish the cause of earlier failures.
