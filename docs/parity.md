@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Browser and disclosure retries** — Recheck the failed 0.172.0 browser and disclosure cases. [Current checks](#screens-and-browsers)
+> **Working now · Events and profile feedback** — Recheck the remaining three macOS reports. [Current checks](#notifications-and-waits)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -67,7 +67,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
-- [ ] **Working now · Browser and disclosure retries** — Resolve 12 browser failures or errors in the full 0.172.0 run. Cua tree CLI, secure fields, delayed links and text waits failed after passing in isolation. Inspect the failing operations before assigning causes.
+- [x] 0.173.0 browser retries — All 12 cases that failed or errored in the 0.172.0 full suite passed in a single targeted run alongside the five disclosure tests. Inspect the failing operations before assigning causes.
 - [x] 0.172.0 checkbox search — CLI and MCP state counts agreed after batching. Check and uncheck both changed the next search result. The native fixture also passed with rejected and short batches.
 - [x] 0.172.0 targeted WebKit checks — CLI search, Cua tree output, secure fields, text and window waits, delayed links and checkbox searches passed together three times. Cold-start stability is tracked under window accessibility.
 - [x] 0.172.0 text wait deadlines — The delayed native read now returns `TIMEOUT` after one batch. It previously reported success after expiry.
@@ -85,7 +85,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
-- [ ] Investigate three disclosure failures across CLI, MCP and rejection paths in 0.171.0. CLI and MCP reported errors again in 0.172.0.
+- [x] 0.173.0 disclosure retries — CLI, MCP, rejection, native triangle and timeout checks passed together. Full-run stability remains open.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
 - [x] `scroll-to` and directional `scroll` — Accessibility cases on Linux, Windows and macOS. 0.43.0–0.45.0, 0.47.0, 0.50.0–0.51.0
 - [ ] Compare Cua scroll targeting, nested containers and end-of-range behavior.
@@ -105,7 +105,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
-- [ ] Recheck window and surface events. Both errored in 0.171.0 and 0.172.0.
+- [ ] **Working now · Events and profile feedback** — Recheck window and surface events and the profile feedback sequence. Both errored in 0.171.0 and 0.172.0.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
 ### Clipboard
@@ -217,7 +217,7 @@ published archives separately from development results.
 | 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 | 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | CLI and MCP checkbox state checks passed. Initial WebKit reads remain intermittent. |
-| 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | Browser and disclosure retries are running. |
+| 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | All 17 browser and disclosure retries passed. Full-suite stability remains open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
