@@ -215,11 +215,18 @@ class LivePlacement(unittest.TestCase):
         app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
         self.addCleanup(app.close)
         self.assertEqual(read_event(app),"ready")
+        self.compare_deadlines(name,"list-windows")
+
+    def test_app_inventory_deadline(self) -> None:
+        pinned("deps/agent-desktop")
+        self.compare_deadlines("FerroMissingInventoryFixture89","list-apps")
+
+    def compare_deadlines(self, name: str, command: str) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             pin = Probe(AGENT,Path(directory))
             local = Probe(FERRO,Path(directory))
             for limit in (5000,0,86400001):
-                flags = ["list-windows","--app",name,"--timeout-ms",str(limit)]
+                flags = [command,"--app",name,"--timeout-ms",str(limit)]
                 expected: list[str] = []
                 for probe in (pin,local):
                     env = {"PATH":os.defpath,"HOME":directory,"DO_NOT_TRACK":"1","NO_COLOR":"1"}
@@ -227,7 +234,7 @@ class LivePlacement(unittest.TestCase):
                                             capture_output=True,text=True,timeout=8)
                     self.assertEqual(result.returncode,0 if limit==5000 else 1,result.stderr[:170])
                     payload = json.loads(result.stdout)
-                    call = {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_list_windows",
+                    call = {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_"+command.replace("-","_"),
                             "arguments":{"app":name,"timeout_ms":limit}}}
                     init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
                             "capabilities":{},"clientInfo":{"name":"ferro-fixture","version":"1"}}}

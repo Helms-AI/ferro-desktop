@@ -75,12 +75,11 @@ pub fn app_record(app: Ptr, filter: Ptr, mut sink: InventorySink) -> str {
     "{\"pid\":${pid},\"name\":${title},\"presentation\":\"${presentation}\",\"process_instance\":\"${instance}\"${extra}}"
 }
 
-pub fn apps_data(query: str) -> str {
-    let sink: InventorySink = text_inventory()
-    collect_apps(query, mut sink)
+pub fn collect_apps(query: str, mut sink: InventorySink) -> str {
+    collect_apps_until(query,0u64,mut sink)
 }
 
-pub fn collect_apps(query: str, mut sink: InventorySink) -> str {
+pub fn collect_apps_until(query: str, deadline: u64, mut sink: InventorySink) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
@@ -93,6 +92,7 @@ pub fn collect_apps(query: str, mut sink: InventorySink) -> str {
     let count: i64 = CFArrayGetCount(apps)
     let comma: bool = false
     while index < count {
+        if deadline != 0u64 && monotonic_ms() >= deadline { break }
         let row: str = app_record(CFArrayGetValueAtIndex(apps, index), filter, mut sink)
         if row != "" {
             if comma { output.push(",") }

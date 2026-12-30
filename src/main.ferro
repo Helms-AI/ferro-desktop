@@ -8,19 +8,17 @@ pub fn version_envelope() -> str {
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
 
-pub enum Operation { Version, Permissions, ListApps, ListDisplays }
+pub enum Operation { Version, Permissions, ListDisplays }
 
 pub fn operation_result(operation: Operation, query: str) -> str {
     let command: str = match operation {
         .Version => "version",
         .Permissions => "permissions",
-        .ListApps => "list-apps",
         .ListDisplays => "list-displays",
     }
     let data: str = match operation {
         .Version => { return version_envelope() },
         .Permissions => permission_data(),
-        .ListApps => apps_data(query),
         .ListDisplays => displays_data(),
     }
     if data == "" && command == "list-displays" { return reference_error(command, "APP_UNRESPONSIVE", "Cannot read active display modes") }
@@ -98,7 +96,7 @@ pub fn main() -> u8 {
         }
         return help_error()
     }
-    if command == "list-windows" { return inventory_cli(start,limit) }
+    if command == "list-windows" || command == "list-apps" { return inventory_cli(command,start,limit) }
     if state_command(command) || command == "move-window" || command == "resize-window" { return placement_cli(command,start,limit) }
     if command == "screenshot" { return screenshot_cli(start, limit) }
     if command == "wait" { return wait_cli(start, limit, session) }
@@ -117,15 +115,10 @@ pub fn main() -> u8 {
     if count == 1u64 {
         if command == "mcp" && headed { return headed_server(session) }
         if command == "mcp" { return serve(session, false, false) }
-        if command == "list-apps" { return run_cli(Operation.ListApps, "") }
         if command == "list-displays" { return run_cli(Operation.ListDisplays, "") }
         if command == "version" { return run_cli(Operation.Version, "") }
         if command == "status" { return print_result(status_envelope(session, false, empty_refs())) }
         if command == "permissions" { return run_cli(Operation.Permissions, "") }
-    }
-    if count == 3u64 && std.sys.Env.raw_arg(start) == "--app" {
-        let app: str = std.sys.Env.raw_arg(start + 1u64)
-        if command == "list-apps" { return run_cli(Operation.ListApps, app) }
     }
     help_error()
 }

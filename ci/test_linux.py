@@ -1395,12 +1395,21 @@ class LinuxDesktop(unittest.TestCase):
                              json.loads(pinned("snapshot","--app",app))["data"]["window"])
 
     def test_windows_deadlines(self) -> None:
+        self.compare_deadlines("list-windows")
+
+    def test_apps_deadlines(self) -> None:
+        self.compare_deadlines("list-apps")
+
+    def compare_deadlines(self, command: str) -> None:
         app = "FerroLinuxFixture"
-        args = ["list-windows","--app",app]
+        args = [command,"--app",app]
         expected = json.loads(self.cli(*args))
-        self.assertEqual(len(expected["data"]),2)
+        if command == "list-apps":
+            self.assertEqual(len(expected["data"]["apps"]),1)
+        else:
+            self.assertEqual(len(expected["data"]),2)
         frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
-                 "params":{"name":"desktop_list_windows","arguments":{"app":app,"timeout_ms":5000}}}
+                 "params":{"name":"desktop_"+command.replace("-","_"),"arguments":{"app":app,"timeout_ms":5000}}}
         for timeout,code in ((5000,""),(0,"TIMEOUT"),(86400001,"INVALID_ARGS")):
             outputs: list[str] = []
             for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
