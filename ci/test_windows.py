@@ -813,6 +813,45 @@ class Windows(unittest.TestCase):
             invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
             self.assertNotEqual(invalid.returncode,0)
 
+    def check_cua_clipboard(self, expected: str, previous: int) -> None:
+        pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
+        frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+            "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
+            json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"})]
+        for index,arguments in enumerate(({},{"include_text":True}),start=2):
+            frames.append(json.dumps({"jsonrpc":"2.0","id":index,"method":"tools/call",
+                                     "params":{"name":"clipboard_read","arguments":arguments}}))
+        payload = ("\n".join(frames)+"\n").encode()
+        reference: list[str] = []
+        for command in ([pin,"mcp","--direct","--legacy-mcp"],[self.binary,"mcp"]):
+            result = subprocess.run(command,input=payload,capture_output=True,timeout=20)
+            self.assertEqual(result.returncode,0,result.stderr[:250])
+            replies = [json.loads(line) for line in result.stdout.splitlines()]
+            for index in (2,3):
+                response = next(msg for msg in replies if msg.get("id")==index)
+                self.assertIn("result",response)
+                output = response["result"]
+                self.assertNotIn(expected,json.dumps(output["content"],ensure_ascii=False))
+                data = output["structuredContent"]
+                self.assertTrue(data["supported"])
+                self.assertIn("CF_UNICODETEXT",data["types"])
+                self.assertEqual(data["types"],sorted(set(data["types"])))
+                self.assertTrue(data["privacy_sensitive"])
+                self.assertTrue(data["content_redacted_from_telemetry"])
+                self.assertEqual(data["text"],expected if index==3 else None)
+                if command[0]==pin:
+                    reference.append(json.dumps(data,sort_keys=True))
+                else:
+                    self.assertEqual(json.dumps(data,sort_keys=True),reference[index-2])
+            self.assertEqual(self.user.GetClipboardSequenceNumber(),previous)
+        for args,index in [(["call","clipboard_read","{}"],0),(["clipboard_read",'{"include_text":true}'],1)]:
+            self.assertEqual(json.loads(self.cli(self.binary,*args)),json.loads(reference[index]))
+        for raw in ('{"include_text":1}','{"include_text":true,"include_text":false}','{"other":true}'):
+            rejected = subprocess.run([self.binary,"call","clipboard_read",raw],capture_output=True,timeout=8)
+            self.assertEqual(rejected.returncode,2)
+            self.assertNotIn(expected.encode(),rejected.stdout+rejected.stderr)
+        self.assertEqual(self.user.GetClipboardSequenceNumber(),previous)
+
     def check_clipboard_files(self, home: str, previous: int) -> None:
         files = [str(Path(home)/name) for name in ("café #.txt","雪 🌐.txt")]
         script = ("Add-Type -AssemblyName System.Windows.Forms; "
@@ -935,6 +974,8 @@ class Windows(unittest.TestCase):
             for valid in replies[2:]:
                 self.assertEqual(valid["result"]["structuredContent"]["data"],{"type":"text","text":expected})
             self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
+            with self.subTest(case="Cua clipboard privacy"):
+                self.check_cua_clipboard(expected,sequence)
             self.check_clipboard_files(home,sequence)
 
     def test_mcp(self) -> None:
@@ -961,7 +1002,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
