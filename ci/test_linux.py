@@ -47,6 +47,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
         if self._testMethodName.startswith("test_windows"): flags = ["--windows"]
+        if self._testMethodName=="test_windows_cua_minimized": flags.append("--minimize-peer")
         if self._testMethodName.startswith("test_windows_event_rename"): flags.append("--rename-window")
         if self._testMethodName.startswith("test_scroll"): flags = ["--scroll"]
         if self._testMethodName.startswith("test_wheel"): flags = ["--scroll","--wheel"]
@@ -1256,6 +1257,42 @@ class LinuxDesktop(unittest.TestCase):
                     self.assertEqual(json.loads(json.dumps(actual["tree"]).replace(actual["snapshot_id"],"ID")),
                                      json.loads(json.dumps(expected["tree"]).replace(expected["snapshot_id"],"ID")))
 
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
+    def test_windows_cua(self) -> None:
+        params = {"pid":self.app.pid,"on_screen_only":True}
+        result = json.loads(self.cli("call","list_windows",json.dumps(params)))
+        rows = result["windows"]
+        self.assertEqual({w["title"] for w in rows},{'Catalog "A" • café',"Second window"})
+        self.assertEqual([w["z_index"] for w in rows],[0,1])
+        self.assertEqual(len({w["window_id"] for w in rows}),2)
+        for item in rows:
+            self.assertEqual(item["pid"],self.app.pid)
+            self.assertGreater(item["window_id"],0)
+            self.assertTrue(item["is_on_screen"])
+            self.assertEqual(item["bounds"],{k:item[k] for k in ("x","y","width","height")})
+            self.assertTrue(item["app_name"])
+        self.assertEqual(json.loads(self.cli("list_windows",'{"pid":4294967295}')),{"windows":[]})
+        frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                             "params":{"name":"list_windows","arguments":value}})
+                  for i,value in enumerate(({"pid":0},{"pid":"42"},{"pid":4294967296},{"on_screen_only":1},{"app":"FakeLabel"},params))]
+        replies = list(map(json.loads,subprocess.check_output([self.bin,"mcp"],input="\n".join(frames)+"\n",
+                                                           text=True,timeout=10).splitlines()))
+        for failure in replies[:-1]: self.assertEqual(failure["error"]["code"],-32602)
+        self.assertEqual(replies[-1]["result"]["structuredContent"],result)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
+    def test_windows_cua_minimized(self) -> None:
+        rows = json.loads(self.cli("list_windows",json.dumps({"pid":self.app.pid})))["windows"]
+        self.assertEqual({item["title"]:item["is_on_screen"] for item in rows},
+                         {'Catalog "A" • café':True,"Second window":False})
+        visible = json.loads(self.cli("list_windows",json.dumps({"pid":self.app.pid,"on_screen_only":True})))
+        self.assertEqual([item["title"] for item in visible["windows"]],['Catalog "A" • café'])
+        for values in ({"WAYLAND_DISPLAY":"unsupported"},{"DISPLAY":""}):
+            blocked = subprocess.run([self.bin,"call","list_windows","{}"],env={**os.environ,**values},
+                                     capture_output=True,text=True,timeout=5)
+            self.assertEqual(blocked.returncode,1)
+            self.assertNotIn("windows",json.loads(blocked.stdout))
+
     def test_offline_help(self) -> None:
         env = {"PATH":"/usr/bin:/bin"}
         raw = subprocess.check_output([self.bin,"help","--json"],env=env,text=True,timeout=3)
@@ -1284,7 +1321,8 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),25)
+        self.assertEqual(len(pages),26)
+        self.assertEqual(set(live["list_windows"]["properties"]),{"pid","on_screen_only"})
         read = next(t for t in json.loads(reply)["result"]["tools"] if t["name"]=="clipboard_read")
         self.assertEqual(read["capabilities"],["clipboard.read","clipboard.types"])
         self.assertTrue(read["annotations"]["readOnlyHint"])

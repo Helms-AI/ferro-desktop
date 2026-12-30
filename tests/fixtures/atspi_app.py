@@ -105,6 +105,7 @@ if "--windows" in sys.argv:
     twin.connect("clicked",close_peer)
     peer.add(twin)
     peer.show_all()
+    if "--minimize-peer" in sys.argv: GLib.timeout_add(100,peer.iconify)
 if "--deep-inventory" in sys.argv:
     parent = box
     for _ in range(56):

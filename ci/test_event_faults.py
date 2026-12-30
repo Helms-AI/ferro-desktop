@@ -26,7 +26,7 @@ class InterruptedEvents(unittest.TestCase):
                         "providers/linux","-o",obj],check=True,timeout=45)
         subprocess.run(["clang","-std=c11","-Wall","-Wextra","-Werror",obj,
                         "tests/fixtures/event_read_failure.c","-Wl,--wrap=atspi_accessible_get_role_name",
-                        "-latspi","-l:libXrandr.so.2","-l:libX11.so.6","-l:libXtst.so.6","-l:libXext.so.6","-lgobject-2.0","-lglib-2.0",
+                        "-latspi","-l:libxcb.so.1","-l:libXrandr.so.2","-l:libX11.so.6","-l:libXtst.so.6","-l:libXext.so.6","-lgobject-2.0","-lglib-2.0",
                         "-o",cls.driver],check=True,timeout=20)
 
     def setUp(self) -> None:

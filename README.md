@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 25 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 26 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -301,6 +301,15 @@ Read the page again to verify the result before continuing. A changing page
 or browser toolbar can invalidate the tree. Never automatically replay a click.
 
 The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, AT-SPI window ID, depth, timestamp and identity digests for the window and each reference. A changed window, target address, index, label or role requires a fresh search. A sibling label change alone leaves other targets usable. Take a new snapshot after updating from 0.25.0 or earlier. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
+
+On X11 with a compatible window manager, use `list_windows` over MCP or
+`ferro-desktop call list_windows '{"pid":123,"on_screen_only":true}'`
+to inspect native client IDs, client bounds and stacking order. Replace
+123 with the target PID. Higher z_index values are nearer the front.
+A null z_index means ordering is unavailable. Filter by PID to limit
+title disclosure. The PID is client-reported and cannot authorize actions.
+Use `desktop_list_windows` or `list-windows` for the accessibility IDs
+accepted by snapshot and find.
 
 On X11, `clipboard-get` and `desktop_clipboard_get` read shared
 UTF-8 or Latin-1 STRING text from the CLIPBOARD selection. A missing owner returns

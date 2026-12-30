@@ -1362,3 +1362,25 @@ display servers still need evidence. The clipboard is shared across
 session labels. An absent owner returns clipboard_unavailable, while an
 empty text offer returns an empty string on request. Native Wayland and
 Windows remain open.
+
+## 0.65.0 · Linux native window inventory
+
+Under private Xvfb and Openbox, run the GTK fixture with `--windows`,
+then with `--windows --minimize-peer`. Compare `call list_windows`
+against the same live Cua Driver arm64 release as 0.64.0. For each pair,
+request all windows, the fixture PID, that PID with on_screen_only true
+and an absent PID. All eight exit statuses and parsed JSON results matched.
+The [Linux suite](../ci/test_linux.py) checks native IDs, client geometry,
+stacking, filtering, CLI and MCP agreement, invalid requests, recovery
+and refusal on Wayland or a missing display.
+
+The implementation reads EWMH properties with XCB and keeps AT-SPI
+identifiers separate. The PID property is untrusted client metadata.
+No use of this inventory grants input. A second run without a window manager also
+matched all eight calls. In this case the driver reads mapped, titled
+root children in stacking order. A minimize request without a window
+manager does not establish that a window was minimized. The unordered
+client-list fallback still needs direct tests. Nested frame traversal,
+XRes fallback, window-manager diversity,
+malformed properties, races, bounded cancellation, exact source-pin
+comparison and native Wayland are open. The property limit is 64 KiB.

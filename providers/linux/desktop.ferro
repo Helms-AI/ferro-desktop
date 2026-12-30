@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.64.0" }
+pub fn product_version() -> str { "0.65.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -21,6 +21,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
+    let inventory: str = tool_schema("list_windows","List X11 client windows in stacking order when available","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
     let read: str = cua_clipboard_read_schema()
     let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
     let clipboard: str = tool_schema("desktop_clipboard_get","Read private clipboard text or local file references on X11","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\"]}}",false)
@@ -38,7 +39,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${displays},${clipboard},${read},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${displays},${clipboard},${read},${inventory},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -46,6 +47,13 @@ pub fn linux_version() -> str {
 }
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params, "name"))
+    if name == "list_windows" {
+        let output: str = x_list_windows(member(params,"arguments"))
+        if output == "" { return rpc_error(request.id,32602u32,"Expected optional pid and on_screen_only") }
+        let failed: str = if member(output,"code") == "" { "false" } else { "true" }
+        let summary: str = if failed == "true" { "Window inventory unavailable." } else { "Window inventory returned." }
+        return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
+    }
     if name == "clipboard_read" { return clipboard_read_rpc(request,member(params,"arguments")) }
     if name == "desktop_clipboard_clear" {
         let arguments: str = member(params,"arguments")
@@ -193,9 +201,18 @@ pub fn main() -> u8 {
         if headed { return linux_headed(session) }
         return serve(session,false,false)
     }
-    if command == "clipboard_read" || (command == "call" && first + 1u64 < limit && std.sys.Env.raw_arg(first+1u64) == "clipboard_read") {
+    let tool: str = if command == "call" && first + 1u64 < limit { std.sys.Env.raw_arg(first+1u64) } else { command }
+    if tool == "clipboard_read" || tool == "list_windows" {
         let index: u64 = if command == "call" { first + 2u64 } else { first + 1u64 }
         let raw: str = if index < limit { std.sys.Env.raw_arg(index) } else { "{}" }
+        if tool == "list_windows" {
+            if index + 1u64 < limit || raw == "" { return help_error() }
+            let result: str = x_list_windows(raw)
+            if result == "" { return help_error() }
+            std.sys.Stdio.write_out("${result}\n")
+            if member(result,"code") != "" { return 1u8 }
+            return 0u8
+        }
         let catalog: ClipboardCatalog = clipboard_catalog(true)
         if index + 1u64 < limit || raw == "" || !parse_clipboard_read(raw,mut catalog) { return help_error() }
         let output: str = linux_clipboard_read(mut catalog)

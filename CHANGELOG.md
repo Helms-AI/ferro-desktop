@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.65.0
+
+- Inspect native X11 client windows through `list_windows` with optional
+  PID and visibility filters. The accessibility inventory retains its
+  original identifiers. The Linux runtime also links libxcb.
+
 ## 0.64.0
 
 - List X11 selection formats with `clipboard_read` through Linux CLI
