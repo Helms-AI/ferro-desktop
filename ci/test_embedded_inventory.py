@@ -25,6 +25,17 @@ def compile_client(header: Path, library: Path, target: Path, source: str = "inv
 
 
 class EmbeddedInventory(unittest.TestCase):
+    def test_log_callback(self) -> None:
+        for library,header in [(REFERENCE,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")]:
+            with self.subTest(library=library.name,header=header.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                client = Path(tmp,"callback")
+                compile_client(header,library,client,"log_callback.c")
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                args = [str(client)] if library==REFERENCE else [str(client),"nested"]
+                result = subprocess.check_output(args,env=env,cwd=tmp,text=True,timeout=12)
+                self.assertEqual(json.loads(result),{"compact":False,"interactive_only":True,
+                                                     "max_depth":3,"message":"tree: snapshot"})
+
     def test_native_controls(self) -> None:
         cases = (
             ("Windows", "field", ()),

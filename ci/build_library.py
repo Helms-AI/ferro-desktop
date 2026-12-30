@@ -82,6 +82,7 @@ EXPORTS: dict[str, str] = {
     "ad_wait_args_size": "i64 ()",
     "ad_snapshot": "i32 (ptr, ptr, i32, i8, i1, i1, ptr)",
     "ad_trace_export": "i32 (ptr, i32, ptr, ptr)",
+    "ad_set_log_callback": "i32 (ptr)",
     "ad_trace_show": "i32 (ptr, i32, ptr, ptr)",
     "ad_status": "i32 (ptr, ptr)",
     "ad_check_permissions": "i32 (ptr)",
@@ -139,7 +140,8 @@ def link_exports(module: str) -> str:
   call void @fd_restore(ptr %boundary)
   call void @objc_autoreleasePoolPop(ptr %pool)\n  ret {returned}
 }}""")
-    for declaration in ("declare void @fd_queue(ptr)", "declare void @fd_complete(ptr, ptr, i32, ptr, ptr)"):
+    for declaration in ("declare void @fd_set_logger(ptr)", "declare ptr @fd_logger()",
+                        "declare void @fd_log_call(ptr, i32, ptr)", "declare void @fd_queue(ptr)", "declare void @fd_complete(ptr, ptr, i32, ptr, ptr)"):
         if declaration not in module:
             raise ValueError(f"Unexpected callback ABI for {declaration}")
         module = module.replace(declaration, "")

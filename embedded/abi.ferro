@@ -369,3 +369,29 @@ pub fn adapter_reply(run: AdapterRun, out: Ptr, response: str) -> i32 {
     }
     status
 }
+
+extern fn fd_set_logger(callback: Ptr)
+extern fn fd_logger() -> Ptr
+extern fn fd_log_call(callback: Ptr, level: i32, message: Ptr)
+
+pub fn ad_set_log_callback(callback: Ptr) -> i32 {
+    fd_set_logger(callback)
+    0i32
+}
+
+pub fn adapter_debug(event: str) {
+    let callback: Ptr = fd_logger()
+    if callback.is_null() { return }
+    let slots: Ptr = error_slots()
+    let marker: str = "ai.helms.ferro-desktop.in-log-callback"
+    if !dictionary_value(slots,marker).is_null() { return }
+    put(slots,marker,pid_number(1i32))
+    fd_log_call(callback,4i32,event.as_cstr())
+    append_object(slots,selector("removeObjectForKey:"),ns_string(marker))
+}
+
+pub fn snapshot_debug(depth: u8, interactive: bool, compact: bool) {
+    let filtered: str = if interactive { "true" } else { "false" }
+    let short: str = if compact { "true" } else { "false" }
+    adapter_debug("{\"message\":\"tree: snapshot\",\"max_depth\":${depth},\"compact\":${short},\"interactive_only\":${filtered}}")
+}
