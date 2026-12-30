@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.182.0
+
+- Add optional macOS window focus to packed app selection. The host must
+  grant focus explicitly with `--allow-foreground`. Physical input remains
+  disabled and an ambiguous front window prevents activation.
+
 ## 0.181.0
 
 - Verify delegated macOS focus through the owning application's focused

@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Verify the full suite after delegated focus changes and review WebKit stability under load. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Run the full suite for focus-only app selection. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -39,7 +39,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.180.0 disclosure and feedback retest — All four affected WebKit methods passed together in 50 seconds.
 - [x] 0.181.0 simulated focus — Child, grandchild and uncertain delivery with matching focus verified. Missing, invalid, too-deep and late observations failed safely. Each case made one focus write.
 - [x] 0.181.0 focus verification — All six production checks passed for disabled controls, navigation, field edits and focus events. [Pinned behavior](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/macos/src/actions/activation_effect.rs)
-- [ ] **Working now · WebKit field edits under load** — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
+- [x] 0.181.0 zero-budget focus — The original CLI search failure passed on the corrected build, as did all eight instrumented focus cases.
+- [x] 0.181.0 corrected macOS build — All 228 tests passed together, including CLI search, disclosure and page feedback.
+- [ ] WebKit field edits under load — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -162,6 +164,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.180.0 — Marketplace 0.99.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.179.0 — Marketplace 0.98.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.178.0 — Marketplace 0.97.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.177.0 — Marketplace 0.96.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
@@ -189,7 +192,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.178.0 macOS regression — All 228 tests passed together in 293 seconds, including both packed app cases.
 - [x] 0.179.0 synthetic macOS Spaces — All six combinations passed. An on-screen window took priority. Unconfirmed and hidden windows stayed out. Multiple unranked windows had no front ID.
 - [x] 0.179.0 live macOS windows — The two-window app comparison, invalid packed requests and ordinary Cua window inventory passed together.
-- [ ] Packed MCP `apps` — Verify live Space changes, focus, launch, browser hints and other operating systems.
+- [x] 0.182.0 packed app focus — Pinned Cua and Ferro focused the expected window with an explicit grant. Default denial, invalid flags and rejection of physical input passed.
+- [ ] **Working now · Packed app focus** — Verify the full suite and permission boundaries on other platforms.
+- [ ] Packed MCP `apps` — Verify live Space changes, launch, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -204,9 +209,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.98.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.98.0) carries 0.179.0 via [#206](https://github.com/Helms-AI/ferro-marketplace/pull/206) and [#207](https://github.com/Helms-AI/ferro-marketplace/pull/207). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#162](https://github.com/Helms-AI/ferro-desktop/pull/162) merged in order after required checks. The newest runtime on main is 0.180.0.
-- **Verification in progress** — [0.180.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52853851028) and macOS regression checks.
+- **Marketplace** — [0.99.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.99.0) carries 0.180.0 via [#208](https://github.com/Helms-AI/ferro-marketplace/pull/208) and [#209](https://github.com/Helms-AI/ferro-marketplace/pull/209). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#163](https://github.com/Helms-AI/ferro-desktop/pull/163) merged in order after required checks. The newest runtime on main is 0.181.0.
+- **Verification in progress** — [0.181.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52855995363) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -262,7 +267,7 @@ published archives separately from development results.
 | 0.178.0 | macOS packed app listing, selection, invalid input and connection isolation. | Focus grants, launch and other Spaces remain open. |
 | 0.179.0 | Packed apps on simulated macOS Spaces. | Live Space changes remain open. |
 | 0.180.0 | Typed checkbox state reads and one temporary preflight retry. | Intermittent WebKit behavior remains open. |
-| 0.181.0 | Focus verification through two parents and rejection of late responses. | Full regression in progress. |
+| 0.181.0 | Focus verification through two parents and rejection of late responses. | All 228 macOS tests passed. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
@@ -3594,3 +3599,11 @@ The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or err
 ## 0.181.0 — Delegated focus
 
 [The instrumented fixture](../ci/test_snapshot_batches.py) reproduced three missed focus confirmations and a late result accepted after the request budget. The bounded witness checks the focused element and up to two parents. All ten probe tests passed. A real WebKit failure may have a different cause.
+
+The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a zero-budget focus request without attempting it. The corrected build permits one attempt with immediate verification and no further polling. CLI search and all eight instrumented focus cases passed.
+
+[PR #163](https://github.com/Helms-AI/ferro-desktop/pull/163) merged with all five checks passing. The corrected build passed all 228 macOS tests in 288 seconds, including the three WebKit disclosure tests and the feedback test. Intermittent behavior under load remains open.
+
+## 0.182.0 — Packed app focus
+
+[The placement comparison](../ci/test_placement_live.py) used two disposable windows and an independent agent-desktop witness. Both drivers focused the window identified in their listings. [Four packed tests](../tests/test_packed_apps.py) and the simulated Space inventory passed. The grant is opt-in and specific to macOS packed mode.
