@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-85 of 89 declared names exported.
+88 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -25,9 +25,9 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_check_permissions` | `AdResult (const struct AdAdapter *)` | same spelling | exported |
 | `ad_clear_clipboard` | `AdResult (const struct AdAdapter *)` | same spelling | exported |
 | `ad_close_app` | `AdResult (const struct AdAdapter *, const char *, _Bool)` | same spelling | exported |
-| `ad_dismiss_all_notifications` | `AdResult (const struct AdAdapter *, const char *, struct AdNotificationList **, struct AdNotificationList **)` | absent | absent |
-| `ad_dismiss_all_notifications_free` | `void (struct AdNotificationList *, struct AdNotificationList *)` | absent | absent |
-| `ad_dismiss_notification` | `AdResult (const struct AdAdapter *, uint32_t, const char *, const char *, const char *)` | absent | absent |
+| `ad_dismiss_all_notifications` | `AdResult (const struct AdAdapter *, const char *, struct AdNotificationList **, struct AdNotificationList **)` | same spelling | exported |
+| `ad_dismiss_all_notifications_free` | `void (struct AdNotificationList *, struct AdNotificationList *)` | same spelling | exported |
+| `ad_dismiss_notification` | `AdResult (const struct AdAdapter *, uint32_t, const char *, const char *, const char *)` | same spelling | exported |
 | `ad_display_info_size` | `size_t (void)` | same spelling | exported |
 | `ad_display_list_count` | `uint32_t (const struct AdDisplayList *)` | same spelling | exported |
 | `ad_display_list_free` | `void (struct AdDisplayList *)` | same spelling | exported |

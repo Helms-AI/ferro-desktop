@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.139.0
+
+- Match the macOS headless dismissal policy for single and bulk
+  C notification requests, including validation and delivery status.
+
+
 ## 0.138.0
 
 - List visible macOS notifications through the C API. Filter by app

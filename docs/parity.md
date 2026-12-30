@@ -2668,3 +2668,12 @@ accessibility tree. Tests check row parsing, nested groups, malformed
 rows, Unicode matching, action names, limits, index gaps, independent
 list storage and a closed center. Real Notification Center access,
 localized layouts and timing still require an isolated account.
+
+## 0.139.0 — Embedded macOS dismissal policy
+
+The pinned C dismissal calls select headless mode. The macOS provider
+requires foreground access before opening Notification Center.
+`python3 -B ci/test_embedded_inventory.py -k notification_contract`
+compares missing identities, invalid filters, output clearing, denial
+and safe retry with a synthetic app filter. Foreground actions and
+other platforms remain independent gaps.
