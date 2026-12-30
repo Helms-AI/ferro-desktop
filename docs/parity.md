@@ -35,7 +35,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] The 0.164.0 paired CLI and MCP minimize, restore and maximize sequence passed on a fresh fixture. The window event check also passed again.
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
 - [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
-- [ ] Verify reference-driven minimized inventory and stable window state across repeated runs. The pin timed out reading `AXMinimized`.
+- [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
+- [ ] Verify stable window state across repeated runs. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -3240,7 +3241,7 @@ The first Linux CI run and the local Windows build failed because the
 shared session parser referenced a macOS-only source file. Moving the
 read argument helper into the shared module fixed the Windows build.
 The macOS paired comparison and all 46 interop and lifecycle tests
-passed again. Linux CI must confirm the correction.
+passed again. Linux CI and the hosted Windows object check passed on the corrected commit.
 
 ### Open configuration cases from the Cua reference
 
