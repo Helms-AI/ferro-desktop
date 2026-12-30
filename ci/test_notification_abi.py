@@ -89,6 +89,17 @@ class NotificationABI(unittest.TestCase):
                 self.assertEqual(json.loads(denied.stdout)["error"]["code"],code)
             row=expected["notifications"][0]
             self.assertEqual(json.loads(invoke("--headed",*dismiss,"--app","ail"))["data"],{"dismissed":row})
+            for strategy in ("remove","button"):
+                env["FIXTURE_FALLBACK"]=strategy
+                self.assertEqual(json.loads(invoke("--headed",*dismiss))["data"],{"dismissed":row})
+            for strategy in ("uncertain","stale"):
+                env["FIXTURE_FALLBACK"]=strategy
+                stopped=subprocess.run([desktop,"--headed",*dismiss],env=env,cwd=stage,timeout=10,
+                                       capture_output=True,text=True)
+                self.assertEqual(stopped.returncode,1,stopped.stderr[:160])
+                if strategy=="uncertain":
+                    self.assertEqual(json.loads(stopped.stdout)["error"]["disposition"]["retry"],"unsafe")
+            del env["FIXTURE_FALLBACK"]
             stalled=subprocess.run([desktop,"--headed",*dismiss],env={**env,"FIXTURE_NO_CHANGE":"1"},cwd=stage,
                                    capture_output=True,text=True,timeout=10)
             self.assertEqual(stalled.returncode,1)

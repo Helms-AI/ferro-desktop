@@ -58,17 +58,19 @@ pub fn alert_count(records: Ptr, item: Ptr) -> u64 {
 
 pub fn dismiss_row(scan: NotificationScan, item: Ptr) -> str {
     let command: str = "dismiss-notification"
-    let current: NotificationScan = dismissal_scan(scan.app,0u32,scan.deadline)
-    let children: Ptr = ax_copy(scan.row,"AXChildren",CFArrayGetTypeID())
-    if children.is_null() { return reference_error(command,"NOTIFICATION_NOT_FOUND","Notification disappeared") }
-    let read: bool = read_notification(ax_text(scan.row,"AXDescription"),children,mut current)
-    CFRelease(children)
-    if !read || inventory_count(current.records) != 1u32 || !same_alert(item,inventory_item(current.records,0u32)) {
+    if !dismissal_identity_matches(scan,item) {
         return reference_error(command,"NOTIFICATION_NOT_FOUND","Notification changed before dismissal")
     }
     let count: u64 = alert_count(scan.records,item)
     if !limit_ax_read(scan.row,scan.deadline) { return reference_error(command,"TIMEOUT","Dismissal timed out") }
     let status: i32 = AXUIElementPerformAction(scan.row,ns_string("AXDismiss"))
+    if status == -25206i32 && limit_ax_read(scan.row,scan.deadline) {
+        if !dismissal_identity_matches(scan,item) {
+            return reference_error(command,"NOTIFICATION_NOT_FOUND","Notification changed before fallback")
+        }
+        status = AXUIElementPerformAction(scan.row,ns_string("AXRemoveFromParent"))
+    }
+    if status == -25206i32 { status = dismiss_button(scan,item) }
     if status == -25206i32 { return reference_error(command,"ACTION_NOT_SUPPORTED","This notification does not support direct dismissal") }
     let stop: u64 = monotonic_ms()+250u64
     while monotonic_ms() < stop && monotonic_ms() < scan.deadline {
@@ -81,4 +83,44 @@ pub fn dismiss_row(scan: NotificationScan, item: Ptr) -> str {
         pause_ms(25u64)
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"dismiss-notification\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm dismissal. Check Notification Center before retrying.\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+}
+
+// Only a definite unsupported-action response permits another delivery route.
+pub fn dismiss_button(scan: NotificationScan, item: Ptr) -> i32 {
+    if !limit_ax_read(scan.row,scan.deadline) { return -25206i32 }
+    let children: Ptr = ax_copy(scan.row,"AXChildren",CFArrayGetTypeID())
+    if children.is_null() { return -25206i32 }
+    let current: NotificationScan = dismissal_scan(scan.app,0u32,scan.deadline)
+    let status: i32 = -25206i32
+    if read_notification(ax_text(scan.row,"AXDescription"),children,mut current) &&
+        inventory_count(current.records) == 1u32 && same_alert(item,inventory_item(current.records,0u32)) {
+        let candidate: Ptr = Ptr.null()
+        for i in 0..CFArrayGetCount(children).to_u64() {
+            let child: Ptr = CFArrayGetValueAtIndex(children,i.to_i64())
+            if !limit_ax_read(child,scan.deadline) { candidate = Ptr.null(); break }
+            if ax_text(child,"AXRole") == "AXButton" && !matches_text(ax_text(child,"AXIdentifier"),"action_button",true) {
+                let label: str = ax_text(child,"AXTitle")
+                if label == "" { label = ax_text(child,"AXDescription") }
+                if matches_text(label,"Close",true) || matches_text(label,"Clear",true) || matches_text(label,"Dismiss",true) {
+                    if !candidate.is_null() { candidate = Ptr.null(); break }
+                    candidate = child
+                }
+            }
+        }
+        if !candidate.is_null() && limit_ax_read(candidate,scan.deadline) {
+            status = AXUIElementPerformAction(candidate,ns_string("AXPress"))
+        }
+    }
+    CFRelease(children)
+    status
+}
+
+pub fn dismissal_identity_matches(scan: NotificationScan, item: Ptr) -> bool {
+    if !limit_ax_read(scan.row,scan.deadline) { return false }
+    let current: NotificationScan = dismissal_scan(scan.app,0u32,scan.deadline)
+    let children: Ptr = ax_copy(scan.row,"AXChildren",CFArrayGetTypeID())
+    if children.is_null() { return false }
+    let read: bool = read_notification(ax_text(scan.row,"AXDescription"),children,mut current)
+    CFRelease(children)
+    read && inventory_count(current.records) == 1u32 && same_alert(item,inventory_item(current.records,0u32))
 }
