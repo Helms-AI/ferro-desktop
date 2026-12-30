@@ -15,6 +15,8 @@ class PointerABI(unittest.TestCase):
             subprocess.run([BUILD/"release/ferro","build","--plugger","plugger.lock","src",
                             "--emit-llvm",module,"-o",stage/"unused"],cwd=ROOT,check=True)
             source = link_exports(module.read_text())
+            self.assertIn("@confstr(",source)
+            source = source.replace("@confstr(","@fixtureCache(")
             for name,fake in (("CGEventPost","fixturePost"),("CGEventGetLocation","fixtureLocation"),
                               ("AXIsProcessTrusted","fixtureTrusted"),("CGEventSourceButtonState","fixtureButton")):
                 self.assertIn("@"+name+"(",source)
@@ -31,8 +33,10 @@ class PointerABI(unittest.TestCase):
                             "-Wl,-export_dynamic","-o",client],check=True)
             for path in (lib,client):
                 imports = subprocess.check_output(["nm","-u",path],text=True)
+                self.assertNotIn("_confstr",imports)
                 self.assertNotIn("CGEventPost",imports)
             subprocess.run([client],timeout=10,cwd=stage,check=True)
+            self.assertTrue((stage/"ferro-desktop-actions-v1.sqlite3").is_file())
 
 
 if __name__ == "__main__":

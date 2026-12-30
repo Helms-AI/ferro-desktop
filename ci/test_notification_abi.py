@@ -1,5 +1,6 @@
 """Read only synthetic notification rows in an isolated SDK build."""
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -16,6 +17,8 @@ class NotificationABI(unittest.TestCase):
             subprocess.run([BUILD/"release/ferro","build","--plugger","plugger.lock","src",
                             "--emit-llvm",module,"-o",stage/"unused"],cwd=ROOT,check=True)
             source = link_exports(module.read_text())
+            self.assertIn("@confstr(",source)
+            source = source.replace("@confstr(","@fixtureCache(")
             source,count = re.subn(r"call ptr @fn_\d+_notification_windows\(", "call ptr @fixtureWindows(",source)
             self.assertGreater(count,0)
             source += "\ndeclare ptr @fixtureWindows(i64)\ndeclare i32 @fixtureTimeout(ptr, double)\n"
@@ -35,9 +38,52 @@ class NotificationABI(unittest.TestCase):
                             "-Wl,-export_dynamic","-o",client],check=True)
             for path in (lib,client):
                 imports = subprocess.check_output(["nm","-u",path],text=True)
+                self.assertNotIn("_confstr",imports)
                 self.assertNotIn("AXUIElementCopyAttributeValue",imports)
                 self.assertNotIn("AXUIElementPerformAction",imports)
             subprocess.run([client],timeout=10,cwd=stage,check=True)
+            self.assertTrue((stage/"ferro-desktop-actions-v1.sqlite3").is_file())
+            fixture = stage/"fixture.o"
+            subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-Wall","-Wextra","-Werror","-c","-Dmain=fixtureClient","-I",ROOT/"embedded",
+                            ROOT/"tests/fixtures/notification_recording.m","-o",fixture],check=True)
+            desktop = stage/"desktop"
+            subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-O2",module,fixture,*flags,
+                            "-o",desktop],check=True,cwd=ROOT)
+            imports = subprocess.check_output(["nm","-u",desktop],text=True)
+            self.assertNotIn("AXUIElementCopyAttributeValue",imports)
+            self.assertNotIn("AXUIElementPerformAction",imports)
+            env = {"PATH":os.defpath,"HOME":str(stage),"AGENT_DESKTOP_HOME":str(stage)}
+            output = subprocess.run([desktop,"list-notifications","--app","ail","--text","RÉV","--limit","1"],
+                                    capture_output=True,text=True,timeout=10,cwd=stage,env=env)
+            self.assertEqual(output.returncode,0,output.stdout[:200])
+            expected = {"count":1,"notifications":[{"app_name":"Mail","index":2,"title":"Hello",
+                        "body":"Réview today","actions":["Open"]}]}
+            self.assertEqual(json.loads(output.stdout)["data"],expected)
+            def invoke(*args: str) -> str:
+                return subprocess.check_output([desktop,*args],env=env,cwd=stage,timeout=10,text=True)
+            sid: str = json.loads(invoke("session","start"))["data"]["session_id"]
+            invoke("--session",sid,"list-notifications","--text","Réview")
+            trace = invoke("--session",sid,"trace","show")
+            self.assertIn("list-notifications",trace)
+            for private in ("Mail","Hello","Réview","today","Calendar","Meeting"):
+                self.assertNotIn(private,trace)
+            invoke("--session",sid,"session","end")
+            ended = subprocess.run([desktop,"--session",sid,"list-notifications"],env=env,cwd=stage,
+                                   capture_output=True,text=True,timeout=10)
+            self.assertNotEqual(ended.returncode,0)
+            self.assertNotIn("Meeting",ended.stdout)
+            frames = [{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                       "capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}},
+                      {"jsonrpc":"2.0","method":"notifications/initialized"}]
+            for i,args in enumerate(({"app":"Mail"},{"limit":0},{"limit":-1},{"text":False},{"unknown":1}),2):
+                frames.append({"jsonrpc":"2.0","id":i,"method":"tools/call","params":{
+                    "name":"desktop_list_notifications","arguments":args}})
+            response = subprocess.run([desktop,"mcp"],input="".join(json.dumps(f)+"\n" for f in frames),
+                                      capture_output=True,text=True,timeout=10,cwd=stage,env=env,check=True)
+            replies = [json.loads(line) for line in response.stdout.splitlines()]
+            self.assertEqual(replies[1]["result"]["structuredContent"]["data"],expected)
+            self.assertEqual(replies[2]["result"]["structuredContent"]["data"],{"count":0,"notifications":[]})
+            self.assertEqual([r["error"]["code"] for r in replies[3:]],[-32602]*3)
 
 
 if __name__ == "__main__":

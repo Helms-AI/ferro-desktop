@@ -2698,3 +2698,18 @@ those with synthetic alerts on an isolated desktop.
 Agent HEAD remained 433a9ca. Cua HEAD d7b34347 was 395 commits ahead
 of the pinned revision. The seven commits since 18f20547 did not
 change libs/cua-driver. The sandbox now accepts driver 0.90.
+
+## 0.141.0 — Notification listing in the macOS CLI and MCP
+
+The pinned MCP schema matches. The isolated notification test compiles
+a CLI with synthetic notification windows and replaces native reads
+and presses. It compares filtered CLI and MCP results with the C
+fixture, including Unicode, zero limit and invalid MCP arguments.
+The command records the operation name in active traces. Filter values
+and row contents stay out of the event record. Live results, automatic
+opening, session interruption and other platforms need comparisons.
+
+The notification and pointer recorders redirect the Darwin cache path
+to their temporary working directories and assert local creation of
+the interaction database. A prior concurrent run failed one identity
+assertion while using the shared lock. The isolated suite passed.

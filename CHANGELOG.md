@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.141.0
+
+- Read visible macOS notifications with list-notifications or
+  desktop_list_notifications. Both use the embedded reader.
+
+
 ## 0.140.0
 
 - Invoke a named macOS notification action from C when Notification

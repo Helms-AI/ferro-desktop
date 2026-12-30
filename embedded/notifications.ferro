@@ -32,6 +32,13 @@ pub fn ad_list_notifications(adapter: Ptr, filter: Ptr, out: Ptr) -> i32 {
         if !text.is_null() { scan.text = Ptr.to_str(text) }
         if abi_field(filter,20u64,1u64) != 0u64 { scan.limit = abi_field(filter,16u64,4u64).to_u32() }
     }
+    let status: i32 = list_visible_notifications(mut scan)
+    if status != 0i32 { return status }
+    output_pointer(out,CFRetain(scan.records))
+    0i32
+}
+
+pub fn list_visible_notifications(mut scan: NotificationScan) -> i32 {
     if scan.records.is_null() { return abi_error(-12i32,"Cannot allocate notification list") }
     let windows: Ptr = notification_windows(scan.deadline)
     if windows.is_null() || CFArrayGetCount(windows) == 0i64 {
@@ -41,7 +48,6 @@ pub fn ad_list_notifications(adapter: Ptr, filter: Ptr, out: Ptr) -> i32 {
     scan_notifications(windows,0u64,mut scan)
     CFRelease(windows)
     if scan.status != 0i32 { return abi_error(scan.status,"Cannot complete notification scan") }
-    output_pointer(out,CFRetain(scan.records))
     0i32
 }
 

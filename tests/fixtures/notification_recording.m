@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #include "agent_desktop.h"
+#include "recording_cache.h"
 #include <assert.h>
 static bool closed;
 static int presses;
@@ -88,4 +89,5 @@ int main(void) {
         assert(!strcmp(first->body,"Meeting"));
         ad_notification_list_free(all);
     }
+    return 0;
 }

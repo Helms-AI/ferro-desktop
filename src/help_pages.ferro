@@ -1,6 +1,15 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_list_notifications" {
+        return HelpPage {
+            path:"list-notifications",usage:"ferro-desktop list-notifications [--app APP] [--text TEXT] [--limit N]",
+            options:"Filter by app and text. Apply the limit after matching.",
+            argv:"[\"ferro-desktop\",\"list-notifications\",\"--app\",\"Calendar\",\"--limit\",\"2\"]",
+            output:"Read count and notifications. Indexes refer to the unfiltered list.",
+            effects:"Reads private notification text from an already open Notification Center.",
+        }
+    }
     if tool == "desktop_session_gc" {
         return HelpPage {
             path: "session gc", usage: "ferro-desktop session gc [--ended] [--older-than SECONDS]",
