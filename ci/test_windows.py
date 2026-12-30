@@ -424,6 +424,29 @@ class Windows(unittest.TestCase):
             self.assertEqual(subprocess.run([self.binary,"call","list_windows",raw],
                                             capture_output=True,timeout=8).returncode,2)
 
+    def test_window_deadlines(self) -> None:
+        for timeout,code in ((5000,""),(0,"TIMEOUT"),(86400001,"INVALID_ARGS")):
+            expected: list[Window] = []
+            for binary in (self.pin,self.binary):
+                result = subprocess.run([binary,"list-windows","--app",self.app,"--timeout-ms",str(timeout)],
+                                        text=True,capture_output=True,timeout=10)
+                self.assertEqual(result.returncode,1 if code else 0,(binary.name,timeout))
+                payload = json.loads(result.stdout)
+                if code:
+                    self.assertEqual(payload["error"]["code"],code)
+                    self.assertEqual(payload["error"]["details"]["timeout_ms"],timeout)
+                else:
+                    owned: list[Window] = [row for row in payload["data"] if row["pid"]==self.fixture.pid]
+                    self.assertEqual({row["title"] for row in owned},set(self.names))
+                    if binary==self.pin:
+                        expected = owned
+                    else:
+                        self.assertEqual(owned,expected)
+        frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                 "params":{"name":"desktop_list_windows","arguments":{"app":self.app,"timeout_ms":0}}}
+        reply = json.loads(subprocess.check_output([self.binary,"mcp"],text=True,input=json.dumps(frame)+"\n",timeout=8))
+        self.assertEqual(reply["result"]["structuredContent"]["error"]["code"],"TIMEOUT")
+
     def test_inventory(self) -> None:
         expected = self.inventory(self.pin)
         self.assertEqual(self.inventory(self.binary), expected)
@@ -1140,7 +1163,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.87.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.88.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

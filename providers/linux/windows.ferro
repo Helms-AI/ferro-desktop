@@ -49,11 +49,13 @@ pub fn linux_window_row(window: Ptr, name: str, pid: u32, instance: str) -> str 
     "{\"accessible\":true,\"app_name\":${app},\"bounds\":${bounds},\"id\":\"${id}\",\"is_focused\":${active},\"minimized\":${minimized},\"pid\":${pid},\"process_instance\":\"${instance}\",\"title\":${title},\"visible\":${visible}}"
 }
 
-pub fn linux_window_rows(app: Ptr, name: str, pid: u32, instance: str) -> str {
+pub fn linux_window_rows(app: Ptr, name: str, pid: u32, instance: str, deadline: u64) -> str {
+    if !atspi_window_budget(deadline) { return "" }
     let count: i32 = atspi_accessible_get_child_count(app, Ptr.null())
     let rows: str = ""
     let i: i32 = 0i32
     while i < count && i < 4096i32 {
+        if !atspi_window_budget(deadline) { break }
         let window: Ptr = atspi_accessible_get_child_at_index(app,i,Ptr.null())
         i = i + 1i32
         if window.is_null() { continue }

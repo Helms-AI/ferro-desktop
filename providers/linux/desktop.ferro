@@ -13,13 +13,13 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.87.0" }
+pub fn product_version() -> str { "0.88.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
     let displays: str = tool_schema("desktop_list_displays","List X11 monitor IDs, primary status, pixel bounds and default scale","{}",false)
     let surfaces: str = inventory_schema()
-    let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
+    let windows: str = window_list_schema()
     let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let applications: str = tool_schema("list_apps","List Linux processes, client windows and desktop entries","{}",false)
     let capture: str = tool_schema("desktop_screenshot","Capture the selected X11 display as a PNG. May include private content.","{\"screen\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"output_path\":{\"type\":\"string\"}}",false)
@@ -115,6 +115,11 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !parse_control(command, args, mut parsed) { return rpc_error(request.id, 32602u32, "Invalid control arguments") }
         return tool_result(request, linux_dispatch(request.session, refs, command, parsed.token, parsed.value, request.headed))
     }
+    if name == "desktop_list_windows" {
+        let listing: InventoryRequest = inventory_defaults()
+        if !inventory_options(args,mut listing) { return rpc_error(request.id,32602u32,"Invalid inventory arguments") }
+        return tool_result(request,linux_window_inventory(listing,mut refs))
+    }
     let query: str = ""
     if args != "" && args != "{}" {
         if args.byte(0u64) != 123u8 { return rpc_error(request.id, 32602u32, "Expected an argument object") }
@@ -131,7 +136,6 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "desktop_version" { return tool_result(request, linux_version()) }
     if name == "desktop_list_apps" { return tool_result(request, linux_observe("list-apps", query, mut refs)) }
     if name == "desktop_list_surfaces" { return tool_result(request,inventory_result(query)) }
-    if name == "desktop_list_windows" { return tool_result(request, linux_observe("list-windows", query, mut refs)) }
     rpc_error(request.id, 32602u32, "Unknown tool")
 }
 pub fn linux_arguments(command: str, count: u64, first: u64, session: str, headed: bool, mut refs: References) -> str {
@@ -165,7 +169,12 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
     }
     if command == "list-displays" && count == 1u64 { return linux_displays() }
     if command == "list-surfaces" { return inventory_cli(start,first+count) }
-    if command == "list-windows" || command == "list-apps" {
+    if command == "list-windows" {
+        let listing: InventoryRequest = inventory_defaults()
+        if !window_inventory_args(start,first+count,mut listing) { return "" }
+        return linux_window_inventory(listing,mut refs)
+    }
+    if command == "list-apps" {
         let query: str = ""
         if count == 3u64 && std.sys.Env.raw_arg(start) == "--app" {
             query = std.sys.Env.raw_arg(start + 1u64)

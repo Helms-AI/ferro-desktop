@@ -25,7 +25,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `launch`
 - [ ] `close-app`
 - [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline and alias behavior remain open.
-- [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global fixture checks and deadlines in 0.87.0. Ambiguous titles remain open.
+- [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global fixture checks and deadlines in 0.87.0. Windows and Linux deadline checks in 0.88.0. Ambiguous titles and stalled native calls remain open.
 - [ ] `focus-window`
 - [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
 - [ ] `move-window` — macOS exact visible window tested in 0.83.0.
@@ -1845,3 +1845,16 @@ can overrun the deadline. A disposable AppKit owner blocks its main thread for t
 recovers both windows. Focus transitions, same-title windows, competing
 processes, accessibility denial and deadline overruns inside native calls
 need continued testing.
+
+### Window inventory deadlines on Windows and Linux (0.88.0)
+
+[Windows](../ci/test_windows.py) and [GTK](../ci/test_linux.py) use two
+owned windows to compare app-scoped results under a 5000 ms budget and
+check zero and over-limit errors. The MCP checks exercise Ferro's handler.
+The providers check time between native calls. A single blocked native
+call can exceed the requested duration. Timely cancellation during a
+blocked call and recovery from a stalled provider remain unverified.
+
+[Three subsequent Cua commits](https://github.com/trycua/cua/compare/4d1b360de3b70dca0f005f0a88e12163df21195f...8fa3b1286cd9711b095a48529753dc7d5c66e5f9)
+left libs/cua-driver unchanged on 2026-12-30. The repository was 326
+commits ahead of the pin. agent-desktop remained at 433a9ca.
