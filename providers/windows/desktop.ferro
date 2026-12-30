@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.88.0" }
+pub fn product_version() -> str { "0.89.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -33,11 +33,11 @@ pub fn tool_catalog(legacy: bool) -> str {
 
 pub fn win_window_listing(listing: InventoryRequest) -> str {
     let timeout: u64 = listing.timeout
-    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(timeout,0u64) }
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error("list-windows",timeout,0u64) }
     let start: u64 = monotonic_ms()
     let result: str = observe_until("list-windows",listing.app,start+timeout)
     let elapsed: u64 = monotonic_ms()-start
-    if elapsed >= timeout { return inventory_deadline_error(timeout,elapsed) }
+    if elapsed >= timeout { return inventory_deadline_error("list-windows",timeout,elapsed) }
     result
 }
 

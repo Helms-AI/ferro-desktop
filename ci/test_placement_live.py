@@ -220,8 +220,13 @@ class LivePlacement(unittest.TestCase):
     def test_app_inventory_deadline(self) -> None:
         pinned("deps/agent-desktop")
         self.compare_deadlines("FerroMissingInventoryFixture89","list-apps")
+        name = "FerroAppsDeadline"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        self.compare_deadlines(name,"list-apps",app.pid)
 
-    def compare_deadlines(self, name: str, command: str) -> None:
+    def compare_deadlines(self, name: str, command: str, pid: int | None = None) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             pin = Probe(AGENT,Path(directory))
             local = Probe(FERRO,Path(directory))
@@ -234,6 +239,8 @@ class LivePlacement(unittest.TestCase):
                                             capture_output=True,text=True,timeout=8)
                     self.assertEqual(result.returncode,0 if limit==5000 else 1,result.stderr[:170])
                     payload = json.loads(result.stdout)
+                    if command=="list-apps" and limit==5000:
+                        self.assertEqual([row["pid"] for row in payload["data"]["apps"]],[] if pid is None else [pid])
                     call = {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_"+command.replace("-","_"),
                             "arguments":{"app":name,"timeout_ms":limit}}}
                     init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",

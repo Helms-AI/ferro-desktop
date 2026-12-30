@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.89.0
+
+- Set a deadline for `list-apps` with `--timeout-ms` or use `timeout_ms`
+  on `desktop_list_apps`. Both default to 5000 milliseconds.
+
 ## 0.88.0
 
 - Set a window listing deadline on Windows and Linux with `--timeout-ms`

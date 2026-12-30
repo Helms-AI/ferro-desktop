@@ -509,7 +509,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `resize-window --window-id ID --width W --height H` | `desktop_resize_window` | Resize a visible macOS window in points |
 | `call set_window_frame JSON` | `set_window_frame` | Move and resize a visible macOS, Windows or X11 window and check the result |
 | `call set_value JSON` | `set_value` | Set a nonsecure text field by token and check the native value |
-| `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
+| `list-apps [--app NAME] [--timeout-ms MS]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows [--app NAME] [--timeout-ms MS]` | `desktop_list_windows` | List macOS windows across apps or for one app |
 | `call list_apps JSON` | `list_apps` | Cua-style running processes and installed applications, including launch paths |
 | `call list_windows JSON` | `list_windows` | Cua-style numeric window IDs, bounds and visible stacking order |
@@ -594,6 +594,8 @@ other applications. Prefer `--app NAME` for a scoped query. The default
 deadline is 5000 milliseconds. Use `--timeout-ms` on the CLI or
 `timeout_ms` in MCP. Zero requests an immediate timeout. The maximum
 is 86400000 milliseconds. A timed-out inventory returns no partial list.
+The same deadlines apply to `list-apps` and `desktop_list_apps`. A slow
+native call may delay the timeout response.
 
 On macOS, `list-windows --app NAME` includes minimized windows. Read
 `visible` and `minimized` separately. An off-screen window can still

@@ -24,7 +24,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 
 - [ ] `launch`
 - [ ] `close-app`
-- [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline and alias behavior remain open.
+- [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline checks in 0.89.0. Alias handling and partial inventories remain open.
 - [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global fixture checks and deadlines in 0.87.0. Windows and Linux deadline checks in 0.88.0. Ambiguous titles and stalled native calls remain open.
 - [ ] `focus-window`
 - [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
@@ -1865,3 +1865,13 @@ part. The standalone Xvfb probe without a window manager also exposed
 an open difference. For the same GTK fixture the pin returns
 `ACTION_NOT_SUPPORTED` with `native_window_unproven`, while Ferro
 returns AT-SPI rows. Native frame identification needs further testing.
+
+### Application inventory deadlines (0.89.0)
+
+The [macOS fixture](../ci/test_placement_live.py) compares CLI and MCP
+responses with the pin for one named app and a missing app. The
+[GTK](../ci/test_linux.py) and [Windows](../ci/test_windows.py) tests check
+a live process, zero and excessive deadlines. Windows compares rows
+owned by the test process. CLI and MCP use the same parser on each
+platform. Slow system calls, skipped processes, alias collisions and
+unmanaged Linux sessions still need verification.
