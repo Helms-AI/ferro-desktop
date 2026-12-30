@@ -1,0 +1,93 @@
+namespace desktop;
+
+pub fn protected_app(label: Ptr) -> bool {
+    if label.is_null() { return false }
+    let parts: Ptr = send_argument(send_object(label, selector("lowercaseString")), selector("componentsSeparatedByString:"), ns_string("."))
+    if parts.is_null() { return true }
+    let index: i64 = 0i64
+    while index < CFArrayGetCount(parts) {
+        let part: str = native_text(CFArrayGetValueAtIndex(parts, index))
+        if part == "loginwindow" || part == "windowserver" || part == "dock" || part == "launchd" || part == "finder" { return true }
+        index = index + 1i64
+    }
+    false
+}
+
+pub struct CloseMatch {
+    pub candidate: Ptr,
+    pub status: i32,
+}
+
+pub fn close_candidate(key: Ptr) -> CloseMatch {
+    let apps: Ptr = send_object(refreshed_workspace(), selector("runningApplications"))
+    if apps.is_null() { return CloseMatch { candidate: Ptr.null(), status: -16i32 } }
+    let found: Ptr = Ptr.null()
+    let index: i64 = 0i64
+    let equal: Ptr = selector("caseInsensitiveCompare:")
+    while index < CFArrayGetCount(apps) {
+        let app: Ptr = CFArrayGetValueAtIndex(apps, index)
+        index = index + 1i64
+        let policy: i64 = send_integer(app, selector("activationPolicy"))
+        if (policy != 0i64 && policy != 1i64) || send_flag(app, selector("isTerminated")) != 0u8 { continue }
+        let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
+        let label: Ptr = send_object(app, selector("localizedName"))
+        if (bundle.is_null() || send_compare(bundle, equal, key) != 0i64) && (label.is_null() || send_compare(label, equal, key) != 0i64) { continue }
+        if !found.is_null() { return CloseMatch { candidate: Ptr.null(), status: -15i32 } }
+        found = app
+    }
+    CloseMatch { candidate: found, status: if found.is_null() { -3i32 } else { 0i32 } }
+}
+
+pub fn refuse_close(app: Ptr) -> bool {
+    let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
+    let label: Ptr = send_object(app, selector("localizedName"))
+    let executable: Ptr = send_object(send_object(app, selector("executableURL")), selector("lastPathComponent"))
+    let current: Ptr = class_call("NSRunningApplication", "currentApplication")
+    send_contains(app, selector("isEqual:"), current) != 0u8 || protected_app(bundle) || protected_app(label) || protected_app(executable)
+}
+
+pub fn request_close(key: Ptr, force: bool) -> i32 {
+    if protected_app(key) { return abi_error(-10i32, "Protected system application") }
+    let start: u64 = monotonic_ms()
+    let initial: CloseMatch = close_candidate(key)
+    if initial.status == -15i32 { return abi_error(initial.status, "More than one application matches") }
+    if initial.status != 0i32 { return abi_error(initial.status, "Cannot resolve a running application") }
+    let app: Ptr = initial.candidate
+    if refuse_close(app) { return abi_error(-10i32, "Protected application") }
+    let pid: i32 = send_pid(app, selector("processIdentifier"))
+    if pid <= 1i32 { return abi_error(-10i32, "Invalid process identity") }
+    let instance: str = process_instance(pid)
+    if instance == "" { return abi_error(-6i32, "Process identity unavailable") }
+    let current: CloseMatch = close_candidate(key)
+    let live: Ptr = current.candidate
+    if live.is_null() || send_contains(app, selector("isEqual:"), live) == 0u8 || send_pid(live, selector("processIdentifier")) != pid {
+        return abi_error(-6i32, "Application changed before close")
+    }
+    if refuse_close(live) { return abi_error(-10i32, "Protected application") }
+    let request: Ptr = if force { selector("forceTerminate") } else { selector("terminate") }
+    if monotonic_ms() - start >= 5000u64 { return abi_error(-9i32, "Close deadline expired before delivery") }
+    if process_instance(pid) != instance { return abi_error(-6i32, "Application changed before close") }
+    let accepted: bool = send_flag(live, request) != 0u8
+    while monotonic_ms() - start < 5000u64 {
+        let _ = CFRunLoopRunInMode(ns_string("kCFRunLoopDefaultMode"), 0.001, 0u8)
+        let now: str = process_instance(pid)
+        if send_flag(live, selector("isTerminated")) != 0u8 || (now != "" && now != instance) { return 0i32 }
+        if !accepted { return abi_error(-4i32, "The application did not accept the close request") }
+        pause_ms(25u64)
+    }
+    let result: i32 = abi_diagnostic(-9i32, "Could not confirm application exit", "Inspect application state before another request")
+    put(error_slots(), "ai.helms.ferro-desktop.disposition", sdk_number(8589934594u64))
+    result
+}
+
+pub fn ad_close_app(adapter: Ptr, identifier: Ptr, force: bool) -> i32 {
+    if access_adapter(HandleAction.Check, adapter, Ptr.null()).is_null() || !valid_capture_text(identifier) {
+        return abi_error(-10i32, "Invalid adapter or app identifier")
+    }
+    let value: str = Ptr.to_str(identifier)
+    if !launch_identifier(value) { return abi_error(-10i32, "Expected an app name or bundle identifier") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let status: i32 = request_close(ns_string(value), force)
+    objc_autoreleasePoolPop(pool)
+    status
+}

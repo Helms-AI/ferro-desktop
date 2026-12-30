@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.60.0
+
+- Request graceful or forced application exit through the macOS embedded
+  API. Refuse protected, ambiguous and changed targets. Check for process
+  exit after sending a request.
+
 ## 0.59.0
 
 - Launch or attach to a macOS app from the embedded API. Return one
