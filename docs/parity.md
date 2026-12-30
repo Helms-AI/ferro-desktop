@@ -2624,3 +2624,17 @@ checks exclusive access under the same database transaction that
 selects and retires runs. The directory and reports stay in place.
 Embedded and MCP process termination during cleanup, long-lived idle
 sessions and snapshot recency still need separate comparisons.
+
+## 0.135.0 — Embedded macOS pointer events
+
+Run `python3 -B ci/test_embedded_inventory.py -k pointer_contract` for
+paired argument errors, struct layout and standalone hold rejection.
+Run `python3 -B ci/test_pointer_abi.py` for moves, left, middle and
+right double clicks, modifier flags, edge coordinates, denied access,
+held buttons, takeover and failed location readback. The latter builds
+a temporary library with recording hooks and checks both binaries for
+the absence of the system posting symbol before invoking the client.
+
+Cursor readback confirms location only. Physical event delivery, target
+response, cross-display scaling, contention and timing under load still
+need comparison on isolated desktops.

@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.135.0
+
+- Add macOS C pointer moves and clicks with modifiers, cursor readback
+  and interruption checks. Standalone button holds remain unsupported.
+
+
 ## 0.134.0
 
 - Protect macOS runs during command execution, including commands

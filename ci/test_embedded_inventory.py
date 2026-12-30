@@ -25,6 +25,14 @@ def compile_client(header: Path, library: Path, target: Path, source: str = "inv
 
 
 class EmbeddedInventory(unittest.TestCase):
+    def test_pointer_contract(self) -> None:
+        for library,header in [(REFERENCE,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")]:
+            with self.subTest(library=library.name,header=header.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                client = Path(tmp,"pointer")
+                compile_client(header,library,client,"pointer_contract.c")
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                subprocess.run([client],check=True,cwd=tmp,env=env,timeout=12)
+
     def test_log_callback(self) -> None:
         for library,header in [(REFERENCE,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")]:
             with self.subTest(library=library.name,header=header.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:

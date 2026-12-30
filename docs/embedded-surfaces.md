@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-77 of 89 declared names exported.
+79 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -79,8 +79,8 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_list_notifications` | `AdResult (const struct AdAdapter *, const struct AdNotificationFilter *, struct AdNotificationList **)` | absent | absent |
 | `ad_list_surfaces_exact` | `AdResult (const struct AdAdapter *, uint32_t, struct AdExactSurfaceList **)` | same spelling | exported |
 | `ad_list_windows_exact` | `AdResult (const struct AdAdapter *, const char *, _Bool, struct AdExactWindowList **)` | same spelling | exported |
-| `ad_mouse_event` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *)` | absent | absent |
-| `ad_mouse_event_with_modifiers` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *, const int32_t *, uint32_t)` | absent | absent |
+| `ad_mouse_event` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *)` | same spelling | exported |
+| `ad_mouse_event_with_modifiers` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *, const int32_t *, uint32_t)` | same spelling | exported |
 | `ad_mouse_wheel` | `AdResult (const struct AdAdapter *, struct AdPoint, double, double, uint32_t)` | absent | absent |
 | `ad_notification_action` | `AdResult (const struct AdAdapter *, const struct AdNotificationActionRequest *, struct AdActionResult *)` | absent | absent |
 | `ad_notification_list_count` | `uint32_t (const struct AdNotificationList *)` | absent | absent |

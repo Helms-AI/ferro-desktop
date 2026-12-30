@@ -82,6 +82,8 @@ EXPORTS: dict[str, str] = {
     "ad_wait_args_size": "i64 ()",
     "ad_snapshot": "i32 (ptr, ptr, i32, i8, i1, i1, ptr)",
     "ad_trace_export": "i32 (ptr, i32, ptr, ptr)",
+    "ad_mouse_event": "i32 (ptr, ptr)",
+    "ad_mouse_event_with_modifiers": "i32 (ptr, ptr, ptr, i32)",
     "ad_set_log_callback": "i32 (ptr)",
     "ad_trace_show": "i32 (ptr, i32, ptr, ptr)",
     "ad_status": "i32 (ptr, ptr)",
