@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Investigate WebKit form and clear-field failures in the full macOS run. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Reproduce a transient checked-state read failure before pressing a checkbox. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -32,6 +32,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.177.0 macOS production checks — All ten passed together, including cross-process CLI references, MCP lookup, WebKit field edits and refusal of unsafe targets.
 - [x] 0.177.0 macOS regression — All 226 tests passed together in 286 seconds on the PR build, including MCP image delivery.
 - [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
+- [x] 0.179.0 WebKit retest — All nine affected methods passed together in 18.6 seconds without changing deadlines.
 - [ ] **Working now · WebKit field edits under load** — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -155,6 +156,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.178.0 — Marketplace 0.97.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.177.0 — Marketplace 0.96.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
 - [x] Installed 0.176.0 — Marketplace 0.95.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
 - [x] Installed 0.175.0 — JPEG, rejection, PNG and text-only explicit file checks passed.  Marketplace 0.94.0 passed clean installation, 65-tool discovery, two clipboard header checks and eight settings and MCP checks. Linux and Windows binaries matched CI.
@@ -195,9 +197,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.96.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.96.0) carries 0.177.0 via [#202](https://github.com/Helms-AI/ferro-marketplace/pull/202) and [#203](https://github.com/Helms-AI/ferro-marketplace/pull/203). The installed headers and runtimes matched. All eight settings and MCP checks passed.
+- **Marketplace** — [0.97.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.97.0) carries 0.178.0 via [#204](https://github.com/Helms-AI/ferro-marketplace/pull/204) and [#205](https://github.com/Helms-AI/ferro-marketplace/pull/205). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#160](https://github.com/Helms-AI/ferro-desktop/pull/160) merged in order after required checks. The newest runtime on main is 0.178.0.
-- **Verification in progress** — [0.178.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52850295603) and macOS regression checks.
+- **Verification in progress** — [#161](https://github.com/Helms-AI/ferro-desktop/pull/161) had failures in nine WebKit methods. All nine passed in one unchanged retry.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3568,3 +3570,5 @@ Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fix
 ## 0.179.0 — Packed apps on other Spaces
 
 [The two-display fixture](../ci/test_window_spaces.py) reproduced a missing app with a window on another Space. All six combinations passed after filtering by membership and preferring on-screen windows. These cases simulate WindowServer replies. No active Space was switched.
+
+The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or errors, all in WebKit. Reports included missing tree content, deadline failures, unreadable checkbox state and unverified focus. All nine passed in a fresh run. The cause remains unconfirmed.
