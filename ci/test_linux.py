@@ -1293,6 +1293,57 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(blocked.returncode,1)
             self.assertNotIn("windows",json.loads(blocked.stdout))
 
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private Linux session required")
+    def test_windows_apps(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = {**os.environ,"HOME":directory,"XDG_DATA_HOME":str(root/"user"),"XDG_DATA_DIRS":str(root/"share")}
+            for name,scope,extra in (("public","user",""),("public","share",""),("hidden","share","Hidden=true"),
+                                     ("invisible","user","NoDisplay=true"),("link","share","Type=Link")):
+                entry = root/scope/"applications"/(name+".desktop")
+                entry.parent.mkdir(exist_ok=True,parents=True)
+                kind = extra if extra=="Type=Link" else "Type=Application"
+                entry.write_text(f"[Desktop Entry]\nName=Demo {scope}\n{kind}\nExec=/opt/desktop/fixture --open %U\n{extra}\n")
+                os.utime(entry,(1700000000,1700000000))
+            expected = {"active":False,"bundle_id":"public","kind":"desktop","last_used":"2023-11-14T22:13:20Z",
+                        "launch_path":"/opt/desktop/fixture --open","name":"Demo user","pid":0,"running":False,"windows":[]}
+            catalog = json.loads(subprocess.check_output([self.bin,"call","list_apps","{}"],env=env,text=True,timeout=8))
+            self.assertEqual([row for row in catalog["apps"] if row["bundle_id"]],[expected])
+            app = next(row for row in catalog["apps"] if row["pid"]==self.app.pid)
+            self.assertTrue(app["running"])
+            self.assertEqual(app["name"],"FerroLinuxFixtu")
+            self.assertEqual(app["windows"],json.loads(self.cli("list_windows",json.dumps({"pid":self.app.pid})))["windows"])
+            frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                 "params":{"name":"list_apps","arguments":value}})
+                      for i,value in enumerate(({"running":True},{}))]
+            invalid, result = map(json.loads,subprocess.check_output([self.bin,"mcp"],env=env,text=True,timeout=8,
+                                                         input="\n".join(frames)+"\n").splitlines())
+            self.assertEqual(invalid["error"]["code"],-32602)
+            self.assertIn(expected,result["result"]["structuredContent"]["apps"])
+            wm_class = app["windows"][0]["app_name"]
+            launcher = root/"user/applications/public.desktop"
+            with launcher.open("a") as stream: stream.write("StartupWMClass="+wm_class.swapcase()+"\n")
+            os.utime(launcher,(1700000000,1700000000))
+            matched = json.loads(subprocess.check_output([self.bin,"list_apps"],env=env,text=True,timeout=8))
+            linked = [row for row in matched["apps"] if row["bundle_id"]=="public" or row["pid"]==self.app.pid]
+            self.assertEqual(linked,[{**expected,"pid":self.app.pid,"running":True,"windows":app["windows"]}])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private Linux session required")
+    def test_windows_apps_files(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root/"applications"
+            folder.mkdir()
+            record = b"[Desktop Entry]\nType=Application\nName=Decoy\nExec=/opt/decoy\n"
+            (root/"unrelated").write_bytes(record)
+            (folder/"alias.desktop").symlink_to(root/"unrelated")
+            os.mkfifo(folder/"pipe.desktop")
+            (folder/"huge.desktop").write_bytes(record+b"#"*1048576)
+            (folder/"partial.desktop").write_bytes(record+b"\x00Hidden=true\n")
+            env = {**os.environ,"XDG_DATA_HOME":directory,"XDG_DATA_DIRS":str(root/"empty")}
+            data = subprocess.check_output([self.bin,"list_apps"],env=env,text=True,timeout=5)
+            self.assertEqual([row["bundle_id"] for row in json.loads(data)["apps"] if row["bundle_id"]],[])
+
     def test_offline_help(self) -> None:
         env = {"PATH":"/usr/bin:/bin"}
         raw = subprocess.check_output([self.bin,"help","--json"],env=env,text=True,timeout=3)
@@ -1321,7 +1372,8 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),26)
+        self.assertEqual(len(pages),27)
+        self.assertEqual(live["list_apps"]["properties"],{})
         self.assertEqual(set(live["list_windows"]["properties"]),{"pid","on_screen_only"})
         read = next(t for t in json.loads(reply)["result"]["tools"] if t["name"]=="clipboard_read")
         self.assertEqual(read["capabilities"],["clipboard.read","clipboard.types"])

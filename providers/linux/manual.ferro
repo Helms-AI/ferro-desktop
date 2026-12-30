@@ -20,6 +20,15 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "list_apps" {
+        return HelpPage {
+            path:"list_apps", usage:"ferro-desktop call list_apps '{}'",
+            options:"No arguments.",
+            argv:"[\"ferro-desktop\",\"call\",\"list_apps\",\"{}\"]",
+            output:"Read apps for running processes and installed desktop entries.",
+            effects:"Discloses process names, window titles and launcher metadata. Does not execute desktop files."
+        }
+    }
     if tool == "list_windows" {
         return HelpPage {
             path:"list_windows", usage:"ferro-desktop call list_windows '{}'",
