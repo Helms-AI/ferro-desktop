@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.95.0
+
+- Read the current authorized session with `get_session` and
+  `list_sessions` in the embedded macOS SDK. Direct calls cannot
+  enumerate authenticated sessions.
+
 ## 0.94.0
 
 - Search a specific macOS accessibility surface with `find --surface` or

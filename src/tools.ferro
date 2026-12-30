@@ -11,10 +11,19 @@ pub fn cua_read_tools() -> str {
     "${windows_tool},${apps_tool},${metadata}"
 }
 
+pub fn sdk_lifecycle_schema(name: str, operation: str, description: str, fields: str) -> str {
+    let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r0\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    let input: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[],\"additionalProperties\":true}"
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":${input},\"capabilities\":[\"session.lifecycle.${operation}\"],\"risk\":${risk},\"annotations\":${annotations}}"
+}
+
 pub fn cua_embedded_catalog() -> str {
+    let listing: str = sdk_lifecycle_schema("list_sessions","list","List sessions on this authenticated transport.", "{\"cursor\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\",\"minimum\":0,\"description\":\"Page size from 1 to 100. Defaults to 50.\"}}")
+    let status: str = sdk_lifecycle_schema("get_session","read","Read the authenticated session status.","{\"session\":{\"type\":\"string\"}}")
     let tools: str = cua_read_tools()
     let placement: str = placement_schema()
-    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement}]}"
+    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement},${listing},${status}]}"
 }
 
 pub fn tool_catalog(legacy: bool) -> str {
