@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Surface dismissal** — Diagnose intermittent event failures in the macOS suite. [Current checks](#notifications-and-waits)
+> **Working now · Full-suite stability** — Recheck all macOS tests on 0.174.0 with bounded field verification and a synchronized menu fixture. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] Verify full-suite stability. On macOS, 0.173.0 passed 222 of 224 tests with two errors. [0.172.0](https://github.com/Helms-AI/ferro-desktop/pull/154) passed 207 of 224 tests with 12 failures and five errors. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
+- [ ] **Working now · Full-suite stability** — Run all macOS tests on 0.174.0. The previous run passed 222 of 224, with errors in unfocused field delivery and menu dismissal.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -107,7 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
-- [ ] **Working now · Surface dismissal** — The full run returned no `data` for the dismissed menu in 0.173.0. The 0.174.0 targeted retry passed. Check baseline timing and inspect any error response.
+- [x] 0.174.0 surface dismissal fixture — Five runs timed out with a fixed delay. Five retries passed after waiting for the second menu read. The five-second driver deadline and menu assertions are unchanged.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
@@ -3472,3 +3472,5 @@ of the write and rejects late confirmation. Earlier reference lookup
 and a native call already in progress can still exceed this interval.
 All six provider tests passed. The production build passed unfocused
 delivery, clear, stdin, readable text, secure fields and surface dismissal.
+
+The surface fixture previously closed after 450 ms, which could precede the initial menu observation. The fixture now signals the second menu read before the test triggers dismissal. The watcher still has five seconds. Event failures now report the error code and baseline counts. Production event behavior is unchanged.
