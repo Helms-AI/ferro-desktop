@@ -184,11 +184,9 @@ pub fn ad_check_permissions(adapter: Ptr) -> i32 {
 pub fn ad_status(adapter: Ptr, out: Ptr) -> i32 {
     if out.is_null() { return abi_error(-10i32, "out is null") }
     output_pointer(out, Ptr.null())
-    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
-    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
-    let data: str = status_envelope(native_text(label), false, empty_refs())
-    CFRelease(label)
-    abi_envelope(out, data)
+    let run: AdapterRun = adapter_run(adapter,"status")
+    if run.error != 0i32 { return run.error }
+    adapter_reply(run,out,scoped_status(run.key,run.trace.id,run.trace.segment != "",false,empty_refs()))
 }
 
 pub fn abi_envelope(out: Ptr, envelope: str) -> i32 {
@@ -337,4 +335,37 @@ pub fn embedded_trace_request(adapter: Ptr, limit: i32, option: Ptr, out: Ptr, e
     let code: i32 = command_envelope(out,result)
     objc_autoreleasePoolPop(pool)
     code
+}
+
+// Resolve at command admission. Keeping an adapter alive must never keep an
+// ended run active or bind a public run ID directly to a private cache key.
+pub struct AdapterRun { pub key: str, pub trace: AgentTrace, pub error: i32 }
+
+pub fn adapter_run(adapter: Ptr, command: str) -> AdapterRun {
+    let label: Ptr = access_adapter(HandleAction.Session,adapter,Ptr.null())
+    let id: str = if label.is_null() { "" } else { native_text(label) }
+    let trace: AgentTrace = new_agent_trace(id,command)
+    let key: str = id
+    let error: i32 = 0i32
+    if label.is_null() { error = abi_error(-10i32,"Invalid adapter") }
+    else {
+        CFRelease(label)
+        if id.len() >= 9u64 && fragment(id,0u64,5u64) == "run-s" {
+            let binding: AgentRunScope = agent_run_scope(id)
+            key = binding.key
+            if !binding.available { error = abi_error(-12i32,"Cannot open session store") }
+            else if binding.ended { error = abi_error(-10i32,"Session has ended") }
+            else if binding.trace && !begin_trace(mut trace) { error = abi_error(-12i32,"Cannot start command trace") }
+        }
+    }
+    AdapterRun { key:key,trace:trace,error:error }
+}
+
+pub fn adapter_reply(run: AdapterRun, out: Ptr, response: str) -> i32 {
+    let status: i32 = command_envelope(out,response)
+    if run.trace.segment != "" {
+        let code: str = member(member(response,"error"),"code")
+        complete_agent_trace(run.trace,if status == 0i32 { 0u8 } else { 1u8 },code)
+    }
+    status
 }

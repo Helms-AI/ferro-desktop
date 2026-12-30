@@ -23,7 +23,13 @@ class Session(TypedDict, total=False):
     activation: Activation
     sessions: list["Session"]
 
+class RunStatus(TypedDict):
+    tracing: bool
+    session_id: str
+    artifacts: str
+
 class TraceEvent(TypedDict, total=False):
+    code: str
     event: str
     command: str
     session_id: str
@@ -181,6 +187,35 @@ class AgentSessions(unittest.TestCase):
                 replies = list(workers.map(lambda _: call(root,"end",sid),range(8)))
             self.assertEqual(len({result["data"]["ended_at"] for result in replies}),1)
             self.assertTrue(all(item.stat().st_mode & 0o077 == 0 for item in root.iterdir()))
+
+    def test_adapter_run(self) -> None:
+        from test_embedded_inventory import BUILD, LIBRARY, PIN, REFERENCE, ROOT, compile_client
+        for library, header in ((REFERENCE,PIN),(LIBRARY,ROOT/"embedded")):
+            with self.subTest(library=library.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                binary = REFERENCE.parent/"agent-desktop" if library == REFERENCE else BUILD/"ferro-desktop"
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                def call(exe: Path,*args: str) -> str:
+                    return subprocess.check_output([exe,*args],cwd=tmp,text=True,timeout=12,env=env)
+                client = Path(tmp,"adapter")
+                compile_client(header,library,client,"run_adapter.c")
+                sid: str = json.loads(call(binary,"session","start"))["data"]["session_id"]
+                rows = call(client,sid).splitlines()
+                self.assertEqual([int(line.split()[0]) for line in rows],[0,0,-3,-13])
+                active: TracePage = json.loads(call(binary,"--session",sid,"trace","show"))["data"]
+                status = call(binary,"--session",sid,"status")
+                call(binary,"session","end",sid)
+                ended = call(client,sid).splitlines()
+                with self.subTest(stage="ended"):
+                    self.assertEqual(ended,["-10 null"]*4)
+                for mode,raw in (("cli",status),("adapter",rows[0].split(" ",1)[1])):
+                    with self.subTest(mode=mode):
+                        info: RunStatus = json.loads(raw)["data"]
+                        self.assertEqual(info["session_id"],sid)
+                        self.assertTrue(info["tracing"])
+                        self.assertEqual(info["artifacts"],"events")
+                completed = [e for e in active["events"] if e["event"]=="command.end"]
+                self.assertEqual([e["command"] for e in completed],["status","wait","snapshot","execute_by_ref"])
+                self.assertEqual([e.get("code") for e in completed],[None,None,"APP_NOT_FOUND","SNAPSHOT_NOT_FOUND"])
 
     def test_embedded_trace(self) -> None:
         from test_embedded_inventory import BUILD, LIBRARY, PIN, REFERENCE, ROOT, compile_client

@@ -2535,3 +2535,17 @@ path to preserve user data. Interactive filtering, screenshot artifacts,
 warning details, export of interrupted segments and other platforms
 still require comparison. The HTML is a static timeline with expandable
 event details.
+
+### Generated session IDs in the agent adapter
+
+The paired [adapter probe](../tests/fixtures/run_adapter.c) checks
+status, zero-delay wait, missing app and missing snapshot in one
+process. After end all four calls return invalid arguments and clear
+the output. The CLI and C status responses expose the public run ID
+and event mode. The trace contains four outcomes with structured error
+codes on the two failures. Snapshot, wait and form action suites
+exercise generated IDs with both libraries and fresh local apps.
+
+Remaining work includes mid-operation end, MCP lifetime checks,
+nested reference events, CLI failure codes and coverage of the other
+adapter functions.

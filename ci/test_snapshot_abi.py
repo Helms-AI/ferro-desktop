@@ -33,8 +33,10 @@ class SnapshotABI(unittest.TestCase):
                 binary = client(self.stage, header, library)
                 subprocess.run([binary,"args"], check=True, env=self.env, timeout=10)
 
+    session: str = "exchange"
+
     def observe(self, binary: Path, name: str, surface: int, depth: int = 8, minimal: int = 0) -> str:
-        result = subprocess.run([binary,"exchange",name,str(surface),str(depth),str(minimal),str(minimal)],
+        result = subprocess.run([binary,self.session,name,str(surface),str(depth),str(minimal),str(minimal)],
                                 capture_output=True,text=True,env=self.env,timeout=15,check=True)
         raw, summary = result.stdout.splitlines()
         envelope = json.loads(raw)
@@ -67,12 +69,23 @@ class SnapshotABI(unittest.TestCase):
         return binaries
 
     def test_outline(self) -> None:
+        self.check_outline(False)
+
+    def test_agent_run(self) -> None:
+        self.env.update(AGENT_DESKTOP_HOME=str(self.stage),DO_NOT_TRACK="1")
+        self.check_outline(True)
+
+    def check_outline(self, managed: bool) -> None:
         f = Fixture(build_fixture(APP,"tests/fixtures/Outline.swift"))
         self.addCleanup(f.close)
         self.assertEqual(read_event(f),"ready active=false")
         trees: dict[int,str] = {}
         for binary in self.clients():
             with self.subTest(binary=binary.name):
+                if managed:
+                    launcher = BUILD/"ferro-desktop" if binary.name == "candidate" else REFERENCE.parent/"agent-desktop"
+                    self.session = json.loads(subprocess.check_output(
+                        [launcher,"session","start"],env=self.env,timeout=10))["data"]["session_id"]
                 self.assertIn("APP_NOT_FOUND",self.observe(binary,"FerroMissingFixture",0))
                 for s in range(2,7):
                     self.assertIn("ELEMENT_NOT_FOUND",self.observe(binary,APP,s))
@@ -92,7 +105,7 @@ class SnapshotABI(unittest.TestCase):
                     ref = "@"+data["snapshot_id"]+":e1"
                     self.assertIn(ref,str(data["tree"]))
                     cli = BUILD/"ferro-desktop" if binary.name == "candidate" else REFERENCE.parent/"agent-desktop"
-                    args = [cli,"--session","exchange","get",ref,"--property","role"]
+                    args = [cli,"--session",self.session,"get",ref,"--property","role"]
                     reply = subprocess.check_output(args,env=self.env,timeout=15)
                     self.assertEqual(json.loads(reply)["data"]["value"],"button")
                     if binary.name == "candidate":

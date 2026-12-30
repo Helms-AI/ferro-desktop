@@ -106,15 +106,20 @@ pub fn begin_trace(mut trace: AgentTrace) -> bool {
 }
 
 pub fn finish_trace(trace: AgentTrace, result: u8) {
+    complete_agent_trace(trace,result,"")
+}
+
+pub fn complete_agent_trace(trace: AgentTrace, result: u8, code: str) {
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = trace_database()
     if !db.is_null() {
         let elapsed: u64 = monotonic_ms() - trace.clock
         let command: str = trace.command
         let ok: str = if result == 0u8 { "true" } else { "false" }
+        let failure: str = if code == "" { "" } else { ",\"code\":${code}" }
         if session_sql(db,"BEGIN IMMEDIATE") {
             let seq: i32 = next_trace_sequence(db,trace)
-            let _ = seq > 0i32 && append_trace(db,trace,seq,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}") && session_sql(db,"COMMIT")
+            let _ = seq > 0i32 && append_trace(db,trace,seq,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}${failure}") && session_sql(db,"COMMIT")
         }
         let _ = sqlite3_close(db)
     }

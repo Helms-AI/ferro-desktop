@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.128.0
+
+- Share macOS CLI runs with C snapshot, status, wait and by-reference
+  operations. Status reports the public ID. Ending a run blocks new
+  operations in that scope.
+
 ## 0.127.0
 
 - Export a macOS session timeline to private HTML with `trace export`

@@ -149,12 +149,11 @@ pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy:
     let kind: u64 = abi_field(action, 0u64, 4u64)
     let id: str = action_snapshot_id(token)
     if id == "" || action_record_issue(action, kind) != "" { return abi_error(-10i32, "Invalid action or reference") }
-    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
-    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
+    let run: AdapterRun = adapter_run(adapter,"execute_by_ref")
+    if run.error != 0i32 { return run.error }
     let pool: Ptr = objc_autoreleasePoolPush()
     let refs: References = empty_refs()
-    let result: str = load_snapshot("execute_by_ref", id, native_text(label), Ptr.null(), mut refs)
-    CFRelease(label)
+    let result: str = load_snapshot("execute_by_ref", id, run.key, Ptr.null(), mut refs)
     if result == "" {
         let command: str = if policy == 2i32 { "" } else { semantic_command(kind) }
         let input: str = if kind == 4u64 { wait_string(action, 8u64) } else { "" }
@@ -167,7 +166,7 @@ pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy:
         result = execute_semantic(refs, RefAction { command: command, token: token, input: input, budget: budget },"execute_by_ref")
     }
     discard(mut refs)
-    let code: i32 = command_envelope(out, result)
+    let code: i32 = adapter_reply(run,out, result)
     objc_autoreleasePoolPop(pool)
     code
 }

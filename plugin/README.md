@@ -695,6 +695,11 @@ desktop permissions. Use default MCP for AT-SPI controls.
 
 ## Agent sessions on macOS
 
+Pass the public run ID to `ad_adapter_create_with_session` to exchange
+references with the CLI. Status, snapshot, wait and by-reference
+operations check the run at each call and reject ended runs. When
+tracing is enabled these operations record their command outcome.
+
 A C client can open a CLI session with `ad_adapter_create_with_session`
 and read its trace with `ad_trace_show`. Pass zero for all events, a
 negative limit for the default page or a positive limit for the latest
