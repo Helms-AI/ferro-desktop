@@ -162,6 +162,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
+- [ ] Cua `get_window_state` — Implement request-level JPEG at quality 1–95, default 85. Verify bytes, MIME type, resizing, explicit file output, rejection of quality without JPEG, and unchanged PNG defaults. [Pinned decoder](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/rust/crates/cua-driver-core/src/wire/decode.rs#L335-L354)
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
