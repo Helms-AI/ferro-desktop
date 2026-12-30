@@ -192,9 +192,9 @@ class SnapshotReads(unittest.TestCase):
         field = reference(json.loads(snap.stdout)["data"]["tree"], "textfield", "Search catalog")
         self.assertTrue(field)
         for mode,verified in (("child",True),("grandchild",True),("uncertain",True),
-                              ("missing",False),("invalid",False),("deep",False),("late",False)):
+                              ("missing",False),("invalid",False),("deep",False),("late",False),("zero",True)):
             with self.subTest(mode=mode):
-                result = subprocess.run([self.binary,"focus",field,"--timeout-ms=500"],env={**env,"FIXTURE_READS":"focus-"+mode},
+                result = subprocess.run([self.binary,"focus",field,"--timeout-ms=0" if mode == "zero" else "--timeout-ms=500"],env={**env,"FIXTURE_READS":"focus-"+mode},
                                         capture_output=True,text=True,timeout=5)
                 reply = json.loads(result.stdout)
                 self.assertEqual(result.stderr.count("focus attempt\n"),1)
