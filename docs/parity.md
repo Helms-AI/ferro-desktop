@@ -213,8 +213,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.100.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.100.0) carries 0.181.0 via [#210](https://github.com/Helms-AI/ferro-marketplace/pull/210) and [#211](https://github.com/Helms-AI/ferro-marketplace/pull/211). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#163](https://github.com/Helms-AI/ferro-desktop/pull/163) merged in order after required checks. The newest runtime on main is 0.181.0.
-- **Verification in progress** — [#164](https://github.com/Helms-AI/ferro-desktop/pull/164) merged with all 230 macOS tests passing.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#164](https://github.com/Helms-AI/ferro-desktop/pull/164) merged in order after required checks. The newest runtime on main is 0.182.0.
+- **Verification in progress** — [0.182.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52857457482) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3611,3 +3611,5 @@ The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a
 ## 0.182.0 — Packed app focus
 
 [The placement comparison](../ci/test_placement_live.py) used two disposable windows and an independent agent-desktop witness. Both drivers focused the window identified in their listings. [Four packed tests](../tests/test_packed_apps.py) and the simulated Space inventory passed. The grant is opt-in and specific to macOS packed mode.
+
+[PR #164](https://github.com/Helms-AI/ferro-desktop/pull/164) merged after the five required checks passed. Packed app launch is next.
