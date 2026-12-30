@@ -1,6 +1,15 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_dismiss_notification" {
+        return HelpPage {
+            path:"dismiss-notification",usage:"ferro-desktop --headed dismiss-notification INDEX [--app APP] [--expected-app APP] [--expected-title TITLE]",
+            options:"Provide the expected app or title. An app filter preserves original indexes.",
+            argv:"[\"ferro-desktop\",\"--headed\",\"dismiss-notification\",\"1\",\"--expected-app\",\"Calendar\"]",
+            output:"The dismissed record follows a confirmed decrease in matching rows.",
+            effects:"Removes a notification from an open Notification Center.",
+        }
+    }
     if tool == "desktop_notification_action" {
         return HelpPage {
             path:"notification-action",usage:"ferro-desktop --headed notification-action INDEX ACTION [--expected-app APP] [--expected-title TITLE]",
@@ -501,7 +510,7 @@ pub fn session_guide() -> str {
 
 pub fn help_mutation(tool: str) -> str {
     let gateway: bool = tool == "call" || tool == "mcp"
-    let mutation: str = if gateway || tool == "desktop_notification_action" || tool == "desktop_focus_window" || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "bring_to_front" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let mutation: str = if gateway || tool == "desktop_dismiss_notification" || tool == "desktop_notification_action" || tool == "desktop_focus_window" || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "bring_to_front" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
     mutation
 }
 

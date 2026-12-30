@@ -66,8 +66,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     let set_value: str = set_value_schema()
     let lifecycle: str = agent_lifecycle_catalog()
     let notifications: str = notification_catalog()
+    let dismiss: str = dismiss_schema()
     let notification_action: str = notification_action_schema()
-    "{\"tools\":[${version},${health},${lifecycle},${notifications},${notification_action},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    "{\"tools\":[${version},${health},${lifecycle},${notifications},${notification_action},${dismiss},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -100,7 +101,8 @@ pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, t
     }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
     if decode_target(name) == "desktop_list_notifications" { return notification_call(request,member(params,"arguments")) }
-    if decode_target(name) == "desktop_notification_action" { return notification_action_call(request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_dismiss_notification" { return notification_action_call("dismiss-notification",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_notification_action" { return notification_action_call("notification-action",request,member(params,"arguments")) }
     if name == "\"desktop_clipboard_get\"" || name == "\"desktop_clipboard_set\"" || name == "\"desktop_clipboard_clear\"" {
         let command: str = if name == "\"desktop_clipboard_get\"" { "clipboard-get" } else if name == "\"desktop_clipboard_set\"" { "clipboard-set" } else { "clipboard-clear" }
         let args: str = member(params, "arguments")

@@ -7,11 +7,12 @@ pub fn notification_action_schema() -> str {
 
 pub struct NotificationTarget {
     pub index: u32, pub action: str, pub app: str, pub title: str,
+    pub dismiss: bool, pub filter: str, pub filtered: bool,
     pub named: bool, pub by_app: bool, pub by_title: bool,
 }
 
-pub fn notification_target() -> NotificationTarget {
-    NotificationTarget { index:0u32,action:"",app:"",title:"",named:false,by_app:false,by_title:false }
+pub fn notification_target(dismiss: bool) -> NotificationTarget {
+    NotificationTarget { dismiss:dismiss,filtered:false,filter:"",index:0u32,action:"",app:"",title:"",named:false,by_app:false,by_title:false }
 }
 
 pub fn notification_argument(key: str, value: str, mut target: NotificationTarget) -> bool {
@@ -22,34 +23,35 @@ pub fn notification_argument(key: str, value: str, mut target: NotificationTarge
         return true
     }
     for i in 0..value.len() { if value.byte(i) == 0u8 { return false } }
-    if key == "action" && !target.named { target.action = value; target.named = true; return true }
+    if key == "app" && target.dismiss && !target.filtered { target.filter = value; target.filtered = true; return true }
+    if key == "action" && !target.dismiss && !target.named { target.action = value; target.named = true; return true }
     if key == "expected_app" && !target.by_app { target.app = value; target.by_app = true; return true }
     if key == "expected_title" && !target.by_title { target.title = value; target.by_title = true; return true }
     false
 }
 
-pub fn notification_action_cli(start: u64, end: u64, headed: bool) -> str {
-    let target: NotificationTarget = notification_target()
+pub fn notification_action_cli(command: str, start: u64, end: u64, headed: bool) -> str {
+    let target: NotificationTarget = notification_target(command == "dismiss-notification")
     let i: u64 = start
     while i < end {
         let arg: str = std.sys.Env.raw_arg(i)
         let key: str = if target.index == 0u32 { "index" } else { "action" }
         if fragment(arg,0u64,2u64) == "--" {
-            if i+1u64 >= end || (arg != "--expected-app" && arg != "--expected-title") { break }
-            key = if arg == "--expected-app" { "expected_app" } else { "expected_title" }
+            if i+1u64 >= end || (arg != "--expected-app" && arg != "--expected-title" && arg != "--app") { break }
+            key = if arg == "--app" { "app" } else if arg == "--expected-app" { "expected_app" } else { "expected_title" }
             i = i+1u64
         }
         if !notification_argument(key,std.sys.Env.raw_arg(i),mut target) { break }
         i = i+1u64
     }
-    if i != end || !target.named || target.index == 0u32 {
-        return reference_error("notification-action","INVALID_ARGS","Provide an index, action and identity")
+    if i != end || (!target.dismiss && !target.named) || target.index == 0u32 {
+        return reference_error(command,"INVALID_ARGS","Provide a valid notification target")
     }
     notification_action_report(target,headed)
 }
 
-pub fn notification_action_call(request: RequestContext, args: str) -> str {
-    let target: NotificationTarget = notification_target()
+pub fn notification_action_call(command: str, request: RequestContext, args: str) -> str {
+    let target: NotificationTarget = notification_target(command == "dismiss-notification")
     let invalid: str = rpc_error(request.id,32602u32,"Invalid notification action arguments")
     if args.len() < 2u64 || args.byte(0u64) != 123u8 { return invalid }
     let i: u64 = whitespace(args,1u64)
@@ -64,19 +66,20 @@ pub fn notification_action_call(request: RequestContext, args: str) -> str {
         i = whitespace(args,stop)
         if i < args.len() && args.byte(i) == 44u8 { i = whitespace(args,i+1u64) }
     }
-    if i+1u64 != args.len() || args.byte(i) != 125u8 || target.index == 0u32 || !target.named { return invalid }
+    if i+1u64 != args.len() || args.byte(i) != 125u8 || target.index == 0u32 || (!target.dismiss && !target.named) { return invalid }
     tool_result(request,notification_action_report(target,request.headed))
 }
 
 pub fn notification_action_report(target: NotificationTarget, headed: bool) -> str {
-    let command: str = "notification-action"
+    let command: str = if target.dismiss { "dismiss-notification" } else { "notification-action" }
     if target.app == "" && target.title == "" {
-        return reference_error(command,"INVALID_ARGS","notification-action requires --expected-app or --expected-title")
+        return reference_error(command,"INVALID_ARGS","${command} requires --expected-app or --expected-title")
     }
     if !headed { return reference_error(command,"POLICY_DENIED","Notification actions require an explicit --headed launch") }
     let wanted: NotificationAction = NotificationAction { index:target.index,action:target.action,
         app:if target.by_app { target.app.as_cstr() } else { Ptr.null() },
         title:if target.by_title { target.title.as_cstr() } else { Ptr.null() },deadline:monotonic_ms()+5000u64 }
+    if target.dismiss { return dismiss_notification(wanted,target.filter) }
     let out: str = buffer_of(ad_action_result_size())
     let status: i32 = run_notification_action(wanted,out.as_cstr())
     if status != 0i32 {
