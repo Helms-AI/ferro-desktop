@@ -77,6 +77,38 @@ class SnapshotReads(unittest.TestCase):
         self.assertLess(normal.scalars + normal.batches, fallback.scalars)
         print(name, normal.scalars, "scalar +", normal.batches, "batch vs", fallback.scalars, "scalar")
 
+    def test_partial_tree(self) -> None:
+        name = "FerroBatchPartial"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "fixture://catalog/ active=false")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        subprocess.run([self.binary, "wait", "--app", name, "--text", "Search catalog", "--timeout", "4000"],
+                       env=env, capture_output=True, check=True, timeout=5)
+        listing = subprocess.run([self.binary, "list-windows", "--app", name], capture_output=True,
+                                 text=True, timeout=5, env=env, check=True)
+        window, = json.loads(listing.stdout)["data"]
+        self.assertEqual(window["pid"], fixture.pid)
+        args = {"pid": fixture.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
+                "max_elements": 22, "tree_format": "elements"}
+        counts: list[int] = []
+        roles: list[list[str]] = []
+        for mode in ("native", "scalar", "short"):
+            result = subprocess.run([self.binary, "call", "get_window_state", json.dumps(args)], timeout=5,
+                                    env={**env, "FIXTURE_READS": mode}, capture_output=True, text=True, check=True)
+            data = json.loads(result.stdout)
+            self.assertNotIn("fixture-only-sentinel", result.stdout)
+            self.assertNotIn("unguarded value", result.stderr)
+            self.assertIn("batch\n", result.stderr)
+            self.assertEqual(data["truncation_reason"], "node_budget")
+            roles.append([row["role"] for row in data["elements"]])
+            self.assertIn("AXTextField", roles[-1])
+            counts.append(result.stderr.count("scalar\n") + (result.stderr.count("batch\n") if mode == "native" else 0))
+        self.assertEqual(roles[0], roles[1])
+        self.assertEqual(roles[0], roles[2])
+        self.assertLess(counts[0], counts[1])
+        print(name, counts)
+
     def test_wait(self) -> None:
         name = "FerroBatchWait"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Outline.swift"))
