@@ -1,0 +1,228 @@
+namespace desktop;
+
+// All Foundation objects belong to the enclosing packed request. Only matching
+// bundles are retained when the per-bundle autorelease pool drains.
+extern fn CFDictionaryGetTypeID() -> u64
+
+pub struct InstalledNames {
+    pub query: Ptr,
+    pub languages: Ptr,
+    pub matches: Ptr,
+    pub seen: Ptr,
+}
+
+pub struct BundleNames {
+    pub rank: i64,
+    pub preferred: i64,
+    pub display: Ptr,
+}
+
+pub struct BundleChoice {
+    pub path: Ptr,
+    pub bundle: Ptr,
+    pub refusal: str,
+}
+
+pub fn name_array() -> Ptr {
+    class_call("NSMutableArray","array")
+}
+
+pub fn name_files(path: Ptr) -> Ptr {
+    let list: Ptr = file_query(class_call("NSFileManager","defaultManager"),selector("contentsOfDirectoryAtPath:error:"),path,Ptr.null())
+    send_argument(list,selector("sortedArrayUsingSelector:"),selector("compare:"))
+}
+
+pub fn name_plist(path: Ptr) -> Ptr {
+    send_argument(objc_getClass("NSDictionary".as_cstr()),selector("dictionaryWithContentsOfFile:"),path)
+}
+
+pub fn name_replace(text: Ptr, old: str, replacement: str) -> Ptr {
+    file_query(text,selector("stringByReplacingOccurrencesOfString:withString:"),ns_string(old),ns_string(replacement))
+}
+
+pub fn name_fold(text: str) -> Ptr {
+    let lower: Ptr = send_object(ns_string(exact_trim(text)),selector("lowercaseString"))
+    let folded: Ptr = send_object(lower,selector("decomposedStringWithCanonicalMapping"))
+    name_replace(name_replace(folded,"i̇","i"),"ı","i")
+}
+
+pub fn name_language(language: Ptr, languages: Ptr) -> i64 {
+    if language.is_null() || CFGetTypeID(language) != CFStringGetTypeID() || native_text(language) == "Base" { return -1i64 }
+    let canonical: Ptr = send_argument(objc_getClass("NSLocale".as_cstr()),selector("canonicalLanguageIdentifierFromString:"),language)
+    let tag: Ptr = send_object(name_replace(canonical,"_","-"),selector("lowercaseString"))
+    let code: str = native_text(tag)
+    if code == "" { return -1i64 }
+    let prefix: Ptr = ns_string("${code}-")
+    let split: Ptr = selector("componentsSeparatedByString:")
+    let parts: Ptr = send_argument(tag,split,ns_string("-"))
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(languages) {
+        let wanted: Ptr = send_object(name_replace(CFArrayGetValueAtIndex(languages,i),"_","-"),selector("lowercaseString"))
+        if native_text(wanted) == code || send_contains(wanted,selector("hasPrefix:"),prefix) != 0u8 { return i }
+        if CFArrayGetCount(parts) == 2i64 {
+            let pieces: Ptr = send_argument(wanted,split,ns_string("-"))
+            if native_text(CFArrayGetValueAtIndex(pieces,0i64)) == native_text(CFArrayGetValueAtIndex(parts,0i64)) && send_contains(pieces,selector("containsObject:"),CFArrayGetValueAtIndex(parts,1i64)) != 0u8 { return i }
+        }
+        i = i + 1i64
+    }
+    -1i64
+}
+
+pub fn consider_name(query: Ptr, text: str, preference: i64, mut names: BundleNames) {
+    if text == "" { return }
+    if preference >= 0i64 && preference < names.preferred {
+        names.display = ns_string(text)
+        names.preferred = preference
+    }
+    let value: Ptr = name_fold(text)
+    let bonus: i64 = if preference >= 0i64 { 1i64 } else { 0i64 }
+    let rank: i64 = 0i64
+    if send_contains(value,selector("isEqualToString:"),query) != 0u8 { rank = 4i64 + bonus }
+    else if send_contains(value,selector("hasPrefix:"),query) != 0u8 { rank = 2i64 + bonus }
+    else if send_contains(value,selector("containsString:"),query) != 0u8 { rank = 1i64 }
+    if rank > names.rank { names.rank = rank }
+}
+
+pub fn consider_labels(index: InstalledNames, plist: Ptr, language: Ptr, mut names: BundleNames) {
+    if plist.is_null() || CFGetTypeID(plist) != CFDictionaryGetTypeID() { return }
+    let preference: i64 = name_language(language,index.languages)
+    consider_name(index.query,plist_label(plist,"CFBundleDisplayName"),preference,mut names)
+    consider_name(index.query,plist_label(plist,"CFBundleName"),preference,mut names)
+}
+
+pub fn translated_names(index: InstalledNames, resources: Ptr, mut names: BundleNames) {
+    let join: Ptr = selector("stringByAppendingPathComponent:")
+    let table: Ptr = name_plist(send_argument(resources,join,ns_string("InfoPlist.loctable")))
+    if !table.is_null() {
+        let keys: Ptr = send_object(table,selector("allKeys"))
+        let i: i64 = 0i64
+        while i < CFArrayGetCount(keys) {
+            let key: Ptr = CFArrayGetValueAtIndex(keys,i)
+            consider_labels(index,send_argument(table,selector("objectForKey:"),key),key,mut names)
+            i = i + 1i64
+        }
+    }
+    let folders: Ptr = name_files(resources)
+    if folders.is_null() { return }
+    let j: i64 = 0i64
+    while j < CFArrayGetCount(folders) {
+        let folder: Ptr = CFArrayGetValueAtIndex(folders,j)
+        j = j + 1i64
+        if native_text(send_object(folder,selector("pathExtension"))) != "lproj" { continue }
+        let file: Ptr = send_argument(send_argument(resources,join,folder),join,ns_string("InfoPlist.strings"))
+        consider_labels(index,name_plist(file),send_object(folder,selector("stringByDeletingPathExtension")),mut names)
+    }
+}
+
+pub fn inspect_bundle_names(index: InstalledNames, path: Ptr) {
+    let location: str = native_text(path)
+    if !dictionary_value(index.seen,location).is_null() { return }
+    put(index.seen,location,path)
+    let info: Ptr = name_plist(ns_string("${location}/Contents/Info.plist"))
+    let id: str = plist_label(info,"CFBundleIdentifier")
+    if id == "" { return }
+    let stem: Ptr = send_object(send_object(path,selector("lastPathComponent")),selector("stringByDeletingPathExtension"))
+    let title: str = plist_label(info,"CFBundleDisplayName")
+    if title == "" { title = plist_label(info,"CFBundleName") }
+    if title == "" { title = native_text(stem) }
+    let names: BundleNames = BundleNames { rank: 0i64, preferred: CFArrayGetCount(index.languages), display: ns_string(title) }
+    consider_name(index.query,native_text(stem),-1i64,mut names)
+    consider_labels(index,info,Ptr.null(),mut names)
+    translated_names(index,ns_string("${location}/Contents/Resources"),mut names)
+    if names.rank == 0i64 { return }
+    let row: Ptr = new_map()
+    put(row,"title",ns_string(title))
+    put(row,"display",names.display)
+    put(row,"path",path)
+    put(row,"id",ns_string(id))
+    put(row,"rank",pid_number(names.rank.to_i32()))
+    append_object(index.matches,selector("addObject:"),row)
+}
+
+pub fn search_app_folder(index: InstalledNames, folder: Ptr, nested: bool) {
+    let files: Ptr = name_files(folder)
+    if files.is_null() { return }
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(files) {
+        let entry: Ptr = CFArrayGetValueAtIndex(files,i)
+        i = i + 1i64
+        let app: bool = native_text(send_object(entry,selector("pathExtension"))) == "app"
+        if !app { continue }
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let child: Ptr = send_argument(folder,selector("stringByAppendingPathComponent:"),entry)
+        inspect_bundle_names(index,child)
+        objc_autoreleasePoolPop(pool)
+    }
+    if !nested { return }
+    i = 0i64
+    while i < CFArrayGetCount(files) {
+        let entry: Ptr = CFArrayGetValueAtIndex(files,i)
+        i = i + 1i64
+        if native_text(send_object(entry,selector("pathExtension"))) != "app" {
+            search_app_folder(index,send_argument(folder,selector("stringByAppendingPathComponent:"),entry),false)
+        }
+    }
+}
+
+pub fn match_label(rows: Ptr, row: Ptr) -> str {
+    let name: str = plist_label(row,"display")
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(rows) {
+        let other: Ptr = CFArrayGetValueAtIndex(rows,i)
+        if other != row && plist_label(other,"display") == name { return plist_label(row,"title") }
+        i = i + 1i64
+    }
+    name
+}
+
+pub fn choose_installed(rows: Ptr) -> BundleChoice {
+    let best: Ptr = Ptr.null()
+    let tied: bool = false
+    let suggestions: str = ""
+    let shown: Ptr = new_map()
+    let count: i64 = 0i64
+    let rank: i64 = 5i64
+    while rank > 0i64 {
+        let i: i64 = 0i64
+        while i < CFArrayGetCount(rows) {
+            let row: Ptr = CFArrayGetValueAtIndex(rows,i)
+            i = i + 1i64
+            if send_integer(dictionary_value(row,"rank"),selector("integerValue")) != rank { continue }
+            if rank > 1i64 && best.is_null() { best = row }
+            else if !best.is_null() && send_integer(dictionary_value(best,"rank"),selector("integerValue")) == rank && plist_label(best,"id") != plist_label(row,"id") { tied = true }
+            if count >= 5i64 { continue }
+            let label: str = match_label(rows,row)
+            if !dictionary_value(shown,label).is_null() { continue }
+            put(shown,label,row)
+            suggestions = if count == 0i64 { label } else { "${suggestions}, ${label}" }
+            count = count + 1i64
+        }
+        if !best.is_null() && !tied {
+            return BundleChoice { path: dictionary_value(best,"path"), bundle: dictionary_value(best,"id"), refusal: "" }
+        }
+        rank = rank - 1i64
+    }
+    let error: str = if tied { "launch failed: several apps match: ${suggestions}" } else if count > 0i64 { "launch failed: no matching app. Closest: ${suggestions}" } else { "launch failed: no matching app" }
+    BundleChoice { path: Ptr.null(), bundle: Ptr.null(), refusal: error }
+}
+
+pub fn installed_choice(name: str) -> BundleChoice {
+    let query: str = exact_trim(name)
+    while query.len() >= 4u64 && fragment(query,query.len()-4u64,query.len()) == ".app" {
+        query = fragment(query,0u64,query.len()-4u64)
+    }
+    let rows: Ptr = name_array()
+    if exact_trim(query) == "" { return choose_installed(rows) }
+    let index: InstalledNames = InstalledNames { query: name_fold(query), languages: class_call("NSLocale","preferredLanguages"), matches: rows, seen: new_map() }
+    search_app_folder(index,ns_string("/Applications"),true)
+    search_app_folder(index,ns_string("/System/Applications"),true)
+    search_app_folder(index,ns_string("/System/Applications/Utilities"),true)
+    search_app_folder(index,ns_string("/Applications/Utilities"),true)
+    let home: str = std.sys.Env.var("HOME")
+    if home != "" && home.byte(0u64) == 47u8 {
+        search_app_folder(index,ns_string("${home}/Applications"),true)
+        search_app_folder(index,ns_string("${home}/Applications/Chrome Apps.localized"),true)
+    }
+    inspect_bundle_names(index,ns_string("/System/Library/CoreServices/Finder.app"))
+    choose_installed(rows)
+}

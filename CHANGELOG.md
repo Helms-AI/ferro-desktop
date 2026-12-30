@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.187.0
+
+- Match installed macOS apps in packed MCP by localized names and unique
+  prefixes. Prefer exact names and preferred languages, suggest up to five
+  candidates on ties and keep the embedded exact-name contract unchanged.
+
 ## 0.186.0
 
 - Packed macOS launch lets Launch Services resolve an explicit bundle ID
