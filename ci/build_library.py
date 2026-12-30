@@ -24,6 +24,7 @@ EXPORTS: dict[str, str] = {
     "cua_driver_metadata_json_v1": "i32 (ptr, ptr, ptr)",
     "cua_driver_list_tools_json_v1": "i32 (ptr, ptr, ptr)",
     "ad_abi_version": "i32 ()",
+    "ad_window_op_exact": "i32 (ptr, ptr, ptr)",
     "ad_get_tree_exact": "i32 (ptr, ptr, ptr, ptr)",
     "ad_free_tree": "void (ptr)",
     "ad_find_exact": "i32 (ptr, ptr, ptr, ptr)",

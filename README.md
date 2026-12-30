@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 37 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 40 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -502,6 +502,9 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `--headed mouse-move --xy X,Y` | `desktop_mouse_move` | Glide to a point with visible feedback. Requires explicit host opt-in. |
 | `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
 | `call click JSON` | `click` | One background AXPress on a supported element token |
+| `move-window --window-id ID --x X --y Y` | `desktop_move_window` | Move a visible macOS window in points |
+| `resize-window --window-id ID --width W --height H` | `desktop_resize_window` | Resize a visible macOS window in points |
+| `call set_window_frame JSON` | `set_window_frame` | Move and resize a visible macOS window and check the result |
 | `call set_value JSON` | `set_value` | Set a nonsecure text field by token and check the native value |
 | `list-apps [--app NAME]` | `desktop_list_apps` | Running GUI applications with process start identity |
 | `list-windows --app NAME` | `desktop_list_windows` | Visible layer-zero windows for an exact app name or bundle ID |
@@ -575,7 +578,26 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
-Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 69 of the 89 pinned agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 70 of the 89 pinned agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
+
+Use `move-window` and `resize-window` with a string `--window-id` from
+`list-windows`. Both accept `--app`. If you omit both selectors, Ferro
+checks the focused application. It refuses ambiguous matches. Use
+`--x=-100` for a negative coordinate. The equivalent MCP tools are
+`desktop_move_window` and `desktop_resize_window`.
+
+To move or resize one visible macOS window from C, call
+`ad_window_op_exact` with a record from `ad_list_windows_exact` and
+an `AdWindowOp` of kind `AD_WINDOW_OP_KIND_MOVE` or
+`AD_WINDOW_OP_KIND_RESIZE`. Minimize, maximize and restore return
+`AD_RESULT_ERR_ACTION_NOT_SUPPORTED`.
+
+For Cua-style placement on macOS, pass `pid`, `window_id`, `x`, `y`,
+`width` and `height` to `call set_window_frame` or the MCP tool
+`set_window_frame`. Use the coordinates and IDs from `list_windows`.
+This changes the live window. A confirmed result allows a difference
+of up to two points per component. If verification fails, inspect the
+current frame before deciding whether to try again.
 
 For a raw macOS accessibility tree, pass a window from
 `ad_list_windows_exact`, an `AdTreeOptions` value and an empty `AdNodeTree`

@@ -1,0 +1,106 @@
+namespace desktop;
+
+pub fn placement_schema() -> str {
+    // Public input schema from Cua portable contract 0.12.0.
+    let height_field: str = "{\"description\":\"New height, in the same units as list_windows bounds.\",\"minimum\":1,\"type\":\"number\"}"
+    let pid_field: str = "{\"description\":\"Process ID that owns the window.\",\"minimum\":1,\"type\":\"integer\"}"
+    let session_field: str = "{\"description\":\"For multi-call work, prefer a short public session label and repeat it on every call that\\naccepts it.\",\"type\":\"string\"}"
+    let width_field: str = "{\"description\":\"New width, in the same units as list_windows bounds.\",\"minimum\":1,\"type\":\"number\"}"
+    let window_id_field: str = "{\"description\":\"Window ID from list_windows.\",\"minimum\":1,\"type\":\"integer\"}"
+    let x_field: str = "{\"description\":\"New left edge in the desktop coordinate space reported by list_windows.\",\"type\":\"number\"}"
+    let y_field: str = "{\"description\":\"New top edge in the desktop coordinate space reported by list_windows.\",\"type\":\"number\"}"
+    let properties: str = "{\"height\":${height_field},\"pid\":${pid_field},\"session\":${session_field},\"width\":${width_field},\"window_id\":${window_id_field},\"x\":${x_field},\"y\":${y_field}}"
+    let input: str = "{\"type\":\"object\",\"properties\":${properties},\"required\":[\"pid\",\"window_id\",\"x\",\"y\",\"width\",\"height\"],\"additionalProperties\":false}"
+    let hints: str = "{\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    "{\"name\":\"set_window_frame\",\"description\":\"Move and resize one exact macOS window using list_windows coordinates and verify the result.\",\"inputSchema\":${input},\"annotations\":${hints},\"capabilities\":[\"window.frame.set\"],\"risk\":${risk}}"
+}
+
+pub struct PlacementQuery {
+    pub app: str,
+    pub window: str,
+    pub pid: i32,
+    pub id: u32,
+    pub frame: ScreenRect,
+    pub has_x: bool,
+    pub has_y: bool,
+    pub session: bool,
+}
+
+pub fn placement_field(mut query: PlacementQuery, key: str, raw: str) -> bool {
+    if raw == "" { return false }
+    if key == "session" {
+        if query.session || raw.byte(0u64) != 34u8 { return false }
+        query.session = true
+        return true
+    }
+    if key == "window_id" || key == "pid" {
+        if raw.len() > 10u64 || digits_end(raw,0u64) != raw.len() { return false }
+        let n: u64 = decimal_digits(raw)
+        if n == 0u64 { return false }
+        if key == "pid" && query.pid == 0i32 && n <= 2147483647u64 { query.pid = n.to_i32() }
+        else if key == "window_id" && query.id == 0u32 && n <= 4294967295u64 { query.id = n.to_u32() }
+        else { return false }
+        return true
+    }
+    if number_end(raw,0u64) != raw.len() { return false }
+    let value: f64 = strtod(raw.as_cstr(),Ptr.null())
+    if key == "x" && !query.has_x { query.frame.x = value; query.has_x = true }
+    else if key == "y" && !query.has_y { query.frame.y = value; query.has_y = true }
+    else if key == "width" && query.frame.width == 0.0 && value >= 1.0 { query.frame.width = value }
+    else if key == "height" && query.frame.height == 0.0 && value >= 1.0 { query.frame.height = value }
+    else { return false }
+    true
+}
+
+pub fn parse_placement(raw: str, command: str, mut query: PlacementQuery) -> bool {
+    let start: u64 = whitespace(raw,0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw,start,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw,start+1u64)
+    while pos < end-1u64 {
+        let name_end: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,name_end))
+        let first: u64 = whitespace(raw,whitespace(raw,name_end)+1u64)
+        let stop: u64 = value_end(raw,first,0u64)
+        let value: str = fragment(raw,first,stop)
+        if command == "set_window_frame" {
+            if !placement_field(mut query,key,value) { return false }
+        } else if !agent_placement_field(mut query,command,key,value) { return false }
+        pos = whitespace(raw,stop)
+        if pos == end-1u64 { break }
+        pos = whitespace(raw,pos+1u64)
+    }
+    if command == "move-window" { return query.has_x && query.has_y }
+    if command == "resize-window" { return query.frame.width > 0.0 && query.frame.height > 0.0 }
+    query.pid > 0i32 && query.id > 0u32 && query.has_x && query.has_y
+}
+
+pub fn empty_placement() -> PlacementQuery {
+    let frame: ScreenRect = ScreenRect { x:0.0,y:0.0,width:0.0,height:0.0 }
+    PlacementQuery { app:"",window:"",pid:0i32,id:0u32,frame:frame,has_x:false,has_y:false,session:false }
+}
+
+pub fn set_window_frame(raw: str) -> DiscoveryResult {
+    let query: PlacementQuery = empty_placement()
+    if !parse_placement(raw,"set_window_frame",mut query) { return token_refusal("invalid_arguments","Expected one complete window frame","") }
+    let change: FrameChange = FrameChange { tolerance:2.0,size_threshold:2.0,position:true,size:true,frame:query.frame }
+    if !valid_frame_change(change) { return token_refusal("invalid_arguments","Invalid window frame","") }
+    let info: Captured = empty_capture()
+    if !inspect_window(query.id,mut info) || info.owner.pid != query.pid {
+        return token_refusal("window_not_found","No matching window for this process","")
+    }
+    let result: FrameResult = place_window(info.owner,change)
+    if result.code != 0i32 && !result.attempted {
+        let code: str = if result.code == -1i32 { "permission_denied" } else if result.code == -7i32 { "window_not_found" }
+            else if result.code == -9i32 { "timeout" } else { "route_unavailable" }
+        return token_refusal(code,result.message,"")
+    }
+    let confirmed: bool = result.code == 0i32
+    let text: str = if confirmed { "Set and verified the requested window frame." } else { "The frame could not be verified. Inspect the window before retrying." }
+    let effect: str = if confirmed { "confirmed" } else { "unverifiable" }
+    let evidence: str = if confirmed { ",\"evidence\":[{\"kind\":\"value_readback\",\"detail\":\"the window system reports the requested frame\"}]" } else { "" }
+    let data: str = "{\"delivery\":{\"mode\":\"not_applicable\"},\"route\":\"accessibility\",\"effect\":\"${effect}\",\"summary\":\"${text}\"${evidence}}"
+    DiscoveryResult { content:text,structured:data,failed:false }
+}

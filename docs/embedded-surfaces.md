@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-69 of 89 declared names exported.
+70 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_version` | `AdResult (char **)` | same spelling | exported |
 | `ad_wait` | `AdResult (const struct AdAdapter *, const struct AdWaitArgs *, char **)` | same spelling | exported |
 | `ad_wait_args_size` | `size_t (void)` | same spelling | exported |
-| `ad_window_op_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdWindowOp)` | absent | absent |
+| `ad_window_op_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdWindowOp)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, AdWindowOp)` | exported |
 
 ## Cua Driver
 

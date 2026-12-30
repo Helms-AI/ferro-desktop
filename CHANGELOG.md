@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.83.0
+
+- Use `move-window` and `resize-window` or their MCP equivalents with window IDs from `list-windows`.
+- Move and resize a visible macOS window with `set_window_frame`
+  through the CLI or MCP. Check the effect using WindowServer bounds.
+- Support move and resize in the embedded `ad_window_op_exact` API
+  with process validation and a shared interaction lock.
+
 ## 0.82.0
 
 - Read a macOS accessibility tree as a breadth-first C array with
