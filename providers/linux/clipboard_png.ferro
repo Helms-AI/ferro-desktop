@@ -23,7 +23,7 @@ pub fn export_png_at(directory: i32, name: str, data: Ptr, size: u64) -> bool {
     ok
 }
 
-pub fn publish_png(path: str, data: Ptr, size: u64) -> bool {
+pub fn publish_png(path: str, data: Ptr, size: u64, private_dir: bool) -> bool {
     // Anchor every component with O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC.
     let dir: i32 = openat(-100i32,"/".as_cstr(),573440i32,0i32)
     if dir < 0i32 { return false }
@@ -35,10 +35,10 @@ pub fn publish_png(path: str, data: Ptr, size: u64) -> bool {
         let name: str = fragment(path,first,end)
         if name == "" || name == "." || name == ".." { break }
         if end == path.len() {
-            ok = export_png_at(dir,name,data,size)
+            ok = (!private_dir || private_object(dir,true)) && export_png_at(dir,name,data,size)
             break
         }
-        let next: i32 = openat(dir,name.as_cstr(),573440i32,0i32)
+        let next: i32 = png_directory_child(dir,name,false)
         if next < 0i32 { break }
         let _ = g_close(dir,Ptr.null())
         dir = next
@@ -48,11 +48,11 @@ pub fn publish_png(path: str, data: Ptr, size: u64) -> bool {
     ok
 }
 
-pub fn x11_png_result(path: str, data: Ptr, size: u64) -> str {
+pub fn x11_png_result(path: str, data: Ptr, size: u64, private_dir: bool) -> str {
     if !png_chunks(data,size) || !png_pixels(data,size) {
         return linux_failure("clipboard-get","ACTION_FAILED","Invalid clipboard PNG")
     }
-    if !publish_png(path,data,size) {
+    if !publish_png(path,data,size,private_dir) {
         return linux_failure("clipboard-get","ACTION_FAILED","Choose a new file in a writable directory without symlinks")
     }
     let width: u64 = png_word(data,16u64)
@@ -63,6 +63,10 @@ pub fn x11_png_result(path: str, data: Ptr, size: u64) -> str {
 
 pub fn x11_output_args(format: str, path: str, mut request: ClipboardFormat) -> bool {
     if format != "image" && format != "png" && format != "auto" { return false }
+    if path == "" {
+        request = requested_clipboard_format(format)
+        return true
+    }
     if path.len() < 2u64 || path.len() >= 4096u64 || path.byte(0u64) != 47u8 { return false }
     for i in 0..path.len() {
         if path.byte(i) == 0u8 { return false }
@@ -94,6 +98,7 @@ pub fn x11_output_rpc(raw: str, mut request: ClipboardFormat) -> bool {
         else if key == "out" && output == "" { output = value }
         else { return false }
         pos = whitespace(raw,last)
+        if pos == end-1u64 { break }
         if i == 0u64 { pos = whitespace(raw,pos+1u64) }
     }
     pos == end-1u64 && x11_output_args(format,output,mut request)
@@ -123,4 +128,48 @@ pub fn x11_output_cli(first: u64, count: u64, mut request: ClipboardFormat) -> b
         else { return false }
     }
     x11_output_args(format,output,mut request)
+}
+
+extern fn mkdirat(dir: i32, name: Ptr, mode: i32) -> i32
+extern fn g_uuid_string_random() -> Ptr
+
+pub fn png_directory_child(dir: i32, name: str, create: bool) -> i32 {
+    if name == "" || name == "." || name == ".." { return -1i32 }
+    let fd: i32 = openat(dir,name.as_cstr(),573440i32,0i32)
+    if fd < 0i32 && create {
+        let _ = mkdirat(dir,name.as_cstr(),448i32)
+        fd = openat(dir,name.as_cstr(),573440i32,0i32)
+    }
+    fd
+}
+
+pub fn png_session_output(session: str) -> str {
+    let cache: str = Ptr.to_str(g_get_user_cache_dir())
+    let limit: u64 = cache.len()
+    while limit > 1u64 && cache.byte(limit - 1u64) == 47u8 { limit = limit - 1u64 }
+    let root: str = fragment(cache,0u64,limit)
+    if root.len() < 2u64 || root.len() > 3800u64 || root.byte(0u64) != 47u8 { return "" }
+    let dir: i32 = openat(-100i32,"/".as_cstr(),573440i32,0i32)
+    if dir < 0i32 { return "" }
+    let first: u64 = 1u64
+    while first < root.len() {
+        let end: u64 = first
+        while end < root.len() && root.byte(end) != 47u8 { end = end + 1u64 }
+        let next: i32 = png_directory_child(dir,fragment(root,first,end),end == root.len())
+        let _ = g_close(dir,Ptr.null())
+        if next < 0i32 { return "" }
+        dir = next
+        first = end + 1u64
+    }
+    let key: str = if session == "" || session == "@cli" { "temporary" } else { linux_digest(session) }
+    let name: str = "ferro-desktop-clipboard-${key}"
+    let folder: i32 = png_directory_child(dir,name,true)
+    let _ = g_close(dir,Ptr.null())
+    if folder < 0i32 { return "" }
+    let ok: bool = private_object(folder,true)
+    let _ = g_close(folder,Ptr.null())
+    if !ok { return "" }
+    let id: str = take_text(g_uuid_string_random())
+    if id.len() != 36u64 { return "" }
+    "${root}/${name}/clipboard-${id}.png"
 }

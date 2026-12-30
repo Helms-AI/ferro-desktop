@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 27 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 27 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -127,7 +127,7 @@ front. Use `list-windows` for the accessibility IDs used by snapshot.
 
 On Windows and X11, `clipboard-get --format auto` or MCP
 `{"format":"auto"}` selects file references first, then images, then
-text. Windows refuses images. X11 requires an explicit destination for images.
+text. Windows refuses images. X11 exports PNG files.
 Request text explicitly if that is the only content you need.
 
 On Windows, use `ferro-desktop call clipboard_read '{}'` or the MCP tool
@@ -346,8 +346,11 @@ Use `desktop_list_windows` or `list-windows` for the accessibility IDs
 accepted by snapshot and find.
 
 On X11, use `clipboard-get --format image --out /absolute/path.png`
-or `desktop_clipboard_get` with `format` set to `image` and an absolute
-`out` path. Choose a new file. Ferro validates PNG chunks and compressed
+or `desktop_clipboard_get` with `format` set to `image`. Omit `out` to
+create a new file in a private directory under the user cache. Named
+sessions use separate directories. An unnamed session uses the shared
+temporary directory for this account. Remove exports when finished.
+For a chosen path, use a new absolute filename. Ferro validates PNG chunks and compressed
 scanline length before publishing a private file. It refuses path
 symlinks and existing destinations. The directory must support unnamed
 temporary files. With `auto`, a text or file result leaves the path unused.

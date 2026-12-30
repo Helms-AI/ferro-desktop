@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.74.0
+
+- Export X11 clipboard PNGs without supplying a destination. Named
+  sessions have separate private directories under the user cache.
+  Exports remain on disk until removed.
+
 ## 0.73.0
 
 - Export an X11 clipboard PNG to a new absolute path through CLI or MCP.

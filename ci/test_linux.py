@@ -38,7 +38,7 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_clipboard_png"):
             flags.extend(["--target","image/png"])
             if self._testMethodName.endswith("_bad"): flags.append("--bad-png")
-        if self._testMethodName == "test_clipboard_auto_pending_image":
+        if self._testMethodName == "test_clipboard_auto_unsafe_cache":
             flags.extend(["--target","image/png","--trace-selection"])
         if self._testMethodName.startswith("test_clipboard_files"):
             mode = self._testMethodName.split("_")[-1]
@@ -119,8 +119,13 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(recovered["result"]["tools"])
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
-    def test_clipboard_auto_pending_image(self) -> None:
-        proc = subprocess.run([self.bin,"clipboard-get","--format","auto"],capture_output=True,timeout=8)
+    def test_clipboard_auto_unsafe_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            alias = Path(home)/"link"
+            alias.symlink_to(home,target_is_directory=True)
+            proc = subprocess.run([self.bin,"clipboard-get","--format","auto"],capture_output=True,timeout=8,
+                                  env={**os.environ,"XDG_CACHE_HOME":str(alias)})
+            self.assertEqual(list(Path(home).iterdir()),[alias])
         self.assertEqual(proc.returncode,1)
         self.assertEqual(json.loads(proc.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
         assert self.app.stdout
@@ -169,6 +174,43 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(result.returncode,1)
             self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_FAILED")
             self.assertEqual(list(Path(home).iterdir()),[])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_png_sessions(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"XDG_CACHE_HOME":home,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            pin = os.environ.get("AGENT_DESKTOP_LINUX")
+            if pin:
+                reply = subprocess.check_output([pin,"clipboard-get","--format","image"],env=env,timeout=10)
+                data = json.loads(reply)["data"]
+                self.assertEqual(data["type"],"image")
+                self.assertEqual(Path(data["path"]).stat().st_mode & 0o777,0o600)
+            paths: list[Path] = []
+            for label in ("Project","project","Project",""):
+                env["XDG_CACHE_HOME"] = home + ("///" if not label else "")
+                prefix = [self.bin,"--session",label] if label else [self.bin]
+                reply = subprocess.check_output([*prefix,"clipboard-get","--format","auto"],env=env,timeout=10)
+                target = Path(json.loads(reply)["data"]["path"])
+                self.assertTrue(target.resolve().is_relative_to(Path(home)))
+                self.assertEqual(target.parent.stat().st_mode & 0o777,0o700)
+                self.assertEqual(target.stat().st_mode & 0o777,0o600)
+                paths.append(target)
+            self.assertEqual(len(set(paths)),4)
+            self.assertEqual(len({target.parent for target in paths}),3)
+            self.assertEqual(paths[0].parent,paths[2].parent)
+            frame = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                                "params":{"name":"desktop_clipboard_get","arguments":{"format":"image"}}})
+            result = subprocess.check_output([self.bin,"--session","Project","mcp"],env=env,
+                                             input=frame+"\n",text=True,timeout=10)
+            exported = Path(json.loads(result)["result"]["structuredContent"]["data"]["path"])
+            self.assertEqual(exported.parent,paths[0].parent)
+            self.assertNotIn(exported,paths)
+            self.assertEqual(exported.read_bytes(),paths[0].read_bytes())
+            exported.parent.chmod(0o755)
+            failed = subprocess.run([self.bin,"--session","Project","clipboard-get","--format=image"],
+                                    env=env,capture_output=True,timeout=10)
+            self.assertEqual(failed.returncode,1)
+            self.assertEqual(len(list(exported.parent.iterdir())),3)
 
     def check_auto(self, expected: str) -> None:
         with tempfile.TemporaryDirectory() as home:
@@ -268,7 +310,7 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(json.loads(self.cli("clipboard-get",*args))["data"],expected)
         frames = [json.dumps({"jsonrpc":"2.0","method":"tools/call","id":i,
                               "params":{"name":"desktop_clipboard_get","arguments":args}})
-                  for i,args in enumerate(({"format":"text"},{"format":"image"},{"text":True},{}))]
+                  for i,args in enumerate(({"format":"text"},{"format":"image","out":False},{"text":True},{}))]
         proc = subprocess.run([self.bin,"mcp"],input="\n".join(frames)+"\n",text=True,
                               capture_output=True,check=True,timeout=8)
         replies = [json.loads(row) for row in proc.stdout.splitlines()]
