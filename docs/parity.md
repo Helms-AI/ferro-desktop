@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit reference stability** — Check field edits and target identity in the full macOS suite and across cold starts. [Current checks](#window-accessibility)
+> **Working now · Repeated WebKit cold starts** — Run five rounds of tree reads, navigation, field edits and stale-target refusal. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -23,13 +23,13 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
-- [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
+- [ ] **Working now · Repeated WebKit cold starts** — Repeat tree reads, navigation and field edits in fresh processes. Earlier stale references in 0.172.0 and 0.176.0 remain unexplained.
 - [x] 0.176.0 partial Cua trees — The 22-node fixture used 77 calls versus 137 on each fallback path. Editable field and role order matched. All six production tree tests passed, including the 15-node limit.
 - [x] 0.176.0 Cua tree regressions — All seven instrumented cases passed together. Six production tree tests and 11 token tests passed in one run.
 - [x] 0.176.0 macOS — Both scroll pointer checks and partial Cua references passed in the full suite.
 - [x] 0.177.0 parent-window lookup — One simulated temporary failure recovered after rechecking the original owner and root. Invalid, changed and persistently busy targets remained stale.
 - [x] 0.177.0 macOS production checks — All ten passed together, including cross-process CLI references, MCP lookup, WebKit field edits and refusal of unsafe targets.
-- [ ] **Working now · WebKit reference stability** — Investigate stale references before field edits. The 0.176.0 suite passed 216 of 226 with seven failures and three errors. Nine reports involved browser tests and one involved an MCP image timeout.
+- [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -3541,3 +3541,5 @@ error. Target resolution retries that read once with the same process,
 window, title, root and parent checks. It never repeats the action.
 All four injected cases passed. This demonstrates one failure mode.
 The original full-run traces do not identify which identity check failed.
+
+The 0.176.0 suite passed 216 of 226 with seven failures and three errors. Nine reports involved browser tests and one involved an MCP image timeout. All 29 WebKit methods passed in the 0.177.0 full run. This single pass does not establish the cause of earlier failures.
