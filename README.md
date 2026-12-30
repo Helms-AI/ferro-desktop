@@ -1289,8 +1289,8 @@ text-only profiles use their own readers.
 
 ### Duration waits over MCP
 
-The standard server can keep eight duration waits pending per connection.
+An unnamed standard connection can keep eight duration waits pending.
 Responses may arrive out of order. Match them by request ID. Send
 `notifications/cancelled` with the original `requestId` to cancel a timer.
 A ninth tool call returns a busy error. Closing stdin drains accepted waits.
-Other desktop operations still run synchronously.
+Named waits still run synchronously through session and trace checks.

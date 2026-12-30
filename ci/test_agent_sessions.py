@@ -224,7 +224,10 @@ class AgentConnection(unittest.TestCase):
                             self.assertEqual([e["command"] for e in events["events"] if e["event"]=="command.end"],["status","get"])
                             failures = [e for e in events["events"] if e["event"]=="ref.resolve.error"]
                             self.assertEqual([e.get("code") for e in failures],["SNAPSHOT_NOT_FOUND"])
-                        for row in (ended,blocked):
+                        send(json.dumps({"jsonrpc":"2.0","id":6,"method":"tools/call",
+                                         "params":{"name":"desktop_wait","arguments":{"ms":10}}}))
+                        delayed: McpEnvelope = json.loads(read())["result"]["structuredContent"]
+                        for row in (ended,blocked,delayed):
                             with self.subTest(command=row["command"]):
                                 self.assertFalse(row["ok"])
                                 self.assertEqual(row["error"]["code"],"INVALID_ARGS")

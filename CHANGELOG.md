@@ -2,7 +2,7 @@
 
 ## 0.158.0
 
-- Allow eight concurrent duration waits on one standard MCP connection.
+- Allow eight concurrent duration waits on an unnamed MCP connection.
   Handle pings, duplicate IDs and timer cancellation while waits are pending.
 
 ## 0.157.0

@@ -55,7 +55,8 @@ pub fn schedule_call(request: RequestContext, params: str, mut refs: References,
         return "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"8 tool calls are already running; retry when one finishes\"}],\"isError\":true,\"resultType\":\"complete\"}}"
     }
     if duplicate { return rpc_error(id,32600u32,"Invalid Request: a call with this id is running") }
-    if member(params,"name") == "\"desktop_wait\"" {
+    // Named connections must enter the session lifecycle and trace lease first.
+    if request.session == "" && member(params,"name") == "\"desktop_wait\"" {
         let q: WaitQuery = new_wait()
         if parse_wait(member(params,"arguments"),mut q) && q.duration != "" {
             let ms: u64 = decimal_digits(q.duration)
