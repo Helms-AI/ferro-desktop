@@ -73,9 +73,9 @@ pub fn overlap(a: ScreenRect, b: ScreenRect) -> f64 {
     (right - left) * (bottom - top)
 }
 
-pub fn frame_scale(frame: ScreenRect) -> f64 {
+pub fn window_display(frame: ScreenRect) -> u32 {
     let order: DisplayOrder = display_order()
-    if order.storage.is_null() { return 0.0 }
+    if order.storage.is_null() { return 0u32 }
     let best: f64 = 0.0
     let chosen: u32 = order.primary
     let i: u32 = 0u32
@@ -86,6 +86,12 @@ pub fn frame_scale(frame: ScreenRect) -> f64 {
         i = i + 1u32
     }
     CFRelease(order.storage)
+    chosen
+}
+
+pub fn frame_scale(frame: ScreenRect) -> f64 {
+    let chosen: u32 = window_display(frame)
+    if chosen == 0u32 { return 0.0 }
     display_mode(chosen).scale
 }
 

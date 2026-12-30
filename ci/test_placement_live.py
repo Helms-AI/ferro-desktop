@@ -89,6 +89,53 @@ class LivePlacement(unittest.TestCase):
                     else:
                         self.assertEqual(pair,baseline)
 
+    def test_agent_window_state(self) -> None:
+        pinned("deps/agent-desktop")
+        name = "FerroAgentState"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        start = windows(app.pid)
+        target,sibling = sorted(start)
+        window = f"w-{target}"
+        init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                "capabilities":{},"clientInfo":{"name":"ferro-fixture","version":"1.0.0"}}}
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            baseline: list[str] = []
+            for binary in (AGENT,FERRO):
+                probe = Probe(binary,Path(directory))
+                results: list[str] = []
+                for mcp in (False,True):
+                    for command in ("minimize","restore","maximize"):
+                        if mcp:
+                            call = {"jsonrpc":"2.0","method":"tools/call","id":2,"params":{
+                                "name":"desktop_"+command,"arguments":{"window_id":window}}}
+                            lines = [json.dumps(init),'{"jsonrpc":"2.0","method":"notifications/initialized"}',json.dumps(call)]
+                            replies = probe.run("mcp",stdin="\n".join(lines)+"\n")
+                            reply = next(json.loads(row) for row in replies.splitlines() if json.loads(row).get("id")==2)
+                            result = reply["result"]["structuredContent"]
+                        else:
+                            result = json.loads(probe.run(command,"--app",name,"--window-id",window))
+                        self.assertTrue(result["ok"],result)
+                        self.assertEqual(result["data"]["target"]["id"],window)
+                        results.append(json.dumps(result,sort_keys=True))
+                        if binary==FERRO and command=="minimize":
+                            with self.assertRaises(RuntimeError):
+                                probe.run("restore","--app","NoSuchFerroApp","--window-id",window)
+                            self.assertEqual(windows(app.pid)[sibling],start[sibling])
+                        self.assertEqual(windows(app.pid)[sibling],start[sibling])
+                    enlarged = windows(app.pid)[target]
+                    self.assertGreater(enlarged["width"],start[target]["width"])
+                    self.assertGreater(enlarged["height"],start[target]["height"])
+                    results.append(json.dumps(enlarged,sort_keys=True))
+                    for op,keys in (("move-window",("x","y")),("resize-window",("width","height"))):
+                        probe.run(op,"--app",name,"--window-id",window,*[f"--{k}={start[target][k]}" for k in keys])
+                    self.assertEqual(windows(app.pid),start)
+                if binary==AGENT:
+                    baseline = results
+                else:
+                    self.assertEqual(results,baseline)
+
     def test_schema(self) -> None:
         pinned("deps/cuda-drivers")
         def placement(tools: tuple[Tool,...]) -> Tool:

@@ -2,7 +2,10 @@ namespace desktop;
 
 extern fn AXValueCreate(kind: u32, mut point: ScreenPoint) -> Ptr
 
+pub enum WindowChange { Geometry, Minimize, Restore, Maximize }
+
 pub struct FrameChange {
+    pub action: WindowChange,
     pub position: bool,
     pub size: bool,
     pub frame: ScreenRect,
@@ -22,6 +25,7 @@ pub fn frame_failure(code: i32, message: str) -> FrameResult {
 }
 
 pub fn valid_frame_change(change: FrameChange) -> bool {
+    if change.action != WindowChange.Geometry { return !change.position && !change.size }
     let frame: ScreenRect = change.frame
     let position: bool = frame.x >= -10000000.0 && frame.x <= 10000000.0 && frame.y >= -10000000.0 && frame.y <= 10000000.0
     let size: bool = frame.width > 0.0 && frame.width <= 10000000.0 && frame.height > 0.0 && frame.height <= 10000000.0
@@ -46,6 +50,13 @@ pub fn frame_matches(actual: ScreenRect, request: FrameChange) -> bool {
 pub fn placement_target(wanted: WindowSelection) -> Ptr {
     let owner: WindowSelection = owned_window(wanted.pid,wanted.app,wanted.window)
     if owner.matches != 1u64 || owner.instance != wanted.instance { return Ptr.null() }
+    exact_ax_window(wanted)
+}
+
+pub fn exact_ax_window(wanted: WindowSelection) -> Ptr {
+    if wanted.instance == "" || process_instance(wanted.pid) != wanted.instance { return Ptr.null() }
+    let app: Ptr = live_application(wanted.pid)
+    if app.is_null() || native_text(send_object(app,selector("localizedName"))) != wanted.app { return Ptr.null() }
     let windows: Ptr = window_elements(wanted.pid)
     if windows.is_null() { return Ptr.null() }
     let window: Ptr = unique_window(windows,wanted.window)
@@ -74,6 +85,12 @@ pub fn set_frame_pair(window: Ptr, position: bool, target: ScreenRect, mut resul
 }
 
 pub fn place_under_lease(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    if change.action == WindowChange.Maximize { return maximize_window(wanted) }
+    if change.action != WindowChange.Geometry { return change_minimized(wanted,change.action == WindowChange.Minimize) }
+    apply_geometry(wanted,change)
+}
+
+pub fn apply_geometry(wanted: WindowSelection, change: FrameChange) -> FrameResult {
     let window: Ptr = placement_target(wanted)
     if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
     let before: ScreenRect = ax_frame(window)
@@ -127,4 +144,70 @@ pub fn place_window(wanted: WindowSelection, change: FrameChange) -> FrameResult
         else { frame_failure(-12i32,"Cannot acquire the interaction lease") }
     let _ = sqlite3_close(lease)
     result
+}
+
+pub fn minimized_state(window: Ptr) -> i32 {
+    let flag: Ptr = ax_copy(window,"AXMinimized",CFBooleanGetTypeID())
+    if flag.is_null() { return -1i32 }
+    let value: i32 = CFBooleanGetValue(flag).to_i32()
+    CFRelease(flag)
+    value
+}
+
+// Minimized windows leave the on-screen inventory. Retain exact process
+// and AX window identity through the transition without choosing a sibling.
+pub fn change_minimized(wanted: WindowSelection, minimize: bool) -> FrameResult {
+    let window: Ptr = exact_ax_window(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
+    let before: i32 = minimized_state(window)
+    let desired: i32 = if minimize { 1i32 } else { 0i32 }
+    if before < 0i32 || !frame_writable(window,"AXMinimized") {
+        return frame_failure(-5i32,"Window does not support minimization")
+    }
+    if before == 0i32 && placement_target(wanted).is_null() { return frame_failure(-7i32,"Window unavailable") }
+    if before == desired { return frame_failure(0i32,"") }
+    let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()),selector("numberWithBool:"),desired.to_u8())
+    if process_instance(wanted.pid) != wanted.instance { return frame_failure(-7i32,"Process changed") }
+    let result: FrameResult = frame_failure(-4i32,"Unable to verify window state")
+    result.attempted = true
+    if AXUIElementSetAttributeValue(window,ns_string("AXMinimized"),flag) != 0i32 { return result }
+    result.changed = true
+    let deadline: u64 = monotonic_ms()+1500u64
+    while monotonic_ms() < deadline {
+        let current: Ptr = exact_ax_window(wanted)
+        if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+        if minimized_state(current) == desired && (minimize || !placement_target(wanted).is_null()) {
+            result.code = 0i32
+            result.message = ""
+            return result
+        }
+        pause_ms(25u64)
+    }
+    result
+}
+
+@link_name("objc_msgSend")
+extern fn screen_work_area(screen: Ptr, method: Ptr) -> ScreenRect
+
+pub fn maximize_window(wanted: WindowSelection) -> FrameResult {
+    let window: Ptr = placement_target(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
+    let id: u32 = window_display(ax_frame(window))
+    let screens: Ptr = send_object(objc_getClass("NSScreen".as_cstr()),selector("screens"))
+    if id == 0u32 || screens.is_null() { return frame_failure(-4i32,"No active display") }
+    let index: i64 = 0i64
+    while index < CFArrayGetCount(screens) {
+        let screen: Ptr = CFArrayGetValueAtIndex(screens,index)
+        index = index + 1i64
+        let info: Ptr = send_object(screen,selector("deviceDescription"))
+        let number: Ptr = dictionary_value(info,"NSScreenNumber")
+        if number.is_null() || send_integer(number,selector("integerValue")) != id.to_i64() { continue }
+        let area: ScreenRect = screen_work_area(screen,selector("visibleFrame"))
+        let primary: ScreenRect = CGDisplayBounds(CGMainDisplayID())
+        area.y = primary.height - area.y - area.height
+        let change: FrameChange = FrameChange { action:WindowChange.Geometry,frame:area,position:true,size:true,tolerance:2.0,size_threshold:0.0 }
+        if !valid_frame_change(change) { return frame_failure(-4i32,"No usable display area") }
+        return apply_geometry(wanted,change)
+    }
+    frame_failure(-4i32,"Window display changed")
 }

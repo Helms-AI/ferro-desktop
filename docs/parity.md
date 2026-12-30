@@ -29,9 +29,9 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `focus-window`
 - [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
 - [ ] `move-window` — macOS exact visible window tested in 0.83.0.
-- [ ] `minimize`
-- [ ] `maximize`
-- [ ] `restore`
+- [ ] `minimize` — macOS exact-ID comparison in 0.85.0. Other platforms and selection modes remain open.
+- [ ] `maximize` — macOS exact-ID comparison in 0.85.0. Other platforms and selection modes remain open.
+- [ ] `restore` — macOS exact-ID comparison in 0.85.0. Other platforms and selection modes remain open.
 
 ### Observation
 
@@ -1716,7 +1716,7 @@ Run ci/test_window_ops.py with the pinned agent-desktop C library and
 ci/test_placement_live.py with the pinned Cua Driver executable. The
 first client checks the 40-byte operation layout, invalid enum, NaN,
 empty geometry, stale generation, move, a one-point resize and isolation
-of a sibling window. Ferro exposes only move and resize from this enum.
+of a sibling window. Version 0.83.0 implemented move and resize. See 0.85.0 for the remaining operations.
 
 The second test compares actual WindowServer bounds and structured
 legacy MCP responses against Cua Driver on a disposable AppKit window.
@@ -1729,8 +1729,8 @@ under the interaction lock and avoids repeating an uncertain write.
 Still open are constrained windows, failed or partial writes, mismatched
 refusal payloads, minimized or hidden windows, virtual displays, screen
 changes, concurrent target replacement, cancellation and non-AppKit
-controls. The embedded Cua SDK, Windows and Linux still require implementation
-and verification.
+controls. The embedded Cua SDK still needs placement support. See 0.84.0 for
+Windows and X11 comparisons.
 
 The same live test compares agent-desktop move-window and resize-window
 CLI responses, then restores the original bounds with desktop_move_window
@@ -1777,3 +1777,27 @@ the excluded upper window survives. Reverse the order and check that visible
 included pixels remain. Repeat with unavailable stacking order, a disappearing
 window and multiple displays. Require a safe refusal or masking whenever
 ownership cannot be established.
+
+### Windows placement in 0.84.0
+
+[Hosted comparison](../ci/test_windows.py) on a disposable Windows runner
+matched Cua Driver 0.87.0 for the structured response, visible DWM bounds
+and restoration. The sibling, pointer and foreground stayed unchanged.
+Wrong PID, invalid dimensions and extra fields failed. Mixed DPI, elevated
+owners, constrained frames, minimized and maximized refusals, stale handles,
+interruption and hung targets still need comparison.
+
+### Exact macOS window states in 0.85.0
+
+[Live CLI and MCP comparison](../ci/test_placement_live.py) uses two
+AppKit windows. Both drivers minimize and restore by saved ID and maximize
+to the same measured work area. The maximize response retains the pinned
+unverified delivery designation. Restore clears minimization. A client
+must retain its original geometry to undo maximize.
+
+[Embedded client](../tests/fixtures/window_ops.c) reads AXMinimized on
+both windows, rejects a stale process instance and checks actual bounds
+after restore and maximize. The same test runs against the pinned library
+and both headers. Mixed displays, application constraints, minimized
+inventory, active application selection, permissions, cancellation and
+replacement races still need dedicated comparisons.

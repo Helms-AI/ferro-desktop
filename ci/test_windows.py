@@ -1140,7 +1140,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.84.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.85.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -1290,10 +1290,24 @@ class ScrollViewer(unittest.TestCase):
         self.exercise(Windows.binary,True,"replace")
 
     def exercise(self, binary: Path, directional: bool = False, mode: str = "") -> None:
+        with tempfile.TemporaryDirectory() as private:
+            self.exercise_viewport(binary,directional,mode,Path(private,"rendered"))
+
+    def exercise_viewport(self, binary: Path, directional: bool, mode: str, marker: Path) -> None:
         fixture_args = [mode] if mode else []
         with subprocess.Popen(["powershell.exe","-STA","-NoProfile","-NonInteractive","-File",
-                               "tests/fixtures/scroll-window.ps1",*fixture_args]) as fixture:
+                               "tests/fixtures/scroll-window.ps1",marker,*fixture_args]) as fixture:
             try:
+                # A cold PowerShell/WPF start can exceed the operation deadline.
+                # Start measuring discovery only once both fixture windows exist.
+                startup = time.monotonic()+45
+                while not marker.exists():
+                    self.assertIsNone(fixture.poll(),"Scroll fixture exited before rendering")
+                    if time.monotonic() >= startup:
+                        self.fail("PowerShell did not render the scroll fixture within 45 seconds")
+                    time.sleep(.1)
+                self.assertEqual(marker.read_text(encoding="ascii"),str(fixture.pid))
+
                 def wait_for(title: str) -> Window:
                     until = time.monotonic()+10
                     while time.monotonic() < until:

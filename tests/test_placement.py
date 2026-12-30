@@ -22,6 +22,12 @@ class Placement(unittest.TestCase):
             self.assertEqual(set(rows[0]["properties"]),{"app","window_id",*fields})
             self.assertFalse(rows[0]["additionalProperties"])
 
+        for action in ("minimize","maximize","restore"):
+            schema, = [t["inputSchema"] for t in tools if t["name"]=="desktop_"+action]
+            self.assertEqual(set(schema["properties"]),{"app","window_id"})
+            self.assertFalse(schema["additionalProperties"])
+            self.assertFalse(schema.get("required"))
+
     def test_agent_geometry(self) -> None:
         name = "FerroAgentWindowFixture"
         fixture = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
@@ -37,7 +43,11 @@ class Placement(unittest.TestCase):
         before = start[target]
         move = {"x":before["x"]+12,"y":before["y"]+7}
         size = {"width":before["width"]+9,"height":before["height"]+13}
-        for args in (["move-window","--window-id",target,"--x=12","--x=14","--y=0"],
+        for args in (["minimize","--app",name],
+                     ["minimize","--app",name,"--window-id",target,"--width=900"],
+                     ["restore","--app","NoSuchFerroApp","--window-id",target],
+                     ["maximize","--app",name,"--window-id",target,"--window-id",other],
+                     ["move-window","--window-id",target,"--x=12","--x=14","--y=0"],
                      ["resize-window","--app",name,"--window-id",target,"--width=0","--height=1"],
                      ["move-window","--app","NoSuchFerroApp","--window-id",target,"--x=0","--y=0"]):
             rejected = subprocess.run([BINARY,*args],capture_output=True,timeout=5)

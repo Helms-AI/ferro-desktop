@@ -32,7 +32,11 @@ pub fn agent_placement(command: str, args: str) -> str {
     let query: PlacementQuery = empty_placement()
     if !parse_placement(args,command,mut query) || (query.window != "" && saved_window_id(query.window) == 0u32) { return reference_error(command,"INVALID_ARGS","Invalid window arguments") }
     let moving: bool = command == "move-window"
-    let change: FrameChange = FrameChange { position:moving,size:!moving,frame:query.frame,tolerance:2.0,size_threshold:0.0 }
+    let action: WindowChange = if command == "minimize" { WindowChange.Minimize }
+        else if command == "maximize" { WindowChange.Maximize }
+        else if command == "restore" { WindowChange.Restore }
+        else { WindowChange.Geometry }
+    let change: FrameChange = FrameChange { action:action,position:moving,size:command == "resize-window",frame:query.frame,tolerance:2.0,size_threshold:0.0 }
     if !valid_frame_change(change) { return reference_error(command,"INVALID_ARGS","Invalid window geometry") }
     let owner: WindowSelection = no_selection()
     let pool: Ptr = objc_autoreleasePoolPush()
@@ -54,6 +58,10 @@ pub fn apply_placement(command: str, query: PlacementQuery, change: FrameChange,
     let rows: str = collect_windows(app,true,query.window,mut owner,mut sink)
     if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
     if rows == "" && query.window == "" { return reference_error(command,"APP_NOT_FOUND","No matching application") }
+    if owner.matches == 0u64 && query.window != "" && (command == "restore" || command == "minimize") {
+        let _ = collect_window_scope(app,true,query.window,true,mut owner,mut sink)
+        if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
+    }
     if owner.matches == 0u64 || (front > 0i32 && front != owner.pid) { return reference_error(command,"WINDOW_NOT_FOUND","No matching window") }
     if owner.matches != 1u64 { return reference_error(command,"AMBIGUOUS_TARGET","Specify a single window ID") }
     let outcome: FrameResult = place_window(owner,change)
@@ -76,6 +84,14 @@ pub fn window_change_report(command: str, owner: WindowSelection, change: FrameC
     let pid: i32 = owner.pid
     let instance: str = quoted(owner.instance)
     let target: str = "{\"id\":${id},\"kind\":\"window\",\"title\":${title},\"process\":{\"pid\":${pid},\"instance\":${instance}}}"
+    if state_command(command) {
+        let verified: bool = command != "maximize"
+        let delivery: str = if verified { "delivered_verified" } else { "delivered_unverified" }
+        let check: str = if verified { ",\"verified\":true" } else { "" }
+        let info: str = if verified { ",\"details\":{\"verification_scope\":\"window_minimized_state\"}" } else { "" }
+        let operation: str = "{\"label\":\"window_${command}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\"${check}}"
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\"${info},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"},\"steps\":[${operation}],\"target\":${target}}}"
+    }
     let scope: str = if change.position { "window_position" } else { "window_size" }
     let label: str = if change.position { "window_move" } else { "window_resize" }
     let step: str = "{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":true}"

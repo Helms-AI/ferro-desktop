@@ -5,7 +5,7 @@ pub fn placement_number(raw: str) -> f64 { strtod(raw.as_cstr(),Ptr.null()) }
 pub fn set_window_frame(raw: str) -> DiscoveryResult {
     let query: PlacementQuery = empty_placement()
     if !parse_placement(raw,"set_window_frame",mut query) { return token_refusal("invalid_arguments","Expected one complete window frame","") }
-    let change: FrameChange = FrameChange { tolerance:2.0,size_threshold:2.0,position:true,size:true,frame:query.frame }
+    let change: FrameChange = FrameChange { action:WindowChange.Geometry,tolerance:2.0,size_threshold:2.0,position:true,size:true,frame:query.frame }
     if !valid_frame_change(change) { return token_refusal("invalid_arguments","Invalid window frame","") }
     let info: Captured = empty_capture()
     if !inspect_window(query.id,mut info) || info.owner.pid != query.pid {
