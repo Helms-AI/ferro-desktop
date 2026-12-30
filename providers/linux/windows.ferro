@@ -34,7 +34,11 @@ pub fn linux_component_bounds(window: Ptr, floating: bool) -> str {
     let height: i64 = rect_part(rect, 12u64)
     g_free(rect)
     if x == -2147483648i64 || y == -2147483648i64 || width <= 0i64 || height <= 0i64 { return "null" }
-    if floating { return "{\"x\":${x}.0,\"y\":${y}.0,\"width\":${width}.0,\"height\":${height}.0}" }
+    if floating {
+        let left: str = pixel_origin(x)
+        let top: str = pixel_origin(y)
+        return "{\"x\":${left}.0,\"y\":${top}.0,\"width\":${width}.0,\"height\":${height}.0}"
+    }
     pixel_bounds(x,y,width,height)
 }
 
