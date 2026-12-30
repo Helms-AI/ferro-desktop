@@ -212,7 +212,14 @@ if "--clipboard" in sys.argv:
         target = sys.argv[sys.argv.index("--target")+1]
         atom = Gdk.Atom.intern(target,False)
         def transfer(widget: Gtk.Widget, data: Gtk.SelectionData, info: int, timestamp: int) -> None:
-            data.set(atom,8,"café".encode("latin1" if target == "STRING" else "utf8"))
+            raw = "café".encode("latin1" if target == "STRING" else "utf8")
+            if target in ("text/uri-list","x-special/gnome-copied-files"):
+                raw = (b"# local\r\nfile:///tmp/caf%C3%A9%20%23.txt\r\nfile://remote/tmp/private\n"
+                       b"https://example.invalid/\nfile://LOCALHOST/tmp/second+item\n")
+                if "--malformed" in sys.argv: raw += b"file:///tmp/%GX"
+                if "--remote" in sys.argv: raw = b"file://remote/tmp/private"
+                if target.startswith("x-special/"): raw = b"cut\n"+raw
+            data.set(atom,8,raw)
         window.realize()
         window.connect("selection-get",transfer)
         Gtk.selection_add_target(window,Gdk.SELECTION_CLIPBOARD,atom,1)

@@ -31,11 +31,11 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_clipboard_get" {
         return HelpPage {
-            path:"clipboard-get", usage:"ferro-desktop clipboard-get [--format text]",
-            options:"X11 UTF-8 and Latin-1 STRING text up to 64 MiB, including incremental transfers. Wayland is unsupported.",
+            path:"clipboard-get", usage:"ferro-desktop clipboard-get [--format text|file-urls]",
+            options:"X11 text or local file references up to 64 MiB. Wayland is unsupported.",
             argv:"[\"ferro-desktop\",\"clipboard-get\"]",
-            output:"Read data.text. A missing format returns data.found false.",
-            effects:"Returns private clipboard text. Request only when authorized."
+            output:"Read data.text or data.file_urls. A missing format returns data.found false.",
+            effects:"Returns private text or paths without opening files. Request only when authorized."
         }
     }
     if tool == "desktop_mouse_move" {

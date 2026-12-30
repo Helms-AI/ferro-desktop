@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.63.0
+
+- Read local file references on X11 from URI lists or GNOME copied
+  files. Skip remote hosts and reject malformed local escapes without
+  returning partial paths.
+
 ## 0.62.0
 
 - Read incremental X11 clipboard transfers with a shared five-second

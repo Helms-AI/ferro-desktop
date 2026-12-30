@@ -32,6 +32,10 @@ class LinuxDesktop(unittest.TestCase):
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
+        if self._testMethodName.startswith("test_clipboard_files"):
+            mode = self._testMethodName.split("_")[-1]
+            flags.extend(["--target","x-special/gnome-copied-files" if mode=="gnome" else "text/uri-list"])
+            if mode in ("malformed","remote"): flags.append("--"+mode)
         if self._testMethodName.startswith("test_clipboard_target"):
             targets = {"latin":"STRING","plain":"text/plain","utf8":"text/plain;charset=utf-8"}
             flags.extend(["--target",targets[self._testMethodName.split("_")[-1]]])
@@ -62,6 +66,54 @@ class LinuxDesktop(unittest.TestCase):
 
     def cli(self,*args: str) -> str:
         return subprocess.check_output([self.bin,*args],text=True,timeout=8)
+
+    def check_files(self, mode: str) -> None:
+        for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
+            if not binary: continue
+            with tempfile.TemporaryDirectory() as home:
+                proc = subprocess.run([binary,"clipboard-get","--format","file-urls"],
+                                      env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"},
+                                      capture_output=True,text=True,timeout=8)
+                self.assertEqual(proc.returncode,1 if mode=="malformed" else 0,(binary,proc.stdout[:200]))
+                response = json.loads(proc.stdout)
+                if mode=="malformed":
+                    self.assertEqual(response["error"]["code"],"ACTION_FAILED")
+                    self.assertNotIn("data",response)
+                elif mode=="remote":
+                    self.assertEqual(response["data"],{"type":"file_urls","found":False})
+                else:
+                    self.assertEqual(response["data"],{"type":"file_urls","file_urls":["/tmp/café #.txt","/tmp/second+item"]})
+
+        requests = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                "params":{"name":"desktop_clipboard_get","arguments":{"format":value}}})
+                    for i,value in enumerate(("file_urls","fileurls","text"))]
+        result = subprocess.run([self.bin,"mcp"],input="\n".join(requests)+"\n",text=True,
+                                capture_output=True,check=True,timeout=10)
+        first, second, text = [json.loads(line)["result"]["structuredContent"] for line in result.stdout.splitlines()]
+        self.assertEqual(first,second)
+        if mode == "malformed":
+            self.assertEqual(first["error"]["code"],"ACTION_FAILED")
+            self.assertNotIn("café",result.stdout)
+            self.assertNotIn("data",first)
+        else:
+            self.assertEqual(first["data"],response["data"])
+        self.assertEqual(text["data"],{"type":"text","found":False})
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_files_local(self) -> None:
+        self.check_files("local")
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_files_gnome(self) -> None:
+        self.check_files("gnome")
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_files_remote(self) -> None:
+        self.check_files("remote")
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_files_malformed(self) -> None:
+        self.check_files("malformed")
 
     def check_text_target(self) -> None:
         for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
@@ -1177,6 +1229,8 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(len(pages),24)
         self.assertTrue(pages["desktop_clipboard_clear"]["mutates_ui"])
         self.assertFalse(pages["desktop_clipboard_get"]["mutates_ui"])
+        self.assertIn("file_urls",live["desktop_clipboard_get"]["properties"]["format"]["enum"])
+        self.assertIn("file-urls",self.cli("clipboard-get","--help"))
         self.assertIn("64 MiB",self.cli("clipboard-get","--help"))
         self.assertTrue(pages["desktop_mouse_move"]["mutates_ui"])
         self.assertEqual(set(live["desktop_mouse_move"]["properties"]),{"xy"})
