@@ -207,6 +207,7 @@ class Browser(unittest.TestCase):
         snap = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture"))
         field = reference(snap["data"]["tree"], "textfield", "Search catalog")
         self.assertTrue(field)
+        run_driver("focus", field)
         for value in ("private-query Δ", "", "--timeout-ms=10"):
             result = run_driver("set-value", field, "--timeout-ms=500", "--stdin", stdin=value)
             self.assertNotIn("private-query", result)
