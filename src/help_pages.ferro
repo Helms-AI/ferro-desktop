@@ -1,6 +1,51 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_session_start" {
+        return HelpPage {
+            path: "session start", usage: "ferro-desktop session start [--name NAME] [--no-trace]",
+            options: "Omit the name for an unnamed run. Use --no-trace to disable event recording.",
+            argv: "[\"ferro-desktop\",\"session\",\"start\",\"--name\",\"review\"]",
+            output: "Use session_id on later calls.",
+            effects: "Creates a private run. The current server keeps its binding.",
+        }
+    }
+    if tool == "desktop_session_list" {
+        return HelpPage {
+            path: "session list", usage: "ferro-desktop session list",
+            options: "No arguments.",
+            argv: "[\"ferro-desktop\",\"session\",\"list\"]",
+            output: "Check ended_at and trace for each run.",
+            effects: "Reads local session metadata.",
+        }
+    }
+    if tool == "desktop_session_end" {
+        return HelpPage {
+            path: "session end", usage: "ferro-desktop session end [ID]",
+            options: "Omit ID to end the selected session.",
+            argv: "[\"ferro-desktop\",\"session\",\"end\",\"\$ID\"]",
+            output: "Repeating end returns the original ended_at.",
+            effects: "Retains the record and blocks later actions.",
+        }
+    }
+    if tool == "desktop_trace_show" {
+        return HelpPage {
+            path: "trace show", usage: "ferro-desktop --session ID trace show [--event PREFIX] [--limit N]",
+            options: "Filter by event prefix. The default limit is 500. Zero returns all matches.",
+            argv: "[\"ferro-desktop\",\"--session\",\"\$ID\",\"trace\",\"show\",\"--limit\",\"10\"]",
+            output: "Check returned_events and truncated.",
+            effects: "Records the request in the selected run.",
+        }
+    }
+    if tool == "desktop_trace_export" {
+        return HelpPage {
+            path: "trace export", usage: "ferro-desktop --session ID trace export [--out PATH] [--limit N]",
+            options: "Use an unused path. The default limit is 5000. Zero includes every event.",
+            argv: "[\"ferro-desktop\",\"--session\",\"\$ID\",\"trace\",\"export\",\"--out\",\"timeline.html\"]",
+            output: "Check path, bytes and truncated.",
+            effects: "Creates a private HTML file containing command metadata.",
+        }
+    }
     if tool == "trace" {
         return HelpPage {
             path: "trace", usage: "ferro-desktop --session ID trace show [--event PREFIX] [--limit N] | trace export [--out PATH] [--limit N]",

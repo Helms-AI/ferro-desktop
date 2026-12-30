@@ -27,7 +27,7 @@ pub fn help_flag(arg: str) -> bool { arg == "--help" || arg == "-h" }
 pub fn wants_help(command: str, start: u64, limit: u64) -> bool {
     if start > limit || command == "help" || help_flag(command) { return true }
     if start < limit && help_flag(std.sys.Env.raw_arg(start)) { return true }
-    command == "call" && start + 1u64 < limit && help_flag(std.sys.Env.raw_arg(start + 1u64))
+    (command == "call" || command == "session" || command == "trace") && start + 1u64 < limit && help_flag(std.sys.Env.raw_arg(start + 1u64))
 }
 
 pub fn help_error() -> u8 {
@@ -157,7 +157,7 @@ pub fn run_help(first: u64, limit: u64) -> u8 {
         else if arg == "--all" && !book.all { book.all = true }
         else if arg == "" || arg.byte(0u64) == 45u8 { return help_error() }
         else if book.topic == "" { book.topic = arg }
-        else if book.topic == "call" { book.topic = "call ${arg}" }
+        else if book.topic == "call" || book.topic == "session" || book.topic == "trace" { let parent: str = book.topic; book.topic = "${parent} ${arg}" }
         else { return help_error() }
         i = i + 1u64
     }

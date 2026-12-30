@@ -64,11 +64,14 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = timed_ref_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = timed_ref_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = set_value_schema()
-    "{\"tools\":[${version},${health},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    let lifecycle: str = agent_lifecycle_catalog()
+    "{\"tools\":[${version},${health},${lifecycle},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     if request.legacy { return legacy_request(request,params,mut refs) }
+    let tool: str = decode_target(member(params,"name"))
+    if lifecycle_tool(tool) { return agent_lifecycle_call(request,tool,member(params,"arguments")) }
     if request.session.len() >= 9u64 && fragment(request.session,0u64,5u64) == "run-s" {
         return agent_run_tool(request,params,mut refs)
     }
