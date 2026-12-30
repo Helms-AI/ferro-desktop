@@ -172,8 +172,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.91.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.91.0) carries 0.172.0 via [#191](https://github.com/Helms-AI/ferro-marketplace/pull/191) and [#192](https://github.com/Helms-AI/ferro-marketplace/pull/192). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#154](https://github.com/Helms-AI/ferro-desktop/pull/154) merged in order after required checks. The newest runtime on main is 0.172.0.
-- **Verification in progress** — The [0.172.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52836108858) passed the pinned Windows click check on retry. Marketplace verification passed. Local macOS regression triage remains open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#155](https://github.com/Helms-AI/ferro-desktop/pull/155) merged in order after required checks. The newest runtime on main is 0.173.0.
+- **Verification in progress** — [0.173.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52838687141). The two macOS full-suite errors remain open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
