@@ -59,10 +59,10 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_clipboard_get" {
         return HelpPage {
             path:"clipboard-get", usage:"ferro-desktop clipboard-get [--format text|file-urls|auto|image] [--out PATH]",
-            options:"X11 text, local file references or PNG up to 64 MiB. For images supply a new absolute --out path. Wayland is unsupported.",
+            options:"X11 text, local file references or PNG up to 64 MiB. Images use a private cache or a new absolute --out path. Wayland is unsupported.",
             argv:"[\"ferro-desktop\",\"clipboard-get\"]",
-            output:"Read data.text or data.file_urls. A missing format returns data.found false.",
-            effects:"Returns private text or paths without opening files. Request only when authorized."
+            output:"Read data.text, data.file_urls or data.path for a PNG. A missing format returns data.found false.",
+            effects:"PNG export creates a private file. Request clipboard contents only when authorized."
         }
     }
     if tool == "desktop_mouse_move" {

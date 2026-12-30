@@ -1543,3 +1543,17 @@ target directory. Filesystems without O_TMPFILE or AT_EMPTY_PATH support
 fail closed. Default paths, lifetime cleanup, relative output paths,
 Windows images and Wayland remain open. The validator is stricter than
 the upstream header check. It does not fully decode pixel filters.
+
+### 0.74.0 Default X11 PNG destinations
+
+The pinned Linux reader produced a private file without --out. Ferro
+originally failed the equivalent automatic selection in session Project.
+The private fixture now checks four distinct exports across Project,
+project and unnamed CLI reads. A separate MCP process reuses the named
+directory but creates a new file. The test refuses a directory with
+mode 0755. A linked cache root is rejected before the image is requested.
+
+Exports use 0700 directories and 0600 files. Session labels are hashed
+for path construction. These paths isolate exports within the user
+cache, not the shared X11 clipboard. Expiration and cleanup, unsupported
+filesystems, Windows and Wayland still require work.

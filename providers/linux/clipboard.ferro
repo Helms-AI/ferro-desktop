@@ -12,6 +12,9 @@ pub struct SelectionRead {
     pub owner: u64,
     pub files: bool,
     pub automatic: bool,
+    pub image: bool,
+    pub session: str,
+    pub private_dir: bool,
     pub output: str,
     pub selection: u64,
     pub target: u64,
@@ -78,7 +81,7 @@ pub fn x11_transfer(query: SelectionRead, event: Ptr, start: u64, buffer: Ptr) -
     // GString stores a pointer to its NUL-terminated bytes in the first field.
     let data: Ptr = Ptr.from_u64(stat_field(buffer,0u64,8u64))
     if query.files { return x11_file_list(data,total) }
-    if query.output != "" { return x11_png_result(query.output,data,total) }
+    if query.output != "" { return x11_png_result(query.output,data,total,query.private_dir) }
     if query.target == 31u64 {
         // XA_STRING is Latin-1. Validate the converted length before treating it as a C string.
         let written: u64 = 0u64
@@ -129,7 +132,7 @@ pub fn x11_targets(query: SelectionRead, event: Ptr, start: u64, mut catalog: Cl
     let files: bool = query.files
     let image: bool = false
     let target: u64 = 0u64
-    let explicit_image: bool = !query.automatic && query.output != ""
+    let explicit_image: bool = query.image
     if valid && (query.automatic || explicit_image) {
         if query.automatic { target = x11_file_target(query,atoms,count) }
         files = target != 0u64
@@ -143,11 +146,15 @@ pub fn x11_targets(query: SelectionRead, event: Ptr, start: u64, mut catalog: Cl
     if valid && target == 0u64 && !explicit_image { target = x11_preferred_target(query,atoms,count) }
     if !atoms.is_null() { let _ = XFree(atoms) }
     if !valid || XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
-    if image && query.output == "" { return linux_failure("clipboard-get","ACTION_NOT_SUPPORTED","Provide --out for PNG export") }
+    let output: str = ""
+    if image {
+        output = if query.output == "" { png_session_output(query.session) } else { query.output }
+        if output == "" { return linux_failure("clipboard-get","ACTION_NOT_SUPPORTED","No private image directory available") }
+    }
     if target == 0u64 || (catalog.enabled && (!catalog.include_text || target != XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32))) { return clipboard_missing(query.files) }
     let chosen: SelectionRead = SelectionRead {
         display: query.display, window: query.window, selection: query.selection,
-        owner: query.owner, files: files, automatic:false, output:if image { query.output } else { "" }, target: target, property: query.property,
+        owner: query.owner, files: files, automatic:false, image:image, session:query.session, private_dir:query.output == "", output:output, target: target, property: query.property,
     }
     x11_wait_selection(chosen,event,start,false,mut catalog)
 }
@@ -180,7 +187,7 @@ pub fn x11_read_clipboard(display: Ptr, requested: ClipboardFormat, mut catalog:
     let window: u64 = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0i32, 0i32, 1u32, 1u32, 0u32, 0u64, 0u64)
     if window == 0u64 { return x11_read_failed() }
     let query: SelectionRead = SelectionRead {
-        display: display, window: window, selection: selection, owner: owner, files: requested.files, automatic:requested.automatic, output:requested.output,
+        display: display, window: window, selection: selection, owner: owner, files: requested.files, automatic:requested.automatic, image:requested.image, session:requested.session, private_dir:false, output:requested.output,
         target: XInternAtom(display,"TARGETS".as_cstr(),0i32),
         property: XInternAtom(display,"_FERRO_CLIPBOARD".as_cstr(),0i32),
     }
@@ -204,7 +211,7 @@ pub fn x11_clear_clipboard(display: Ptr) -> str {
 pub fn linux_clipboard(command: str, requested: ClipboardFormat) -> str {
     let catalog: ClipboardCatalog = clipboard_catalog(false)
     let response: str = linux_selection(command,requested,mut catalog)
-    if !requested.automatic && requested.output != "" && member(member(response,"data"),"found") == "false" {
+    if requested.image && member(member(response,"data"),"found") == "false" {
         return clipboard_get_success("{\"type\":\"image\",\"found\":false}")
     }
     clipboard_format_result(requested,response)
