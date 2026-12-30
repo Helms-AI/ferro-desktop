@@ -60,7 +60,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.99.0",
+                "version": "0.100.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -144,7 +144,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.99.0"})
+                             {"name": "ferro-desktop", "version": "0.100.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -220,7 +220,7 @@ class Interop(unittest.TestCase):
         self.assertEqual(catalog["schema_version"], "1")
         self.assertEqual(catalog["capability_version"], "1")
         self.assertEqual([t["name"] for t in catalog["tools"]], ["list_windows", "list_apps", "get_desktop_state", "get_window_state", "click", "set_value",
-                         "clipboard_read", "clipboard_write", "set_window_frame"])
+                         "clipboard_read", "clipboard_write", "set_window_frame", "start_session", "get_session", "list_sessions", "end_session"])
         tool = catalog["tools"][0]
         self.assertTrue(tool["annotations"]["readOnlyHint"])
         self.assertEqual(tool["capabilities"], ["window.list"])

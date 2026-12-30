@@ -38,17 +38,6 @@ pub fn sdk_fields(raw: str, record: SdkRecord) -> bool {
     true
 }
 
-pub fn sdk_decimal(raw: str) -> u64 {
-    if raw.len() > 20u64 || digits_end(raw, 0u64) != raw.len() { return 0u64 }
-    let value: u64 = 0u64
-    for i in 0..raw.len() {
-        let d: u64 = raw.byte(i).to_u64() - 48u64
-        if value > 1844674407370955161u64 || (value == 1844674407370955161u64 && d > 5u64) { return 0u64 }
-        value = value * 10u64 + d
-    }
-    value
-}
-
 pub fn sdk_string(raw: str) -> str {
     if raw.len() < 2u64 || raw.byte(0u64) != 34u8 { return "" }
     decode_target(raw)
@@ -66,8 +55,6 @@ pub fn sdk_standard_modes(raw: str) -> bool {
     }
     false
 }
-
-pub fn sdk_optional_null(value: str) -> bool { value == "" || value == "null" }
 
 pub fn sdk_standard_environment() -> bool {
     let env: Ptr = send_object(class_call("NSProcessInfo", "processInfo"), selector("environment"))
@@ -251,34 +238,6 @@ pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
     put(state, "last", sdk_number(now))
     if name == "get_session" || name == "list_sessions" { return sdk_listing(name,state,label,args,now) }
     sdk_execute(name, args)
-}
-
-pub fn sdk_listing_error(code: str, message: str) -> str {
-    let data: str = "{\"code\":\"${code}\"}"
-    inventory_wire(DiscoveryResult { content: message, structured: data, failed: true })
-}
-
-pub fn sdk_listing_argument(tool: str, raw: str, expected: str) -> str {
-    let first: u8 = raw.byte(0u64)
-    let issue: str = "type"
-    let kind: str = ""
-    if first == 34u8 {
-        let value: str = quoted(decode_target(raw))
-        kind = "string ${value}"
-    } else if first == 123u8 { kind = "map" }
-    else if first == 91u8 { kind = "sequence" }
-    else if raw == "true" || raw == "false" { kind = "boolean `${raw}`" }
-    else {
-        let start: u64 = if first == 45u8 { 1u64 } else { 0u64 }
-        if digits_end(raw,start) == raw.len() {
-            kind = "integer `${raw}`"
-            if expected == "u32" { issue = "value" }
-        } else { kind = "floating point `${raw}`" }
-    }
-    let detail: str = "invalid ${issue}: ${kind}, expected ${expected}"
-    let text: str = quoted(detail)
-    let data: str = "{\"code\":\"invalid_arguments\",\"detail\":${text},\"tool\":\"${tool}\"}"
-    inventory_wire(DiscoveryResult { content: "${tool}: invalid arguments: ${detail}", structured: data, failed: true })
 }
 
 // Only a validated lease reaches this point. Never scan the driver's other bindings.

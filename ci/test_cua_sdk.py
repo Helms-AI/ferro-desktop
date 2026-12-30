@@ -130,8 +130,8 @@ class Sdk(unittest.TestCase):
                     frame = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
                     result = json.loads(subprocess.check_output([BUILD/"ferro-desktop","mcp","--legacy-mcp"],
                                                                  input=frame,text=True))["result"]
-                    shared = [t for t in listing["tools"] if t["name"] not in ("get_session","list_sessions")]
-                    self.assertEqual(shared,[t for t in result["tools"] if t["name"] in names])
+                    shared = [t for t in result["tools"] if t["name"] in names]
+                    self.assertCountEqual(listing["tools"],shared)
                     listing_tool, = (t for t in listing["tools"] if t["name"] == "list_sessions")
                     self.assertEqual(listing_tool["capabilities"],["session.lifecycle.list"])
                     self.assertEqual(set(listing_tool["inputSchema"]["properties"]),{"cursor","limit"})

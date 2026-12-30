@@ -1,0 +1,219 @@
+namespace desktop;
+
+// This database lives for exactly one stdio stream. A label never selects
+// another transport, a CLI cache or an embedded driver binding.
+pub struct StdioSessions {
+    pub db: Ptr,
+    pub implicit: str,
+}
+
+pub fn open_stdio_sessions() -> StdioSessions {
+    let db: Ptr = connection_history()
+    let schema: str = "CREATE TABLE sessions(label TEXT PRIMARY KEY, touched INTEGER, active INTEGER, generation TEXT, badge INTEGER)"
+    if !db.is_null() && sqlite3_exec(db,schema.as_cstr(),Ptr.null(),Ptr.null(),Ptr.null()) != 0i32 {
+        let _ = sqlite3_close(db)
+        db = Ptr.null()
+    }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let id: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+    let implicit: str = "mcp-${id}"
+    objc_autoreleasePoolPop(pool)
+    StdioSessions { db:db,implicit:implicit }
+}
+
+pub struct StdioBinding {
+    pub found: bool,
+    pub active: bool,
+    pub generation: str,
+    pub touched: u64,
+}
+
+pub fn binding_at(db: Ptr, label: str, now: u64, mut binding: StdioBinding) -> bool {
+    let stmt: Ptr = prepare(db,"SELECT active,generation,touched FROM sessions WHERE label=?")
+    if stmt.is_null() { return false }
+    let result: i32 = if bind_string(stmt,1i32,label) { sqlite3_step(stmt) } else { -1i32 }
+    if result == 100i32 {
+        let generation: str = Ptr.to_str(sqlite3_column_text(stmt,1i32))
+        binding.generation = fragment(generation,0u64,generation.len())
+        binding.touched = decimal_digits(Ptr.to_str(sqlite3_column_text(stmt,2i32)))
+        binding.found = true
+        binding.active = sqlite3_column_int(stmt,0i32) == 1i32 && now >= binding.touched && now-binding.touched < 300000u64
+    }
+    let _ = sqlite3_finalize(stmt)
+    result == 100i32 || result == 101i32
+}
+
+pub fn write_binding(db: Ptr, label: str, now: u64, generation: str, active: bool, badge: str) -> bool {
+    let sql: str = "INSERT INTO sessions VALUES(?, ?, ?, ?, ?) ON CONFLICT(label) DO UPDATE SET touched=excluded.touched, active=excluded.active, generation=excluded.generation, badge=CASE WHEN excluded.badge=-1 AND sessions.active=1 THEN sessions.badge ELSE excluded.badge END"
+    let stmt: Ptr = prepare(db,sql)
+    if stmt.is_null() { return false }
+    let visible: i32 = if badge == "false" { 0i32 } else if badge == "true" { 1i32 } else { -1i32 }
+    let ok: bool = bind_string(stmt,1i32,label) && bind_string(stmt,2i32,"${now}") &&
+        sqlite3_bind_int(stmt,3i32,if active { 1i32 } else { 0i32 }) == 0i32 && bind_string(stmt,4i32,generation) &&
+        sqlite3_bind_int(stmt,5i32,visible) == 0i32 && sqlite3_step(stmt) == 101i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}
+
+pub fn binding_summary(label: str, elapsed: u64) -> str {
+    let idle: u64 = elapsed/1000u64
+    let remaining: u64 = 299u64-idle
+    let implicit: str = if label == "" { "true" } else { "false" }
+    let name: str = if label == "" { "null" } else { quoted(label) }
+    "{\"session\":${name},\"implicit\":${implicit},\"state\":\"active\",\"client_kind\":\"mcp\",\"transport\":\"mcp_stdio\",\"cursor_visible\":false,\"recording_active\":false,\"idle_seconds\":${idle},\"expires_in_seconds\":${remaining}}"
+}
+
+pub fn binding_page(db: Ptr, args: str, now: u64) -> str {
+    let limit: str = member(args,"limit")
+    let size: u64 = 50u64
+    if !sdk_optional_null(limit) {
+        size = sdk_decimal(limit)
+        if digits_end(limit,0u64) != limit.len() || limit.len() > 10u64 || size > 4294967295u64 {
+            return sdk_listing_argument("list_sessions",limit,"u32")
+        }
+        if size == 0u64 || size > 100u64 { return sdk_listing_error("invalid_limit","list_sessions.limit must be from 1 to 100") }
+    }
+    let cursor: str = member(args,"cursor")
+    let offset: u64 = 0u64
+    if !sdk_optional_null(cursor) {
+        if cursor.byte(0u64) != 34u8 { return sdk_listing_argument("list_sessions",cursor,"a string") }
+        let value: str = decode_target(cursor)
+        let start: u64 = if value.len() > 2u64 && value.byte(2u64) == 43u8 { 3u64 } else { 2u64 }
+        if value.len() <= start || fragment(value,0u64,2u64) != "o:" || digits_end(value,start) != value.len() {
+            return sdk_listing_error("invalid_cursor","invalid cursor")
+        }
+        while start < value.len() && value.byte(start) == 48u8 { start = start+1u64 }
+        if start < value.len() {
+            offset = sdk_decimal(fragment(value,start,value.len()))
+            if offset == 0u64 { return sdk_listing_error("invalid_cursor","invalid cursor") }
+        }
+    }
+    let page_start: u64 = offset
+    let stmt: Ptr = prepare(db,"SELECT label,touched FROM sessions WHERE active=1 ORDER BY label")
+    if stmt.is_null() { return session_failure() }
+    let count: u64 = 0u64
+    let rows: str = ""
+    let next: str = "null"
+    let status: i32 = sqlite3_step(stmt)
+    while status == 100i32 {
+        let touched: u64 = decimal_digits(Ptr.to_str(sqlite3_column_text(stmt,1i32)))
+        if now >= touched && now-touched < 300000u64 {
+            if offset != 0u64 { offset = offset-1u64 }
+            else if count == size {
+                let position: u64 = count + page_start
+                next = "\"o:${position}\""
+                break
+            } else {
+                if count > 0u64 { rows.push(",") }
+                rows.push(binding_summary(Ptr.to_str(sqlite3_column_text(stmt,0i32)),now-touched))
+                count = count+1u64
+            }
+        }
+        status = sqlite3_step(stmt)
+    }
+    let _ = sqlite3_finalize(stmt)
+    if status != 100i32 && status != 101i32 { return session_failure() }
+    session_wire_ok("${count} visible session(s).","{\"sessions\":[${rows}],\"next_cursor\":${next}}")
+}
+
+pub fn session_operation(name: str) -> bool {
+    name == "start_session" || name == "get_session" || name == "end_session" || name == "list_sessions"
+}
+
+pub fn lifecycle_fields(args: str, strict: bool, nested: bool) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(args,1u64)
+    let seen: u64 = 0u64
+    while pos < args.len() && args.byte(pos) == 34u8 {
+        let end: u64 = string_end(args,pos)
+        let key: str = decode_target(fragment(args,pos,end))
+        let flag: u64 = 0u64
+        if nested && key == "show_session_label" { flag = 1u64 }
+        else if !nested && key == "session" { flag = 2u64 }
+        else if !nested && key == "cursor_badge" { flag = 4u64 }
+        else if strict { return false }
+        else if key == "limit" { flag = 8u64 }
+        else if key == "cursor" { flag = 16u64 }
+        if (seen & flag) != 0u64 { return false }
+        seen = seen | flag
+        let start: u64 = whitespace(args,whitespace(args,end)+1u64)
+        pos = whitespace(args,value_end(args,start,0u64))
+        if pos < args.len() && args.byte(pos) == 44u8 { pos = whitespace(args,pos+1u64) }
+    }
+    pos == args.len()-1u64
+}
+
+pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
+    if sessions.db.is_null() { return session_failure() }
+    let args: str = if raw == "" { "{}" } else { raw }
+    if !lifecycle_fields(args,tool == "start_session",false) { return session_input_error() }
+    let now: u64 = monotonic_ms()
+    if tool == "list_sessions" { return binding_page(sessions.db,args,now) }
+    let value: str = member(args,"session")
+    if !sdk_optional_null(value) && value.byte(0u64) != 34u8 { return sdk_listing_argument(tool,value,"a string") }
+    let label: str = if sdk_optional_null(value) { "" } else { decode_target(value) }
+    if label.len() > 1024u64 || (label == "" && !sdk_optional_null(value) && value != "\"\"") { return session_input_error() }
+    let badge: str = member(args,"cursor_badge")
+    let visible: str = ""
+    if tool == "start_session" && !sdk_optional_null(badge) {
+        if badge.byte(0u64) != 123u8 { return sdk_listing_argument(tool,badge,"struct CursorBadgeSelection") }
+        if !lifecycle_fields(badge,true,true) { return session_input_error() }
+        visible = member(badge,"show_session_label")
+        if !sdk_optional_null(visible) && visible != "true" && visible != "false" { return sdk_listing_argument(tool,visible,"a boolean") }
+    }
+    let binding: StdioBinding = StdioBinding { found:false,active:false,generation:"",touched:0u64 }
+    if !binding_at(sessions.db,label,now,mut binding) { return session_failure() }
+    let key: str = if label == "" { sessions.implicit } else { label }
+    if tool == "get_session" {
+        if !binding.active { return sdk_listing_error("session_not_started","Session has not started") }
+        return session_wire_ok("Session status",binding_summary(label,now-binding.touched))
+    }
+    if tool == "end_session" {
+        if binding.found && !write_binding(sessions.db,label,now,"",false,"") { return session_failure() }
+        let ended: str = quoted(key)
+        return session_wire_ok("Session '${key}' ended.","{\"session\":${ended},\"active\":false}")
+    }
+    let generation: str = if binding.active { binding.generation } else { snapshot_id() }
+    if !write_binding(sessions.db,label,now,generation,true,visible) { return session_failure() }
+    let revived: str = if binding.found && !binding.active { "true" } else { "false" }
+    let name: str = quoted(label)
+    session_wire_ok("Session '${key}' active.","{\"session\":${name},\"active\":true,\"revived\":${revived}}")
+}
+
+pub fn legacy_request(request: RequestContext, params: str, mut refs: References) -> str {
+    if refs.sessions.db.is_null() { refs.sessions = open_stdio_sessions() }
+    let sessions: StdioSessions = refs.sessions
+    let tool: str = decode_target(member(params,"name"))
+    let raw: str = member(params,"arguments")
+    let label: str = decode_target(member(raw,"session"))
+    let reserved: str = "__cua_runtime_"
+    if label.len() >= reserved.len() && fragment(label,0u64,reserved.len()) == reserved {
+        return rpc_result(request,sdk_listing_error("invalid_arguments","reserved session identifier"))
+    }
+    if session_operation(tool) { return rpc_result(request,lifecycle_request(sessions,tool,raw)) }
+
+    let now: u64 = monotonic_ms()
+    let binding: StdioBinding = StdioBinding { found:false,active:false,generation:"",touched:0u64 }
+    if sessions.db.is_null() || !binding_at(sessions.db,label,now,mut binding) {
+        return rpc_result(request,session_failure())
+    }
+    if !binding.found { return dispatch_tool(request,params,mut refs) }
+    if !binding.active {
+        let message: str = if label == "" {
+            "this transport's unnamed session has ended; call start_session without a session label to start a new one"
+        } else {
+            "session '${label}' has ended; call start_session with session '${label}' to start it again, or use a new session label"
+        }
+        return rpc_result(request,inventory_wire(token_refusal("session_ended",message,"")))
+    }
+    if !write_binding(sessions.db,label,now,binding.generation,true,"") { return rpc_result(request,session_failure()) }
+    if tool != "get_window_state" && tool != "click" && tool != "set_value" { return dispatch_tool(request,params,mut refs) }
+    // A fresh generation never falls back to a previous token cache.
+    let private_refs: References = empty_refs()
+    private_refs.history = sessions.db
+    let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,mut private_refs)
+    // Keep only the bounded snapshot history between calls. Re-resolve native
+    // elements against the current session generation on every action.
+    discard(mut private_refs)
+    reply
+}

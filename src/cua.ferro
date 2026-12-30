@@ -60,11 +60,15 @@ pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
 }
 
 pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: References) -> str {
+    cua_scoped_request(request,params,tool,request.session,request.session != "",mut refs)
+}
+
+pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope: str, persist: bool, mut refs: References) -> str {
     let raw: str = member(params, "arguments")
     let image: Ptr = Ptr.null()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", request.session, request.session != "", mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", scope, persist, mut refs, mut image) }
         else if tool == "set_window_frame" { set_window_frame(raw) }
-        else if tool == "click" || tool == "set_value" { token_action(tool, raw, request.session, request.session != "", refs) }
+        else if tool == "click" || tool == "set_value" { token_action(tool, raw, scope, persist, refs) }
         else { discover_inventory(tool, if raw == "" { "{}" } else { raw }) }
     if !image.is_null() {
         let data: str = result.structured

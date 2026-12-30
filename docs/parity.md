@@ -2038,3 +2038,29 @@ transient reference resolution, unsupported or hidden targets on other
 providers, cancellation during native calls and whole-operation deadlines.
 Linux and Windows currently apply positive budgets to focus readback
 up to 500 ms. Zero permits a single delivery with native verification.
+
+### Connection-local Cua lifecycle on macOS arm64 (0.100.0)
+
+[Paired stdio probes](../ci/test_mcp_sessions.py) use the pinned direct
+process without overlays. They compare 28 replies, bounding elapsed times,
+including reserved labels, closed-session refusals, pagination, ending one sibling and
+reviving its name. The [legacy inventory](surfaces.md#cua-legacy-mcp)
+now compares against Ferro's legacy profile. The mixed profile remains
+separate. The embedded catalog shares six descriptors with legacy MCP.
+
+[Protocol tests](../tests/test_cua_sessions.py) cover implicit and named
+ownership, cursor overflow and invalid inputs. [WebKit tests](../tests/test_tokens.py)
+verify generation changes retire stale tokens without retiring siblings
+or replacing a CLI handoff. A private connection stores bindings and
+bounded snapshot history in memory. Native element references are
+released after each scoped action. Labels are limited to 1024 UTF-8 bytes.
+
+Open work includes activity and automatic session creation across all
+tools, timed expiry during an operation, delayed cleanup, cursor rendering,
+recording, daemon and packed modes, delegated access and other operating
+systems. A successful start conveys no additional grants.
+
+[Upstream drift](https://github.com/trycua/cua/compare/211166b81ae4394e1cd096ced751c61d29e3b9cd...9ac7ad9dcd2b87e3ed0351e77e55fbead967023e)
+on 2026-12-30 brought Cua to 352 commits ahead. The driver changed macOS
+Open and Save panel detection and shared display reads. Those paths need
+fresh comparison. The agent-desktop head remained 433a9ca.

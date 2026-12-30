@@ -19,8 +19,8 @@ pub fn sdk_lifecycle_schema(name: str, operation: str, description: str, fields:
 }
 
 pub fn cua_embedded_catalog() -> str {
-    let listing: str = sdk_lifecycle_schema("list_sessions","list","List sessions on this authenticated transport.", "{\"cursor\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\",\"minimum\":0,\"description\":\"Page size from 1 to 100. Defaults to 50.\"}}")
-    let status: str = sdk_lifecycle_schema("get_session","read","Read the authenticated session status.","{\"session\":{\"type\":\"string\"}}")
+    let listing: str = list_sessions_schema()
+    let status: str = get_session_schema()
     let tools: str = cua_read_tools()
     let placement: str = placement_schema()
     "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement},${listing},${status}]}"
@@ -33,7 +33,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     let portable_clipboard: str = cua_clipboard_schemas()
     let placement: str = placement_schema()
     let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement}"
-    if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
+    if legacy {
+        let lifecycle: str = mcp_session_catalog()
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
@@ -70,6 +72,11 @@ pub fn tool_catalog(legacy: bool) -> str {
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    if request.legacy { return legacy_request(request,params,mut refs) }
+    dispatch_tool(request,params,mut refs)
+}
+
+pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = member(params, "name")
     if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows", mut refs) }
     if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps", mut refs) }
