@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.129.0
+
+- Recheck macOS agent runs on MCP calls. Status returns the public ID
+  and trace mode. A running server rejects agent operations after end.
+
 ## 0.128.0
 
 - Share macOS CLI runs with C snapshot, status, wait and by-reference

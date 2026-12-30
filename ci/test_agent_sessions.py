@@ -3,6 +3,7 @@ from pathlib import Path
 import concurrent.futures
 import json
 import os
+import select
 import sqlite3
 import subprocess
 import tempfile
@@ -71,6 +72,68 @@ class TraceExport(TypedDict):
     truncated: bool
     screenshots_embedded: int
     screenshots_skipped: int
+
+class McpData(TypedDict):
+    session_id: str
+    tracing: bool
+
+class McpEnvelope(TypedDict):
+    data: McpData
+    error: Error
+    ok: bool
+    command: str
+
+class AgentConnection(unittest.TestCase):
+    def test_mcp_run(self) -> None:
+        build = Path(".build").resolve()
+        for binary in (build/"agent-pin/target/debug/agent-desktop",build/"ferro-desktop"):
+            with self.subTest(binary=binary.name), tempfile.TemporaryDirectory(dir=build) as tmp:
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                def cli(*args: str) -> str:
+                    return subprocess.check_output([binary,*args],cwd=tmp,env=env,timeout=10,text=True)
+                sid: str = json.loads(cli("session","start"))["data"]["session_id"]
+                with subprocess.Popen([binary,"--session",sid,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                      env=env,cwd=tmp,text=True) as process:
+                    def send(line: str) -> None:
+                        assert process.stdin is not None
+                        process.stdin.write(line+"\n")
+                        process.stdin.flush()
+                    def read() -> str:
+                        assert process.stdout is not None
+                        self.assertTrue(select.select([process.stdout],[],[],6)[0])
+                        return process.stdout.readline()
+                    def tool(index: int,name: str) -> McpEnvelope:
+                        send(json.dumps({"jsonrpc":"2.0","id":index,"method":"tools/call",
+                                         "params":{"name":name,"arguments":{}}}))
+                        result: McpEnvelope = json.loads(read())["result"]["structuredContent"]
+                        return result
+                    try:
+                        send(json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+                            "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}))
+                        self.assertIn("result",json.loads(read()))
+                        send('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+                        active = tool(2,"desktop_status")
+                        events: TracePage = json.loads(cli("--session",sid,"trace","show"))["data"]
+                        cli("session","end",sid)
+                        ended = tool(3,"desktop_status")
+                        blocked = tool(4,"desktop_list_apps")
+                        with self.subTest(stage="active"):
+                            self.assertEqual(active["data"]["session_id"],sid)
+                            self.assertTrue(active["data"]["tracing"])
+                        with self.subTest(stage="trace"):
+                            self.assertEqual([e["command"] for e in events["events"] if e["event"]=="command.end"],["status"])
+                        for row in (ended,blocked):
+                            with self.subTest(command=row["command"]):
+                                self.assertFalse(row["ok"])
+                                self.assertEqual(row["error"]["code"],"INVALID_ARGS")
+                    finally:
+                        assert process.stdin is not None
+                        process.stdin.close()
+                        try:
+                            process.wait(timeout=3)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=3)
 
 class TraceExports(unittest.TestCase):
     def test_default_directory_link(self) -> None:

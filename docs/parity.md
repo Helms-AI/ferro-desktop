@@ -2549,3 +2549,14 @@ exercise generated IDs with both libraries and fresh local apps.
 Remaining work includes mid-operation end, MCP lifetime checks,
 nested reference events, CLI failure codes and coverage of the other
 adapter functions.
+
+### MCP lifetime on macOS
+
+A [paired stdio test](../ci/test_agent_sessions.py) starts a CLI run,
+checks status and its trace event over a long-lived server, then ends
+the run externally. The same server denies status and app inventory.
+The test reproduced both stale access and an internal key in status.
+The server now resolves the public ID on each supported agent call.
+Session management over MCP, operations already in progress at end,
+error details, arbitrary label collisions and trace event completeness
+still require verification. Cua bindings use their separate lifecycle.

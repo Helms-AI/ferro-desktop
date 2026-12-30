@@ -1,0 +1,44 @@
+namespace desktop;
+
+// Only known agent commands can emit a trace. Cua names and legacy
+// session bindings have their own lifecycle.
+pub fn agent_tool_command(name: str) -> str {
+    if name.len() <= 8u64 || name.len() > 40u64 || fragment(name,0u64,8u64) != "desktop_" { return "" }
+    let command: str = ""
+    let i: u64 = 8u64
+    while i < name.len() {
+        let byte: u8 = name.byte(i)
+        if byte == 95u8 { command.push("-") }
+        else if byte >= 97u8 && byte <= 122u8 { command.push_byte(byte) }
+        else { return "" }
+        i = i + 1u64
+    }
+    if traceable_command(command) || command == "mouse-move" || command == "highlight" ||
+        command == "clipboard-get" || command == "clipboard-set" || command == "clipboard-clear" { return command }
+    ""
+}
+
+pub fn agent_run_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    let command: str = agent_tool_command(decode_target(member(params,"name")))
+    if command == "" { return dispatch_tool(request,params,mut refs) }
+    let id: str = request.session
+    let binding: AgentRunScope = agent_run_scope(id)
+    if !binding.available { return tool_result(request,reference_error(command,"INTERNAL","Cannot open session store")) }
+    if binding.ended {
+        discard(mut refs)
+        return tool_result(request,reference_error(command,"INVALID_ARGS","Session '${id}' has ended"))
+    }
+    let trace: AgentTrace = new_agent_trace(id,command)
+    if binding.trace && traceable_command(command) && !begin_trace(mut trace) {
+        return tool_result(request,reference_error(command,"INTERNAL","Cannot start command trace"))
+    }
+    let bound: RequestContext = RequestContext { headed:request.headed,legacy:false,session:binding.key,id:request.id,modern:request.modern }
+    let response: str = scoped_tool(bound,params,mut refs,id,binding.trace)
+    if trace.segment != "" {
+        let result: str = member(response,"result")
+        let status: u8 = if member(response,"error") == "" && member(result,"isError") != "true" { 0u8 } else { 1u8 }
+        let code: str = member(member(member(result,"structuredContent"),"error"),"code")
+        complete_agent_trace(trace,status,code)
+    }
+    response
+}

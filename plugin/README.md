@@ -700,6 +700,11 @@ references with the CLI. Status, snapshot, wait and by-reference
 operations check the run at each call and reject ended runs. When
 tracing is enabled these operations record their command outcome.
 
+To bind agent tools on macOS, start `ferro-desktop --session ID mcp`.
+Each supported agent operation checks the active run again. Ending it
+from the CLI blocks later operations on the open connection. The server
+keeps its discovery and ping endpoints available.
+
 A C client can open a CLI session with `ad_adapter_create_with_session`
 and read its trace with `ad_trace_show`. Pass zero for all events, a
 negative limit for the default page or a positive limit for the latest

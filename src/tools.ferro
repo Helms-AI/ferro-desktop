@@ -69,10 +69,17 @@ pub fn tool_catalog(legacy: bool) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     if request.legacy { return legacy_request(request,params,mut refs) }
+    if request.session.len() >= 9u64 && fragment(request.session,0u64,5u64) == "run-s" {
+        return agent_run_tool(request,params,mut refs)
+    }
     dispatch_tool(request,params,mut refs)
 }
 
 pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    scoped_tool(request,params,mut refs,request.session,false)
+}
+
+pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, public_id: str, tracing: bool) -> str {
     let name: str = member(params, "name")
     if name == "\"check_permissions\"" {
         return rpc_result(request,inventory_wire(permission_probe(member(params,"arguments"))))
@@ -136,7 +143,7 @@ pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References)
         if fields != "" && fields != "null" && (fields.byte(0u64) != 123u8 || whitespace(fields, 1u64) != fields.len() - 1u64) {
             return rpc_error(request.id, 32602u32, "Expected empty status arguments")
         }
-        return tool_result(request, status_envelope(request.session, request.session == "", refs))
+        return tool_result(request, scoped_status(request.session,public_id,tracing,request.session == "",refs))
     }
     let surfaces_requested: bool = name == "\"desktop_list_surfaces\""
     let operation: Operation = Operation.Version

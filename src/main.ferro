@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.128.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.129.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -65,7 +65,7 @@ pub fn main() -> u8 {
         if session != "" && !valid_session(session) { return print_result(lifecycle_error("Invalid active session ID")) }
     }
     let trace: AgentTrace = new_agent_trace(session,command)
-    if command != "version" && session.len() >= 9u64 && fragment(session,0u64,5u64) == "run-s" {
+    if command != "version" && command != "mcp" && session.len() >= 9u64 && fragment(session,0u64,5u64) == "run-s" {
         let binding: AgentRunScope = agent_run_scope(session)
         if !binding.available { return print_result(lifecycle_storage_error()) }
         let ending: bool = command == "session" && start < limit && std.sys.Env.raw_arg(start) == "end"
