@@ -380,13 +380,13 @@ Options shared across these pages include `-h, --help`.
 | --- | --- | --- | --- | --- |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | same schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | same schema |
-| `clipboard_write` | `file_path`, `session`, `text` | r1 | `67c6b088ab59` | same schema |
+| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | same schema |
 | `desktop_check` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_click` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
-| `desktop_clipboard_get` | `format` | — | `12106fa3d553` | same schema |
-| `desktop_clipboard_set` | `file_url`, `text` | — | `2deb9404b372` | same schema |
+| `desktop_clipboard_get` | `format`, `out` | — | `7a28d30a6790` | same schema |
+| `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `ce08e7956e03` | same schema |
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `text`, `value`, `window_id` | — | `98dea3d6e1bd` | same schema |

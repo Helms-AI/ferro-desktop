@@ -3,17 +3,17 @@ namespace desktop;
 pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_clipboard_get" {
         return HelpPage {
-            path: "clipboard-get", usage: "ferro-desktop clipboard-get [--format text|file-urls]",
-            options: "Defaults to plain text. Choose file-urls for ordered local paths. Use call clipboard_read to list formats without exposing text.",
+            path: "clipboard-get", usage: "ferro-desktop clipboard-get [--format text|file-urls|image|auto] [--out PATH]",
+            options: "Defaults to plain text. Auto selects file references, then PNG, then text. Use --out to save an image. Use call clipboard_read to list formats without exposing text.",
             argv: "[\"ferro-desktop\",\"clipboard-get\"]",
-            output: "Read data.text or data.file_urls. A missing format returns data.found false.",
-            effects: "Returns private clipboard content. Request only when authorized.",
+            output: "Read data.text, data.file_urls or data.path. A missing format returns data.found false.",
+            effects: "Returns private clipboard content. An image writes a private file and may overwrite the requested output. Request only when authorized.",
         }
     }
     if tool == "desktop_clipboard_set" {
         return HelpPage {
-            path: "clipboard-set", usage: "ferro-desktop clipboard-set [TEXT | --stdin | --file-url PATH ...]",
-            options: "Pipe up to 128 KiB of UTF-8 using --stdin. Line breaks are preserved. Use -- before a literal flag. Repeat --file-url with existing absolute paths. No input writes empty text.",
+            path: "clipboard-set", usage: "ferro-desktop clipboard-set [TEXT | --stdin | --image PATH | --file-url PATH ...]",
+            options: "Pipe up to 128 KiB of UTF-8 using --stdin. Line breaks are preserved. Use -- before a literal flag. Use --image for one PNG. Repeat --file-url with existing absolute paths. No input writes empty text.",
             argv: "[\"ferro-desktop\",\"clipboard-set\",\"Example text\"]",
             output: "Inspect data.disposition for delivery status.",
             effects: "Replaces all clipboard formats. Prefer stdin for private text. Never retry an uncertain write automatically.",
