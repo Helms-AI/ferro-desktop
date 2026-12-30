@@ -68,7 +68,11 @@ pub fn read_property(element: Ptr, role: str, label: str, token: str, property: 
     if key == "role" { value = quoted(role) }
     else if key == "title" { value = quoted(label) }
     else if key == "text" || key == "value" {
-        if role == "textfield" { value = quoted(ax_text(element, "AXValue")) }
+        if role == "textfield" {
+            let literal: str = ax_text(element,"AXValue")
+            if key == "value" || exact_trim(literal) != "" { value = quoted(literal) }
+            else if exact_trim(label) != "" { value = quoted(label) }
+        }
         else if key == "text" { value = quoted(label) }
         else if choice_role(role) || role == "disclosure" {
             let current: str = choice_value(element)

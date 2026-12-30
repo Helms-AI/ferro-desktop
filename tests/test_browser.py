@@ -201,6 +201,34 @@ class Browser(unittest.TestCase):
         tree = json.loads(raw)["data"]["tree"]
         self.assertEqual(reference(tree, "textfield", "Private field"), "")
 
+    def test_unfocused_field_delivery(self) -> None:
+        self.observe("Search catalog")
+        snap = json.loads(run_driver("snapshot","--app","FerroBrowserFixture"))
+        field = reference(snap["data"]["tree"],"textfield","Search catalog")
+        self.assertTrue(field)
+        self.assertFalse(json.loads(run_driver("is",field,"--property","focused"))["data"]["result"])
+        failed = subprocess.run([BINARY,"set-value",field,"--timeout-ms=500","--stdin"],
+                                input="private-query Δ",text=True,capture_output=True,timeout=5)
+        self.assertNotEqual(failed.returncode,0)
+        self.assertNotIn("private-query",failed.stdout+failed.stderr)
+        error = json.loads(failed.stdout)["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED")
+        self.assertEqual(json.loads(run_driver("get",field,"--property","value"))["data"]["value"],"")
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+
+    def test_readable_field_text(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        field = reference(tree,"textfield","Search catalog")
+        self.assertTrue(field)
+        self.call("desktop_focus",ref_id=field)
+        for value in ("", "   ", "  Δ  "):
+            with self.subTest(value=value):
+                self.call("desktop_set_value",ref_id=field,value=value)
+                literal = json.loads(self.call("desktop_get",ref_id=field,property="value"))["data"]
+                readable = json.loads(self.call("desktop_get",ref_id=field))["data"]
+                self.assertEqual(literal["value"],value)
+                self.assertEqual(readable["value"],value if value.strip() else "Search catalog")
+
     def test_field_stdin(self) -> None:
         tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
         self.assertTrue(reference(tree, "textfield", "Search catalog"))
@@ -211,7 +239,7 @@ class Browser(unittest.TestCase):
         for value in ("private-query Δ", "", "--timeout-ms=10"):
             result = run_driver("set-value", field, "--timeout-ms=500", "--stdin", stdin=value)
             self.assertNotIn("private-query", result)
-            self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], value)
+            self.assertEqual(json.loads(run_driver("get", field, "--property", "value"))["data"]["value"], value)
         run_driver("set-value", field, "--", "--stdin")
         self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], "--stdin")
 
@@ -237,12 +265,14 @@ class Browser(unittest.TestCase):
         self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "café")
         self.assertTrue(json.loads(self.call("desktop_is", ref_id=field, property="focused"))["data"]["result"])
         self.call("desktop_clear", ref_id=field)
-        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "Search catalog")
 
         self.call("desktop_set_value", timeout_ms=500, ref_id=field, value="--timeout-ms=10")
         self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "--timeout-ms=10")
         self.call("desktop_clear", ref_id=field, timeout_ms=90)
-        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "Search catalog")
 
     def test_wait_for_text_and_window(self) -> None:
         app = "FerroBrowserFixture"

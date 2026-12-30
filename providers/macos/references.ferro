@@ -281,7 +281,8 @@ pub fn write_field(element: Ptr, input: str, command: str) -> str {
         attempt = attempt + 1u64
     }
     if !verified {
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+        let delivery: str = if status == 0i32 { "delivered_unverified" } else { "unknown" }
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
     }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
 }
