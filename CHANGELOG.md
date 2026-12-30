@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.174.0
+
+- Stop polling for macOS field changes when the write verification
+  budget expires. Preserve the unsafe-to-retry status of unverified writes.
+
 ## 0.173.0
 
 - Read enabled, focused and expansion states together when rendering
