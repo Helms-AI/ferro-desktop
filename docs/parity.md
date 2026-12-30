@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit reference stability** — Recheck failures in field edits and accessibility reads without relaxing target identity checks. [Current checks](#window-accessibility)
+> **Working now · WebKit reference stability** — Verify production field edits, cross-process references and rejection of stale targets. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -27,6 +27,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.176.0 partial Cua trees — The 22-node fixture used 77 calls versus 137 on each fallback path. Editable field and role order matched. All six production tree tests passed, including the 15-node limit.
 - [x] 0.176.0 Cua tree regressions — All seven instrumented cases passed together. Six production tree tests and 11 token tests passed in one run.
 - [x] 0.176.0 macOS — Both scroll pointer checks and partial Cua references passed in the full suite.
+- [x] 0.177.0 parent-window lookup — One simulated temporary failure recovered after rechecking the original owner and root. Invalid, changed and persistently busy targets remained stale.
 - [ ] **Working now · WebKit reference stability** — Investigate stale references before field edits. The 0.176.0 suite passed 216 of 226 with seven failures and three errors. Nine reports involved browser tests and one involved an MCP image timeout.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -237,6 +238,7 @@ published archives separately from development results.
 | 0.174.0 | Write verification stops starting reads after expiry. | Five WebKit field checks and a surface event retry passed. |
 | 0.175.0 | macOS per-request window JPEG and PNG compared with pinned Cua. | Packed MCP images remain open. |
 | 0.176.0 | Structural batches below the Cua depth boundary preserved 22-node role order. | Cold WebKit readiness remains open. |
+| 0.177.0 | A transient parent-window read recovered once. Wrong and unavailable parents were rejected. | Verify production references and field edits. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
@@ -3528,3 +3530,13 @@ The seven combined provider checks passed on retry. Production checks passed 17 
 The 0.176.0 macOS suite ran 226 tests in 451 seconds. Seven failed and three errored. Nine were browser cases, including two stale targets during set-value. The JPEG case exceeded a five-second MCP subprocess limit. The installed 0.175.0 runtime passed all four image checks.
 
 All ten affected 0.176.0 cases passed in a single 24-second retry without changing the timeouts. Intermittent failures still need investigation.
+
+
+## 0.177.0 — Parent-window validation
+
+[A native probe](../ci/test_snapshot_batches.py) reproduced a stale
+reference when the first AXWindow read returned a temporary transport
+error. Target resolution retries that read once with the same process,
+window, title, root and parent checks. It never repeats the action.
+All four injected cases passed. This demonstrates one failure mode.
+The original full-run traces do not identify which identity check failed.
