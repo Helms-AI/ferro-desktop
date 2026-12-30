@@ -198,7 +198,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
 // including duplicates and unknown keys, for the provider's own validation.
 pub fn session_payload(raw: str) -> str {
     if raw == "" { return "{}" }
-    let pos: u64 = whitespace(raw,1u64)
+    let pos: u64 = whitespace(raw,whitespace(raw,0u64)+1u64)
     let first: u64 = pos
     let separator: u64 = pos
     while pos < raw.len() && raw.byte(pos) == 34u8 {

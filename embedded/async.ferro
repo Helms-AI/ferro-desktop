@@ -100,7 +100,7 @@ pub fn fd_worker(task: Ptr) {
     let cancelled: bool = !dictionary_value(state, "cancelled").is_null()
     let _ = objc_sync_exit(state)
     if !cancelled && name == "" { put(driver, "shutdown", pid_number(1i32)) }
-    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_route(dictionary_value(task, "session"), name, raw) }
+    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_route(driver, dictionary_value(task, "session"), name, raw) }
     let _ = objc_sync_exit(driver)
     let status: i32 = if cancelled { 5i32 } else if !active { 4i32 } else { 0i32 }
     let result: SdkBuffer = if status == 0i32 { sdk_bytes(data) } else { sdk_empty() }
