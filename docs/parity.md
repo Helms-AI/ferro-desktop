@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window JPEG output** — Add per-request image encoding to Cua window state and verify decoded pixels and quality. [Current checks](#interfaces-and-runtime)
+> **Working now · Capture regressions** — Recheck normal and text-only requests, explicit files, and both embedded headers. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -162,7 +162,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
-- [ ] **Working now · Window JPEG output** — Implement request-level JPEG in Cua `get_window_state` at quality 1–95, default 85. Verify bytes, MIME type, resizing, explicit file output, rejection of quality without JPEG, and unchanged PNG defaults. [Pinned decoder](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/rust/crates/cua-driver-core/src/wire/decode.rs#L335-L354)
+- [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
+- [ ] **Working now · Capture regressions** — Check normal and text-only requests, explicit files and embedded PNG behavior on 0.175.0.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -225,6 +226,7 @@ published archives separately from development results.
 | 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | CLI and MCP checkbox state checks passed. Initial WebKit reads remain intermittent. |
 | 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | 222 of 224 macOS tests passed. Unfocused writes and surface dismissal remain open. |
 | 0.174.0 | Write verification stops starting reads after expiry. | Five WebKit field checks and a surface event retry passed. |
+| 0.175.0 | macOS per-request window JPEG and PNG compared with pinned Cua. | Packed MCP images remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
@@ -3478,3 +3480,16 @@ delivery, clear, stdin, readable text, secure fields and surface dismissal.
 The surface fixture previously closed after 450 ms, which could precede the initial menu observation. The fixture now signals the second menu read before the test triggers dismissal. The watcher still has five seconds. Event failures now report the error code and baseline counts. Production event behavior is unchanged.
 
 The 0.174.0 macOS run completed 224 tests in 502 seconds with 10 failures and three errors. The two previous errors passed. Multiple failures occurred before WebKit labels appeared. The text-only explicit file and profile highlight commands exceeded their process limits.
+
+
+## 0.175.0 — Window image encoding
+
+[Paired MCP checks](../ci/test_capture_live.py) compared native and
+resized PNG, native JPEG and resized JPEG at quality 1 and 95.
+Dimensions, target color, coordinate metadata and MIME types matched.
+The [pinned decoder](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/rust/crates/cua-driver-core/src/wire/decode.rs#L335-L354)
+accepts quality only with JPEG. JPEG has no action capture ID.
+[Window tests](../tests/test_capture.py) checked JPEG markers, default
+quality against explicit 85, different quantization at 15, both MCP
+profiles, unchanged CLI field names and no output file on invalid input.
+The encoders may produce different compressed bytes.
