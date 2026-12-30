@@ -1,0 +1,55 @@
+namespace desktop;
+
+pub fn drop_unit(data: Ptr, offset: u64) -> u64 {
+    let value: u64 = 0u64
+    let _ = win_read(mut value,Ptr.from_u64(data.to_u64()+offset),2u64)
+    value
+}
+
+pub fn drop_paths(data: Ptr, start: u64, size: u64, buffer: Ptr) -> str {
+    let paths: str = "["
+    let count: u64 = 0u64
+    let total: u64 = 0u64
+    let pos: u64 = start
+    while pos + 4u64 <= size {
+        let first: u64 = pos
+        while pos + 2u64 <= size && drop_unit(data,pos) != 0u64 {
+            pos = pos + 2u64
+            if pos - first > 32768u64 { return win_clipboard_failure() }
+        }
+        if pos + 4u64 > size { return win_clipboard_failure() }
+        let units: u64 = (pos - first) / 2u64
+        pos = pos + 2u64
+        if units == 0u64 {
+            if count == 0u64 && drop_unit(data,pos) == 0u64 { return clipboard_missing(true) }
+            return win_clipboard_failure()
+        }
+        total = total + units
+        if count >= 1024u64 || total > 1000000u64 { return win_clipboard_failure() }
+        let path: str = win_text(Ptr.from_u64(data.to_u64()+first),buffer,units.to_i32())
+        if path == "" { return win_clipboard_failure() }
+        if count > 0u64 { paths.push(",") }
+        paths.push(quoted(path))
+        count = count + 1u64
+        if drop_unit(data,pos) == 0u64 {
+            paths.push("]")
+            return clipboard_get_success("{\"type\":\"file_urls\",\"file_urls\":${paths}}")
+        }
+    }
+    win_clipboard_failure()
+}
+
+pub fn win_clipboard_files(data: Ptr, size: u64) -> str {
+    // DROPFILES contains a byte offset and a flag for wide paths.
+    if size < 24u64 || win_number(data,16u64) == 0i64 { return win_clipboard_failure() }
+    let offset: i64 = win_number(data,0u64)
+    if offset < 20i64 || offset.to_u64() > size - 4u64 { return win_clipboard_failure() }
+    if (size - offset.to_u64()) % 2u64 != 0u64 || drop_unit(data,size-4u64) != 0u64 || drop_unit(data,size-2u64) != 0u64 {
+        return win_clipboard_failure()
+    }
+    let buffer: Ptr = LocalAlloc(0u32,131072u64)
+    if buffer.is_null() { return win_clipboard_failure() }
+    let result: str = drop_paths(data,offset.to_u64(),size,buffer)
+    let _ = LocalFree(buffer)
+    result
+}

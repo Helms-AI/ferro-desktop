@@ -1,9 +1,9 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.67.0" }
+pub fn product_version() -> str { "0.68.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
-    let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\"]}}",false)
+    let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\"]}}",false)
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
@@ -43,10 +43,10 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     let name: str = decode_target(member(params,"name"))
     if name == "desktop_clipboard_get" {
         let files: bool = false
-        if !clipboard_get_args(member(params,"arguments"),mut files) || files {
-            return rpc_error(request.id,32602u32,"Expected text format")
+        if !clipboard_get_args(member(params,"arguments"),mut files) {
+            return rpc_error(request.id,32602u32,"Expected text or file_urls format")
         }
-        return tool_result(request,win_clipboard_get())
+        return tool_result(request,win_clipboard_get(files))
     }
     if name == "desktop_wait" {
         let q: WaitQuery = new_wait()
@@ -117,8 +117,9 @@ pub fn main() -> u8 {
     let response: str = ""
     let refs: References = empty_refs()
     if command == "clipboard-get" {
-        if !clipboard_text_format(clipboard_cli_format(start,count-start)) { return help_error() }
-        response = win_clipboard_get()
+        let format: str = clipboard_cli_format(start,count-start)
+        if !clipboard_text_format(format) && !clipboard_file_format(format) { return help_error() }
+        response = win_clipboard_get(clipboard_file_format(format))
     } else if command == "list-surfaces" {
         response = inventory_cli(start,count)
         if response == "" { return help_error() }

@@ -10,7 +10,7 @@ extern fn GlobalUnlock(block: Ptr) -> i32
 extern fn GlobalSize(block: Ptr) -> u64
 
 pub fn win_clipboard_failure() -> str {
-    win_error("clipboard-get","ACTION_FAILED","Unable to read Unicode clipboard text")
+    win_error("clipboard-get","ACTION_FAILED","Unable to decode the requested clipboard format")
 }
 
 pub fn win_clipboard_text(data: Ptr, size: u64) -> str {
@@ -37,19 +37,23 @@ pub fn win_clipboard_text(data: Ptr, size: u64) -> str {
     result
 }
 
-pub fn win_clipboard_opened() -> str {
-    if IsClipboardFormatAvailable(13u32) == 0i32 { return clipboard_missing(false) }
-    // CF_UNICODETEXT belongs to the system. Release only the borrowed lock.
-    let handle: Ptr = GetClipboardData(13u32)
-    if handle.is_null() { return win_clipboard_failure() }
+pub fn win_clipboard_opened(format: u32, files: bool) -> str {
+    if IsClipboardFormatAvailable(format) == 0i32 { return clipboard_missing(files) }
+    // The clipboard handle belongs to the system. Release only the borrowed lock.
+    let handle: Ptr = GetClipboardData(format)
+    if handle.is_null() { return clipboard_missing(files) }
+    let size: u64 = GlobalSize(handle)
+    if size == 0u64 { return win_clipboard_failure() }
+    if size > 67108864u64 { return win_error("clipboard-get","INVALID_ARGS","Clipboard payload exceeds 64 MiB") }
     let data: Ptr = GlobalLock(handle)
     if data.is_null() { return win_clipboard_failure() }
-    let result: str = win_clipboard_text(data,GlobalSize(handle))
+    let result: str = if files { win_clipboard_files(data,size) } else { win_clipboard_text(data,size) }
     let _ = GlobalUnlock(handle)
     result
 }
 
-pub fn win_clipboard_get() -> str {
+pub fn win_clipboard_get(files: bool) -> str {
+    let format: u32 = if files { 15u32 } else { 13u32 }
     // Probe before taking the lock. A stopped owner cannot render on request.
     let owner: Ptr = GetClipboardOwner()
     if !owner.is_null() {
@@ -58,11 +62,11 @@ pub fn win_clipboard_get() -> str {
             return win_error("clipboard-get","APP_UNRESPONSIVE","The clipboard owner is not processing messages")
         }
     }
-    if IsClipboardFormatAvailable(13u32) == 0i32 { return clipboard_missing(false) }
+    if IsClipboardFormatAvailable(format) == 0i32 { return clipboard_missing(files) }
     for attempt in 0..5u64 {
         if attempt > 0u64 { pause_ms(5u64) }
         if OpenClipboard(Ptr.null()) != 0i32 {
-            let result: str = win_clipboard_opened()
+            let result: str = win_clipboard_opened(format,files)
             if CloseClipboard() == 0i32 { return win_clipboard_failure() }
             return result
         }

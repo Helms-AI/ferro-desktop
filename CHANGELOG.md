@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.68.0
+
+- Read Windows file references from CF_HDROP through the CLI and MCP.
+  The reader preserves order and returns paths without opening files.
+
 ## 0.67.0
 
 - Read Windows Unicode clipboard text through `clipboard-get` and
