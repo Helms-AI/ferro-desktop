@@ -1,6 +1,51 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_clipboard_get" {
+        return HelpPage {
+            path: "clipboard-get", usage: "ferro-desktop clipboard-get [--format text]",
+            options: "Plain text only. Use call clipboard_read to list formats without exposing text.",
+            argv: "[\"ferro-desktop\",\"clipboard-get\"]",
+            output: "data.text holds the clipboard text. Missing text returns data.found false.",
+            effects: "Returns private clipboard content. Request only when authorized.",
+        }
+    }
+    if tool == "desktop_clipboard_set" {
+        return HelpPage {
+            path: "clipboard-set", usage: "ferro-desktop clipboard-set [TEXT | --stdin]",
+            options: "Pipe up to 128 KiB of UTF-8 using --stdin. Line breaks are preserved. Use -- before a literal flag. Omitted text writes empty text.",
+            argv: "[\"ferro-desktop\",\"clipboard-set\",\"Example text\"]",
+            output: "Inspect data.disposition for delivery status.",
+            effects: "Replaces all clipboard formats. Prefer stdin for private text. Never retry an uncertain write automatically.",
+        }
+    }
+    if tool == "desktop_clipboard_clear" {
+        return HelpPage {
+            path: "clipboard-clear", usage: "ferro-desktop clipboard-clear",
+            options: "No arguments. Use call clipboard_read to inspect formats first.",
+            argv: "[\"ferro-desktop\",\"clipboard-clear\"]",
+            output: "Inspect data.disposition for delivery status.",
+            effects: "Removes all clipboard formats. Confirm authorization before clearing.",
+        }
+    }
+    if tool == "clipboard_read" {
+        return HelpPage {
+            path: "call clipboard_read", usage: "ferro-desktop call clipboard_read JSON [--text]",
+            options: "Set include_text to true only when authorized. An optional session label does not isolate the system clipboard.",
+            argv: "[\"ferro-desktop\",\"call\",\"clipboard_read\",\"{}\"]",
+            output: "Sorted types and optional text. --text prints a summary without clipboard content.",
+            effects: "Reads format names by default. Text may contain sensitive data.",
+        }
+    }
+    if tool == "clipboard_write" {
+        return HelpPage {
+            path: "call clipboard_write", usage: "ferro-desktop call clipboard_write JSON [--text]",
+            options: "Pass text and an optional session label. Pipe JSON to keep text out of process arguments.",
+            argv: "[\"ferro-desktop\",\"call\",\"clipboard_write\",\"{\\\"text\\\":\\\"Example\\\"}\"]",
+            output: "Reports written_type and available types without repeating the text.",
+            effects: "Replaces the shared system clipboard across sessions.",
+        }
+    }
     if tool == "desktop_version" {
         return HelpPage {
             path: "version", usage: "ferro-desktop version",
@@ -230,7 +275,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "call" {
         return HelpPage {
             path: "call", usage: "ferro-desktop call [--text] TOOL [JSON] [--screenshot-out-file PATH]",
-            options: "Tools include list_apps, list_windows, get_desktop_state, get_window_state, click and set_value. Pass one quoted JSON object or pipe JSON via stdin. --text prints a summary. --screenshot-out-file is for get_window_state only.",
+            options: "Tools include list_apps, list_windows, get_desktop_state, get_window_state, click, set_value, clipboard_read and clipboard_write. Pass one quoted JSON object or pipe JSON via stdin. --text prints a summary. --screenshot-out-file is for get_window_state only.",
             argv: "[\"ferro-desktop\",\"call\",\"get_desktop_state\",\"{\\\"metadata_only\\\":\\\"display\\\"}\"]",
             output: "Structured JSON on stdout by default. Tool failures use stderr. See help call TOOL --json for input_schema.",
             effects: "The selected tool determines permissions and side effects. Only use authorized targets.",
@@ -308,7 +353,7 @@ pub fn session_guide() -> str {
 
 pub fn help_mutation(tool: str) -> str {
     let gateway: bool = tool == "call" || tool == "mcp"
-    let mutation: str = if gateway || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let mutation: str = if gateway || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
     mutation
 }
 
@@ -318,7 +363,7 @@ pub fn help_pixels(tool: str) -> str {
     pixels
 }
 
-pub fn help_alias(tool: str, topic: str) -> bool { is_inventory(tool) && topic == tool }
+pub fn help_alias(tool: str, topic: str) -> bool { (is_inventory(tool) || tool == "clipboard_read" || tool == "clipboard_write") && topic == tool }
 pub fn extra_manual(mut book: Manual) {
     add_page(mut book, "call", "Run a Cua-style tool with a JSON object", "null")
 }

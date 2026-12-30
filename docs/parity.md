@@ -1177,3 +1177,16 @@ Run `python3 -B ci/test_embedded.py Embedded.test_clipboard_abi` after
 building the library. These tests exercise Ferro against the reference
 headers. The upstream helper process, timeouts, live general pasteboard,
 other platforms, CLI and MCP clipboard behavior remain separate checks.
+
+## 0.56.0 · macOS clipboard text over CLI and MCP
+
+[Private pasteboard tests](../ci/test_clipboard.py) link a test-only AppKit
+initializer into a disposable executable. They exercise agent-desktop CLI
+commands, Cua calls, and both protocols in the same MCP process. The tests
+cover opt-in text disclosure, Unicode, rejected duplicate and unknown
+fields, missing text after clear, malformed stdin and bounded input.
+
+The tests do not read the user's clipboard or establish full parity.
+Image and file transfer, automatic format selection, cross-process input
+leases, helper deadlines, restricted policy and the Linux and Windows
+providers remain open. The Cua embedded catalog is unchanged.

@@ -20,8 +20,10 @@ pub fn tool_catalog(legacy: bool) -> str {
     let read_tools: str = cua_read_tools()
     let frame: str = frame_schema()
     let actions: str = token_catalog()
-    let cua: str = "${read_tools},${frame},${actions}"
+    let portable_clipboard: str = cua_clipboard_schemas()
+    let cua: str = "${read_tools},${frame},${actions},${portable_clipboard}"
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
+    let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
@@ -48,7 +50,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = set_value_schema()
-    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
+    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -58,7 +60,20 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state", mut refs) }
     if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state", mut refs) }
     if name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
+    if name == "\"clipboard_read\"" || name == "\"clipboard_write\"" {
+        let raw: str = member(params, "arguments")
+        return rpc_result(request, inventory_wire(cua_clipboard(decode_target(name), if raw == "" { "{}" } else { raw })))
+    }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
+    if name == "\"desktop_clipboard_get\"" || name == "\"desktop_clipboard_set\"" || name == "\"desktop_clipboard_clear\"" {
+        let command: str = if name == "\"desktop_clipboard_get\"" { "clipboard-get" } else if name == "\"desktop_clipboard_set\"" { "clipboard-set" } else { "clipboard-clear" }
+        let args: str = member(params, "arguments")
+        let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false }
+        if !parse_clipboard(command, if args == "" { "{}" } else { args }, mut input) {
+            return rpc_error(request.id, 32602u32, "Invalid clipboard arguments")
+        }
+        return tool_result(request, clipboard_report(command, input.text))
+    }
     if name == "\"desktop_highlight\"" { return highlight_call(request, member(params,"arguments"), refs) }
     if name == "\"desktop_mouse_move\"" { return mouse_call(request, member(params, "arguments")) }
     if name == "\"desktop_screenshot\"" { return screenshot_mcp(request, member(params, "arguments")) }

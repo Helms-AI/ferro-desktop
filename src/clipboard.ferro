@@ -1,0 +1,195 @@
+namespace desktop;
+
+pub struct PipeBuffer {
+    pub base: Ptr,
+    pub capacity: u64,
+}
+
+extern fn readv(fd: i32, mut buffer: PipeBuffer, count: i32) -> i64
+
+pub struct ClipboardRequest {
+    pub text: str,
+    pub include_text: bool,
+}
+
+pub fn parse_clipboard(name: str, raw: str, mut input: ClipboardRequest) -> bool {
+    let first: u64 = whitespace(raw, 0u64)
+    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
+    let end: u64 = value_end(raw, first, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw, first + 1u64)
+    let label: bool = false
+    let supplied: bool = false
+    while pos < end - 1u64 {
+        let stop: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, stop))
+        let start: u64 = whitespace(raw, whitespace(raw, stop) + 1u64)
+        let finish: u64 = value_end(raw, start, 0u64)
+        let item: str = fragment(raw, start, finish)
+        if key == "session" && !label && (name == "clipboard_read" || name == "clipboard_write") {
+            if raw.byte(start) != 34u8 || !valid_session(decode_target(item)) { return false }
+            label = true
+        } else if supplied { return false }
+        else if name == "clipboard_read" && key == "include_text" && (item == "true" || item == "false") {
+            input.include_text = item == "true"
+            supplied = true
+        } else if name == "clipboard-get" && key == "format" && item == "\"text\"" {
+            supplied = true
+        } else if (name == "clipboard-set" || name == "clipboard_write") && key == "text" && raw.byte(start) == 34u8 {
+            input.text = decode_target(item)
+            if input.text == "" && item != "\"\"" { return false }
+            supplied = true
+        } else { return false }
+        pos = whitespace(raw, finish)
+        if pos == end - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    supplied || name != "clipboard_write"
+}
+
+pub fn clipboard_types(board: Ptr, mut total: u64) -> str {
+    let types: Ptr = send_object(board, selector("types"))
+    if types.is_null() { return "[]" }
+    let sorted: Ptr = send_argument(types, selector("sortedArrayUsingSelector:"), selector("compare:"))
+    let output: str = "["
+    let i: i64 = 0i64
+    let previous: str = ""
+    while i < CFArrayGetCount(sorted) {
+        let name: str = native_text(CFArrayGetValueAtIndex(sorted, i))
+        if name != previous {
+            if total != 0u64 { output.push(",") }
+            output.push(quoted(name))
+            total = total + 1u64
+            previous = name
+        }
+        i = i + 1i64
+    }
+    output.push("]")
+    output
+}
+
+pub fn clipboard_content(board: Ptr) -> str {
+    let value: Ptr = send_argument(board, selector("stringForType:"), ns_string("public.utf8-plain-text"))
+    if value.is_null() { return "null" }
+    let length: i64 = send_integer(value, selector("length"))
+    if length > 1000000i64 { return "" }
+    let text: str = native_text(value)
+    if send_integer(ns_string(text), selector("length")) != length { return "" }
+    quoted(text)
+}
+
+pub fn cua_clipboard(tool: str, raw: str) -> DiscoveryResult {
+    let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false }
+    if !parse_clipboard(tool, raw, mut input) {
+        return discovery_failure(tool, "invalid_arguments", "Expected supported clipboard arguments")
+    }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let board: Ptr = class_call("NSPasteboard", "generalPasteboard")
+    let reading: bool = tool == "clipboard_read"
+    let ok: bool = !board.is_null()
+    if ok && !reading { ok = clipboard_replace(board, input.text.as_cstr()) == 0i32 }
+    let count: u64 = 0u64
+    let types: str = if ok { clipboard_types(board, mut count) } else { "[]" }
+    let content: str = if ok && reading && input.include_text { clipboard_content(board) } else { "null" }
+    objc_autoreleasePoolPop(pool)
+    let privacy: str = "\"privacy_sensitive\":true,\"content_redacted_from_telemetry\":true"
+    if !ok || content == "" {
+        let capability: str = if reading { "clipboard.read" } else { "clipboard.write" }
+        let error: str = "{\"supported\":false,\"capability\":\"${capability}\",\"status\":\"unavailable\",\"error_code\":\"clipboard_unavailable\",${privacy}}"
+        return DiscoveryResult { content: "Clipboard unavailable", structured: error, failed: true }
+    }
+    let disclosure: str = if input.include_text { "requested" } else { "omitted" }
+    let summary: str = if reading { "Clipboard read succeeded (${count} available type(s); text ${disclosure})." } else { "Clipboard write succeeded as text; inspect structuredContent.types before paste." }
+    let field: str = if reading { "\"text\":${content}" } else { "\"written_type\":\"text\"" }
+    let data: str = "{\"supported\":true,\"types\":${types},${field},${privacy}}"
+    DiscoveryResult { content: summary, structured: data, failed: false }
+}
+
+pub fn clipboard_report(command: str, text: str) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let board: Ptr = class_call("NSPasteboard", "generalPasteboard")
+    let data: str = ""
+    let result: i32 = 0i32
+    if board.is_null() { result = -4i32 }
+    else if command == "clipboard-get" {
+        let content: str = clipboard_content(board)
+        if content == "" { result = -4i32 }
+        else if content == "null" { data = "{\"found\":false,\"type\":\"text\"}" }
+        else { data = "{\"text\":${content},\"type\":\"text\"}" }
+    } else {
+        let clear: bool = command == "clipboard-clear"
+        let value: Ptr = if clear { Ptr.null() } else { text.as_cstr() }
+        result = clipboard_replace(board, value)
+        let delivery: str = if clear { "delivered_unverified" } else { "delivered_verified" }
+        let kind: str = if clear { "" } else { ",\"type\":\"text\"" }
+        data = "{\"action\":\"${command}\",\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"clipboard_write\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\"}],\"target\":{\"kind\":\"clipboard\"}${kind}}"
+    }
+    objc_autoreleasePoolPop(pool)
+    if result == -10i32 { return reference_error(command, "INVALID_ARGS", "Invalid clipboard text") }
+    if board.is_null() || (command == "clipboard-get" && result != 0i32) {
+        return reference_error(command, "ACTION_FAILED", "Cannot access clipboard text")
+    }
+    if result != 0i32 {
+        let code: str = if result == -16i32 { "APP_UNRESPONSIVE" } else { "ACTION_FAILED" }
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"Check the clipboard before retrying\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":${data}}"
+}
+
+pub fn clipboard_pipe() -> str {
+    let failure: str = reference_error("clipboard-set", "INVALID_ARGS", "Pipe up to 128 KiB of UTF-8 text without NUL bytes")
+    if isatty(0i32) != 0i32 { return failure }
+    let buffer: Ptr = CFAllocatorAllocate(Ptr.null(), 131073i64, 0u64)
+    if buffer.is_null() { return failure }
+    let length: u64 = 0u64
+    let result: str = failure
+    while length <= 131072u64 {
+        let slot: PipeBuffer = PipeBuffer { base: address_at(buffer, length), capacity: 131073u64 - length }
+        let n: i64 = readv(0i32, mut slot, 1i32)
+        if n < 0i64 { break }
+        if n == 0i64 {
+            let _ = copy_bytes(address_at(buffer, length), "".as_cstr(), 1u64)
+            if strnlen(buffer, length) == length && valid_capture_text(buffer) {
+                result = clipboard_report("clipboard-set", Ptr.to_str(buffer))
+            }
+            break
+        }
+        length = length + n.to_u64()
+    }
+    CFAllocatorDeallocate(Ptr.null(), buffer)
+    result
+}
+
+pub fn clipboard_cli(command: str, start: u64, limit: u64) -> u8 {
+    let count: u64 = limit - start
+    let arg: str = if count > 0u64 { std.sys.Env.raw_arg(start) } else { "" }
+    if command == "clipboard-set" {
+        if count == 1u64 && arg == "--stdin" { return print_result(clipboard_pipe()) }
+        if count == 2u64 && arg == "--" { return print_result(clipboard_report(command, std.sys.Env.raw_arg(start + 1u64))) }
+        if count > 1u64 || (arg.len() > 1u64 && arg.byte(0u64) == 45u8) { return help_error() }
+        return print_result(clipboard_report(command, arg))
+    }
+    if count == 0u64 { return print_result(clipboard_report(command, "")) }
+    if command == "clipboard-get" && ((count == 1u64 && arg == "--format=text") || (count == 2u64 && arg == "--format" && std.sys.Env.raw_arg(start + 1u64) == "text")) {
+        return print_result(clipboard_report(command, ""))
+    }
+    help_error()
+}
+
+pub fn clipboard_schemas() -> str {
+    let get: str = tool_schema("desktop_clipboard_get", "Read private text from the system clipboard.", "{\"format\":{\"type\":\"string\",\"enum\":[\"text\"]}}", false)
+    let set: str = tool_schema("desktop_clipboard_set", "Replace clipboard contents with plain text. Missing text means empty text.", "{\"text\":{\"type\":\"string\"}}", false)
+    let clear: str = tool_schema("desktop_clipboard_clear", "Remove all system clipboard formats.", "{}", false)
+    "${get},${set},${clear}"
+}
+
+pub fn cua_clipboard_schemas() -> str {
+    let read_schema: str = "{\"type\":\"object\",\"properties\":{\"include_text\":{\"type\":\"boolean\",\"default\":false},\"session\":{\"type\":\"string\"}},\"additionalProperties\":false}"
+    let read_hints: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
+    let read_risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    let read_tool: str = "{\"name\":\"clipboard_read\",\"description\":\"List available formats. Request private text only when authorized.\",\"inputSchema\":${read_schema},\"annotations\":${read_hints},\"capabilities\":[\"clipboard.read\",\"clipboard.types\"],\"risk\":${read_risk}}"
+    let schema: str = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"session\":{\"type\":\"string\"}},\"required\":[\"text\"],\"additionalProperties\":false}"
+    let annotations: str = "{\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "${read_tool},{\"name\":\"clipboard_write\",\"description\":\"Replace clipboard contents with text.\",\"inputSchema\":${schema},\"annotations\":${annotations},\"capabilities\":[\"clipboard.write\",\"clipboard.write.text\",\"clipboard.types\"],\"risk\":${risk}}"
+}
