@@ -2442,3 +2442,31 @@ these three entry points. Open work includes additional control roles,
 state flags, focus, choice and disclosure operations, pointer, keyboard,
 scroll and drag actions, policy fallbacks, exact descriptor execution,
 failure and cancellation evidence, and Windows and Linux library support.
+
+### Native control delivery on macOS arm64 (0.123.0)
+
+The C client in tests/fixtures/native_controls.c compares the pinned
+agent-desktop library with Ferro built against each header. It checks
+the focus receipt against an independent focused query. The background
+AppKit field returned false after both successful requests on the pin.
+It also checks repeated requests, step labels, delivery and retry flags,
+post-state and the exact button event sequence for checkbox and disclosure
+controls. A reverted checkbox must report unverified delivery and unsafe
+retry. Result storage reserves the state byte and terminator separately.
+
+A disabled native checkbox returned a failed action with unverified
+delivery on the pin. Ferro refuses disabled controls before pressing.
+That diagnostic difference remains open. Delegated focus, headed input,
+additional roles and cross-platform embedded behavior remain open.
+Cua HEAD 0ef6e44f is 379 commits beyond the pin with no driver changes
+since 433d1a6b. The agent-desktop HEAD remains 433a9ca.
+
+### Session and trace probes
+
+With a private state directory, the pinned CLI generates separate session
+IDs for duplicate names. Ending a session again returns the original end
+time. Listing while an ended session is active fails. Clearing the active
+scope permits listing again. The C trace reader and CLI share events by
+generated ID. A display name alone fails. Ferro still lacks this CLI,
+the corresponding agent-desktop MCP lifecycle and the trace C calls.
+The Cua session implementation has a separate contract.

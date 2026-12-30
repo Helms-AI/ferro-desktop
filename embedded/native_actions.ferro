@@ -53,36 +53,82 @@ pub fn ad_free_action_result(out: Ptr) {
     }
 }
 
-pub fn export_native_result(data: Ptr, element: Ptr, command: str, input: str, out: Ptr) {
+// One step, one optional state and four aligned state pointers precede
+// the strings. Only bounded internal labels are stored before offset 384.
+pub fn native_state_flag(bytes: Ptr, flags: str, label: str, mut state: NativeState) {
+    if !matches_text(flags,quoted(label),false) { return }
+    let slot: Ptr = address_at(bytes,64u64 + state.count * 8u64)
+    output_pointer(slot,store_label(bytes,320u64 + state.count * 16u64,label))
+    state.count = state.count + 1u64
+}
+
+pub fn native_step_label(command: str, skipped: bool) -> str {
+    if command == "focus" { return "AXFocused" }
+    if disclosure_command(command) { return "${command}_verified" }
+    if skipped { return "AlreadyInState" }
+    if command == "click" || choice_command(command) { return "AXPress" }
+    "AXValue"
+}
+
+pub fn native_evidence_error() -> i32 {
+    let status: i32 = abi_error(-12i32,"Action evidence exceeds result storage")
+    put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(8589934594u64))
+    status
+}
+
+pub fn export_native_result(data: Ptr, element: Ptr, command: str, input: str, response: str, out: Ptr) -> i32 {
     let bytes: Ptr = CFDataGetMutableBytePtr(data)
-    let edit: bool = command != "click"
+    let body: str = member(response,"data")
+    let delivery: str = decode_target(member(member(body,"disposition"),"delivery"))
+    let skipped: bool = delivery == "not_delivered"
+    let edit: bool = command == "set-value" || command == "clear"
+    let stateful: bool = disclosure_command(command) || choice_command(command)
+    let verified: bool = delivery == "delivered_verified" || skipped
+    let label: str = native_step_label(command,skipped)
+    if command.len() >= 16u64 || label.len() >= 32u64 { return native_evidence_error() }
     let step: NativeStep = NativeStep {
-        label: store_label(bytes,88u64,if edit { "AXValue" } else { "AXPress" }),
-        outcome: store_label(bytes,96u64,"succeeded"), mechanism: 1u32,
-        present: 1u8, verified: if edit { 1u8 } else { 0u8 }, observed: 1u8, padding: 0u8, reserved: 0u64,
+        label: store_label(bytes,112u64,label),
+        outcome: store_label(bytes,144u64,if skipped { "skipped" } else { "succeeded" }), mechanism: 1u32,
+        present: if label == "AlreadyInState" { 0u8 } else { 1u8 },
+        verified: if verified { 1u8 } else { 0u8 }, observed: 1u8, padding: 0u8, reserved: 0u64,
     }
     let _ = publish_native_step(bytes,mut step,ad_action_step_size())
     let result: NativeOutcome = NativeOutcome {
-        action: store_label(bytes,72u64,command), reference: Ptr.null(), state: Ptr.null(),
-        steps: bytes, count: 1u64, details: Ptr.null(), delivery: 3u32, retry: 2u32,
+        action: store_label(bytes,96u64,command), reference: Ptr.null(), state: Ptr.null(),
+        steps: bytes, count: 1u64, details: Ptr.null(),
+        delivery: if skipped { 1u32 } else if verified { 4u32 } else { 3u32 },
+        retry: if skipped { 1u32 } else { 2u32 },
     }
-    if edit {
+    if verified && (edit || stateful) {
+        let post: str = member(body,"post_state")
+        let role: str = if edit { "textfield" } else { decode_target(member(post,"role")) }
+        let value: str = if edit { input } else { decode_target(member(post,"value")) }
+        if role.len() >= 32u64 || 385u64 + value.len() > CFDataGetLength(data).to_u64() {
+            return native_evidence_error()
+        }
+        let flags: str = if edit { element_states(element,"") } else { member(post,"states") }
         let state: NativeState = NativeState {
-            role: store_label(bytes,112u64,"textfield"), states: Ptr.null(),
-            count: 0u64, value: store_label(bytes,256u64,input),
+            role: store_label(bytes,160u64,role), states: address_at(bytes,64u64),
+            count: 0u64, value: store_label(bytes,384u64,value),
         }
-        if ax_flag(element,"AXFocused") == 1i32 {
-            state.states = address_at(bytes,64u64)
-            output_pointer(state.states,store_label(bytes,128u64,"focused"))
-            state.count = 1u64
-        }
+        native_state_flag(bytes,flags,"disabled",mut state)
+        native_state_flag(bytes,flags,"focused",mut state)
+        native_state_flag(bytes,flags,"expanded",mut state)
+        native_state_flag(bytes,flags,"checked",mut state)
+        if state.count == 0u64 { state.states = Ptr.null() }
         result.state = address_at(bytes,32u64)
         let _ = publish_native_state(result.state,mut state,ad_element_state_size())
-        result.details = store_label(bytes,144u64,"{\"application_commit\":\"not_verified\",\"verification_scope\":\"element_value\"}")
-        result.delivery = 4u32
+    }
+    if edit {
+        result.details = store_label(bytes,192u64,"{\"application_commit\":\"not_verified\",\"verification_scope\":\"element_value\"}")
+    } else if stateful {
+        let details: str = member(body,"details")
+        if details.len() >= 128u64 { return native_evidence_error() }
+        result.details = store_label(bytes,192u64,details)
     }
     own_native_result(result.action,data)
     let _ = publish_native_outcome(out,mut result,ad_action_result_size())
+    0i32
 }
 
 pub fn native_delivery(record: Ptr, command: str, input: str, out: Ptr) -> i32 {
@@ -91,8 +137,12 @@ pub fn native_delivery(record: Ptr, command: str, input: str, out: Ptr) -> i32 {
     if !same_window(refs,element) { return abi_error(-7i32,"Window identity changed") }
     let subrole: str = ax_text(element,"AXSubrole")
     let role: str = accessible_role(element,subrole)
-    let editing: bool = command != "click"
-    if editing {
+    let editing: bool = command == "set-value" || command == "clear"
+    if choice_command(command) {
+        if !choice_role(role) { return abi_error(-5i32,"Expected a checkbox or switch") }
+    } else if disclosure_command(command) {
+        if role != "disclosure" || !supports_disclosure(element,role,subrole) { return abi_error(-5i32,"Expected a disclosure control") }
+    } else if editing || command == "focus" {
         if role != "textfield" || subrole == "AXSecureTextField" || ax_text(element,"AXRole") == "AXSecureTextField" {
             return abi_error(-5i32,"Expected a readable text field")
         }
@@ -100,14 +150,18 @@ pub fn native_delivery(record: Ptr, command: str, input: str, out: Ptr) -> i32 {
         return abi_error(-5i32,"Expected a pressable button or link")
     }
     if ax_flag(element,"AXEnabled") != 1i32 { return abi_error(-4i32,"Cannot confirm control enablement") }
-    let data: Ptr = inventory_storage(257u64 + input.len())
+    // Leave a trailing NUL after either a field value or a one-byte state.
+    let capacity: u64 = if editing { input.len() } else { 1u64 }
+    let data: Ptr = inventory_storage(385u64 + capacity)
     if data.is_null() { return abi_error(-12i32,"Could not allocate action result") }
-    let response: str = deliver_control(element,role,command,input,editing)
+    let response: str = if command == "focus" { focus_receipt(element,true) } else {
+        deliver_control(element,role,command,input,editing)
+    }
     let status: i32 = 0i32
     if member(response,"ok") != "true" {
         status = record_action_error(response)
     } else {
-        export_native_result(data,element,command,input,out)
+        status = export_native_result(data,element,command,input,response,out)
     }
     CFRelease(data)
     status
@@ -122,7 +176,8 @@ pub fn native_dispatch(adapter: Ptr, handle: Ptr, action: Ptr, policy: i32, out:
     let record: Ptr = native_record(NativeAccess.Read,adapter,token,Ptr.null())
     if record.is_null() { return abi_error(-10i32,"Invalid element handle") }
     let command: str = semantic_command(kind)
-    if policy == 2i32 || (command != "click" && command != "set-value" && command != "clear") {
+    let basic: bool = command == "click" || command == "focus" || command == "set-value" || command == "clear"
+    if policy == 2i32 || (!basic && !choice_command(command) && !disclosure_command(command)) {
         return abi_error(-5i32,"This native action or policy is unavailable")
     }
     if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility permission required") }
