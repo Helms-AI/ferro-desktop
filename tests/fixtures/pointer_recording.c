@@ -34,6 +34,18 @@ __attribute__((destructor)) static void verify_cli_wheel(void) {
     }
 }
 
+__attribute__((destructor)) static void verify_cli_drag(void) {
+    if (getenv("INTERRUPT_DRAG")) {
+        assert(posted==4 && types[0]==kCGEventLeftMouseDown && types[3]==kCGEventLeftMouseUp);
+        assert(position.x==20 && position.y==30);
+        return;
+    }
+    if (!getenv("CHECK_DRAG")) return;
+    assert(posted==5 && types[0]==kCGEventLeftMouseDown && types[4]==kCGEventLeftMouseUp);
+    for(int j=1;j<=3;j++) assert(types[j]==kCGEventLeftMouseDragged);
+    assert(position.x==80 && position.y==50);
+}
+
 bool fixtureTrusted(void) { return !deny; }
 bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
     (void)source;
@@ -53,7 +65,7 @@ void fixturePost(CGEventTapLocation tap,CGEventRef event) {
         assert(position.x==90 && position.y==50);
     }
     ++posted;
-    if (posted==revoke_at) deny=1;
+    if (posted==revoke_at || (posted==2 && getenv("INTERRUPT_DRAG"))) deny=1;
     if (takeover && posted==takeover) held=1;
 }
 

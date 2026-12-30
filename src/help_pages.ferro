@@ -1,6 +1,15 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_drag" {
+        return HelpPage {
+            path:"drag",usage:"ferro-desktop --headed drag --from-xy X,Y --to-xy X,Y [--duration MS] [--drop-delay MS] [--timeout-ms MS]",
+            options:"Screen coordinates only. Default movement takes 300 ms with a 500 ms drop delay.",
+            argv:"[\"ferro-desktop\",\"--headed\",\"drag\",\"--from-xy\",\"20,30\",\"--to-xy\",\"80,50\"]",
+            output:"Inspect both endpoints after delivery. The application effect is unverified.",
+            effects:"Presses the left mouse button, moves and releases it. Requires --headed.",
+        }
+    }
     if tool == "desktop_mouse_wheel" {
         return HelpPage {
             path:"mouse-wheel",usage:"ferro-desktop --headed mouse-wheel --x X --y Y [--dx N] [--dy N] [--modifiers KEY]...",
@@ -547,7 +556,7 @@ pub fn session_guide() -> str {
 
 pub fn help_mutation(tool: str) -> str {
     let gateway: bool = tool == "call" || tool == "mcp"
-    let mutation: str = if gateway || tool == "desktop_mouse_wheel" || tool == "desktop_mouse_click" || tool == "desktop_dismiss_all_notifications" || tool == "desktop_dismiss_notification" || tool == "desktop_notification_action" || tool == "desktop_focus_window" || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "bring_to_front" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let mutation: str = if gateway || tool == "desktop_drag" || tool == "desktop_mouse_wheel" || tool == "desktop_mouse_click" || tool == "desktop_dismiss_all_notifications" || tool == "desktop_dismiss_notification" || tool == "desktop_notification_action" || tool == "desktop_focus_window" || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "bring_to_front" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
     mutation
 }
 

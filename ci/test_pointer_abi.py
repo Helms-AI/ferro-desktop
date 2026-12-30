@@ -72,6 +72,34 @@ class PointerABI(unittest.TestCase):
                     self.assertEqual(error["code"],"ACTION_NOT_SUPPORTED" if prefix else "POLICY_DENIED")
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
+            drag=["drag","--from-xy","20,30","--to-xy","80,50","--duration","32","--drop-delay","16"]
+            for binary in (pin,desktop):
+                denied=subprocess.run([binary,*drag],cwd=stage,env=env,timeout=10,text=True,capture_output=True)
+                self.assertEqual(denied.returncode,1)
+                self.assertEqual(json.loads(denied.stdout)["error"]["code"],"POLICY_DENIED")
+            driven={**env,"CHECK_DRAG":"1"}
+            result=subprocess.check_output([desktop,"--headed",*drag],cwd=stage,env=driven,timeout=10,text=True)
+            data=json.loads(result)["data"]
+            self.assertEqual(data["from"],{"x":20,"y":30})
+            self.assertEqual(data["to"],{"x":80,"y":50})
+            self.assertEqual(data["drop_delay_ms"],16)
+            self.assertEqual(data["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+            rpc_drag={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_drag",
+                      "arguments":{"from_xy":"20,30","to_xy":"80,50","duration":32,"drop_delay":16}}}
+            reply=subprocess.check_output([desktop,"--headed","mcp"],cwd=stage,env=driven,timeout=10,
+                                          input=json.dumps(rpc_drag)+"\n",text=True)
+            self.assertEqual(json.loads(reply)["result"]["structuredContent"]["data"],data)
+            interrupted=subprocess.run([desktop,"--headed",*drag],cwd=stage,env={**env,"INTERRUPT_DRAG":"1"},
+                                       timeout=10,text=True,capture_output=True)
+            self.assertEqual(interrupted.returncode,1)
+            fault=json.loads(interrupted.stdout)["error"]
+            self.assertEqual(fault["code"],"ACTION_FAILED")
+            self.assertEqual(fault["disposition"],{"delivery":"unknown","retry":"unsafe"})
+            for timeout,code in [(48,"INVALID_ARGS"),(100,"TIMEOUT")]:
+                failed=subprocess.run([desktop,"--headed",*drag,"--timeout-ms",str(timeout)],
+                                      cwd=stage,env=env,timeout=10,text=True,capture_output=True)
+                self.assertEqual(json.loads(failed.stdout)["error"]["code"],code)
+
             wheel=["mouse-wheel","--x","90","--y","50"]
             for binary in (pin,desktop):
                 denied=subprocess.run([binary,*wheel],cwd=stage,env=env,timeout=10,text=True,capture_output=True)
