@@ -139,7 +139,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `press_key`
 - [ ] `scroll`
 - [ ] `set_agent_cursor`
-- [ ] `set_window_frame` — visible macOS AppKit frame checks in 0.83.0. Other platforms and refusal parity remain open.
+- [ ] `set_window_frame` — visible macOS AppKit and X11 checks in 0.83.0 and 0.84.0. Windows and refusal parity remain open.
 - [ ] `start_session`
 - [ ] `type_text`
 
@@ -1741,3 +1741,24 @@ skips size changes within its two-point tolerance. Both check final
 WindowServer geometry. Unscoped foreground selection, negative positions
 on additional screens and ambiguous matches still need comparisons.
 Ferro refuses multiple visible matches even with one focused candidate.
+
+## 0.84.0 · Linux X11 frame requests
+
+Run LinuxDesktop.test_windows_frame in ci/test_linux.py with the packaged
+runtime under a private Xvfb and session bus. Set FERRO_TEST_WM=1 only
+for the run with Openbox. The managed and unmanaged runs check CLI
+placement, sibling isolation, wrong owner, invalid ID, duplicate fields,
+Wayland refusal and MCP restoration.
+
+A separate comparison with Cua Driver 0.87.0 for Linux arm64 used two
+disposable GTK windows. Openbox applied the requested rectangle at
+(75, 88) with size 297 by 166 after rounding 74.5. Both reported
+confirmed. Without a window manager both retained (500, 200) and
+256 by 128 and reported suspected_noop. This compares the release
+binary with Ferro on this fixture. The source pin is a separate reference.
+
+Ferro checks the client list, mapped state, advertised PID and process
+generation before dispatch and at readback. An advertised X11 PID is
+client-supplied. X-Resource fallback, adversarial or recycled IDs, remote
+X servers, mixed scale, constrained sizes, partial application, cancellation,
+other window managers and Wayland still need work.

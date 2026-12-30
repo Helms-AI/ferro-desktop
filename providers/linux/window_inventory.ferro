@@ -125,6 +125,10 @@ pub fn x_inventory_row(source: XInventory, window: u32, query: WindowQuery, orde
 }
 
 pub fn x_client_list(display: Ptr, connection: Ptr, query: WindowQuery) -> str {
+    x_client_scan(display,connection,query,0u32)
+}
+
+pub fn x_client_scan(display: Ptr, connection: Ptr, query: WindowQuery, wanted: u32) -> str {
     let root: u32 = XDefaultRootWindow(display).to_u32()
     let reply: Ptr = x_property(connection,root,XInternAtom(display,"_NET_CLIENT_LIST_STACKING".as_cstr(),0i32).to_u32(),33u32,32u64)
     let ordered: bool = !reply.is_null()
@@ -148,14 +152,19 @@ pub fn x_client_list(display: Ptr, connection: Ptr, query: WindowQuery) -> str {
     let position: u64 = 0u64
     while index < count {
         let xid: u32 = stat_field(reply,32u64 + index * 4u64,4u64).to_u32()
+        index = index + 1u64
+        if wanted != 0u32 && xid != wanted { continue }
         let order: str = if ordered || unmanaged { "${position}" } else { "null" }
         let row: str = x_inventory_row(source,xid,query,order,unmanaged)
+        if wanted != 0u32 {
+            g_free(reply)
+            return row
+        }
         if row != "" {
             if position != 0u64 { rows.push(",") }
             rows.push(row)
             position = position + 1u64
         }
-        index = index + 1u64
     }
     g_free(reply)
     rows.push("]}")

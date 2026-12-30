@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.84.0
+
+- Request X11 window placement with `set_window_frame` and verify the
+  result against the window list. Report unchanged geometry when a
+  window manager ignores the request.
+
 ## 0.83.0
 
 - Use `move-window` and `resize-window` or their MCP equivalents with window IDs from `list-windows`.
