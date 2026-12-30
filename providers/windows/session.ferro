@@ -139,14 +139,14 @@ pub fn win_attempt(session: str, command: str, token: str, property: str, headed
 }
 
 pub fn win_resolve(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
-    if !disclosure_command(command) { return win_attempt(session,command,token,property,headed,mut refs) }
+    if !disclosure_command(command) && !(choice_command(command) && property != "") { return win_attempt(session,command,token,property,headed,mut refs) }
     let budget: u64 = timed_ref_budget(property)
     let end: u64 = GetTickCount64()+budget
     loop {
         let result: str = win_attempt(session,command,token,property,headed,mut refs)
         if !disabled_before_delivery(result) { return result }
         let now: u64 = GetTickCount64()
-        if now >= end { return disabled_timeout(command,budget) }
+        if now >= end { return disabled_deadline(command,budget) }
         let _ = SleepEx(if end-now < 25u64 { (end-now).to_u32() } else { 25u32 },0i32)
     }
 }
