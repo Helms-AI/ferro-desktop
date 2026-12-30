@@ -18,6 +18,18 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
 
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
+    const char *mode = getenv("FIXTURE_READS");
+    if (mode && strncmp(mode, "parent-", 7) == 0 && CFEqual(key, kAXWindowAttribute)) {
+        static unsigned attempts = 0;
+        ++attempts;
+        fputs("parent read\n", stderr);
+        if (strcmp(mode, "parent-invalid") == 0) return kAXErrorInvalidUIElement;
+        if (strcmp(mode, "parent-busy") == 0 || attempts == 1) return kAXErrorCannotComplete;
+        if (strcmp(mode, "parent-changed") == 0) {
+            *result = CFRetain(node);
+            return kAXErrorSuccess;
+        }
+    }
     if (wrote && CFEqual(key, kAXValueAttribute)) {
         fputs("verification\n", stderr);
         struct timespec delay = {0, 220000000};

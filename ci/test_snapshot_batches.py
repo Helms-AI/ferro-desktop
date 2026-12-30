@@ -77,6 +77,28 @@ class SnapshotReads(unittest.TestCase):
         self.assertLess(normal.scalars + normal.batches, fallback.scalars)
         print(name, normal.scalars, "scalar +", normal.batches, "batch vs", fallback.scalars, "scalar")
 
+    def test_parent_recovery(self) -> None:
+        name = "FerroParentRead"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Disclosure.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        token = reference(json.loads(snap.stdout)["data"]["tree"], "disclosure", "Details")
+        self.assertTrue(token)
+        for mode, count in (("parent-invalid", 1), ("parent-busy", 2), ("parent-changed", 2), ("parent-once", 2)):
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary, "get", token, "--property", "role"],
+                                        env={**env, "FIXTURE_READS": mode}, capture_output=True, text=True, timeout=5)
+                reply = json.loads(result.stdout)
+                if mode == "parent-once":
+                    self.assertTrue(reply["ok"], reply)
+                    self.assertEqual(reply["data"]["value"], "disclosure")
+                else:
+                    self.assertEqual(reply["error"]["code"], "STALE_REF")
+                self.assertEqual(result.stderr.count("parent read\n"), count)
+
     def test_partial_tree(self) -> None:
         name = "FerroBatchPartial"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))

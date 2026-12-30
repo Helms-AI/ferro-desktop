@@ -71,6 +71,21 @@ pub fn reference_error(command: str, code: str, message: str) -> str {
 }
 
 pub fn same_window(refs: References, element: Ptr) -> bool {
+    let status: i32 = 0i32
+    check_window_binding(refs,element,mut status)
+}
+
+pub fn confirm_target_window(refs: References, element: Ptr) -> bool {
+    let status: i32 = 0i32
+    let matched: bool = check_window_binding(refs,element,mut status)
+    // kAXErrorCannotComplete can reflect a temporary transport failure.
+    // Repeat only the read, including all owner and root checks.
+    if status != -25204i32 { return matched }
+    check_window_binding(refs,element,mut status)
+}
+
+pub fn check_window_binding(refs: References, element: Ptr, mut status: i32) -> bool {
+    status = 0i32
     let owner: WindowSelection = refs.owner
     if application_menu(refs.surface) {
         if process_instance(owner.pid) != owner.instance { return false }
@@ -86,7 +101,7 @@ pub fn same_window(refs: References, element: Ptr) -> bool {
     let same: bool = !root.is_null() && CFEqual(root, refs.root) != 0u8
     CFRelease(windows)
     if !same { return false }
-    let parent: Ptr = ax_copy(element, "AXWindow", AXUIElementGetTypeID())
+    let parent: Ptr = copy_attribute(element,"AXWindow",AXUIElementGetTypeID(),mut status)
     if parent.is_null() { return false }
     let bound: bool = CFEqual(parent, refs.root) != 0u8
     CFRelease(parent)
@@ -124,7 +139,7 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
     let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 2i64))
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
-    if !same_window(refs, element) || accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
+    if !confirm_target_window(refs, element) || accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
         return reference_error(command, "STALE_REF", "The target or window changed")
     }
     let label: str = node_name(element, ax_text(element, "AXSubrole"))
