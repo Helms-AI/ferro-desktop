@@ -26,7 +26,12 @@ class WalkSettings(TypedDict):
     saved: dict[str, int | None]
 
 
+class CursorSettings(TypedDict):
+    badges: str
+
+
 class SessionData(TypedDict, total=False):
+    cursor: CursorSettings
     get_window_state: WalkSettings
     max_image_dimension: int
     accessibility: bool
@@ -72,6 +77,21 @@ class Lifecycle(unittest.TestCase):
                                         timeout=8, text=True).splitlines()
         self.assertEqual(len(lines), len(cases))
         return [json.loads(line)["result"]["structuredContent"] for line in lines]
+
+    def test_badge_defaults(self) -> None:
+        with tempfile.TemporaryDirectory(dir=".build") as root:
+            home = Path(root).resolve()
+            read: tuple[str, dict[str, str | int]] = ("get_config", {})
+            self.assertEqual(self.config_exchange(home, read)[0]["cursor"]["badges"], "minimal")
+            self.config_exchange(home, ("set_config", {"cursor.badges": "verbose", "session": "one"}))
+            rows = self.config_exchange(home, ("get_config", {"session": "two"}),
+                ("set_config", {"cursor.badges": "bad", "max_image_dimension": 321}), read)
+            self.assertEqual(rows[0]["cursor"]["badges"], "verbose")
+            self.assertEqual(rows[1]["code"], "tool_invocation_failed")
+            self.assertEqual(rows[2]["cursor"]["badges"], "verbose")
+            self.assertEqual(rows[2]["max_image_dimension"], 1366)
+            self.config_exchange(home, ("set_config", {"cursor.badges": "default"}))
+            self.assertEqual(self.config_exchange(home, read)[0]["cursor"]["badges"], "minimal")
 
     def test_mixed_settings(self) -> None:
         with tempfile.TemporaryDirectory(dir=".build") as root:

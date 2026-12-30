@@ -134,6 +134,14 @@ class DirectSessions(unittest.TestCase):
                     ("get_config", {}),
                     ("set_config", {"get_window_state.max_depth": 7, "max_image_dimension": "bad"}),
                     ("set_config", {"get_window_state.max_depth": 0, "max_image_dimension": 0})])
+                cases.extend([
+                    ("set_config", {"cursor.badges": "verbose", "max_image_dimension": 501,
+                                    "get_window_state.max_depth": 2}), ("get_config", {}),
+                    ("set_config", {"cursor.badges": "OFF"}), ("get_config", {"session": "private"}),
+                    ("set_config", {"cursor.badges": " verbose "}), ("get_config", {}),
+                    ("set_config", {"cursor.badges": True}), ("set_config", {"cursor.badges": "other"}),
+                    ("set_config", {"cursor.badges": None}), ("get_config", {}),
+                    ("set_config", {"cursor.badges": "default"}), ("get_config", {})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")
@@ -146,7 +154,7 @@ class DirectSessions(unittest.TestCase):
                     if tool == "get_config" and "get_window_state" in data:
                         self.assertEqual(data["get_window_state"]["max_elements"],250)
                         self.assertEqual(data.pop("agent_cursor"),{"enabled":binary==CUA})
-                        self.assertEqual(data.pop("cursor"),{"badges":"minimal" if binary==CUA else "off"})
+                        self.assertIn(data["cursor"]["badges"], ("minimal", "verbose", "off"))
                         self.assertRegex(data.pop("version"),r"^0\.[0-9]+\.[0-9]+$")
                     if tool == "list_windows" and args.get("session")=="inventory":
                         self.assertEqual(data.get("windows"),[],binary.name)

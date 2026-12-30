@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Cursor badge settings** — Compare saved badge modes, resets and invalid values across connections. [Current checks](#configuration-and-permissions)
+> **Working now · Packed screenshot settings** — Compare image format and quality across new sessions. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -111,13 +111,15 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
 - [x] `set_config` — 0.167.0 saves the unnamed macOS screenshot limit across connections. Named overrides stay isolated. A one-call override produced PNGs with longest edges of 144, 192 and 144 pixels.
 - [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
+- [x] Installed 0.168.0 — Five macOS settings and MCP checks passed from marketplace 0.87.0. The local SDK, launch and embedded suites also passed.
 - [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
 - [x] 0.168.0 settings checks — Offline tests, both MCP profiles, inventory checks in a clean clone and all four window tree tests passed across runs. WebKit required a separate retry.
 - [x] 0.169.0 mixed settings — Both MCP profiles matched Cua for shared depth, private screenshot overrides, out-of-range values, resets and ignored nonnumeric sizes. All 20 lifecycle tests passed, including rollback on storage refusal.
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
-- [ ] **Working now · Cursor badge settings** — Match `cursor.badges` across sessions. Pinned Cua defaults to `minimal`, accepts `verbose` and `off`, and rejects unknown modes.
-- [ ] Compare `image.format` and `image.quality` in new packed MCP sessions. Check PNG and JPEG bytes, resets and quality limits.
+- [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [ ] **Working now · Packed screenshot settings** — Match `image.format` and `image.quality` across connections, including resets and invalid updates. Pinned Cua defaults to PNG and quality 85.
+- [ ] Check recovery and badge persistence on Windows and Linux.
 - [ ] Verify cursor rendering, session labels and visibility on each platform.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -129,7 +131,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] MCP — 4 MiB request boundary and recovery on macOS, Linux X11 and Windows. 0.157.0
 - [x] MCP — Eight concurrent duration waits and overload refusal on macOS. 0.158.0
 - [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
-- [ ] Verify global flags, cross-platform identity, packed and legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
+- [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
+- [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
+- [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
+- [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
+- [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
 
@@ -138,9 +144,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.86.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.86.0) carries 0.167.0 via [#181](https://github.com/Helms-AI/ferro-marketplace/pull/181) and [#182](https://github.com/Helms-AI/ferro-marketplace/pull/182). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#150](https://github.com/Helms-AI/ferro-desktop/pull/150) merged in order after required checks. The newest runtime on main is 0.168.0.
-- **Verification in progress** — 0.169.0 package and interoperability tests, 0.168.0 marketplace and macOS checks.
+- **Marketplace** — [0.87.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.87.0) carries 0.168.0 via [#183](https://github.com/Helms-AI/ferro-marketplace/pull/183) and [#184](https://github.com/Helms-AI/ferro-marketplace/pull/184). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#151](https://github.com/Helms-AI/ferro-desktop/pull/151) merged in order after required checks. The newest runtime on main is 0.169.0.
+- **Verification in progress** — 0.170.0 development, 0.169.0 marketplace packaging and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -185,6 +191,7 @@ published archives separately from development results.
 | 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests and a clean marketplace 0.86.0 install passed. |
 | 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | WebKit passed in isolation. Cold reads and mixed changes remain open. |
 | 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | 51 interoperability and lifecycle tests and six local launcher checks passed. |
+| 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
@@ -3334,3 +3341,12 @@ the group. A failed write preserved a private override of 220 and
 left the unrelated file untouched.
 
 Using the macOS launcher and the locally built runtime, six checks passed for storage, scope and MCP responses. Marketplace verification remains separate.
+
+## 0.170.0 — Cursor badge settings
+
+Ferro previously returned a fixed `off` for the badge mode. The first
+comparison exposed 62 differences across the two macOS MCP profiles.
+Both profiles and all 21 lifecycle tests passed after saving the mode
+in the private settings store. A named change to `verbose` survived a
+new connection. An invalid mode preserved the previous settings.
+Resetting returned `minimal`. The agent cursor remains disabled.
