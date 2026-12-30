@@ -93,8 +93,8 @@ pub fn win_desktop_sample(mode: str) -> str {
     if point.is_null() { return "" }
     let result: str = ""
     if GetCursorPos(point) != 0i32 {
-        let x: i64 = win_number(point,0u64)
-        let y: i64 = win_number(point,4u64)
+        let x: str = pixel_origin(win_number(point,0u64))
+        let y: str = pixel_origin(win_number(point,4u64))
         result = "{\"x\":${x},\"y\":${y}}"
     }
     let _ = LocalFree(point)

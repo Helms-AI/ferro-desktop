@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.79.0
+
+- Choose an X11 display for PNG capture by its index in `list-displays`.
+  Refuse to publish if the selected monitor changes during the read.
+- Preserve negative Windows cursor coordinates in metadata and text.
+
 ## 0.78.0
 
 - Capture a single X11 screen with the CLI or MCP. Return a PNG or
