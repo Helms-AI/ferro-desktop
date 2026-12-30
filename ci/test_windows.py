@@ -813,6 +813,30 @@ class Windows(unittest.TestCase):
             invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
             self.assertNotEqual(invalid.returncode,0)
 
+    def check_held_clipboard(self, has_text: bool) -> None:
+        holder = tk.Tk()
+        holder.withdraw()
+        try:
+            hwnd = wintypes.HWND(holder.winfo_id())
+            self.assertTrue(self.user.OpenClipboard(hwnd))
+            self.user.GetOpenClipboardWindow.restype = wintypes.HWND
+            try:
+                with tempfile.TemporaryDirectory() as home:
+                    for binary in (self.pin,self.binary):
+                        busy = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
+                                              env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                        self.assertEqual(self.user.GetOpenClipboardWindow(),hwnd.value)
+                        if not has_text:
+                            self.assertEqual(busy.returncode,0)
+                            self.assertEqual(json.loads(busy.stdout)["data"],{"type":"text","found":False})
+                            continue
+                        self.assertNotEqual(busy.returncode,0)
+                        self.assertEqual(json.loads(busy.stdout)["error"]["code"],"TIMEOUT")
+            finally:
+                self.assertTrue(self.user.CloseClipboard())
+        finally:
+            holder.destroy()
+
     def check_stalled_owner(self, home: str) -> None:
         # The test thread waits for the child without pumping window messages.
         owner = tk.Tk()
@@ -843,25 +867,8 @@ class Windows(unittest.TestCase):
         empty = json.loads(self.cli(self.binary,"clipboard-get"))
         self.assertEqual(empty["data"],{"type":"text","found":False})
         self.assertIn("UTF-16",self.cli(self.binary,"clipboard-get","--help"))
-        with self.subTest(case="held clipboard"):
-            holder = tk.Tk()
-            holder.withdraw()
-            try:
-                hwnd = wintypes.HWND(holder.winfo_id())
-                self.assertTrue(self.user.OpenClipboard(hwnd))
-                self.user.GetOpenClipboardWindow.restype = wintypes.HWND
-                try:
-                    with tempfile.TemporaryDirectory() as home:
-                        for binary in (self.pin,self.binary):
-                            busy = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
-                                                  env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
-                            self.assertEqual(self.user.GetOpenClipboardWindow(),hwnd.value)
-                            self.assertNotEqual(busy.returncode,0)
-                            self.assertEqual(json.loads(busy.stdout)["error"]["code"],"TIMEOUT")
-                finally:
-                    self.assertTrue(self.user.CloseClipboard())
-            finally:
-                holder.destroy()
+        with self.subTest(case="held empty clipboard"):
+            self.check_held_clipboard(False)
         expected = 'Ferro "雪" 🌐'
         with tempfile.TemporaryDirectory() as home:
             with self.subTest(case="stalled owner"):
@@ -872,6 +879,8 @@ class Windows(unittest.TestCase):
                            env={**os.environ,"FIXTURE_TEXT":expected},check=True,timeout=15)
             self.assertTrue(self.user.IsClipboardFormatAvailable(13))
             sequence = self.user.GetClipboardSequenceNumber()
+            with self.subTest(case="held Unicode text"):
+                self.check_held_clipboard(True)
             env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
             for args in ([],["--format","text"],["--format=plaintext"]):
                 pin = json.loads(subprocess.check_output([self.pin,"clipboard-get",*args],env=env,timeout=12))
