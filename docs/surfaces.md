@@ -450,7 +450,7 @@ Options shared across these pages include `-h, --help`.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
-| `apps` | `focus`, `launch`, `select` | — | `5e4555d1f354` | local schema |
+| `apps` | `focus`, `launch`, `select` | — | `6c5dedcfe866` | local schema |
 
 ## Ferro legacy MCP
 

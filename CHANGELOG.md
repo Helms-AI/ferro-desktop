@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.184.0
+
+- Launch an absolute macOS app bundle path in packed MCP. Validate bundle
+  metadata and confirm the launched bundle URL before selecting it. The
+  embedded exact-name API continues to reject filesystem paths.
+
 ## 0.183.0
 
 - Launch a macOS app by exact name or bundle ID through packed MCP.
