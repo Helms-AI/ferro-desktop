@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.162.0
+
+- Support both tree representations and the expanded walk budget for
+  macOS Cua full_output requests. Additional diagnostics remain open.
+
 ## 0.161.0
 
 - Count matching rows when filtering a macOS Cua window tree. Keep
