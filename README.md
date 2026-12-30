@@ -1207,3 +1207,8 @@ Use `--headed notification-action INDEX ACTION --expected-app APP`
 or `desktop_notification_action` on a headed MCP server. Supply the
 observed app and title together when possible. A successful press
 does not confirm the outcome. Check the app before retrying.
+
+For direct dismissal, use `--headed dismiss-notification INDEX` with
+`--expected-app` or `--expected-title`. The headed MCP tool is
+`desktop_dismiss_notification`. A filter does not renumber rows.
+Check Notification Center if delivery is uncertain.

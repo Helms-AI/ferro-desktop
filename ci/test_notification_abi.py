@@ -80,6 +80,19 @@ class NotificationABI(unittest.TestCase):
                 self.assertEqual(json.loads(denied.stdout)["error"]["code"],code)
             delivered={"action":"Open","disposition":{"delivery":"delivered_unverified","retry":"unsafe"}}
             self.assertEqual(json.loads(invoke("--headed",*action))["data"],delivered)
+            dismiss=["dismiss-notification","2","--expected-app","Mail","--expected-title","Hello"]
+            for args,code in [(dismiss,"POLICY_DENIED"),(dismiss[:2],"INVALID_ARGS"),
+                              (["--headed",*dismiss,"--app","Calendar"],"NOTIFICATION_NOT_FOUND"),
+                              (["--headed",*dismiss[:-1],"Wrong"],"NOTIFICATION_NOT_FOUND")]:
+                denied=subprocess.run([desktop,*args],env=env,cwd=stage,timeout=10,capture_output=True,text=True)
+                self.assertEqual(denied.returncode,1)
+                self.assertEqual(json.loads(denied.stdout)["error"]["code"],code)
+            row=expected["notifications"][0]
+            self.assertEqual(json.loads(invoke("--headed",*dismiss,"--app","ail"))["data"],{"dismissed":row})
+            stalled=subprocess.run([desktop,"--headed",*dismiss],env={**env,"FIXTURE_NO_CHANGE":"1"},cwd=stage,
+                                   capture_output=True,text=True,timeout=10)
+            self.assertEqual(stalled.returncode,1)
+            self.assertEqual(json.loads(stalled.stdout)["error"]["disposition"]["retry"],"unsafe")
             env["FIXTURE_WAIT"]="1"
             event=json.loads(invoke("wait","--notification","--app","Mail","--timeout","1200"))["data"]
             self.assertEqual(event["condition"],"notification")
@@ -116,6 +129,12 @@ class NotificationABI(unittest.TestCase):
                     self.assertEqual(report["data"],delivered)
                 else:
                     self.assertEqual(report["error"]["code"],"POLICY_DENIED")
+
+            frames=frames[:2]+[{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+                "name":"desktop_dismiss_notification","arguments":{"index":2,"app":"Mail","expected_title":"Hello"}}}]
+            lines=subprocess.check_output([desktop,"--headed","mcp"],input="".join(json.dumps(f)+"\n" for f in frames),
+                                          text=True,timeout=10,cwd=stage,env=env)
+            self.assertEqual(json.loads(lines.splitlines()[-1])["result"]["structuredContent"]["data"],{"dismissed":row})
 
 if __name__ == "__main__":
     unittest.main()

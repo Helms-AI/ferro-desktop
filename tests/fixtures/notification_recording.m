@@ -2,11 +2,16 @@
 #include "agent_desktop.h"
 #include "recording_cache.h"
 #include <assert.h>
-static bool closed;
+static bool closed, dismissed;
 static int presses, polls;
 static bool changed, fail_press;
 static int descriptions;
 int32_t fixturePress(NSDictionary *node,NSString *action) {
+    if ([action isEqual:@"AXDismiss"]) {
+        assert(!dismissed && [[node objectForKey:@"AXDescription"] hasPrefix:@"Mail,"]);
+        dismissed=true;
+        return 0;
+    }
     assert([action isEqual:@"AXPress"] && [[node objectForKey:@"AXIdentifier"] isEqual:@"action_button"]);
     ++presses;
     return fail_press ? -25204 : 0;
@@ -25,6 +30,8 @@ CFArrayRef fixtureWindows(uint64_t deadline) {
         row(@"Calendar, Meeting",@"Meeting"),
         @{@"AXRole":@"AXGroup",@"AXChildren":@[row(@"Mail, Hello, Réview today",@"Hello")]},
         row(@"Unparseable",@"Missing")]}];
+    if (dismissed && !getenv("FIXTURE_NO_CHANGE"))
+        windows=@[@{@"AXChildren":@[row(@"Calendar, Meeting",@"Meeting")]}];
     if (getenv("FIXTURE_WAIT") || polls) {
         if (!polls) polls=1;
         ++polls;

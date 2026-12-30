@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.144.0
+
+- Dismiss a single visible macOS notification using its original index
+  and an expected identity. Confirm that fewer matching rows remain.
+
+
 ## 0.143.0
 
 - Invoke a named action in an open macOS Notification Center through
