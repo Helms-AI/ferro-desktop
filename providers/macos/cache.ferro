@@ -269,13 +269,17 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
 }
 
 pub fn load_refs(command: str, token: str, session: str, mut refs: References) -> str {
+    load_run_refs(command,token,session,mut refs,new_agent_trace("",command))
+}
+
+pub fn load_run_refs(command: str, token: str, session: str, mut refs: References, trace: AgentTrace) -> str {
     let pos: u64 = 2u64
     while pos < token.len() && pos < 15u64 && token.byte(pos) != 58u8 { pos = pos + 1u64 }
     if pos < 6u64 || pos + 2u64 >= token.len() || fragment(token, 0u64, 2u64) != "@s" || fragment(token, pos, pos + 2u64) != ":e" || digits_end(token, pos + 2u64) != token.len() {
         return reference_error(command, "INVALID_ARGS", "Use a qualified snapshot reference")
     }
     let id: str = fragment(token, 1u64, pos)
-    load_snapshot(command, id, session, Ptr.null(), mut refs)
+    traced_snapshot(trace,command,id,session,mut refs)
 }
 
 pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs: References) -> str {
@@ -294,10 +298,14 @@ pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs
 }
 
 pub fn cached_action(command: str, args: ControlArgs, session: str) -> str {
+    cached_action_in_run(command,args,session,new_agent_trace("",command))
+}
+
+pub fn cached_action_in_run(command: str, args: ControlArgs, session: str, trace: AgentTrace) -> str {
     let invalid: str = property_error(command,args.value,false)
     if invalid != "" { return invalid }
     let refs: References = empty_refs()
-    let error: str = load_refs(command, args.token, session, mut refs)
+    let error: str = load_run_refs(command,args.token,session,mut refs,trace)
     if error != "" { return error }
     let result: str = control_result(refs, command, args)
     discard(mut refs)

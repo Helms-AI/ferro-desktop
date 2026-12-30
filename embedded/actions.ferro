@@ -153,7 +153,7 @@ pub fn ad_execute_by_ref_timeout(adapter: Ptr, ref_id: Ptr, action: Ptr, policy:
     if run.error != 0i32 { return run.error }
     let pool: Ptr = objc_autoreleasePoolPush()
     let refs: References = empty_refs()
-    let result: str = load_snapshot("execute_by_ref", id, run.key, Ptr.null(), mut refs)
+    let result: str = traced_snapshot(run.trace,"execute_by_ref",id,run.key,mut refs)
     if result == "" {
         let command: str = if policy == 2i32 { "" } else { semantic_command(kind) }
         let input: str = if kind == 4u64 { wait_string(action, 8u64) } else { "" }

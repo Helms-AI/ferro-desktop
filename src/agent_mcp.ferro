@@ -33,7 +33,7 @@ pub fn agent_run_tool(request: RequestContext, params: str, mut refs: References
         return tool_result(request,reference_error(command,"INTERNAL","Cannot start command trace"))
     }
     let bound: RequestContext = RequestContext { headed:request.headed,legacy:false,session:binding.key,id:request.id,modern:request.modern }
-    let response: str = scoped_tool(bound,params,mut refs,id,binding.trace)
+    let response: str = scoped_tool(bound,params,mut refs,trace)
     if trace.segment != "" {
         let result: str = member(response,"result")
         let status: u8 = if member(response,"error") == "" && member(result,"isError") != "true" { 0u8 } else { 1u8 }

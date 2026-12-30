@@ -20,7 +20,7 @@ pub fn ensure_trace_schema(db: Ptr) -> bool {
 }
 
 pub struct AgentTrace {
-    pub id: str, pub segment: str, pub pid: i32, pub command: str, pub started: u64, pub clock: u64,
+    pub id: str, pub segment: str, pub pid: i32, pub command: str, pub started: u64, pub clock: u64, pub failure: str,
 }
 
 pub fn trace_problem(message: str) -> str {
@@ -106,20 +106,25 @@ pub fn begin_trace(mut trace: AgentTrace) -> bool {
 }
 
 pub fn finish_trace(trace: AgentTrace, result: u8) {
-    complete_agent_trace(trace,result,"")
+    complete_agent_trace(trace,result,trace.failure)
 }
 
 pub fn complete_agent_trace(trace: AgentTrace, result: u8, code: str) {
+    let elapsed: u64 = monotonic_ms() - trace.clock
+    let command: str = trace.command
+    let ok: str = if result == 0u8 { "true" } else { "false" }
+    let failure: str = if code == "" { "" } else { ",\"code\":${code}" }
+    record_agent_event(trace,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}${failure}")
+}
+
+pub fn record_agent_event(trace: AgentTrace, kind: str, fields: str) {
+    if trace.segment == "" { return }
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = trace_database()
     if !db.is_null() {
-        let elapsed: u64 = monotonic_ms() - trace.clock
-        let command: str = trace.command
-        let ok: str = if result == 0u8 { "true" } else { "false" }
-        let failure: str = if code == "" { "" } else { ",\"code\":${code}" }
         if session_sql(db,"BEGIN IMMEDIATE") {
             let seq: i32 = next_trace_sequence(db,trace)
-            let _ = seq > 0i32 && append_trace(db,trace,seq,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}${failure}") && session_sql(db,"COMMIT")
+            let _ = seq > 0i32 && append_trace(db,trace,seq,kind,fields) && session_sql(db,"COMMIT")
         }
         let _ = sqlite3_close(db)
     }
@@ -189,5 +194,24 @@ pub fn read_agent_trace(id: str, prefix: str, count: u64) -> str {
 }
 
 pub fn new_agent_trace(id: str, command: str) -> AgentTrace {
-    AgentTrace { id:id,segment:"",pid:0i32,command:command,started:0u64,clock:0u64 }
+    AgentTrace { id:id,segment:"",pid:0i32,command:command,started:0u64,clock:0u64,failure:"" }
+}
+
+// Keep identifiers from caller-provided tokens and live element names
+// out of the ledger. Record only a phase and a structured error code.
+pub fn traced_snapshot(trace: AgentTrace, command: str, id: str, session: str, mut refs: References) -> str {
+    record_agent_event(trace,"ref.resolve.start","\"phase\":\"snapshot\"")
+    let error: str = load_snapshot(command,id,session,Ptr.null(),mut refs)
+    if trace.segment != "" && error != "" {
+        let code: str = member(member(error,"error"),"code")
+        record_agent_event(trace,"ref.resolve.error","\"code\":${code}")
+    }
+    error
+}
+
+pub fn traced_cached_action(command: str, args: ControlArgs, session: str, mut trace: AgentTrace) -> str {
+    if trace.segment == "" { return cached_action(command,args,session) }
+    let result: str = cached_action_in_run(command,args,session,trace)
+    trace.failure = member(member(result,"error"),"code")
+    result
 }
