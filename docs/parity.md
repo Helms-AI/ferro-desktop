@@ -11,7 +11,8 @@
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.80.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.80.0) carries 0.138.0. The installed action and foreground checks need a fresh run before publishing the standalone archive.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#127](https://github.com/Helms-AI/ferro-desktop/pull/127) merged in order after required checks passed, through 0.146.0. Package verification is tracked separately.
-- **In review** — #128 through #143 still need merge verification.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#130](https://github.com/Helms-AI/ferro-desktop/pull/130) merged in order after required checks passed, through 0.149.0. Package verification is tracked separately.
+- **In review** — #131 through #143 still need merge verification.
 - **In development** — 0.163.0 matched eight Cua walk budgets. The full regression run remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
