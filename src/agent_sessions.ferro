@@ -1,0 +1,221 @@
+namespace desktop;
+
+// The agent lifecycle has persistent run IDs. Cua stdio handles never
+// open this store and run IDs convey no desktop permissions.
+pub struct AgentSessionRequest {
+    pub operation: str, pub scope: str, pub label: str, pub target: str,
+}
+
+pub fn lifecycle_error(message: str) -> str {
+    reference_error("session","INVALID_ARGS",message)
+}
+
+pub fn lifecycle_success(data: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"session\",\"data\":${data}}"
+}
+
+pub fn lifecycle_storage_error() -> str {
+    reference_error("session","INTERNAL","Cannot access the private session store")
+}
+
+extern fn geteuid() -> u32
+
+pub fn agent_session_database() -> Ptr {
+    let root: str = std.sys.Env.var("AGENT_DESKTOP_HOME")
+    if root == "" { root = cache_root() }
+    if root == "" { return Ptr.null() }
+    if root.byte(0u64) != 47u8 { return Ptr.null() }
+    let manager: Ptr = class_call("NSFileManager","defaultManager")
+    let query: Ptr = selector("attributesOfItemAtPath:error:")
+    let attributes: Ptr = file_query(manager,query,ns_string(root),Ptr.null())
+    if native_text(send_object(attributes,selector("fileType"))) != "NSFileTypeDirectory" { return Ptr.null() }
+    if send_integer(dictionary_value(attributes,"NSFilePosixPermissions"),selector("integerValue")) != 448i64 { return Ptr.null() }
+    let owner: Ptr = dictionary_value(attributes,"NSFileOwnerAccountID")
+    if owner.is_null() || send_integer(owner,selector("integerValue")).to_u32() != geteuid() { return Ptr.null() }
+    let filename: str = "ferro-desktop-runs-v1.sqlite3"
+    let file: Ptr = file_query(manager,query,ns_string("${root}/${filename}"),Ptr.null())
+    if !file.is_null() {
+        if native_text(send_object(file,selector("fileType"))) != "NSFileTypeRegular" { return Ptr.null() }
+        if send_integer(dictionary_value(file,"NSFileReferenceCount"),selector("integerValue")) != 1i64 { return Ptr.null() }
+        if send_integer(dictionary_value(file,"NSFilePosixPermissions"),selector("integerValue")) != 384i64 { return Ptr.null() }
+        if send_contains(owner,selector("isEqual:"),dictionary_value(file,"NSFileOwnerAccountID")) == 0u8 { return Ptr.null() }
+    }
+    open_private_database_at(root,filename,true,1000i32)
+}
+
+pub fn session_sql(db: Ptr, sql: str) -> bool {
+    sqlite3_exec(db,sql.as_cstr(),Ptr.null(),Ptr.null(),Ptr.null()) == 0i32
+}
+
+// Only initialize an empty database. An existing ledger must have our
+// application ID, even if it happens to contain a table named runs.
+pub fn initialize_agent_sessions(db: Ptr) -> bool {
+    if !session_sql(db,"PRAGMA trusted_schema=OFF") { return false }
+    let initial: Ptr = prepare(db,"PRAGMA page_count")
+    if initial.is_null() { return false }
+    let empty: bool = sqlite3_step(initial) == 100i32 && sqlite3_column_int(initial,0i32) == 0i32
+    let _ = sqlite3_finalize(initial)
+    if !empty {
+        let check: Ptr = prepare(db,"PRAGMA application_id")
+        if check.is_null() { return false }
+        let owned: bool = sqlite3_step(check) == 100i32 && sqlite3_column_int(check,0i32) == 1178882643i32
+        let _ = sqlite3_finalize(check)
+        return owned
+    }
+    if !session_sql(db,"BEGIN IMMEDIATE") { return false }
+    let stmt: Ptr = prepare(db,"SELECT application_id,(SELECT COUNT(*) FROM sqlite_schema) FROM pragma_application_id")
+    if stmt.is_null() { return false }
+    let row: bool = sqlite3_step(stmt) == 100i32
+    let fresh: bool = row && sqlite3_column_int(stmt,0i32) == 0i32 && sqlite3_column_int(stmt,1i32) == 0i32
+    let known: bool = row && sqlite3_column_int(stmt,0i32) == 1178882643i32
+    let _ = sqlite3_finalize(stmt)
+    if !fresh && !known { return false }
+    if fresh && !session_sql(db,"PRAGMA application_id=1178882643; CREATE TABLE runs(id TEXT PRIMARY KEY,label TEXT,created INTEGER NOT NULL,ended INTEGER,scope TEXT NOT NULL UNIQUE)") { return false }
+    session_sql(db,"COMMIT")
+}
+
+pub fn valid_agent_label(label: str) -> bool {
+    if label == "" || label.len() > 128u64 || !valid_capture_text(label.as_cstr()) { return false }
+    for i in 0..label.len() {
+        let byte: u8 = label.byte(i)
+        if byte < 32u8 || byte == 127u8 { return false }
+        if byte == 194u8 && i+1u64 < label.len() && label.byte(i+1u64) <= 159u8 { return false }
+    }
+    true
+}
+
+pub fn start_agent_session(db: Ptr, label: str, scope: str) -> str {
+    let nonce: str = snapshot_id()
+    let id: str = "run-${nonce}"
+    let statement: Ptr = prepare(db,"INSERT INTO runs(id,label,scope,created) SELECT ?,NULLIF(?,''),lower(hex(randomblob(16))),CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE NOT EXISTS(SELECT 1 FROM runs WHERE id=? AND ended IS NOT NULL) RETURNING created")
+    if statement.is_null() { return lifecycle_storage_error() }
+    let result: str = lifecycle_storage_error()
+    let bound: bool = bind_string(statement,1i32,id) && bind_string(statement,2i32,label) && bind_string(statement,3i32,scope)
+    let step: i32 = if bound { sqlite3_step(statement) } else { -1i32 }
+    if step == 101i32 { result = lifecycle_error("Session '${scope}' has ended") }
+    if step == 100i32 {
+        let created: u64 = decimal_digits(Ptr.to_str(sqlite3_column_text(statement,0i32)))
+        let name: str = if label == "" { "null" } else { quoted(label) }
+        if sqlite3_step(statement) == 101i32 {
+            result = lifecycle_success("{\"activation\":{\"environment\":\"AGENT_DESKTOP_SESSION\",\"value\":\"${id}\"},\"artifacts\":\"events\",\"created_at\":${created},\"name\":${name},\"next\":\"export AGENT_DESKTOP_SESSION=${id}\",\"session_id\":\"${id}\",\"trace\":\"off\"}")
+        }
+    }
+    let _ = sqlite3_finalize(statement)
+    result
+}
+
+pub fn end_agent_session(db: Ptr, id: str) -> str {
+    let statement: Ptr = prepare(db,"UPDATE runs SET ended=COALESCE(ended,CAST(unixepoch('subsec')*1000 AS INTEGER)) WHERE id=? RETURNING ended")
+    if statement.is_null() { return lifecycle_storage_error() }
+    let step: i32 = if bind_string(statement,1i32,id) { sqlite3_step(statement) } else { -1i32 }
+    let result: str = lifecycle_storage_error()
+    if step == 101i32 { result = lifecycle_error("Session '${id}' has no manifest") }
+    if step == 100i32 {
+        let ended: u64 = decimal_digits(Ptr.to_str(sqlite3_column_text(statement,0i32)))
+        if sqlite3_step(statement) == 101i32 {
+            result = lifecycle_success("{\"session_id\":\"${id}\",\"ended_at\":${ended}}")
+        }
+    }
+    let _ = sqlite3_finalize(statement)
+    result
+}
+
+pub fn list_agent_sessions(db: Ptr, scope: str) -> str {
+    let stmt: Ptr = prepare(db,"SELECT id, label, created, ended FROM runs ORDER BY created,rowid")
+    if stmt.is_null() { return lifecycle_storage_error() }
+    let rows: str = ""
+    let status: i32 = sqlite3_step(stmt)
+    let closed: bool = false
+    while status == 100i32 {
+        if Ptr.to_str(sqlite3_column_text(stmt,0i32)) == scope && !sqlite3_column_text(stmt,3i32).is_null() { closed = true }
+        if rows != "" { rows.push_byte(44u8) }
+        rows.push(agent_session_row(stmt))
+        status = sqlite3_step(stmt)
+    }
+    let _ = sqlite3_finalize(stmt)
+    if status != 101i32 { return lifecycle_storage_error() }
+    if closed { return lifecycle_error("Session '${scope}' has ended") }
+    lifecycle_success("{\"sessions\":[${rows}]}")
+}
+
+pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
+    if start >= limit || (scope != "" && !valid_session(scope)) { return lifecycle_error("Invalid session scope or operation") }
+    let operation: str = std.sys.Env.raw_arg(start)
+    let request: AgentSessionRequest = AgentSessionRequest { operation:operation,scope:scope,label:"",target:scope }
+    let i: u64 = start + 1u64
+    if operation == "start" {
+        let disabled: bool = false
+        while i < limit {
+            let option: str = std.sys.Env.raw_arg(i)
+            if option == "--no-trace" && !disabled { disabled = true }
+            else if option == "--name" && request.label == "" && i+1u64 < limit {
+                i = i+1u64
+                let label: str = std.sys.Env.raw_arg(i)
+                if !valid_agent_label(label) { return lifecycle_error("Invalid session name") }
+                request.label = label
+            } else { return lifecycle_error("Unsupported session start options") }
+            i = i+1u64
+        }
+        if !disabled { return lifecycle_error("Use --no-trace until trace recording is available") }
+    } else if operation == "end" {
+        if i+1u64 == limit { request.target = std.sys.Env.raw_arg(i) }
+        if i+1u64 < limit || !valid_session(request.target) { return lifecycle_error("Supply a valid session ID") }
+    } else if operation != "list" || i != limit { return lifecycle_error("Expected start, list or end") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let db: Ptr = agent_session_database()
+    let response: str = lifecycle_storage_error()
+    if !db.is_null() {
+        if initialize_agent_sessions(db) {
+            if request.operation == "start" { response = start_agent_session(db,request.label,request.scope) }
+            else if request.operation == "list" { response = list_agent_sessions(db,request.scope) }
+            else { response = end_agent_session(db,request.target) }
+        }
+        let _ = sqlite3_close(db)
+    }
+    objc_autoreleasePoolPop(pool)
+    response
+}
+
+pub fn agent_session_row(stmt: Ptr) -> str {
+    let id: str = quoted(Ptr.to_str(sqlite3_column_text(stmt,0i32)))
+    let label: Ptr = sqlite3_column_text(stmt,1i32)
+    let name: str = if label.is_null() { "null" } else { quoted(Ptr.to_str(label)) }
+    let created: u64 = decimal_digits(Ptr.to_str(sqlite3_column_text(stmt,2i32)))
+    let finished: Ptr = sqlite3_column_text(stmt,3i32)
+    let ended: str = "null"
+    if !finished.is_null() {
+        let timestamp: u64 = decimal_digits(Ptr.to_str(finished))
+        ended = "${timestamp}"
+    }
+    "{\"session_id\":${id},\"name\":${name},\"trace\":\"off\",\"artifacts\":\"events\",\"created_at\":${created},\"ended_at\":${ended}}"
+}
+
+// Bind retained references to the private run record. The public ID alone
+// in another state directory cannot select its reference cache.
+pub struct AgentRunScope { pub key: str, pub ended: bool, pub available: bool }
+
+pub fn agent_run_scope(id: str) -> AgentRunScope {
+    let result: AgentRunScope = AgentRunScope { key:id,ended:false,available:false }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let db: Ptr = agent_session_database()
+    if !db.is_null() {
+        if initialize_agent_sessions(db) {
+            let stmt: Ptr = prepare(db,"SELECT scope,ended FROM runs WHERE id=?")
+            if !stmt.is_null() {
+                if bind_string(stmt,1i32,id) {
+                    let status: i32 = sqlite3_step(stmt)
+                    if status == 100i32 {
+                        let key: str = Ptr.to_str(sqlite3_column_text(stmt,0i32))
+                        result.key = "agent-${key}"
+                        result.ended = !sqlite3_column_text(stmt,1i32).is_null()
+                        result.available = key.len() == 32u64
+                    } else if status == 101i32 { result.available = true }
+                }
+                let _ = sqlite3_finalize(stmt)
+            }
+        }
+        let _ = sqlite3_close(db)
+    }
+    objc_autoreleasePoolPop(pool)
+    result
+}

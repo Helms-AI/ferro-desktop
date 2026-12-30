@@ -693,6 +693,25 @@ Use `list_sessions` for this connection's active sessions. After
 Closing stdin discards the in-memory registry. Labels confer no new
 desktop permissions. Use default MCP for AT-SPI controls.
 
+## Agent sessions on macOS
+
+Run `ferro-desktop session start --no-trace --name review` to create a
+private run. Use its generated `session_id` with `--session ID` on each
+command or set `AGENT_DESKTOP_SESSION` for CLI actions. An explicit ID
+takes precedence, followed by `FERRO_DESKTOP_SESSION`. A display name
+can repeat. Session names accept up to 128 UTF-8 bytes.
+
+Use `ferro-desktop session list` to inspect session metadata. Run
+`ferro-desktop session end ID` to end a session, then unset the active
+environment variable. Repeating end preserves the first end time.
+Cua driver bindings and desktop permissions remain independent.
+
+Ferro stores its own SQLite database in the macOS user cache. To
+isolate runs, set `AGENT_DESKTOP_HOME` to an existing absolute directory
+you own with permissions 0700. The directory must be private and free
+of symlinks. Ending a run keeps its metadata. Trace recording and
+artifact capture are unavailable in this release.
+
 ## Private Cua sessions on macOS
 
 Run `ferro-desktop call check_permissions '{}'` locally. Add `--text`

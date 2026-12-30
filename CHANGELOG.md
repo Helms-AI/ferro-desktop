@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.124.0
+
+- Start, list and end private macOS agent sessions with tracing disabled.
+  The generated ID scopes CLI references across processes.
+
 ## 0.123.0
 
 - The macOS native handle API now supports field focus, check, uncheck,

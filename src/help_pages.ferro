@@ -1,6 +1,15 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "session" {
+        return HelpPage {
+            path: "session", usage: "ferro-desktop session start --no-trace [--name NAME] | list | end [ID]",
+            options: "Set AGENT_DESKTOP_SESSION or pass --session ID to select a session. Tracing is unavailable.",
+            argv: "[\"ferro-desktop\",\"session\",\"list\"]",
+            output: "Use the generated session_id. A display name does not select a session.",
+            effects: "Stores a private session record. Ending a session preserves its metadata.",
+        }
+    }
     if tool == "desktop_clipboard_get" {
         return HelpPage {
             path: "clipboard-get", usage: "ferro-desktop clipboard-get [--format text|file-urls|image|auto] [--out PATH]",
@@ -423,6 +432,7 @@ pub fn help_pixels(tool: str) -> str {
 
 pub fn help_alias(tool: str, topic: str) -> bool { (is_inventory(tool) || tool == "clipboard_read" || tool == "clipboard_write") && topic == tool }
 pub fn extra_manual(mut book: Manual) {
+    add_page(mut book, "session", "Manage private agent sessions", "null")
     add_page(mut book, "call", "Run a Cua-style tool with a JSON object", "null")
 }
 pub fn manual_platform() -> str { "macos-arm64" }

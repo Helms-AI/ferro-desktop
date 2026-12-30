@@ -2470,3 +2470,19 @@ scope permits listing again. The C trace reader and CLI share events by
 generated ID. A display name alone fails. Ferro still lacks this CLI,
 the corresponding agent-desktop MCP lifecycle and the trace C calls.
 The Cua session implementation has a separate contract.
+
+### Agent CLI lifecycle on macOS (0.124.0)
+
+[The paired lifecycle client](../ci/test_agent_sessions.py) covers
+start with --no-trace, a private list, duplicate names, a 128-byte
+UTF-8 limit, control characters, active scope selection, idempotent
+end and an ended scope. The pinned driver and Ferro pass. Ferro also
+passes eight concurrent end requests, isolated private directories
+and refusal of symlinks, hard links and unrelated SQLite databases.
+The live Mac fixture reads the same snapshot using the generated ID
+and environment, refuses a second directory and denies ended reads.
+
+Default tracing, trace show and export, artifact settings, garbage
+collection, full error details, long-lived clients during concurrent
+end, MCP lifecycle operations, Windows and Linux remain open. Storage
+is private to Ferro. The upstream CLI cannot consume the Ferro database.
