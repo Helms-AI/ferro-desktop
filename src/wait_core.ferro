@@ -220,13 +220,15 @@ pub fn wait_text_success(q: WaitQuery, matches: Matches, id: str, elapsed: u64) 
     wait_success("{\"found\":true,\"text\":${text},\"role\":${role},\"ref\":${token},\"snapshot_id\":\"${id}\",\"elapsed_ms\":${elapsed}${count}}")
 }
 
-pub fn title_prefix(title: str) -> str {
+pub fn title_prefix(title: str) -> str { scalar_prefix(title,120u64) }
+
+pub fn scalar_prefix(title: str, limit: u64) -> str {
     let i: u64 = 0u64
     let count: u64 = 0u64
     while i < title.len() {
         let b: u8 = title.byte(i)
         if b < 128u8 || b >= 192u8 {
-            if count == 120u64 { break }
+            if count == limit { break }
             count = count + 1u64
         }
         i = i + 1u64

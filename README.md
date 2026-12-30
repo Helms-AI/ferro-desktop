@@ -830,6 +830,15 @@ Each connection has its own in-memory registry using Windows SQLite.
 Ending a session blocks further desktop calls on that label until
 you restart it. Use default MCP for UI Automation controls.
 
+## Packed app selection on macOS
+
+Run `ferro-desktop mcp --packed-mcp`. Call `apps` with `{}` to list up
+to 50 applications with visible, normal-layer windows, frontmost first.
+Use `{"select":123}` with a listed PID and call `apps` again to see the
+selection. It lasts only for this connection. An invalid PID leaves the
+previous selection intact. Focus and launch are unavailable. Other Spaces,
+browser hints, `computer` and `browser` remain open on the parity checklist.
+
 ## Private Cua sessions on Linux
 
 Run `ferro-desktop mcp --legacy-mcp` or `ferro-desktop mcp --text-only`.
