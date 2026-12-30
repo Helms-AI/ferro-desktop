@@ -946,3 +946,11 @@ The MCP tools are `desktop_key_down` and `desktop_key_up`. A blocked shortcut
 returns `POLICY_DENIED`. Even with `--force`, a valid request returns
 `ACTION_NOT_SUPPORTED` because a stateless process cannot guarantee release.
 Neither command sends keyboard events.
+
+### Standard MCP input
+
+Send one UTF-8 JSON object per line. The standard server accepts up to
+4 MiB per message, excluding the newline. It skips blank lines, rejects
+oversized messages with error `-32600` and resumes at the next line.
+Invalid UTF-8 or a raw NUL byte returns `-32700`. The Cua legacy and
+text-only profiles use their own readers.

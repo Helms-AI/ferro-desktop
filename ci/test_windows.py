@@ -1509,9 +1509,21 @@ class Windows(unittest.TestCase):
                 self.check_cua_clipboard(expected,sequence)
             self.check_clipboard_files(home,sequence)
 
+    def test_message_limit(self) -> None:
+        ping=b'{"jsonrpc":"2.0","method":"ping","id":7}'
+        limit=4194304
+        data=b" \t\r\n"+ping.ljust(limit)+b"\n"+ping.ljust(limit+1)+b"\n"+ping+b"\0suffix\n"+ping
+        raw=subprocess.check_output([self.binary,"mcp"],input=data,timeout=18)
+        accepted,large,invalid,last=[json.loads(line) for line in raw.splitlines()]
+        self.assertEqual(accepted,{"jsonrpc":"2.0","id":7,"result":{}})
+        self.assertEqual(last,accepted)
+        self.assertEqual(large["error"]["code"],-32600)
+        self.assertIsNone(large["id"])
+        self.assertEqual(invalid["error"]["code"],-32700)
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.156.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.157.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

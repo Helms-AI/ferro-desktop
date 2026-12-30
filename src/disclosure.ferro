@@ -23,3 +23,14 @@ pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
     let _ = copy_bytes(address_at(buffer,size),"".as_cstr(),1u64)
     strnlen(buffer,size) == size && valid_capture_text(buffer)
 }
+
+pub fn message_buffer(capacity: u64) -> Ptr {
+    CFAllocatorAllocate(Ptr.null(),capacity.to_i64(),0u64)
+}
+
+pub fn message_utf8(bytes: Ptr, size: u64) -> bool {
+    let text: Ptr = CFStringCreateWithBytes(Ptr.null(),bytes,size.to_i64(),134217984u32,0u8)
+    if text.is_null() { return false }
+    CFRelease(text)
+    true
+}

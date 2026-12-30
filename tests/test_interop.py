@@ -82,6 +82,28 @@ class Interop(unittest.TestCase):
                 self.assertEqual(json.loads(run_driver("mcp",stdin=json.dumps(call)+"\n"))["error"]["code"],-32602)
             self.assertIn("Stateless",run_driver(command,"--help"))
 
+    def test_message_boundaries(self) -> None:
+        limit=4*1024*1024
+        ping='{"jsonrpc":"2.0","method":"ping","id":7}'
+        rejected={"jsonrpc":"2.0","id":None,"error":{"code":-32600,
+                  "message":"Invalid Request: message exceeds 4194304 bytes"}}
+        oversized=ping.ljust(limit+1)
+        data="\t \r\n"+ping.ljust(limit)+"\n"+oversized+"\n"+ping+"\n"+oversized
+        result=subprocess.run([BINARY,"mcp"],input=data,capture_output=True,text=True,timeout=18)
+        self.assertEqual(result.returncode,0)
+        expected={"jsonrpc":"2.0","id":7,"result":{}}
+        self.assertEqual([json.loads(line) for line in result.stdout.splitlines()],
+                         [expected,rejected,expected,rejected])
+
+    def test_message_invalid_bytes(self) -> None:
+        ping=b'{"jsonrpc":"2.0","method":"ping","id":9}'
+        data=ping+b"\0junk\n"+ping.replace(b"9",b'"\xff"')+b"\n"+ping
+        result=subprocess.run([BINARY,"mcp"],input=data,capture_output=True,timeout=5)
+        self.assertEqual(result.returncode,0)
+        replies=[json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual([item["error"]["code"] for item in replies[:-1]],[-32700,-32700])
+        self.assertEqual(replies[-1]["id"],9)
+
     def test_property_options(self) -> None:
         query = {"jsonrpc":"2.0","id":1,"method":"tools/list"}
         catalog = json.loads(run_driver("mcp",stdin=json.dumps(query)+"\n"))["result"]["tools"]
@@ -134,7 +156,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.156.0",
+                "version": "0.157.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -218,7 +240,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.156.0"})
+                             {"name": "ferro-desktop", "version": "0.157.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
