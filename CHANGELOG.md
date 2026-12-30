@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.58.0
+
+- Write PNG images on macOS through the CLI and both MCP protocols.
+  Use `clipboard-get --format auto` to prefer file references, then
+  PNG, then text. Image reads create a private file. Use `--out` to
+  choose its location.
+
 ## 0.57.0
 
 - Copy ordered file references on macOS using repeated `--file-url`

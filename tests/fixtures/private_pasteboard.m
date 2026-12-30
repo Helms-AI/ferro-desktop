@@ -58,6 +58,17 @@ __attribute__((constructor)) static void install_board(void) {
             fixture = [FileBoard new];
             return;
         }
+        const char *png = getenv("FERRO_TEST_PNG");
+        if (png) {
+            NSPasteboardItem *item = [NSPasteboardItem new];
+            NSData *data = [[NSData alloc] initWithBase64EncodedString:[NSString stringWithUTF8String:png] options:0];
+            if (!data || ![item setData:data forType:NSPasteboardTypePNG]) abort();
+            if (![item setString:@"secondary" forType:NSPasteboardTypeString]) abort();
+            const char *url = getenv("FERRO_TEST_URL");
+            if (url && ![item setString:[NSString stringWithUTF8String:url] forType:NSPasteboardTypeFileURL]) abort();
+            if (![board writeObjects:@[item]]) abort();
+            return;
+        }
         const char *seed = getenv("FERRO_TEST_FILE_URL");
         if (seed) {
             NSString *value = [NSString stringWithUTF8String:seed];

@@ -68,11 +68,11 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "\"desktop_clipboard_get\"" || name == "\"desktop_clipboard_set\"" || name == "\"desktop_clipboard_clear\"" {
         let command: str = if name == "\"desktop_clipboard_get\"" { "clipboard-get" } else if name == "\"desktop_clipboard_set\"" { "clipboard-set" } else { "clipboard-clear" }
         let args: str = member(params, "arguments")
-        let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false, files: false }
+        let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false, format: "text", output: "" }
         if !parse_clipboard(command, if args == "" { "{}" } else { args }, mut input) {
             return rpc_error(request.id, 32602u32, "Invalid clipboard arguments")
         }
-        return tool_result(request, clipboard_report(command, input.text, input.files))
+        return tool_result(request, clipboard_report(command, input, request.session))
     }
     if name == "\"desktop_highlight\"" { return highlight_call(request, member(params,"arguments"), refs) }
     if name == "\"desktop_mouse_move\"" { return mouse_call(request, member(params, "arguments")) }

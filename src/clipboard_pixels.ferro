@@ -1,0 +1,92 @@
+namespace desktop;
+
+// Darwin LP64 z_stream. inflateInit_ validates the ABI size before use.
+pub struct PixelStream {
+    pub input: Ptr, pub remaining: u32, pub consumed: u64,
+    pub output: Ptr, pub available: u32, pub emitted: u64,
+    pub message: Ptr, pub state: Ptr, pub allocate: Ptr, pub free_fn: Ptr,
+    pub context: Ptr, pub kind: i32, pub checksum: u64, pub reserved: u64,
+}
+
+extern fn zlibVersion() -> Ptr
+extern fn inflateInit_(mut stream: PixelStream, version: Ptr, size: i32) -> i32
+extern fn inflate(mut stream: PixelStream, flush: i32) -> i32
+extern fn inflateEnd(mut stream: PixelStream) -> i32
+
+pub fn png_pass(width: u64, height: u64, bits: u64, x: u64, y: u64, dx: u64, dy: u64) -> u64 {
+    if width <= x || height <= y { return 0u64 }
+    let columns: u64 = (width - x + dx - 1u64) / dx
+    let rows: u64 = (height - y + dy - 1u64) / dy
+    rows * (1u64 + (columns * bits + 7u64) / 8u64)
+}
+
+pub fn png_scanlines(data: Ptr) -> u64 {
+    let w: u64 = png_word(data, 16u64)
+    let h: u64 = png_word(data, 20u64)
+    let depth: u64 = png_byte(data, 24u64)
+    let color: u64 = png_byte(data, 25u64)
+    let interlace: u64 = png_byte(data, 28u64)
+    if png_byte(data, 26u64) != 0u64 || png_byte(data, 27u64) != 0u64 || interlace > 1u64 { return 0u64 }
+    let low: bool = depth == 1u64 || depth == 2u64 || depth == 4u64
+    if low && color != 0u64 && color != 3u64 { return 0u64 }
+    if !low && depth != 8u64 && (depth != 16u64 || color == 3u64) { return 0u64 }
+    let bits: u64 = depth
+    if color == 2u64 { bits = depth * 3u64 }
+    else if color == 4u64 { bits = depth * 2u64 }
+    else if color == 6u64 { bits = depth * 4u64 }
+    else if color != 0u64 && color != 3u64 { return 0u64 }
+    if interlace == 0u64 { return png_pass(w, h, bits, 0u64, 0u64, 1u64, 1u64) }
+    // Adam7 pass origins and strides.
+    let total: u64 = png_pass(w,h,bits,0u64,0u64,8u64,8u64)
+    total = total + png_pass(w,h,bits,4u64,0u64,8u64,8u64)
+    total = total + png_pass(w,h,bits,0u64,4u64,4u64,8u64)
+    total = total + png_pass(w,h,bits,2u64,0u64,4u64,4u64)
+    total = total + png_pass(w,h,bits,0u64,2u64,2u64,4u64)
+    total = total + png_pass(w,h,bits,1u64,0u64,2u64,2u64)
+    total + png_pass(w,h,bits,0u64,1u64,1u64,2u64)
+}
+
+// Called only after every chunk boundary and CRC has been checked.
+pub fn png_stream(data: Ptr, size: u64, buffer: Ptr, mut stream: PixelStream) -> bool {
+    let limit: u64 = png_scanlines(data)
+    if limit == 0u64 { return false }
+    let pos: u64 = 8u64
+    let finished: bool = false
+    while pos + 12u64 <= size {
+        let length: u64 = png_word(data, pos)
+        let kind: u64 = png_word(data, pos + 4u64)
+        pos = pos + 12u64 + length
+        if kind != 1229209940u64 || length == 0u64 { continue }
+        if finished || pos > size { return false }
+        stream.input = address_at(data, pos - length - 4u64)
+        stream.remaining = length.to_u32()
+        while stream.remaining != 0u32 {
+            stream.output = buffer
+            stream.available = 65536u32
+            let status: i32 = inflate(mut stream, 0i32)
+            if stream.emitted > limit { return false }
+            if status == 1i32 {
+                if stream.remaining != 0u32 { return false }
+                finished = true
+                break
+            }
+            if status != 0i32 { return false }
+        }
+    }
+    finished && stream.emitted == limit
+}
+
+pub fn png_pixels(data: Ptr, size: u64) -> bool {
+    let nil: Ptr = Ptr.null()
+    let stream: PixelStream = PixelStream {
+        input: nil, remaining: 0u32, consumed: 0u64, output: nil, available: 0u32,
+        emitted: 0u64, message: nil, state: nil, allocate: nil, free_fn: nil,
+        context: nil, kind: 0i32, checksum: 0u64, reserved: 0u64,
+    }
+    if inflateInit_(mut stream, zlibVersion(), 112i32) != 0i32 { return false }
+    let buffer: Ptr = CFAllocatorAllocate(nil, 65536i64, 0u64)
+    let ok: bool = !buffer.is_null() && png_stream(data, size, buffer, mut stream)
+    if !buffer.is_null() { CFAllocatorDeallocate(nil, buffer) }
+    let _ = inflateEnd(mut stream)
+    ok
+}

@@ -1215,3 +1215,26 @@ The [Cua comparison](https://github.com/trycua/cua/compare/529243667397abaec5f17
 spans 284 commits. Core and macOS clipboard implementations match the pin.
 The contract manifest changed. Both repositories exceeded the comparison
 file limit, so these direct file checks leave broader drift unresolved.
+
+## 0.58.0 · PNG and automatic clipboard selection on macOS arm64
+
+The [private clipboard suite](../ci/test_clipboard.py) tests a one-pixel
+PNG through the agent-desktop CLI, MCP and Cua image writes. Readback
+checks the original bytes, dimensions and mode 0600. Automatic selection
+covers files, PNG, text and empty contents, including mixed-format priority. Named sessions get separate
+mode 0700 export directories even when their names differ only by case.
+The global pasteboard remains shared. A symlink destination fails without
+replacing the link.
+
+The native implementation checks PNG dimensions, chunk boundaries and
+checksums, the inflated scanline size and ImageIO status. Corruption
+tests include truncation, trailing bytes and invalid compressed data
+with a valid chunk checksum. The implementation uses macOS ImageIO and
+system zlib. Neither reference product ships with the runtime.
+
+Still open are broader image and color
+formats, maximum-size and interlaced fixtures, output retention and
+cleanup, session lifecycle integration, exact error details, deadlines,
+permission prompts, helper isolation, cross-application transfers and
+the Windows and Linux providers. Cua image writes currently accept PNG
+only. The embedded catalog has not changed.

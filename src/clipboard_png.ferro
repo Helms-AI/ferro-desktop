@@ -1,0 +1,179 @@
+namespace desktop;
+
+extern fn CGImageSourceCreateWithData(data: Ptr, options: Ptr) -> Ptr
+extern fn CGImageSourceGetCount(source: Ptr) -> u64
+extern fn CGImageSourceGetStatus(source: Ptr) -> i32
+extern fn CGImageSourceGetStatusAtIndex(source: Ptr, index: u64) -> i32
+extern fn CGImageSourceCreateImageAtIndex(source: Ptr, index: u64, options: Ptr) -> Ptr
+extern fn crc32(initial: u64, buffer: Ptr, count: u32) -> u64
+extern fn pread(fd: i32, buffer: Ptr, count: u64, offset: i64) -> i64
+@link_name("open")
+extern fn png_open(path: Ptr, flags: i32) -> i32
+
+pub fn png_byte(data: Ptr, pos: u64) -> u64 {
+    let byte: u32 = 0u32
+    let _ = read_id(mut byte, address_at(data, pos), 1u64)
+    byte.to_u64()
+}
+
+pub fn png_word(data: Ptr, pos: u64) -> u64 {
+    let result: u64 = 0u64
+    let i: u64 = 0u64
+    while i < 4u64 {
+        result = result * 256u64 + png_byte(data, pos + i)
+        i = i + 1u64
+    }
+    result
+}
+
+pub fn png_chunks(data: Ptr, size: u64) -> bool {
+    if size < 45u64 || size > 67108864u64 { return false }
+    if png_word(data, 0u64) != 2303741511u64 || png_word(data, 4u64) != 218765834u64 { return false }
+    let width: u64 = png_word(data, 16u64)
+    let height: u64 = png_word(data, 20u64)
+    if height == 0u64 || width == 0u64 || width > 67108864u64 / height { return false }
+    let pos: u64 = 8u64
+    let count: u64 = 0u64
+    let pixels: bool = false
+    let ended: bool = false
+    while pos + 12u64 <= size && count < 65536u64 {
+        let length: u64 = png_word(data, pos)
+        let next: u64 = pos + length + 12u64
+        if next > size { return false }
+        let kind: u64 = png_word(data, pos + 4u64)
+        let i: u64 = 0u64
+        while i < 4u64 {
+            let code: u64 = png_byte(data, pos + 4u64 + i)
+            if !(code >= 65u64 && code <= 90u64) && !(i != 2u64 && code >= 97u64 && code <= 122u64) { return false }
+            i = i + 1u64
+        }
+        if crc32(0u64, address_at(data, pos + 4u64), (length + 4u64).to_u32()) != png_word(data, next - 4u64) { return false }
+        if count == 0u64 {
+            if kind != 1229472850u64 || length != 13u64 { return false }
+        } else if kind == 1229472850u64 { return false }
+        else if kind == 1229209940u64 {
+            if ended { return false }
+            pixels = true
+        } else if kind == 1229278788u64 { return pixels && length == 0u64 && next == size }
+        else if pixels { ended = true }
+        pos = next
+        count = count + 1u64
+    }
+    false
+}
+
+pub fn valid_png(data: Ptr) -> bool {
+    if data.is_null() || !png_chunks(CFDataGetBytePtr(data), CFDataGetLength(data).to_u64()) { return false }
+    if !png_pixels(CFDataGetBytePtr(data), CFDataGetLength(data).to_u64()) { return false }
+    let source: Ptr = CGImageSourceCreateWithData(data, Ptr.null())
+    if source.is_null() { return false }
+    let ok: bool = false
+    if CGImageSourceGetCount(source) == 1u64 && CGImageSourceGetStatus(source) == 0i32 {
+        let image: Ptr = CGImageSourceCreateImageAtIndex(source, 0u64, Ptr.null())
+        if !image.is_null() {
+            ok = CGImageSourceGetStatusAtIndex(source, 0u64) == 0i32
+            CFRelease(image)
+        }
+    }
+    CFRelease(source)
+    ok
+}
+
+pub fn clipboard_input_exists(path: str) -> bool {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let manager: Ptr = class_call("NSFileManager", "defaultManager")
+    let found: bool = send_contains(manager, selector("fileExistsAtPath:"), ns_string(path)) != 0u8
+    objc_autoreleasePoolPop(pool)
+    found
+}
+
+pub fn load_clipboard_png(path: str, canonical: bool) -> Ptr {
+    if path == "" || (canonical && path.byte(0u64) != 47u8) { return Ptr.null() }
+    let file: Ptr = ns_string(path)
+    if canonical { file = send_object(file, selector("stringByResolvingSymlinksInPath")) }
+    let manager: Ptr = class_call("NSFileManager", "defaultManager")
+    let attrs: Ptr = file_query(manager, selector("attributesOfItemAtPath:error:"), file, Ptr.null())
+    if native_text(send_object(attrs, selector("fileType"))) != "NSFileTypeRegular" { return Ptr.null() }
+    let size: i64 = send_integer(attrs, selector("fileSize"))
+    if size < 45i64 || size > 67108864i64 { return Ptr.null() }
+    // Darwin O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC.
+    let fd: i32 = png_open(send_object(file, selector("fileSystemRepresentation")), 16777476i32)
+    if fd < 0i32 { return Ptr.null() }
+    let bytes: Ptr = CFDataCreateMutable(Ptr.null(), size + 1i64)
+    let offset: i64 = 0i64
+    if !bytes.is_null() {
+        CFDataSetLength(bytes, size + 1i64)
+        while offset <= size {
+            let target: Ptr = address_at(CFDataGetMutableBytePtr(bytes), offset.to_u64())
+            let n: i64 = pread(fd, target, (size + 1i64 - offset).to_u64(), offset)
+            if n < 0i64 { offset = -1i64; break }
+            if n == 0i64 { break }
+            offset = offset + n
+        }
+    }
+    let alloc: Ptr = send_object(objc_getClass("NSFileHandle".as_cstr()), selector("alloc"))
+    let handle: Ptr = file_handle(alloc, selector("initWithFileDescriptor:closeOnDealloc:"), fd, 1u8)
+    if close_handle(handle, selector("closeAndReturnError:"), Ptr.null()) == 0u8 { offset = -1i64 }
+    if !handle.is_null() { CFRelease(handle) }
+    if bytes.is_null() { return Ptr.null() }
+    CFDataSetLength(bytes, size)
+    if offset != size || !valid_png(bytes) { CFRelease(bytes); return Ptr.null() }
+    bytes
+}
+
+pub fn write_clipboard_png(board: Ptr, path: str, canonical: bool) -> i32 {
+    let data: Ptr = load_clipboard_png(path, canonical)
+    if data.is_null() { return -10i32 }
+    let kind: Ptr = ns_string("public.png")
+    let revision: i64 = send_integer(board, selector("clearContents"))
+    let status: i32 = 0i32
+    if revision < 0i64 || send_integer(board, selector("changeCount")) != revision {
+        status = clipboard_unverified(3u64)
+    } else if pasteboard_set(board, selector("setData:forType:"), data, kind) == 0u8 {
+        status = clipboard_cleanup(board, revision)
+    } else {
+        let actual: Ptr = send_argument(board, selector("dataForType:"), kind)
+        if send_integer(board, selector("changeCount")) != revision { status = clipboard_unverified(3u64) }
+        else if actual.is_null() || CFEqual(data, actual) == 0u8 { status = clipboard_cleanup(board, revision) }
+    }
+    CFRelease(data)
+    status
+}
+
+pub fn clipboard_directory(session: str) -> str {
+    let root: str = cache_root()
+    if root == "" || session == "" { return root }
+    if !valid_session(session) { return "" }
+    let key: str = hexhash(session)
+    let directory: str = "${root}/ferro-desktop-session-${key}"
+    let target: Ptr = ns_string(directory)
+    let manager: Ptr = class_call("NSFileManager", "defaultManager")
+    let attributes: Ptr = new_map()
+    put(attributes, "NSFilePosixPermissions", pid_number(448i32))
+    let _ = ensure_parent(manager, selector("createDirectoryAtPath:withIntermediateDirectories:attributes:error:"), target, 0u8, attributes, Ptr.null())
+    let query: Ptr = selector("attributesOfItemAtPath:error:")
+    let attrs: Ptr = file_query(manager, query, target, Ptr.null())
+    if native_text(send_object(attrs, selector("fileType"))) != "NSFileTypeDirectory" { return "" }
+    if send_integer(dictionary_value(attrs, "NSFilePosixPermissions"), selector("integerValue")) != 448i64 { return "" }
+    let parent: Ptr = file_query(manager, query, ns_string(root), Ptr.null())
+    let owner: Ptr = dictionary_value(attrs, "NSFileOwnerAccountID")
+    if parent.is_null() || owner.is_null() || send_contains(owner, selector("isEqual:"), dictionary_value(parent, "NSFileOwnerAccountID")) == 0u8 { return "" }
+    directory
+}
+
+pub fn export_clipboard_png(bytes: Ptr, output: str, session: str) -> str {
+    if !valid_png(bytes) { return "" }
+    let path: str = output
+    if path == "" {
+        let root: str = clipboard_directory(session)
+        if root == "" { return "" }
+        let name: str = native_text(send_object(class_call("NSUUID", "UUID"), selector("UUIDString")))
+        if name == "" { return "" }
+        path = "${root}/ferro-desktop-clipboard-${name}.png"
+    }
+    if !save_capture(bytes, path) { return "" }
+    let width: u64 = png_word(CFDataGetBytePtr(bytes), 16u64)
+    let height: u64 = png_word(CFDataGetBytePtr(bytes), 20u64)
+    let file: str = quoted(path)
+    "{\"type\":\"image\",\"path\":${file},\"width\":${width},\"height\":${height}}"
+}
