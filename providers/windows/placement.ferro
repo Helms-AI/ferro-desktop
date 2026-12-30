@@ -92,3 +92,53 @@ pub fn win_placement(raw: str) -> str {
     let _ = win_close(process)
     result
 }
+
+extern fn SetForegroundWindow(window: Ptr) -> i32
+extern fn IsWindowEnabled(window: Ptr) -> i32
+
+pub fn win_focus_target(target: FrameTarget, wid: str, query: FocusSelector) -> str {
+    let window: Ptr = target.window
+    if !win_frame_target(target) { return focus_missing("") }
+    if IsIconic(window) != 0i32 || IsWindowEnabled(window) == 0i32 {
+        return win_error("focus-window","ACTION_NOT_SUPPORTED","Restore or enable the window first")
+    }
+    let before: FocusCandidates = select_focus(win_inventory("list-windows",query.app,wid),query)
+    if before.count != 1u64 || !win_frame_target(target) { return focus_missing("") }
+    // Windows controls foreground eligibility. Request once, then only observe.
+    if GetForegroundWindow().to_u64() != window.to_u64() {
+        let _ = SetForegroundWindow(window)
+    }
+    let deadline: u64 = GetTickCount64()+750u64
+    let confirmed: bool = false
+    while GetTickCount64() < deadline && win_frame_target(target) {
+        let sample: FocusCandidates = select_focus(win_inventory("list-windows",query.app,wid),query)
+        let current: str = sample.row
+        if sample.count != 1u64 || decode_target(member(current,"process_instance")) != target.generation { break }
+        let active: bool = member(current,"is_focused") == "true" && GetForegroundWindow().to_u64() == window.to_u64()
+        if confirmed && active && win_frame_target(target) {
+            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus-window\",\"data\":{\"focused\":${current}}}"
+        }
+        confirmed = active
+        let _ = SleepEx(50u32,0i32)
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Window focus did not settle\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn win_focus_request(args: str) -> str {
+    let query: FocusSelector = FocusSelector { app:"",window:"",title:"" }
+    if !focus_selectors(args,mut query) { return win_error("focus-window","INVALID_ARGS","Provide --window-id, --app, or --title to identify the window") }
+    let rows: str = win_inventory("list-windows",query.app,"")
+    if rows == "" { return win_error("focus-window","ACTION_FAILED","Cannot read the window list") }
+    let matches: FocusCandidates = select_focus(rows,query)
+    if matches.count == 0u64 { return focus_missing("") }
+    if matches.count != 1u64 { return focus_ambiguity(matches) }
+    let wid: str = decode_target(member(matches.row,"id"))
+    let window: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+    let pid: u32 = decimal_digits(member(matches.row,"pid")).to_u32()
+    let process: Ptr = OpenProcess(4096u32,0i32,pid)
+    if process.is_null() { return win_error("focus-window","ACTION_FAILED","Cannot verify process identity") }
+    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:decode_target(member(matches.row,"process_instance")) }
+    let result: str = win_focus_target(target,wid,query)
+    let _ = win_close(process)
+    result
+}

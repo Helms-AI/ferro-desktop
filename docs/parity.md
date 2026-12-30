@@ -1992,3 +1992,26 @@ lease. [Protocol cases](../tests/test_placement.py) cover missing targets,
 unknown keys and invalid selectors. A failure after activation may leave
 focus changed. Minimized windows, modal blockers, concurrent focus changes,
 Spaces, Linux and Windows remain open.
+
+### Windows and managed X11 window focus (0.98.0)
+
+[Linux tests](../ci/test_linux.py) compare two GTK windows against
+the pinned agent-desktop CLI. They switch by ID and partial title,
+exercise MCP, check focus independently and reject a missing title.
+AT-SPI identifies the target. The window manager receives one activation
+request only when a unique X11 client has the same PID and title.
+Both sources must confirm focus. Wayland, unmanaged X11, duplicate
+titles within a process and compositor-specific policies remain open.
+
+[Windows tests](../ci/test_windows.py) use two windows on a disposable
+hosted desktop. The CLI compares IDs and the full returned record with
+the pin. MCP selects by title and checks GetForegroundWindow. The process
+handle stays open through verification. No synthetic input is sent.
+Minimized and disabled windows, elevated applications, handle reuse,
+contention and foreground denial need separate comparisons.
+
+The [next five Cua commits](https://github.com/trycua/cua/compare/b10011c87adeb0f1ac1b88f3222a5005c923b644...211166b81ae4394e1cd096ced751c61d29e3b9cd)
+updated release metadata for 0.89.0 under libs/cua-driver. Cua was
+349 commits ahead of the pin on 2026-12-30. Capture filters, exclusions,
+monitor enumeration, lock handling and Windows File Explorer value
+readback still require verification. agent-desktop remained at 433a9ca.

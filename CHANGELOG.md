@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.98.0
+
+- Extend `focus-window` and `desktop_focus_window` to Windows and
+  managed X11. Verify the selected window twice after requesting focus.
+  Report uncertain delivery when focus does not settle.
+
 ## 0.97.0
 
 - Bring a macOS window forward with `focus-window` or

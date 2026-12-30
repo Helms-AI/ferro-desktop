@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.97.0" }
+pub fn product_version() -> str { "0.98.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -25,6 +25,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let capture: str = tool_schema("desktop_screenshot","Capture the selected X11 display as a PNG. May include private content.","{\"screen\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"output_path\":{\"type\":\"string\"}}",false)
     let metadata: str = desktop_metadata_schema("Read X11 screen dimensions or pointer coordinates in pixels without image capture.")
     let placement: str = placement_schema()
+    let window_focus: str = focus_window_schema()
     let inventory: str = tool_schema("list_windows","List X11 client windows in stacking order when available","{\"app\":{\"type\":\"string\"},\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
     let read: str = cua_clipboard_read_schema()
     let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
@@ -43,7 +44,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${displays},${clipboard},${read},${applications},${inventory},${placement},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -115,6 +116,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !parse_control(command, args, mut parsed) { return rpc_error(request.id, 32602u32, "Invalid control arguments") }
         return tool_result(request, linux_dispatch(request.session, refs, command, parsed.token, parsed.value, request.headed))
     }
+    if name == "desktop_focus_window" { return tool_result(request,linux_focus_request(args,mut refs)) }
     if name == "desktop_list_windows" || name == "desktop_list_apps" {
         let command: str = if name == "desktop_list_apps" { "list-apps" } else { "list-windows" }
         let listing: InventoryRequest = inventory_defaults()
@@ -169,6 +171,7 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
     }
     if command == "list-displays" && count == 1u64 { return linux_displays() }
     if command == "list-surfaces" { return inventory_cli(start,first+count) }
+    if command == "focus-window" { return linux_focus_request(focus_cli_arguments(start,first+count),mut refs) }
     if command == "list-windows" || command == "list-apps" {
         let listing: InventoryRequest = inventory_defaults()
         if !window_inventory_args(start,first+count,mut listing) { return "" }
