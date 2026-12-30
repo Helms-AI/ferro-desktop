@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.164.0
+
+- Accept the verbose flag on macOS Cua window reads. Request walk counts
+  and elapsed time independently of tree formatting and the node limit.
+
 ## 0.163.0
 
 - Report full macOS Cua walk counts, elapsed time and truncation reasons.

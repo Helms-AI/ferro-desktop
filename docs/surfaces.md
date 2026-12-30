@@ -438,7 +438,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_wait` | `action`, `app`, `count`, `element`, `event`, `menu`, `menu_closed`, `ms`, `notification`, `predicate`, `text`, `timeout`, `value`, `window`, `window_id` | — | `0ab1a944bc13` | local schema |
 | `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
-| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `365bea1e54e1` | local schema |
+| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `5a5eb301d52e` | local schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid` | r2 | `c315b56e3139` | local schema |
 | `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | local schema |
@@ -459,7 +459,7 @@ Options shared across these pages include `-h, --help`.
 | `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_session` | `session` | r0 | `9ffd21b72071` | local schema |
-| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `365bea1e54e1` | local schema |
+| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `5a5eb301d52e` | local schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | local schema |
@@ -483,7 +483,7 @@ Options shared across these pages include `-h, --help`.
 | `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_session` | `session` | r0 | `9ffd21b72071` | local schema |
-| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `365bea1e54e1` | local schema |
+| `get_window_state` | `full_output`, `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `verbose`, `window_id*` | r3 | `5a5eb301d52e` | local schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | local schema |

@@ -50,7 +50,7 @@ published archives separately from development results.
 | [0.161.0](https://github.com/Helms-AI/ferro-desktop/pull/142) | macOS CLI and paired MCP query limits passed. A one-match search found button 275 and a separate CLI process resolved its reference. Hosted checks passed. | Initial default-timeout comparisons returned partial trees under load. The unchanged baseline passed on retest. Cross-platform parity remains open. |
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
-| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native comparisons passed twice. The browser timed out waiting for fixture text. |
+| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. The broader browser test timed out waiting for fixture text. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
@@ -3129,6 +3129,11 @@ requested format and ordinary budget, including explicit limits.
 
 All 31 interop tests passed. Two runs against the pinned driver matched
 with verbose off and on in a one-node native read. Both retained markdown
-and the requested limit. The browser timed out waiting for Search catalog
-before the comparison. Response notes,
+and the requested limit. The dedicated WebKit check matched the pin
+at three nodes with verbose off and on. Both dedicated comparisons
+passed together after the fixture setup was factored out.
+
+The broader browser test twice timed out waiting for Search catalog.
+CLI limits, tree output and full formats passed. The partial reference
+and default budget cases timed out. Response notes,
 background input metadata and incremental reads still need verification.

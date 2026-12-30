@@ -541,7 +541,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         refs.revision = "${revision}"
         let tokens: str = walk.projection.tokens
         refs.tokens = "{${tokens}}"
-        let stats: WalkDiagnostics = WalkDiagnostics { visited: walk.visited, pending: walk.pending, elapsed: elapsed }
+        let stats: WalkDiagnostics = WalkDiagnostics { include: query.walk_diagnostics, visited: walk.visited, pending: walk.pending, elapsed: elapsed }
         return projected_tree(walk.projection, id, walk.complete, refs.revision, stats)
     }
     if filter.active { return find_envelope(matches, id, walk.complete) }

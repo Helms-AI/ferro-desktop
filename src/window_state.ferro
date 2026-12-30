@@ -5,6 +5,7 @@ pub struct FrameQuery {
     pub tree: str,
     pub format: str,
     pub full: str,
+    pub verbose: str,
     pub filter: str,
     pub limits: TreeLimits,
     pub screenshot: str,
@@ -15,7 +16,7 @@ pub struct FrameQuery {
 
 pub fn frame_schema() -> str {
     let positive: str = "{\"type\":\"integer\",\"minimum\":1}"
-    let inputs: str = "{\"pid\":${positive},\"window_id\":${positive},\"full_output\":{\"type\":\"boolean\",\"description\":\"Use both tree formats and the 2000-node limit unless overridden.\"},\"include_accessibility_tree\":{\"type\":\"boolean\",\"default\":true},\"max_depth\":${positive},\"max_elements\":${positive},\"timeout_ms\":{\"type\":\"integer\",\"minimum\":100,\"maximum\":120000},\"query\":{\"type\":\"string\"},\"tree_format\":{\"type\":\"string\",\"enum\":[\"markdown\",\"elements\",\"both\"]},\"include_screenshot\":{\"type\":\"boolean\"},\"screenshot_format\":{\"type\":\"string\",\"enum\":[\"png\"]},\"screenshot_out_file\":{\"type\":\"string\"},\"max_image_dimension\":{\"type\":\"integer\",\"minimum\":0},\"session\":{\"type\":\"string\"}}"
+    let inputs: str = "{\"pid\":${positive},\"window_id\":${positive},\"verbose\":{\"type\":\"boolean\",\"description\":\"Include walk counts and elapsed time without changing the tree format.\"},\"full_output\":{\"type\":\"boolean\",\"description\":\"Use both tree formats and the 2000-node limit unless overridden.\"},\"include_accessibility_tree\":{\"type\":\"boolean\",\"default\":true},\"max_depth\":${positive},\"max_elements\":${positive},\"timeout_ms\":{\"type\":\"integer\",\"minimum\":100,\"maximum\":120000},\"query\":{\"type\":\"string\"},\"tree_format\":{\"type\":\"string\",\"enum\":[\"markdown\",\"elements\",\"both\"]},\"include_screenshot\":{\"type\":\"boolean\"},\"screenshot_format\":{\"type\":\"string\",\"enum\":[\"png\"]},\"screenshot_out_file\":{\"type\":\"string\"},\"max_image_dimension\":{\"type\":\"integer\",\"minimum\":0},\"session\":{\"type\":\"string\"}}"
     let schema: str = "{\"type\":\"object\",\"properties\":${inputs},\"required\":[\"pid\",\"window_id\"],\"additionalProperties\":false}"
     let risk: str = "{\"class\":\"r3\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
     "{\"name\":\"get_window_state\",\"description\":\"Observe a window with accessibility and optional PNG. Use elements or both for desktop action references.\",\"inputSchema\":${schema},\"capabilities\":[\"accessibility.window_state\",\"accessibility.tree\",\"accessibility.tree.structured\",\"screen.capture\",\"screen.capture.window\"],\"risk\":${risk}}"
@@ -40,6 +41,10 @@ pub fn frame_option(mut query: FrameQuery, key: str, raw: str) -> bool {
             query.limit_set = true
             query.capture.maximum = number
         } else { return false }
+        return true
+    }
+    if key == "verbose" && (raw == "true" || raw == "false") && query.verbose == "" {
+        query.verbose = raw
         return true
     }
     if key == "full_output" && (raw == "true" || raw == "false") && query.full == "" {
@@ -125,7 +130,7 @@ pub fn frame_metadata(shot: Captured, path: str, extra: str, tree: str, elapsed:
 
 pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, mut refs: References, mut image: Ptr) -> DiscoveryResult {
     let start: u64 = monotonic_ms()
-    let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", full: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: "" }
+    let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", full: "", verbose: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: "" }
     query.capture.frame_only = true
     query.capture.maximum = config.maximum
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
@@ -169,13 +174,14 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config
         request.limits = query.limits
         let search: bool = exact_trim(query.filter) != ""
         request.limits.share_siblings = !search
-        if request.limits.nodes == 0u64 {
-            request.limits.nodes = if search || query.full == "true" { 2000u64 } else { config.limits.nodes }
-        }
+        let presentation: TreePresentation = tree_presentation(
+            query.full == "true", query.verbose == "true", search, query.format, query.limits.nodes, config.limits.nodes)
+        request.limits.nodes = presentation.nodes
         if request.limits.depth == 0u64 { request.limits.depth = config.limits.depth }
         if request.limits.timeout == 0u64 { request.limits.timeout = config.limits.timeout }
+        request.walk_diagnostics = presentation.diagnostics
         request.tree_query = if search { query.filter } else { "" }
-        request.tree_format = if query.full == "true" { "full" } else if query.format == "" { "markdown" } else { query.format }
+        request.tree_format = presentation.format
         let matches: Matches = new_matches(request.filter)
         let scope: Ptr = objc_autoreleasePoolPush()
         tree = capture_tree(shot.owner, request, "", Ptr.null(), false, mut matches, mut live)

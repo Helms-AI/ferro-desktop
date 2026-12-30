@@ -1,4 +1,4 @@
-"""Compare Cua's structured tree and markdown on one inactive WebKit page."""
+"""Compare Cua tree output on private native and WebKit fixtures."""
 import json
 from pathlib import Path
 import re
@@ -29,7 +29,7 @@ class Tree(TypedDict):
 
 
 def tree(probe: Probe, pid: int, window: int, *flags: str, query: str = "",
-         full_output: bool | None = None, **bounds: int) -> Tree:
+         full_output: bool | None = None, verbose: bool | None = None, **bounds: int) -> Tree:
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                        "clientInfo": {"name": "fixture", "version": "1.0"}}}
@@ -37,6 +37,8 @@ def tree(probe: Probe, pid: int, window: int, *flags: str, query: str = "",
     if full_output is not None:
         del args["tree_format"]
         args["full_output"] = full_output
+    if verbose is not None:
+        args["verbose"] = verbose
     if query:
         args["query"] = query
     call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
@@ -52,6 +54,40 @@ def tree(probe: Probe, pid: int, window: int, *flags: str, query: str = "",
 
 
 class TreeContract(unittest.TestCase):
+    def check_verbose(self, directory: Path, pid: int, key: int, limit: int) -> None:
+        for verbose in (False, True):
+            with self.subTest(verbose=verbose):
+                reference = tree(Probe(CUA, directory), pid, key, "--direct", "--no-overlay",
+                                 verbose=verbose, full_output=False, max_elements=limit, timeout_ms=10000)
+                tested = tree(Probe(FERRO, directory), pid, key, verbose=verbose,
+                              full_output=False, max_elements=limit, timeout_ms=10000)
+                for result in (reference, tested):
+                    self.assertEqual(result["tree_format"], "markdown")
+                    self.assertNotIn("elements", result)
+                    self.assertEqual("walk_elapsed_ms" in result, verbose)
+                    self.assertEqual("nodes_pending" in result, verbose)
+                    self.assertEqual("nodes_visited" in result, verbose)
+                    self.assertEqual(result["truncation_reason"], "node_budget")
+                self.assertEqual(tested.get("nodes_visited"), reference.get("nodes_visited"))
+                self.assertEqual(tested.get("nodes_pending"), reference.get("nodes_pending"))
+
+    def compare_verbose_fixture(self, name: str, source: str, ready: str, limit: int) -> None:
+        pinned("deps/cuda-drivers")
+        fixture = Fixture(build_fixture(name, source))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), ready)
+        rows = json.loads(run_driver("list-windows", "--app", name))["data"]
+        key = next(int(w["id"][2:]) for w in rows if w["pid"] == fixture.pid)
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            self.check_verbose(Path(directory), fixture.pid, key, limit)
+
+    def test_verbose_native(self) -> None:
+        self.compare_verbose_fixture("FerroWalkDiagnostics", "tests/fixtures/Windows.swift", "ready", 1)
+
+    def test_verbose_browser(self) -> None:
+        self.compare_verbose_fixture("FerroVerboseWeb", "tests/fixtures/Browser.swift",
+                                     "fixture://catalog/ active=false", 3)
+
     def test_browser(self) -> None:
         pinned("deps/cuda-drivers")
         app = "FerroBrowserFixture"

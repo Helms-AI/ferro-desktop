@@ -203,7 +203,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.163.0",
+                "version": "0.164.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -287,7 +287,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.163.0"})
+                             {"name": "ferro-desktop", "version": "0.164.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -374,6 +374,21 @@ class Interop(unittest.TestCase):
         self.assertEqual(tool["risk"]["class"], "r2")
         forbidden = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desktop_click","arguments":{}}}\n'
         self.assertIn("Unknown tool", run_driver("mcp", "--legacy-mcp", stdin=forbidden))
+
+    def test_cua_verbose_walk(self) -> None:
+        frames = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n"
+        for flags in ((), ("--legacy-mcp",), ("--text-only",)):
+            with self.subTest(flags=flags):
+                tools = json.loads(run_driver("mcp", *flags, stdin=frames))["result"]["tools"]
+                schema = next(t["inputSchema"] for t in tools if t["name"] == "get_window_state")
+                self.assertEqual(schema["properties"]["verbose"]["type"], "boolean")
+                self.assertNotIn("verbose", schema["required"])
+        for value in ('"true"', 'null', '1', 'false,"verbose":true'):
+            raw = '{"pid":1,"window_id":4294967294,"include_screenshot":false,"verbose":' + value + '}'
+            with self.subTest(value=value):
+                result = subprocess.run([BINARY, "call", "get_window_state", raw], capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(json.loads(result.stderr)["code"], "invalid_arguments")
 
     def test_cua_window_invalid_filters(self) -> None:
         for raw in ('{"pid":0}', '{"pid":-1}', '{"pid":4294967296}', '{"pid":"26"}', '{"pid":false}',

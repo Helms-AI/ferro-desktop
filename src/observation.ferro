@@ -26,6 +26,7 @@ pub struct SnapshotQuery {
     pub limits: TreeLimits,
     pub filter: FindOptions,
     pub tree_query: str,
+    pub walk_diagnostics: bool,
     pub tree_format: str,
     pub root: str,
     pub scope: str,
@@ -37,7 +38,7 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { timeout:0u64, timed:false, deadline:0u64, view: TreeView { surface: "", compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { walk_diagnostics: false, timeout:0u64, timed:false, deadline:0u64, view: TreeView { surface: "", compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn view_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
