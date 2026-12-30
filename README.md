@@ -767,6 +767,17 @@ Use `call list_windows` with a JSON argument, piped JSON or the shorter `list_wi
 
 The MCP tool `list_windows` returns the native records under `structuredContent.windows` and a readable text summary. A larger numeric `z_index` means closer to the front of the filtered visible stack. Null means unknown. This interface uses numeric IDs. For `desktop_snapshot`, use the qualified `w-` ID returned by `desktop_list_windows`.
 
+## Private Cua sessions on Windows
+
+On Windows x64, run `ferro-desktop mcp --legacy-mcp` or
+`ferro-desktop mcp --text-only`. The eight tools include
+`start_session`, `get_session`, `list_sessions` and `end_session`.
+Supply the same `session` label to `list_windows`, `get_desktop_state`
+(display or pointer metadata), `clipboard_read` or `set_window_frame`.
+Each connection has its own in-memory registry using Windows SQLite.
+Ending a session blocks further desktop calls on that label until
+you restart it. Use default MCP for UI Automation controls.
+
 ## Private Cua sessions on Linux
 
 Run `ferro-desktop mcp --legacy-mcp` or `ferro-desktop mcp --text-only`.

@@ -2217,3 +2217,22 @@ cursor overlays, timed expiry and long-running resource tests.
 Linux release comparisons do not verify an exact source build.
 Cua upstream a91c8e41 is 361 commits ahead of the pin with no changes
 under libs/cua-driver since f3d32d8f. Agent upstream remains 433a9ca.
+
+### Windows Cua stdio sessions (0.111.0)
+
+The Windows v0.87 reference accepted a live fixture PID with a session
+label, paginated two sessions, returned nested refusals after end and
+revived the same label. Before implementation Ferro exited at initialize.
+The Windows comparison exercises both profiles on a disposable desktop.
+The shared registry uses WinSQLite in memory. Windows app inventory
+under the Cua name, UIA token binding, browser and recording tools,
+daemon transport and long-running expiry verification remain open.
+
+### Unfocused WebKit field writes
+
+In a fresh fixture, both the macOS agent pin and Ferro returned
+`ACTION_FAILED` with unsafe retry and an unchanged empty AX value.
+The pin reported `delivered_unverified` after a successful AX call,
+while Ferro reported `unknown`. Default text also returned the prompt
+in the pin and an empty string in Ferro. Keep these gaps separate
+from successful focused text entry.

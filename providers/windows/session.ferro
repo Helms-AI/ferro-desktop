@@ -15,9 +15,40 @@ extern fn SafeArrayAccessData(array: Ptr, mut result: u64) -> i32
 extern fn SafeArrayUnaccessData(array: Ptr) -> i32
 extern fn SafeArrayDestroy(array: Ptr) -> i32
 
-pub struct References { pub record: str }
-pub fn empty_refs() -> References { References { record: "" } }
-pub fn close_connection(mut refs: References) { refs.record = "" }
+pub struct References { pub record: str, pub sessions: StdioSessions }
+pub fn empty_refs() -> References { References { record: "", sessions:StdioSessions { db:Ptr.null(),implicit:"" } } }
+pub fn close_connection(mut refs: References) {
+    refs.record = ""
+    if !refs.sessions.db.is_null() {
+        let _ = sqlite3_close(refs.sessions.db)
+        refs.sessions.db = Ptr.null()
+    }
+}
+
+pub fn snapshot_id() -> str {
+    let nonce: str = buffer_of(16u64)
+    if BCryptGenRandom(Ptr.null(),nonce.as_cstr(),16u32,2u32) != 0i32 { return "" }
+    win_hex(nonce.as_cstr(),16u64)
+}
+
+pub fn connection_label() -> str {
+    let id: str = snapshot_id()
+    "mcp-${id}"
+}
+
+pub fn legacy_tool(tool: str) -> bool {
+    tool == "list_windows" || tool == "get_desktop_state" || tool == "clipboard_read" || tool == "set_window_frame"
+}
+
+pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
+    let payload: str = session_payload(raw)
+    windows_tool(request,"{\"name\":\"${tool}\",\"arguments\":${payload}}",mut refs)
+}
+
+pub fn inactive_session(label: str, found: bool) -> str {
+    if found { return ended_session(label) }
+    sdk_listing_error("session_not_started","Session has not started")
+}
 
 pub struct WinRead {
     pub headed: bool,

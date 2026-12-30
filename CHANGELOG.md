@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.111.0
+
+- Add private sessions to Windows legacy and text-only MCP with
+  window inventory, placement, display or pointer metadata, and
+  clipboard reads. Windows x64 links the system SQLite library.
+
 ## 0.110.0
 
 - Linux Cua MCP profiles now support private sessions and five desktop
