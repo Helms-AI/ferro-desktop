@@ -28,10 +28,11 @@ pub fn tool_catalog(legacy: bool) -> str {
     let placement: str = placement_schema()
     let foreground: str = foreground_schema()
     let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement},${foreground}"
+    let config: str = config_schema()
     let permissions_tool: str = permission_probe_schema()
     if legacy {
         let lifecycle: str = mcp_session_catalog()
-        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool}]}" }
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
@@ -77,7 +78,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let dismiss: str = dismiss_schema()
     let bulk: str = bulk_notification_schema()
     let notification_action: str = notification_action_schema()
-    "{\"tools\":[${version},${health},${lifecycle},${hover},${drag},${wheel},${physical_click},${press_down},${press_up},${down},${up},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    "{\"tools\":[${version},${health},${lifecycle},${hover},${drag},${wheel},${physical_click},${press_down},${press_up},${down},${up},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${config},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -96,6 +97,7 @@ pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References)
 
 pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, trace: AgentTrace) -> str {
     let name: str = member(params, "name")
+    if name == "\"get_config\"" { return rpc_result(request,inventory_wire(config_read(member(params,"arguments")))) }
     if name == "\"check_permissions\"" {
         return rpc_result(request,inventory_wire(permission_probe(member(params,"arguments"))))
     }
@@ -235,7 +237,7 @@ pub fn connection_label() -> str {
 }
 
 pub fn legacy_tool(tool: str) -> bool {
-    tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
+    tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
         tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
 }
 

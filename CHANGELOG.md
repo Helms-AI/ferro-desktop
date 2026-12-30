@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.159.0
+
+- Expose macOS driver settings through get_config. Bound Cua window
+  reads to 250 accessibility nodes by default and honor explicit budgets.
+
 ## 0.158.0
 
 - Allow eight concurrent duration waits on an unnamed MCP connection.

@@ -21,6 +21,8 @@ final class LocalSite: NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScr
             <section aria-label="Previous"><a href="/old">Open edition</a></section>
             <section aria-label="Current"><a href="/new">Open edition</a></section>
             """
+        case "/large":
+            page = (1...275).map { "<button>Record \($0)</button>" }.joined()
         case "/scroll":
             page = """
             <div style="overflow:auto;height:160px;width:320px">
@@ -107,7 +109,7 @@ struct Browser {
         window.contentView = web
         window.animationBehavior = .none
         window.orderBack(nil)
-        let path = scrolling ? "scroll" : (CommandLine.arguments.last == "--disclosures" ? "disclosures" : "")
+        let path = CommandLine.arguments.last == "--large" ? "large" : scrolling ? "scroll" : (CommandLine.arguments.last == "--disclosures" ? "disclosures" : "")
         guard let url = URL(string: "fixture://catalog/\(path)") else { return }
         web.load(URLRequest(url: url))
         withExtendedLifetime((site, window)) { app.run() }

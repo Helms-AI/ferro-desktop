@@ -50,6 +50,26 @@ class Lifecycle(unittest.TestCase):
             results.append(data)
         return results
 
+    def test_config_read(self) -> None:
+        config=json.loads(run_driver("call","get_config","{}"))
+        self.assertEqual(config["schema_version"],1)
+        self.assertEqual(config["platform"],"macos")
+        self.assertEqual(config["version"],json.loads(run_driver("version"))["data"]["version"])
+        self.assertEqual(config["max_image_dimension"],1366)
+        self.assertEqual(config["get_window_state"],{"max_depth":25,"max_elements":250,"timeout_ms":1000,
+                         "saved":{"max_depth":None,"max_elements":None,"timeout_ms":None}})
+        self.assertEqual(config["image"]["format"],"png")
+        self.assertFalse(config["agent_cursor"]["enabled"])
+        self.assertEqual(run_driver("call","get_config","{}","--text").strip(),"Driver configuration")
+        for flags in ([],["--legacy-mcp"],["--text-only"]):
+            request={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_config","arguments":{}}}
+            raw=run_driver("mcp",*flags,stdin=json.dumps(request)+"\n")
+            self.assertEqual(json.loads(raw)["result"]["structuredContent"],config)
+        self.assertEqual(self.calls(("get_config",{"session":"__cua_runtime_reserved"}))[0]["code"],"invalid_arguments")
+        self.assertEqual(self.calls(("get_config",{"unknown":1}))[0]["code"],"invalid_arguments")
+        ended=self.calls(("start_session",{"session":"r"}),("end_session",{"session":"r"}),("get_config",{"session":"r"}))
+        self.assertEqual(ended[-1]["refusal"]["code"],"session_ended")
+
     def test_permission_call(self) -> None:
         state = json.loads(run_driver("call","check_permissions","{}"))
         piped = json.loads(run_driver("call","check_permissions",stdin=' {"prompt": false}\n'))
