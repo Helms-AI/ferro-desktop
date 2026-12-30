@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Localized app names** — Verify installed-name ranking, launch refusals and embedded API isolation in the complete suites. [Current checks](#interfaces-and-runtime)
+> **Working now · Localized app names** — Verify [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) in the full macOS suite and platform CI. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -100,6 +100,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Controls and text
 
+- [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns passed. The cause remains unknown.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
@@ -170,6 +171,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.186.0 — Marketplace 0.105.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks, six packed app tests and the delayed first-window comparison. Linux and Windows binaries matched CI.
 - [x] Installed 0.185.0 — Marketplace 0.104.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks, five packed app tests and the delayed first-window comparison. Linux and Windows binaries matched CI.
 - [x] Installed 0.184.0 — Marketplace 0.103.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks and five packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.183.0 — Marketplace 0.102.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks and five packed app tests. Linux and Windows binaries matched CI.
@@ -218,10 +220,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.186.0 refusal recovery — Both drivers preserved selection after refusing the fixture name. With a third instance at another path, Ferro refused the shared ID and retained the selected PID.
 - [x] 0.186.0 focused checks — All six packed app tests and five launch tests passed, including the embedded exact-name API.
 - [x] 0.186.0 regression — All 232 local macOS tests passed in 307 seconds. Linux and Windows passed in PR CI.
-- [ ] Verify installed 0.186.0 duplicate instance selection and refusal recovery.
+- [x] Installed duplicate instances — Marketplace 0.105.0 passed shared-ID selection and conflicting-path refusal with selection recovery.
 - [x] 0.187.0 localized launch — Pinned Cua and Ferro selected the intended French and Turkish fixtures from a nested app folder. PID files confirmed a decomposed exact name and a unique prefix.
 - [x] 0.187.0 ambiguous matches — Exact ties, prefix ties and substring-only matches suggested both fixtures without opening either. Dropping the accent failed on both drivers.
 - [x] 0.187.0 language preference — In an isolated Ferro process, French won over Base when the preferred language was `fr-FR`.
+- [x] 0.187.0 focused checks — Six launch tests, six packed app tests and 53 interoperability and session checks passed.
 - [ ] **Working now · Localized app names** — Run full regression and installed checks. Compare preferred languages on both drivers and verify suggestion order, duplicate installations and malformed metadata against [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
 - [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
@@ -239,9 +242,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.104.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.104.0) carries 0.185.0 via [#218](https://github.com/Helms-AI/ferro-marketplace/pull/218) and [#219](https://github.com/Helms-AI/ferro-marketplace/pull/219). The installed headers and runtimes matched. Eight settings and session checks, five packed app tests and the delayed first-window comparison passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged in order after required checks. The newest runtime on main is 0.186.0.
-- **Verification in progress** — [0.186.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52863578322) is running. All 232 local macOS tests passed.
+- **Marketplace** — [0.105.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.105.0) carries 0.186.0 via [#220](https://github.com/Helms-AI/ferro-marketplace/pull/220) and [#221](https://github.com/Helms-AI/ferro-marketplace/pull/221). The installed headers and runtimes matched. Eight settings and session checks, six packed app tests and the delayed first-window comparison passed.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged in order after required checks. The newest runtime on main is 0.187.0.
+- **Verification in progress** — [0.187.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52865500368) and a second full local suite are running after one cursor discrepancy.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3681,3 +3684,5 @@ The fixture name is outside the pinned installed-app search roots. Cua reported 
 [The paired test](../ci/test_launch.py) creates two disposable apps under a private home with French strings and a Turkish localization table. Before the change, Ferro failed four cases that passed on pinned Cua. Now both drivers select the PID written by the intended app for a decomposed, case-varied exact name with an `.app` suffix and for a unique prefix. Tied queries and substring-only queries offered both candidates without starting either. A missing accent did not match.
 
 [The process-local language fixture](../tests/fixtures/PackedLaunch.m) sets a French preference inside the test executable. The legacy French folder initially tied with Base. Normalizing its language identifier resolved the tie. This preference case has only been verified with Ferro.
+
+[PR #169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged after all five required checks passed. On the first full local run, 231 of 232 passed. The cursor differed after a WebKit scroll. Three isolated reruns passed unchanged. Cause unconfirmed.
