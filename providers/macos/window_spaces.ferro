@@ -1,0 +1,95 @@
+namespace desktop;
+
+extern fn fd_window_connection(function: Ptr) -> u32
+extern fn fd_active_space(function: Ptr, connection: u32) -> u64
+extern fn fd_window_spaces(function: Ptr, connection: u32, scope: i32, windows: Ptr) -> Ptr
+extern fn fd_window_display(function: Ptr, connection: u32, window: u32) -> Ptr
+extern fn fd_display_space(function: Ptr, connection: u32, display: Ptr) -> u64
+
+pub struct SpaceQuery {
+    pub connection: u32,
+    pub active: Ptr,
+    pub membership: Ptr,
+    pub display: Ptr,
+    pub display_space: Ptr,
+}
+
+// Use optional symbols in already-loaded system frameworks only.
+pub fn space_symbol(primary: str, alternate: str) -> Ptr {
+    let loaded: Ptr = Ptr.from_u64(18446744073709551614u64)
+    let symbol: Ptr = dlsym(loaded,primary.as_cstr())
+    if symbol.is_null() && alternate != "" { return dlsym(loaded,alternate.as_cstr()) }
+    symbol
+}
+
+pub fn space_query() -> SpaceQuery {
+    let main: Ptr = space_symbol("CGSMainConnectionID","")
+    SpaceQuery {
+        connection: if main.is_null() { 0u32 } else { fd_window_connection(main) },
+        active: space_symbol("SLSGetActiveSpace","CGSGetActiveSpace"),
+        membership: space_symbol("SLSCopySpacesForWindows","CGSCopySpacesForWindows"),
+        display: space_symbol("SLSCopyManagedDisplayForWindow","CGSCopyManagedDisplayForWindow"),
+        display_space: space_symbol("SLSManagedDisplayGetCurrentSpace","CGSManagedDisplayGetCurrentSpace")
+    }
+}
+
+pub fn space_number(space: u64) -> str {
+    if space == 0u64 { "null" } else { "${space}" }
+}
+
+pub fn active_space_id(query: SpaceQuery) -> str {
+    if query.connection == 0u32 || query.active.is_null() { return "null" }
+    space_number(fd_active_space(query.active,query.connection))
+}
+
+// A display may have its own active Space. Never substitute the global ID.
+pub fn window_display_space(query: SpaceQuery, id: u32) -> u64 {
+    if query.display.is_null() || query.display_space.is_null() { return 0u64 }
+    let display: Ptr = fd_window_display(query.display,query.connection,id)
+    if display.is_null() { return 0u64 }
+    let current: u64 = if CFGetTypeID(display) == CFStringGetTypeID() {
+        fd_display_space(query.display_space,query.connection,display)
+    } else { 0u64 }
+    CFRelease(display)
+    current
+}
+
+pub fn unknown_membership() -> str {
+    "\"space_ids\":null,\"current_space_id\":null,\"on_current_space\":null"
+}
+
+pub fn membership_fields(ids: Ptr, current: u64) -> str {
+    if CFGetTypeID(ids) != CFArrayGetTypeID() { return unknown_membership() }
+    let count: i64 = CFArrayGetCount(ids)
+    let index: i64 = 0i64
+    let rows: str = ""
+    let present: str = if current == 0u64 { "null" } else { "false" }
+    while index < count {
+        let number: Ptr = CFArrayGetValueAtIndex(ids,index)
+        if number.is_null() || CFGetTypeID(number) != CFNumberGetTypeID() { return unknown_membership() }
+        let value: i64 = send_integer(number,selector("longLongValue"))
+        if value < 0i64 { return unknown_membership() }
+        if value > 0i64 {
+            if rows != "" { rows.push(",") }
+            rows.push("${value}")
+            if value.to_u64() == current { present = "true" }
+        }
+        index = index+1i64
+    }
+    if rows == "" { return unknown_membership() }
+    let active: str = space_number(current)
+    "\"space_ids\":[${rows}],\"current_space_id\":${active},\"on_current_space\":${present}"
+}
+
+pub fn window_membership(query: SpaceQuery, info: Ptr, id: i64) -> str {
+    if query.connection == 0u32 || query.membership.is_null() || id <= 0i64 || id > 4294967295i64 { return unknown_membership() }
+    let number: Ptr = dictionary_value(info,"kCGWindowNumber")
+    if number.is_null() || CFGetTypeID(number) != CFNumberGetTypeID() { return unknown_membership() }
+    let windows: Ptr = send_argument(objc_getClass("NSArray".as_cstr()),selector("arrayWithObject:"),number)
+    if windows.is_null() { return unknown_membership() }
+    let ids: Ptr = fd_window_spaces(query.membership,query.connection,7i32,windows)
+    if ids.is_null() { return unknown_membership() }
+    let result: str = membership_fields(ids,window_display_space(query,id.to_u32()))
+    CFRelease(ids)
+    result
+}

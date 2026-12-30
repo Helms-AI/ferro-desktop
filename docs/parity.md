@@ -202,7 +202,7 @@ The [Cua comparison](../ci/test_cua_live.py) uses a temporary home with duplicat
 
 [The window comparison](../ci/test_cua_live.py) uses a dedicated two-window AppKit app and always supplies its PID. The pinned Cua 0.87.0 direct legacy server and Ferro 0.2.0 returned the same text, numeric window IDs, PIDs, application names, Unicode titles, frames, layer numbers, on-screen flags and stack indices. Cases include the whole fixture, on-screen windows only, a case-insensitive matching substring and a conflicting app filter. A separate [native test](../tests/test_macos.py) orders one window out and checks visibility and unknown rank.
 
-Cua can identify Space membership. Ferro currently reports null for Space fields. App aliases, helper exclusion, overlay and popup classification, multiple displays, fractional frames, session binding, lock-screen policy, daemon routing and exact error responses need more work. Ferro rejects malformed field types rather than broadening a query. Cua 0.87.0 treated a string in the boolean filter as the default in the observed fixture. The Cua risk class is recorded as metadata only. No Cua authorization or policy implementation is implied.
+Early Ferro releases reported null for Space fields. See the 0.114.0 membership checks below. App aliases, helper exclusion, overlay and popup classification, multiple displays, fractional frames, session binding, lock-screen policy, daemon routing and exact error responses need more work. Ferro rejects malformed field types rather than broadening a query. Cua 0.87.0 treated a string in the boolean filter as the default in the observed fixture. The Cua risk class is recorded as metadata only. No Cua authorization or policy implementation is implied.
 
 ## Scoped accessibility observations in 0.3.0
 
@@ -2273,3 +2273,21 @@ The inventory now marks each Ferro row as a local schema. Compare
 the upstream rows to evaluate schema differences. The Cua repository
 advanced to 891ddaa8, 363 commits ahead of the pin with no driver path
 changes since a91c8e41. Agent upstream is still 433a9ca.
+
+### macOS Space membership (0.114.0)
+
+The source pin returned a Space ID for both AppKit fixture windows
+where Ferro returned null. The live test now compares all three
+membership fields on each record and the top-level active Space for
+four PID-filtered queries. It passed on the current desktop.
+
+The offline test replaces optional WindowServer responses with two
+simulated displays, distinct current Spaces, multiple assignments,
+unavailable functions, missing displays and invalid IDs. The native
+adapter only forwards typed calls. Ferro checks returned types and
+releases copied arrays and display names. Missing display identity
+never falls back to the main display's Space.
+
+Physical multi-display transitions, full-screen changes, enumeration
+during Space switching, popup classification and performance on large
+desktops still need live comparisons.
