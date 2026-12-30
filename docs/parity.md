@@ -20,14 +20,16 @@ can ship together. Each release still needs platform and failure checks.
 | 0.133.0–0.134.0 | Cleanup tests cover ended runs and live commands without tracing. The pinned library failed minimization once. A fresh comparison passed. | Ship the 0.133.0 cleanup changes with the 0.134.0 liveness fix. Verify installed behavior. |
 | 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
-| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.145.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and on 0.142.0 and 0.143.0 in CI. Hosted checks and a Windows menu timeout need verification. Live alerts and focus restoration remain open. |
+| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.145.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and on 0.142.0 and 0.143.0 in CI. The Windows menu timeout passed on the updated branch. Other hosted checks remain open. Live alerts and focus restoration remain open. |
 | [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
 | [0.148.0](https://github.com/Helms-AI/ferro-desktop/pull/129) | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
 | [0.149.0](https://github.com/Helms-AI/ferro-desktop/pull/130) | The wheel schema matches the pin. CLI and MCP default vertical and modified horizontal sequences passed in the recorder. | The pinned Windows Edge client reported a field readback mismatch on the first run. Verify real application scroll response and other platforms. |
 
-The [two latest Cua commits](https://github.com/trycua/cua/compare/d7b3434713468806618c3951b4773a44bc38b7e3...3c90423c5763eb5fe45cdb028deb8a2bfafca423)
-through 3c90423c left the driver unchanged on December 30.
-Agent-desktop remained at 433a9ca. The pinned comparisons remain unchanged.
+On December 30, agent-desktop remained at 433a9ca. Cua reached
+[dbb7ba28](https://github.com/trycua/cua/compare/3c90423c5763eb5fe45cdb028deb8a2bfafca423...dbb7ba28b065361fc632233f033b5603dd0210d9).
+[Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
+lock-state and Open/Save panel lookup behavior to verify separately
+from the pinned comparisons.
 
 ### Package verification
 
@@ -1483,6 +1485,13 @@ on macOS, Linux and Windows include the following.
 
 - [ ] `active_context` reports the frontmost app and window without a tree
   walk. Verify protected title and document redaction.
+- [ ] Compare macOS screen-lock probes under contention with [8fbb395b](https://github.com/trycua/cua/commit/8fbb395b).
+  Verify that an unknown result blocks delivery, a late response cannot
+  override a newer lock signal, and a short client deadline does not
+  prevent a later reader from recovering.
+- [ ] Compare concurrent Open/Save panel detection and shared-display
+  cropping after a window change or process ID reuse. Exercise the
+  250 ms lifetime and timeout behavior without using private documents.
 - [ ] `screen_lock` reports session state. Check `after`, `timeout_ms`,
   cancellation and session isolation on disposable desktops.
 - [ ] Compare `display_id` and `capture_filter` on `get_desktop_state`,
