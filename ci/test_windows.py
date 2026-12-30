@@ -453,14 +453,20 @@ class Windows(unittest.TestCase):
                     self.assertTrue(json.loads(call(6,"start_session",session="other"))["active"])
                     self.assertEqual(json.loads(call(7,"list_sessions",limit=1))["next_cursor"],"o:1")
                     self.assertFalse(json.loads(call(8,"end_session",session="review"))["active"])
-                    ended = json.loads(call(9,"get_session",session="review"))["code"]
-                    self.assertEqual(json.loads(call(10,"list_windows",session="review"))["code"],"session_ended")
+                    ended = json.loads(call(9,"get_session",session="review"))["refusal"]["code"]
+                    self.assertEqual(json.loads(call(10,"list_windows",session="review"))["refusal"]["code"],"session_ended")
                     self.assertTrue(json.loads(call(11,"start_session",session="review"))["revived"])
                     self.assertFalse(json.loads(call(12,"end_session",session="other"))["active"])
                     return str(ended)
                 finally:
-                    client.communicate(timeout=5)
-                    timer.cancel()
+                    try:
+                        client.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        client.kill()
+                        client.communicate()
+                        raise
+                    finally:
+                        timer.cancel()
         reference = probe(pin,["--direct","--legacy-mcp"])
         for profile in ("--legacy-mcp","--text-only"):
             self.assertEqual(probe(self.binary,[profile]),reference)
