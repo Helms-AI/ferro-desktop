@@ -1394,6 +1394,29 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(json.loads(self.cli("snapshot","--app",app))["data"]["window"],
                              json.loads(pinned("snapshot","--app",app))["data"]["window"])
 
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX") and not os.environ.get("FERRO_TEST_WM"),
+                         "Requires pinned binary and unmanaged X11")
+    def test_inventory_unmanaged(self) -> None:
+        for command in ("list-windows","list-apps"):
+            with self.subTest(command=command):
+                expected = ""
+                for binary in (os.environ["AGENT_DESKTOP_LINUX"],self.bin):
+                    result = subprocess.run([binary,command,"--app","FerroLinuxFixture"],
+                                            text=True,capture_output=True,timeout=8)
+                    self.assertEqual(result.returncode,1)
+                    payload = json.loads(result.stdout)
+                    self.assertNotIn("data",payload)
+                    self.assertEqual(payload["error"]["details"]["kind"],"native_window_unproven")
+                    value = json.dumps(payload,sort_keys=True)
+                    if expected:
+                        self.assertEqual(value,expected)
+                    expected = value
+                frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                         "params":{"name":"desktop_"+command.replace("-","_"),
+                                   "arguments":{"app":"FerroLinuxFixture"}}}
+                reply = json.loads(subprocess.check_output([self.bin,"mcp"],text=True,input=json.dumps(frame)+"\n",timeout=8))
+                self.assertEqual(json.dumps(reply["result"]["structuredContent"],sort_keys=True),expected)
+
     def test_windows_deadlines(self) -> None:
         self.compare_deadlines("list-windows")
 
