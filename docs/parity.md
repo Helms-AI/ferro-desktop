@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Compare focus delegated to a child or grandchild with the pinned driver. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Check production focus, disabled controls, WebKit edits and event reporting. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -36,6 +36,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.180.0 macOS checkbox preflight — A temporary read failure recovered with exactly one press. Invalid and persistently busy reads sent no press. All nine instrumented tests passed.
 - [x] 0.180.0 production controls — All seven native choice checks and three WebKit form and field tests passed together, including concurrent checks and single delivery.
 - [x] 0.180.0 WebKit — All 29 browser methods passed in the full macOS run.
+- [x] 0.180.0 disclosure and feedback retest — All four affected WebKit methods passed together in 50 seconds.
+- [x] 0.181.0 simulated focus — Child, grandchild and uncertain delivery with matching focus verified. Missing, invalid, too-deep and late observations failed safely. Each case made one focus write.
 - [ ] **Working now · Delegated focus** — Check the focused element and up to two parents without replaying a focus write. Reject unrelated controls. [Pinned behavior](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/macos/src/actions/activation_effect.rs)
 - [ ] WebKit field edits under load — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
@@ -3585,3 +3587,7 @@ The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or err
 [The instrumented test](../ci/test_snapshot_batches.py) reproduced an unreadable state after a temporary AXValue error. Ferro now checks the returned Boolean or number and retries a temporary pre-action read once. Both denied cases recorded zero presses. The original WebKit trace did not include the native error code.
 
 [PR #162](https://github.com/Helms-AI/ferro-desktop/pull/162) merged with all five checks passing. The 228-test macOS run took 422 seconds. Three WebKit disclosure methods errored and the WebKit feedback method failed. Both native disclosure tests passed.
+
+## 0.181.0 — Delegated focus
+
+[The instrumented fixture](../ci/test_snapshot_batches.py) reproduced three missed focus confirmations and a late result accepted after the request budget. The bounded witness checks the focused element and up to two parents. All ten probe tests passed. A real WebKit failure may have a different cause.
