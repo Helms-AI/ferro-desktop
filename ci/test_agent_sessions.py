@@ -507,6 +507,33 @@ class AgentSessions(unittest.TestCase):
                 run("session","end")
                 run("trace","show",status=1)
 
+    def test_active_collection(self) -> None:
+        build = Path(".build").resolve()
+        for binary in (build/"agent-pin/target/debug/agent-desktop",build/"ferro-desktop"):
+            for tracing in [True,False]:
+                with self.subTest(binary=binary.name,tracing=tracing), tempfile.TemporaryDirectory(dir=build) as tmp:
+                    env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                    def run(*args: str) -> Session:
+                        result: Reply = json.loads(subprocess.check_output(
+                            [binary,*args],cwd=tmp,env=env,timeout=10,text=True))
+                        return result["data"]
+                    options = [] if tracing else ["--no-trace"]
+                    sid = run("session","start",*options)["session_id"]
+                    with subprocess.Popen([binary,"--session",sid,"wait","12000"],cwd=tmp,env=env,
+                                          stdout=subprocess.PIPE,stderr=subprocess.PIPE) as proc:
+                        try:
+                            assert proc.stdout is not None
+                            self.assertFalse(select.select([proc.stdout],[],[],0.4)[0])
+                            run("session","end",sid)
+                            removed = run("session","gc","--ended")["removed"]
+                            self.assertIsNone(proc.poll())
+                            self.assertEqual(removed,[])
+                        finally:
+                            if proc.poll() is None:
+                                proc.kill()
+                            proc.wait(timeout=3)
+                    self.assertEqual(run("session","gc","--ended")["removed"],[sid])
+
     def test_collection_race(self) -> None:
         build = Path(".build").resolve()
         binary = build/"ferro-desktop"

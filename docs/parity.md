@@ -2610,3 +2610,17 @@ and non-macOS cleanup remain open.
 
 Cua HEAD 18f20547 reached 388 commits ahead of the pin with no new
 driver changes since 2492289c. Agent HEAD remained 433a9ca.
+
+### Session cleanup during command execution
+
+A [paired wait and cleanup test](../ci/test_agent_sessions.py) starts
+a 12-second wait and ends its run from another process. Explicit cleanup
+skips the live command, then collects the run after the test terminates
+the waiting process. The same comparison runs with tracing on and off.
+This supersedes using incomplete event sequences to infer liveness.
+
+A shared directory lock protects an admitted command. The collector
+checks exclusive access under the same database transaction that
+selects and retires runs. The directory and reports stay in place.
+Embedded and MCP process termination during cleanup, long-lived idle
+sessions and snapshot recency still need separate comparisons.

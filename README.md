@@ -877,8 +877,9 @@ is permanent. With no age filter, all ended runs are candidates.
 By default, the last five minutes of event activity protect a run.
 Pass `--ended` to include recent activity. MCP offers the same options
 as `desktop_session_gc` with `older_than` in seconds and `ended` as a
-boolean. Active runs, unmatched non-session command starts, exported
-reports and retired IDs are preserved.
+boolean. Active runs, commands still in progress, exported reports and
+retired IDs are preserved. Each admitted command holds a shared lock
+until it finishes or its process exits. Tracing is optional.
 
 A C client can open a CLI session with `ad_adapter_create_with_session`
 and read its trace with `ad_trace_show`. Pass zero for all events, a

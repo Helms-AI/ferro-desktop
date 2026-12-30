@@ -21,7 +21,7 @@ pub fn ensure_trace_schema(db: Ptr) -> bool {
 }
 
 pub struct AgentTrace {
-    pub id: str, pub segment: str, pub pid: i32, pub command: str, pub started: u64, pub clock: u64, pub failure: str,
+    pub id: str, pub segment: str, pub pid: i32, pub command: str, pub started: u64, pub clock: u64, pub failure: str, pub lease: i32,
 }
 
 pub fn trace_problem(message: str) -> str {
@@ -103,6 +103,7 @@ pub fn begin_trace(mut trace: AgentTrace) -> bool {
         let _ = sqlite3_close(db)
     }
     objc_autoreleasePoolPop(pool)
+    if !ok { release_agent_run(trace) }
     ok
 }
 
@@ -111,11 +112,13 @@ pub fn finish_trace(trace: AgentTrace, result: u8) {
 }
 
 pub fn complete_agent_trace(trace: AgentTrace, result: u8, code: str) {
+    if trace.segment == "" { release_agent_run(trace); return }
     let elapsed: u64 = monotonic_ms() - trace.clock
     let command: str = trace.command
     let ok: str = if result == 0u8 { "true" } else { "false" }
     let failure: str = if code == "" { "" } else { ",\"code\":${code}" }
     record_agent_event(trace,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}${failure}")
+    release_agent_run(trace)
 }
 
 pub fn record_agent_event(trace: AgentTrace, kind: str, fields: str) {
@@ -195,7 +198,7 @@ pub fn read_agent_trace(id: str, prefix: str, count: u64) -> str {
 }
 
 pub fn new_agent_trace(id: str, command: str) -> AgentTrace {
-    AgentTrace { id:id,segment:"",pid:0i32,command:command,started:0u64,clock:0u64,failure:"" }
+    AgentTrace { id:id,segment:"",pid:0i32,command:command,started:0u64,clock:0u64,failure:"",lease:-1i32 }
 }
 
 // Keep identifiers from caller-provided tokens and live element names

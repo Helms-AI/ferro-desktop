@@ -301,11 +301,11 @@ pub fn ad_list_displays(adapter: Ptr, out: Ptr) -> i32 {
 
 pub fn embedded_trace_page(id: str, option: str, limit: i32, exporting: bool) -> str {
     if id == "" { return trace_problem("No active session for trace command") }
-    let binding: AgentRunScope = agent_run_scope(id)
+    let trace: AgentTrace = new_agent_trace(id,"trace")
+    let binding: AgentRunScope = agent_run_scope(id,mut trace)
     if !binding.available { return reference_error("trace","INTERNAL","Cannot open the trace store") }
     if binding.ended { return trace_problem("Session '${id}' has ended") }
-    if !binding.trace { return trace_problem("Session '${id}' has no trace directory") }
-    let trace: AgentTrace = new_agent_trace(id,"trace")
+    if !binding.trace { release_agent_run(trace); return trace_problem("Session '${id}' has no trace directory") }
     if !begin_trace(mut trace) { return reference_error("trace","INTERNAL","Cannot start the command trace") }
     let fallback: u64 = if exporting { 5000u64 } else { 500u64 }
     let count: u64 = if limit < 0i32 { fallback } else { limit.to_u64() }
@@ -351,7 +351,7 @@ pub fn adapter_run(adapter: Ptr, command: str) -> AdapterRun {
     else {
         CFRelease(label)
         if id.len() >= 9u64 && fragment(id,0u64,5u64) == "run-s" {
-            let binding: AgentRunScope = agent_run_scope(id)
+            let binding: AgentRunScope = agent_run_scope(id,mut trace)
             key = binding.key
             if !binding.available { error = abi_error(-12i32,"Cannot open session store") }
             else if binding.ended { error = abi_error(-10i32,"Session has ended") }
@@ -363,7 +363,7 @@ pub fn adapter_run(adapter: Ptr, command: str) -> AdapterRun {
 
 pub fn adapter_reply(run: AdapterRun, out: Ptr, response: str) -> i32 {
     let status: i32 = command_envelope(out,response)
-    if run.trace.segment != "" {
+    if run.trace.lease >= 0i32 {
         let code: str = member(member(response,"error"),"code")
         complete_agent_trace(run.trace,if status == 0i32 { 0u8 } else { 1u8 },code)
     }

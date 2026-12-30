@@ -201,12 +201,12 @@ pub fn agent_session_row(stmt: Ptr) -> str {
 // in another state directory cannot select its reference cache.
 pub struct AgentRunScope { pub key: str, pub ended: bool, pub available: bool, pub trace: bool }
 
-pub fn agent_run_scope(id: str) -> AgentRunScope {
+pub fn agent_run_scope(id: str, mut trace: AgentTrace) -> AgentRunScope {
     let result: AgentRunScope = AgentRunScope { key:id,ended:false,available:false,trace:false }
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = agent_session_database()
     if !db.is_null() {
-        if initialize_agent_sessions(db) {
+        if initialize_agent_sessions(db) && session_sql(db,"BEGIN IMMEDIATE") {
             let stmt: Ptr = prepare(db,"SELECT scope,ended,tracing FROM runs WHERE id=?1 UNION ALL SELECT '',1,0 FROM retired WHERE id=?1")
             if !stmt.is_null() {
                 if bind_string(stmt,1i32,id) {
@@ -216,7 +216,8 @@ pub fn agent_run_scope(id: str) -> AgentRunScope {
                         result.key = "agent-${key}"
                         result.trace = sqlite3_column_int(stmt,2i32) == 1i32
                         result.ended = !sqlite3_column_text(stmt,1i32).is_null()
-                        result.available = result.ended || key.len() == 32u64
+                        if !result.ended && key.len() == 32u64 { trace.lease = run_lease(id,false) }
+                        result.available = result.ended || trace.lease >= 0i32
                     } else if status == 101i32 { result.available = true }
                 }
                 let _ = sqlite3_finalize(stmt)

@@ -72,7 +72,7 @@ pub fn agent_lifecycle_call(request: RequestContext, tool: str, args: str) -> st
     let command: str = if reading { "trace" } else { "session" }
     let trace: AgentTrace = new_agent_trace(scope,command)
     if scope != "" {
-        let binding: AgentRunScope = agent_run_scope(scope)
+        let binding: AgentRunScope = agent_run_scope(scope,mut trace)
         if !binding.available { return tool_result(request,reference_error(command,"INTERNAL","Cannot open session store")) }
         if binding.ended && tool != "desktop_session_end" { return tool_result(request,reference_error(command,"INVALID_ARGS","Session has ended")) }
         if binding.trace && !binding.ended && !begin_trace(mut trace) { return tool_result(request,reference_error(command,"INTERNAL","Cannot start command trace")) }
@@ -90,7 +90,7 @@ pub fn agent_lifecycle_call(request: RequestContext, tool: str, args: str) -> st
         if operation == "end" && !valid_session(target) { response = lifecycle_error("Supply a valid session ID") }
         else { response = execute_agent_session(AgentSessionRequest { operation:operation,scope:scope,target:target,label:options.text,trace:!options.disabled }) }
     }
-    if trace.segment != "" {
+    if trace.lease >= 0i32 {
         let status: u8 = if member(response,"ok") == "true" { 0u8 } else { 1u8 }
         complete_agent_trace(trace,status,member(member(response,"error"),"code"))
     }

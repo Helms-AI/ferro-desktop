@@ -40,12 +40,11 @@ pub fn collect_sessions(policy: SessionRetention) -> str {
 pub fn retire_sessions(db: Ptr, policy: SessionRetention) -> str {
     let age: u64 = policy.seconds * 1000u64
     let now: u64 = trace_now()
-    let query: str = "CREATE TEMP TABLE eligible AS SELECT id,created FROM runs WHERE ended IS NOT NULL AND ended <= ${now} - ${age}"
+    let query: str = "CREATE TEMP TABLE candidates AS SELECT id,created FROM runs WHERE ended IS NOT NULL AND ended <= ${now} - ${age}"
     if !policy.ended {
         query.push(" AND NOT EXISTS(SELECT 1 FROM events WHERE run=runs.id AND coalesce(json_extract(payload,'$.ts_ms'),${now}) >= ${now} - 300000)")
     }
-    query.push(" AND NOT EXISTS(SELECT segment FROM events WHERE run=runs.id AND kind IN ('command.start','command.end') AND json_extract(payload,'$.command') != 'session' GROUP BY segment HAVING sum(kind='command.start') != sum(kind='command.end'))")
-    if !session_sql(db,query) { return lifecycle_storage_error() }
+    if !session_sql(db,query) || !session_sql(db,"CREATE TEMP TABLE eligible(id TEXT PRIMARY KEY,created INTEGER)") || !unleased_runs(db) { return lifecycle_storage_error() }
     let stmt: Ptr = prepare(db,"SELECT json_group_array(id) FROM (SELECT id FROM eligible ORDER BY created,id)")
     if stmt.is_null() { return lifecycle_storage_error() }
     let rows: str = if sqlite3_step(stmt) == 100i32 { Ptr.to_str(sqlite3_column_text(stmt,0i32)) } else { "" }

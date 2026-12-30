@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.133.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.134.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -66,7 +66,7 @@ pub fn main() -> u8 {
     }
     let trace: AgentTrace = new_agent_trace(session,command)
     if command != "version" && command != "mcp" && session.len() >= 9u64 && fragment(session,0u64,5u64) == "run-s" {
-        let binding: AgentRunScope = agent_run_scope(session)
+        let binding: AgentRunScope = agent_run_scope(session,mut trace)
         if !binding.available { return print_result(lifecycle_storage_error()) }
         let ending: bool = command == "session" && start < limit && std.sys.Env.raw_arg(start) == "end"
         if binding.ended && !ending { return print_result(reference_error(command,"INVALID_ARGS","Session '${session}' has ended")) }
@@ -76,7 +76,7 @@ pub fn main() -> u8 {
         session = binding.key
     }
     let result: u8 = dispatch_cli(command,start,limit,count,session,headed,mut trace)
-    if trace.segment != "" { finish_trace(trace,result) }
+    if trace.lease >= 0i32 { finish_trace(trace,result) }
     result
 }
 
