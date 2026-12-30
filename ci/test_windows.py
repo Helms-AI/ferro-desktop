@@ -813,6 +813,28 @@ class Windows(unittest.TestCase):
             invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
             self.assertNotEqual(invalid.returncode,0)
 
+    def check_stalled_owner(self, home: str) -> None:
+        # The test thread waits for the child without pumping window messages.
+        owner = tk.Tk()
+        owner.withdraw()
+        try:
+            hwnd = wintypes.HWND(owner.winfo_id())
+            self.assertTrue(self.user.OpenClipboard(hwnd))
+            try:
+                self.assertEqual(self.user.CountClipboardFormats(),0)
+                self.assertTrue(self.user.EmptyClipboard())
+            finally:
+                self.assertTrue(self.user.CloseClipboard())
+            self.user.GetClipboardOwner.restype = wintypes.HWND
+            self.assertEqual(self.user.GetClipboardOwner(),hwnd.value)
+            for binary in (self.pin,self.binary):
+                result = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
+                                        env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                self.assertNotEqual(result.returncode,0,binary.name)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"],"APP_UNRESPONSIVE")
+        finally:
+            owner.destroy()
+
     @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
                          os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
                          "Only a disposable hosted runner may seed a clipboard")
@@ -830,6 +852,7 @@ class Windows(unittest.TestCase):
             self.assertTrue(self.user.CloseClipboard())
         expected = 'Ferro "雪" 🌐'
         with tempfile.TemporaryDirectory() as home:
+            self.check_stalled_owner(home)
             script = ("Add-Type -AssemblyName System.Windows.Forms; "
                       "[System.Windows.Forms.Clipboard]::SetText($env:FIXTURE_TEXT)")
             subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
