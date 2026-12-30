@@ -13,7 +13,8 @@ class EmbeddedInventory(unittest.TestCase):
         self.assertEqual(sum(line.startswith("| `ad_") for line in rows), 89)
         self.assertEqual(sum(line.startswith("| `cua_") for line in rows), 15)
         self.assertEqual(len({line.split("|")[1] for line in rows}), 104)
-        for symbol in ("ad_list_displays", "ad_version", "ad_screenshot_window_exact", "ad_list_apps",
+        for symbol in ("ad_get_clipboard", "ad_set_clipboard", "ad_clear_clipboard",
+                       "ad_list_displays", "ad_version", "ad_screenshot_window_exact", "ad_list_apps",
                        "ad_action_size", "ad_drag_params_size", "ad_action_step_size", "ad_element_state_size",
                        "ad_action_result_size", "ad_execute_by_ref", "ad_execute_by_ref_timeout",
                        "ad_wait", "ad_wait_args_size", "ad_snapshot", "ad_list_surfaces_exact", "ad_exact_surface_list_count", "ad_exact_surface_list_get",

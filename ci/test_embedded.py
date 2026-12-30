@@ -10,6 +10,20 @@ BUILD = ROOT / ".build"
 
 
 class Embedded(unittest.TestCase):
+    def test_clipboard_abi(self) -> None:
+        library = BUILD / "libferro_desktop.dylib"
+        pinned = ROOT / "deps/agent-desktop/crates/ffi/include"
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            client = Path(directory) / "clipboard-client"
+            for header in (pinned, ROOT / "embedded"):
+                if header == pinned and not (header / "agent_desktop.h").is_file():
+                    continue
+                with self.subTest(header=header.name):
+                    subprocess.run(["clang", "-fobjc-arc", "-Wall", "-Wextra", "-Werror", "-I", header,
+                                    ROOT / "tests/fixtures/clipboard.m", library, "-framework", "AppKit",
+                                    "-Wl,-rpath," + str(BUILD), "-o", client], check=True)
+                    subprocess.run([client], check=True, timeout=15)
+
     def test_display_abi(self) -> None:
         library = BUILD / "libferro_desktop.dylib"
         self.assertTrue(library.is_file(), "Missing embedded display library")

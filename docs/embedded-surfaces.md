@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-57 of 89 declared names exported.
+60 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_app_list_free` | `void (struct AdAppList *)` | same spelling | exported |
 | `ad_app_list_get` | `const struct AdAppInfo *(const struct AdAppList *, uint32_t)` | same spelling | exported |
 | `ad_check_permissions` | `AdResult (const struct AdAdapter *)` | same spelling | exported |
-| `ad_clear_clipboard` | `AdResult (const struct AdAdapter *)` | absent | absent |
+| `ad_clear_clipboard` | `AdResult (const struct AdAdapter *)` | same spelling | exported |
 | `ad_close_app` | `AdResult (const struct AdAdapter *, const char *, _Bool)` | absent | absent |
 | `ad_dismiss_all_notifications` | `AdResult (const struct AdAdapter *, const char *, struct AdNotificationList **, struct AdNotificationList **)` | absent | absent |
 | `ad_dismiss_all_notifications_free` | `void (struct AdNotificationList *, struct AdNotificationList *)` | absent | absent |
@@ -56,7 +56,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_free_string` | `void (char *)` | same spelling | exported |
 | `ad_free_tree` | `void (struct AdNodeTree *)` | absent | absent |
 | `ad_get` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const char *, char **)` | absent | absent |
-| `ad_get_clipboard` | `AdResult (const struct AdAdapter *, char **)` | absent | absent |
+| `ad_get_clipboard` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |
 | `ad_get_tree_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdTreeOptions *, struct AdNodeTree *)` | absent | absent |
 | `ad_image_buffer_data` | `const uint8_t *(const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_image_buffer_format` | `AdImageFormat (const struct AdImageBuffer *)` | same spelling | exported |
@@ -91,7 +91,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_resolve_element_exact` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, struct AdNativeHandle *)` | same spelling | exported |
 | `ad_screenshot` | `AdResult (const struct AdAdapter *, const struct AdScreenshotTarget *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdScreenshotTarget *, struct AdImageBuffer **)` | exported |
 | `ad_screenshot_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, struct AdImageBuffer **)` | exported |
-| `ad_set_clipboard` | `AdResult (const struct AdAdapter *, const char *)` | absent | absent |
+| `ad_set_clipboard` | `AdResult (const struct AdAdapter *, const char *)` | same spelling | exported |
 | `ad_set_log_callback` | `AdResult (void (*)(int32_t, const char *))` | absent | absent |
 | `ad_snapshot` | `AdResult (const struct AdAdapter *, const char *, int32_t, uint8_t, _Bool, _Bool, char **)` | same spelling | exported |
 | `ad_status` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |

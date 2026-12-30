@@ -1161,3 +1161,19 @@ a version result twice and passes null. Ferro tracks live result addresses
 under a lock. As in the pinned implementation, an address alone cannot
 distinguish a stale pointer from a new result allocated at the same address.
 Callers must release each owned result once and discard the pointer.
+
+## 0.55.0 · Embedded clipboard on macOS arm64
+
+The [Objective-C client](../tests/fixtures/clipboard.m) uses a private
+pasteboard in its own process. It compiles against both the pinned and
+packaged declarations. It checks owned results, Unicode, absent text,
+invalid input, size limits, interior NUL, stale handles and explicit clears.
+A controlled pasteboard simulates competing writers and partial failures.
+The library checks the change count before cleanup and marks uncertain
+delivery unsafe to retry. A change count check and a mutation are separate
+AppKit calls, so they cannot exclude all races.
+
+Run `python3 -B ci/test_embedded.py Embedded.test_clipboard_abi` after
+building the library. These tests exercise Ferro against the reference
+headers. The upstream helper process, timeouts, live general pasteboard,
+other platforms, CLI and MCP clipboard behavior remain separate checks.
