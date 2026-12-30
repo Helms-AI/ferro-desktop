@@ -184,8 +184,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.94.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.94.0) carries 0.175.0 via [#198](https://github.com/Helms-AI/ferro-marketplace/pull/198) and [#199](https://github.com/Helms-AI/ferro-marketplace/pull/199). The installed headers and runtimes matched. All eight settings and MCP checks passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#157](https://github.com/Helms-AI/ferro-desktop/pull/157) merged in order after required checks. The newest runtime on main is 0.175.0.
-- **Verification in progress** — [#158](https://github.com/Helms-AI/ferro-desktop/pull/158) and macOS full-suite stability. Browser failures remain open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#158](https://github.com/Helms-AI/ferro-desktop/pull/158) merged in order after required checks. The newest runtime on main is 0.176.0.
+- **Verification in progress** — [0.176.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52846329208) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3526,3 +3526,5 @@ production Cua tree cases passed with the original deadlines.
 The seven combined provider checks passed on retry. Production checks passed 17 cases across tree limits, navigation, querying, partial references, CLI handoff and token isolation.
 
 The 0.176.0 macOS suite ran 226 tests in 451 seconds. Seven failed and three errored. Nine were browser cases, including two stale targets during set-value. The JPEG case exceeded a five-second MCP subprocess limit. The installed 0.175.0 runtime passed all four image checks.
+
+All ten affected 0.176.0 cases passed in a single 24-second retry without changing the timeouts. Intermittent failures still need investigation.
