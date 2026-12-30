@@ -21,7 +21,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
-- [ ] **Working now · Full macOS regression run** — Verify stability on the [0.172.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/154). On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
+- [ ] **Working now · Full macOS regression run** — Verify stability on [0.172.0](https://github.com/Helms-AI/ferro-desktop/pull/154). On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -83,7 +83,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
-- [ ] Investigate three disclosure failures across CLI, MCP and rejection paths in 0.171.0.
+- [ ] Investigate three disclosure failures across CLI, MCP and rejection paths in 0.171.0. CLI and MCP reported errors again in 0.172.0.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
 - [x] `scroll-to` and directional `scroll` — Accessibility cases on Linux, Windows and macOS. 0.43.0–0.45.0, 0.47.0, 0.50.0–0.51.0
 - [ ] Compare Cua scroll targeting, nested containers and end-of-range behavior.
@@ -166,8 +166,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.90.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.90.0) carries 0.171.0 via [#189](https://github.com/Helms-AI/ferro-marketplace/pull/189) and [#190](https://github.com/Helms-AI/ferro-marketplace/pull/190). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#153](https://github.com/Helms-AI/ferro-desktop/pull/153) merged in order after required checks. The newest runtime on main is 0.171.0.
-- **Verification in progress** — macOS regression triage and intermittent window focus checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#154](https://github.com/Helms-AI/ferro-desktop/pull/154) merged in order after required checks. The newest runtime on main is 0.172.0.
+- **Verification in progress** — The [0.172.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52836108858) is running. Local macOS regression triage remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
