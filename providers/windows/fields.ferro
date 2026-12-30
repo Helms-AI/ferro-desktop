@@ -137,3 +137,13 @@ pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
 
 pub fn message_buffer(capacity: u64) -> Ptr { LocalAlloc(64u32,capacity) }
 pub fn message_utf8(bytes: Ptr, size: u64) -> bool { field_utf8(bytes,size) }
+
+extern fn PeekNamedPipe(pipe: Ptr, data: Ptr, size: u32, read: Ptr, mut available: u32, left: Ptr) -> i32
+pub fn message_ready(timeout: u64) -> bool {
+    let pipe: Ptr = GetStdHandle(-10i32)
+    if GetFileType(pipe) != 3u32 { return true }
+    let available: u32 = 0u32
+    if PeekNamedPipe(pipe,Ptr.null(),0u32,Ptr.null(),mut available,Ptr.null()) == 0i32 || available > 0u32 { return true }
+    pause_ms(if timeout > 10u64 { 10u64 } else { timeout })
+    false
+}

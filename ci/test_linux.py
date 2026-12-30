@@ -2042,6 +2042,18 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(result.returncode,1,result.stderr[:200])
         self.assertEqual(json.loads(result.stdout)["error"]["code"],"PERM_DENIED")
 
+    def test_duration_queue(self) -> None:
+        batch=[{"jsonrpc":"2.0","id":i,"method":"tools/call",
+                "params":{"name":"desktop_wait","arguments":{"ms":250}}} for i in range(9)]
+        data="".join(json.dumps(frame)+"\n" for frame in batch)
+        data+='{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}\n'
+        data+='{"jsonrpc":"2.0","method":"ping","id":"ready"}\n'
+        raw=subprocess.check_output([self.bin,"mcp"],text=True,input=data,timeout=6)
+        replies=[json.loads(line) for line in raw.splitlines()]
+        self.assertEqual([r["id"] for r in replies[:2]],[8,"ready"])
+        self.assertTrue(replies[0]["result"]["isError"])
+        self.assertEqual(sorted(r["id"] for r in replies[2:]),[0,1,3,4,5,6,7])
+
     def test_message_limit(self) -> None:
         ping=b'{"jsonrpc":"2.0","method":"ping","id":7}'
         limit=4194304

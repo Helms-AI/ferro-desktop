@@ -954,3 +954,11 @@ Send one UTF-8 JSON object per line. The standard server accepts up to
 oversized messages with error `-32600` and resumes at the next line.
 Invalid UTF-8 or a raw NUL byte returns `-32700`. The Cua legacy and
 text-only profiles use their own readers.
+
+### Duration waits over MCP
+
+An unnamed standard connection can keep eight duration waits pending.
+Responses may arrive out of order. Match them by request ID. Send
+`notifications/cancelled` with the original `requestId` to cancel a timer.
+A ninth tool call returns a busy error. Closing stdin drains accepted waits.
+Named waits still run synchronously through session and trace checks.

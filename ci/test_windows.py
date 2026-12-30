@@ -1509,6 +1509,18 @@ class Windows(unittest.TestCase):
                 self.check_cua_clipboard(expected,sequence)
             self.check_clipboard_files(home,sequence)
 
+    def test_duration_queue(self) -> None:
+        batch=[{"jsonrpc":"2.0","id":i,"method":"tools/call",
+                "params":{"name":"desktop_wait","arguments":{"ms":250}}} for i in range(9)]
+        data="".join(json.dumps(frame)+"\n" for frame in batch)
+        data+='{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}\n'
+        data+='{"jsonrpc":"2.0","method":"ping","id":"ready"}\n'
+        raw=subprocess.check_output([self.binary,"mcp"],text=True,input=data,timeout=6)
+        replies=[json.loads(line) for line in raw.splitlines()]
+        self.assertEqual([r["id"] for r in replies[:2]],[8,"ready"])
+        self.assertTrue(replies[0]["result"]["isError"])
+        self.assertEqual(sorted(r["id"] for r in replies[2:]),[0,1,3,4,5,6,7])
+
     def test_message_limit(self) -> None:
         ping=b'{"jsonrpc":"2.0","method":"ping","id":7}'
         limit=4194304
@@ -1523,7 +1535,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.157.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.158.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

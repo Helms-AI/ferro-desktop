@@ -221,6 +221,7 @@ pub fn unique_routing(object: str) -> bool {
         else if key == "arguments" { flag = 32u64 }
         else if key == "_meta" { flag = 64u64 }
         else if key == "io.modelcontextprotocol/protocolVersion" { flag = 128u64 }
+        else if key == "requestId" { flag = 256u64 }
         if (seen & flag) != 0u64 { return false }
         seen = seen | flag
         let start: u64 = whitespace(object, whitespace(object, end) + 1u64)

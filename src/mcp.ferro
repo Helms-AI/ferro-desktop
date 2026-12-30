@@ -15,7 +15,7 @@ pub fn initialize(request: RequestContext, params: str) -> str {
 }
 
 
-pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut refs: References) -> str {
+pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut refs: References, mut delays: DelayQueue) -> str {
     let start: u64 = whitespace(line, 0u64)
     if whitespace(line, value_end(line, start, 0u64)) != line.len() {
         return rpc_error("null", 32700u32, "Parse error")
@@ -25,6 +25,11 @@ pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut ref
     let method: str = member(line, "method")
     if member(line, "jsonrpc") != "\"2.0\"" || method.len() == 0u64 || method.byte(0u64) != 34u8 {
         return rpc_error("null", 32600u32, "Invalid request")
+    }
+    if !legacy && method == "\"notifications/cancelled\"" {
+        let cancel: str = member(line,"params")
+        if unique_routing(cancel) { cancel_delay(member(cancel,"requestId"),mut delays) }
+        return ""
     }
     if id.len() == 0u64 { return "" }
     let first: u8 = id.byte(0u64)
@@ -44,7 +49,10 @@ pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut ref
     if method == "\"tools/list\"" {
         return rpc_result(request, tool_catalog(legacy))
     }
-    if method == "\"tools/call\"" { return call_tool(request, params, mut refs) }
+    if method == "\"tools/call\"" {
+        if legacy { return call_tool(request, params, mut refs) }
+        return schedule_call(request,params,mut refs,mut delays)
+    }
     rpc_error(id, 32601u32, "Method not found")
 }
 
@@ -59,10 +67,11 @@ pub fn serve_connection(session: str, legacy: bool, headed: bool, mut refs: Refe
         close_connection(mut refs)
         return result
     }
+    let delays: DelayQueue = new_delays()
     while true {
         match std.sys.Stdio.read_line() {
             .Some(line) => {
-                let reply: str = handle_frame(line, session, legacy, headed, mut refs)
+                let reply: str = handle_frame(line, session, legacy, headed, mut refs, mut delays)
                 if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
             },
             .None => break,
@@ -81,7 +90,7 @@ pub struct MessageInput {
     pub storage: Ptr, pub size: u64, pub oversized: bool,
 }
 
-pub fn message_response(input: MessageInput, session: str, headed: bool, mut refs: References) -> str {
+pub fn message_response(input: MessageInput, session: str, headed: bool, mut refs: References, mut delays: DelayQueue) -> str {
     if input.oversized {
         return rpc_error("null",32600u32,"Invalid Request: message exceeds 4194304 bytes")
     }
@@ -93,7 +102,7 @@ pub fn message_response(input: MessageInput, session: str, headed: bool, mut ref
     let _ = message_copy(Ptr.from_u64(bytes.to_u64()+input.size),"".as_cstr(),1u64)
     let line: str = Ptr.to_str(bytes)
     if whitespace(line,0u64) == line.len() { return "" }
-    handle_frame(line,session,false,headed,mut refs)
+    handle_frame(line,session,false,headed,mut refs,mut delays)
 }
 
 pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 {
@@ -105,7 +114,10 @@ pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 
     let chunk: Ptr = Ptr.from_u64(bytes.to_u64()+limit+1u64)
     let input: MessageInput = MessageInput { storage:bytes,size:0u64,oversized:false }
     let status: u8 = 0u8
+    let delays: DelayQueue = new_delays()
     while true {
+        let next: u64 = flush_delays(mut delays)
+        if next > 0u64 && !message_ready(next) { continue }
         let count: i64 = field_read(chunk,capacity)
         if count < 0i64 {
             status = 1u8
@@ -124,7 +136,7 @@ pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 
                 input.size = input.size+length
             }
             if newline.is_null() && count > 0i64 { break }
-            let reply: str = message_response(input,session,headed,mut refs)
+            let reply: str = message_response(input,session,headed,mut refs,mut delays)
             if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
             input.size = 0u64
             input.oversized = false
@@ -132,6 +144,11 @@ pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 
             offset = stop+1u64
         }
         if count == 0i64 { break }
+    }
+    while status == 0u8 {
+        let remaining: u64 = flush_delays(mut delays)
+        if remaining == 0u64 { break }
+        pause_ms(remaining)
     }
     release_field_buffer(bytes)
     status

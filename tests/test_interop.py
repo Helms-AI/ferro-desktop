@@ -82,6 +82,53 @@ class Interop(unittest.TestCase):
                 self.assertEqual(json.loads(run_driver("mcp",stdin=json.dumps(call)+"\n"))["error"]["code"],-32602)
             self.assertIn("Stateless",run_driver(command,"--help"))
 
+    @staticmethod
+    def delay_frame(identifier: int | str, duration: int) -> str:
+        return json.dumps({"jsonrpc":"2.0","method":"tools/call","id":identifier,
+                           "params":{"name":"desktop_wait","arguments":{"ms":duration}}})+"\n"
+
+    def test_duration_queue(self) -> None:
+        frames="".join(self.delay_frame(i,180) for i in range(9))
+        frames+='{"jsonrpc":"2.0","method":"ping","id":10}\n'
+        replies=[json.loads(line) for line in run_driver("mcp",stdin=frames).splitlines()]
+        self.assertEqual(len(replies),10)
+        self.assertEqual([item["id"] for item in replies[:2]],[8,10])
+        self.assertEqual(replies[0]["result"],{"isError":True,"resultType":"complete","content":[
+            {"type":"text","text":"8 tool calls are already running; retry when one finishes"}]})
+        self.assertEqual({item["id"] for item in replies[2:]},set(range(8)))
+        for reply in replies[2:]:
+            self.assertEqual(reply["result"]["structuredContent"]["data"],{"waited_ms":180})
+
+    def test_duration_cancel(self) -> None:
+        frames=self.delay_frame("held",200)+self.delay_frame("held",30)+self.delay_frame(1,10)
+        frames+='{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"held"}}\n'
+        replies=[json.loads(line) for line in run_driver("mcp",stdin=frames).splitlines()]
+        self.assertEqual([item["id"] for item in replies],["held",1])
+        self.assertEqual(replies[0]["error"]["code"],-32600)
+        self.assertEqual(replies[1]["result"]["structuredContent"]["data"],{"waited_ms":10})
+
+    def test_duration_identity(self) -> None:
+        frames=self.delay_frame(1,60)+self.delay_frame("1",30)
+        frames+='{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"requestId":"1"}}\n'
+        frames+='{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"1"}}\n'
+        frames+=self.delay_frame("later",10)
+        results=[json.loads(line) for line in run_driver("mcp",stdin=frames).splitlines()]
+        self.assertEqual([item["id"] for item in results],["later",1])
+
+    def test_duration_open_pipe(self) -> None:
+        with subprocess.Popen([BINARY,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as client:
+            assert client.stdin and client.stdout
+            with selectors.DefaultSelector() as ready:
+                ready.register(client.stdout,selectors.EVENT_READ)
+                for duration in (60,20):
+                    client.stdin.write(self.delay_frame("reuse",duration).encode())
+                    client.stdin.flush()
+                    self.assertTrue(ready.select(3))
+                    result=json.loads(client.stdout.readline())["result"]["structuredContent"]
+                    self.assertEqual(result["data"]["waited_ms"],duration)
+            client.stdin.close()
+            self.assertEqual(client.wait(timeout=3),0)
+
     def test_message_boundaries(self) -> None:
         limit=4*1024*1024
         ping='{"jsonrpc":"2.0","method":"ping","id":7}'
@@ -156,7 +203,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.157.0",
+                "version": "0.158.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -240,7 +287,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.157.0"})
+                             {"name": "ferro-desktop", "version": "0.158.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
