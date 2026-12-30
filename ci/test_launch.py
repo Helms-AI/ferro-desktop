@@ -3,13 +3,67 @@ from pathlib import Path
 import json
 import plistlib
 import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
 from build_library import BUILD, ROOT
+from inventory import CUA, FERRO
+sys.path.insert(0,str(ROOT/"tests"))
+from test_packed_apps import exchange
 
 
 class Launch(unittest.TestCase):
+    def test_path_refusals(self) -> None:
+        with tempfile.TemporaryDirectory(dir=BUILD) as home:
+            root = Path(home)
+            invalid = root/"NotAnApp.app"
+            (invalid/"Contents/MacOS").mkdir(parents=True)
+            (invalid/"Contents/Info.plist").write_bytes(plistlib.dumps({
+                "CFBundlePackageType":123,"CFBundleExecutable":"Invalid",
+                "CFBundleIdentifier":"dev.ferro.tests.invalid."+uuid.uuid4().hex}))
+            (invalid/"Contents/MacOS/Invalid").touch()
+            file = root/"File.app"
+            file.touch()
+            paths = [str(invalid),str(file),str(root),str(root/"Missing.app"),"relative/Example.app",
+                     "file:///unavailable.app","//invalid/Example.app",str(root/"bad\nname.app")]
+            frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                      "params":{"name":"apps","arguments":{"launch":path}}}) for i,path in enumerate(paths)]
+            reply = subprocess.run([FERRO,"mcp","--packed-mcp"],input="\n".join(frames)+"\n",
+                                   capture_output=True,text=True,env={"HOME":home},timeout=10)
+            self.assertEqual(reply.returncode,0)
+            self.assertEqual([json.loads(line)["result"]["isError"] for line in reply.stdout.splitlines()],
+                             [True]*len(paths))
+
+    def test_absolute_path(self) -> None:
+        for driver in (CUA,FERRO):
+            if driver == CUA and not driver.exists():
+                continue
+            with self.subTest(driver=driver.name), tempfile.TemporaryDirectory(dir=BUILD) as home:
+                bundle = Path(home)/"Private launch.app"
+                binary = bundle/"Contents/MacOS/PrivateLaunch"
+                binary.parent.mkdir(parents=True)
+                identifier = "dev.ferro.tests.path."+uuid.uuid4().hex
+                (bundle/"Contents/Info.plist").write_bytes(plistlib.dumps({
+                    "CFBundleExecutable":binary.name,"CFBundlePackageType":"APPL",
+                    "CFBundleIdentifier":identifier,"LSUIElement":True}))
+                subprocess.run(["clang","-fobjc-arc","-Wall","-Werror","-framework","AppKit",
+                                ROOT/"tests/fixtures/LaunchTarget.m","-o",binary],check=True)
+                lease = Path(home)/"lease"
+                lease.touch()
+                try:
+                    replies = {json.loads(line)["id"]:json.loads(line) for line in
+                               exchange(driver,0,launch=str(bundle)+"/") if "id" in json.loads(line)}
+                    result = replies[4]["result"]
+                    self.assertFalse(result.get("isError"),result["content"][0]["text"][:140])
+                    text = result["content"][0]["text"]
+                    self.assertRegex(text,r"\(pid \d+\)")
+                    pid = int(text.split("(pid ")[1].split(")")[0])
+                    self.assertTrue(f"Selected: {pid}." in replies[6]["result"]["content"][0]["text"])
+                    self.assertTrue(replies[5]["result"]["isError"])
+                finally:
+                    lease.unlink(missing_ok=True)
+
     def test_packed_launch(self) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             stage = Path(directory)

@@ -11,7 +11,7 @@ pub fn packed_message(request: RequestContext, message: str, failed: bool) -> st
 pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str {
     if !refs.packed.enabled { return "" }
     if method == "\"tools/list\"" {
-        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List apps, select a PID or launch by name. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"launch\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Launch and select by exact name or bundle identifier.\"},\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
+        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List apps, select a PID or launch by name. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"launch\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Launch by exact app name, bundle ID or absolute .app path.\"},\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
     }
     if method != "\"tools/call\"" { return "" }
     if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
@@ -208,11 +208,12 @@ pub fn packed_launch(request: RequestContext, name: str, focus: bool, mut select
     let blank: bool = exact_trim(name) == ""
     objc_autoreleasePoolPop(check_pool)
     if blank { return packed_message(request,"empty app name",true) }
-    if !launch_identifier(name) { return packed_message(request,"launch failed: expected an app name or bundle identifier",true) }
+    let path: bool = name.byte(0u64) == 47u8
+    if !path && !launch_identifier(name) { return packed_message(request,"launch failed: expected an app name or bundle identifier",true) }
     let pool: Ptr = objc_autoreleasePoolPush()
     let storage: str = buffer_of(96u64)
     let window: Ptr = storage.as_cstr()
-    let status: i32 = launch_exact(name,3750u64,window)
+    let status: i32 = if path { launch_bundle_path(name,3750u64,window) } else { launch_exact(name,3750u64,window) }
     if status != 0i32 {
         objc_autoreleasePoolPop(pool)
         if status == -7i32 { return packed_message(request,"No process to select yet. Call apps to list apps.",false) }

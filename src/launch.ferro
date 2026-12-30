@@ -133,10 +133,41 @@ pub fn launch_exact(name: str, timeout: u64, out: Ptr) -> i32 {
     if url.is_null() { return -3i32 }
     let bundle: Ptr = send_argument(objc_getClass("NSBundle".as_cstr()), selector("bundleWithURL:"), url)
     let actual: Ptr = send_object(bundle, selector("bundleIdentifier"))
-    if actual.is_null() || native_text(actual) == "" || (by_id && send_compare(actual, compare, key) != 0i64) { return -3i32 }
+    if actual.is_null() || CFGetTypeID(actual) != CFStringGetTypeID() || native_text(actual) == "" || (by_id && send_compare(actual, compare, key) != 0i64) { return -3i32 }
+    return launch_resolved(workspace,url,actual,false,timeout,out)
+}
+
+pub fn launch_bundle_path(path: str, timeout: u64, out: Ptr) -> i32 {
+    if path.len() < 6u64 || path.byte(0u64) != 47u8 || path.byte(1u64) == 47u8 { return -10i32 }
+    for i in 0..path.len() {
+        if path.byte(i) < 32u8 || path.byte(i) == 127u8 { return -10i32 }
+    }
+    let end: u64 = path.len()
+    while end > 0u64 && path.byte(end-1u64) == 47u8 { end = end - 1u64 }
+    if end < 6u64 || fragment(path,end-4u64,end) != ".app" { return -10i32 }
+    let file: Ptr = ns_string(fragment(path,0u64,end))
+    let url: Ptr = send_argument(objc_getClass("NSURL".as_cstr()),selector("fileURLWithPath:"),file)
+    if url.is_null() || send_flag(url,selector("hasDirectoryPath")) == 0u8 { return -3i32 }
+    let bundle: Ptr = send_argument(objc_getClass("NSBundle".as_cstr()), selector("bundleWithURL:"), url)
+    if bundle.is_null() { return -3i32 }
+    let executable: Ptr = send_argument(bundle,selector("objectForInfoDictionaryKey:"),ns_string("CFBundleExecutable"))
+    if executable.is_null() || CFGetTypeID(executable) != CFStringGetTypeID() || native_text(executable) == "" { return -3i32 }
+    let actual: Ptr = send_object(bundle,selector("bundleIdentifier"))
+    if actual.is_null() || CFGetTypeID(actual) != CFStringGetTypeID() || native_text(actual) == "" || send_object(bundle,selector("executableURL")).is_null() { return -3i32 }
+    let package: Ptr = send_argument(bundle,selector("objectForInfoDictionaryKey:"),ns_string("CFBundlePackageType"))
+    if package.is_null() || CFGetTypeID(package) != CFStringGetTypeID() || native_text(package) != "APPL" { return -3i32 }
+    return launch_resolved(refreshed_workspace(),url,actual,true,timeout,out)
+}
+
+pub fn launch_resolved(workspace: Ptr, url: Ptr, actual: Ptr, exact_path: bool, timeout: u64, out: Ptr) -> i32 {
     // NSWorkspaceLaunchAsync | NSWorkspaceLaunchWithoutActivation | NSWorkspaceLaunchWithoutAddingToRecents.
     let launched: Ptr = background_launch(workspace, selector("launchApplicationAtURL:options:configuration:error:"), url, 66304u64, class_call("NSDictionary", "dictionary"), Ptr.null())
     if launched.is_null() { return -4i32 }
+    if exact_path {
+        let requested: Ptr = send_object(url,selector("URLByResolvingSymlinksInPath"))
+        let live: Ptr = send_object(send_object(launched,selector("bundleURL")),selector("URLByResolvingSymlinksInPath"))
+        if requested.is_null() || live.is_null() || send_contains(requested,selector("isEqual:"),live) == 0u8 { return -6i32 }
+    }
     return launched_window(launched, native_text(actual), timeout, out)
 }
 
