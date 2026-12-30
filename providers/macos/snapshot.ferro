@@ -417,6 +417,7 @@ pub fn rooted_result(query: SnapshotQuery, live: References, session: str, persi
 }
 
 pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, expected: Ptr, restoring: bool, mut matches: Matches, mut refs: References) -> str {
+    if query.deadline != 0u64 { matches.state.deadline = query.deadline }
     let filter: FindOptions = matches.options
     let kind: str = query.view.surface
     let menu: bool = application_menu(kind)
@@ -427,7 +428,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         root = application_root(owner.pid, kind, mut read)
         branch = root
     } else {
-        let elements: Ptr = window_elements(owner.pid)
+        let elements: Ptr = timed_elements(owner.pid,query.deadline)
         if !elements.is_null() { let _ = CFAutorelease(elements) }
         root = unique_window(elements, owner.window)
         if root.is_null() { return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window") }
@@ -550,7 +551,8 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
         return capture_tree(read.owner, query, query.scope, Ptr.null(), false, mut matches, mut refs)
     }
     let owner: WindowSelection = no_selection()
-    let inventory: str = scan_windows(query.app, true, query.window, mut owner)
+    let sink: InventorySink = text_inventory()
+    let inventory: str = collect_window_scope(query.app,true,query.window,WindowScope.Visible,query.deadline,mut owner,mut sink)
     if inventory == "" && query.view.surface != "" {
         let name: str = query.app
         let text: str = quoted("No running application matches '${name}'")

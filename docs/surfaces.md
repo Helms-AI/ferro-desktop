@@ -389,7 +389,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `ce08e7956e03` | same schema |
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
-| `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `text`, `value`, `window_id` | — | `1b52e4cd4bff` | same schema |
+| `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `text`, `timeout_ms`, `value`, `window_id` | — | `a6714ec330c6` | same schema |
 | `desktop_focus` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_highlight` | `ref_ids*` | — | `fa9459cccdf1` | same schema |
@@ -409,7 +409,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | same schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
-| `desktop_snapshot` | `app`, `compact`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `surface`, `window_id` | — | `a3651e376043` | same schema |
+| `desktop_snapshot` | `app`, `compact`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `surface`, `timeout_ms`, `window_id` | — | `3d39f8477d20` | same schema |
 | `desktop_status` | — | — | `99334726611c` | same schema |
 | `desktop_toggle` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_uncheck` | `ref_id*` | — | `7fd080e9c3c6` | same schema |

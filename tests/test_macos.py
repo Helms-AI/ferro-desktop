@@ -117,6 +117,29 @@ class Windows(unittest.TestCase):
         self.assertEqual(set(schema["properties"]),{"app","timeout_ms"})
         self.assertFalse(schema["additionalProperties"])
 
+    def test_busy_traversal_preserves_references(self) -> None:
+        scope = ["--app","FerroWindowFixture","--window-id",self.fixture_window("One")]
+        prefix = ["--session","fixture-deadline"]
+        snap = json.loads(run_driver(*prefix,"snapshot",*scope))
+        token = snap["data"]["tree"]["children"][0]["ref_id"]
+        self.app.lease.with_suffix(".busy").touch()
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"busy\n")
+            for command in ("snapshot","find"):
+                proc = subprocess.run([".build/ferro-desktop",*prefix,command,*scope,"--timeout-ms","150"],
+                                      capture_output=True,text=True,timeout=.9)
+                self.assertEqual(proc.returncode,1)
+                payload = json.loads(proc.stdout)
+                self.assertEqual(payload["error"]["code"],"TIMEOUT")
+                self.assertNotIn("data",payload)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"available\n")
+        self.assertEqual(json.loads(run_driver(*prefix,"get",token))["data"]["value"],"Select One")
+        found = json.loads(run_driver(*prefix,"find",*scope,"--role","button","--name","Select One","--exact","--count","--timeout-ms","5000"))
+        self.assertEqual(found["data"]["count"],1)
+
     def test_inventory_timeout_recovery(self) -> None:
         self.app.lease.with_suffix(".busy").touch()
         with selectors.DefaultSelector() as events:

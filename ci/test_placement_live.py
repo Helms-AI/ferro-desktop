@@ -226,11 +226,17 @@ class LivePlacement(unittest.TestCase):
         self.assertEqual(read_event(app),"ready")
         self.compare_deadlines(name,"list-apps",app.pid)
 
+    def test_traversal_deadline(self) -> None:
+        pinned("deps/agent-desktop")
+        for command in ("snapshot","find"):
+            self.compare_deadlines("AbsentTraversalFixture",command)
+
     def compare_deadlines(self, name: str, command: str, pid: int | None = None) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             pin = Probe(AGENT,Path(directory))
             local = Probe(FERRO,Path(directory))
-            for limit in (5000,0,86400001):
+            limits = (0,86400001) if command in ("snapshot","find") else (5000,0,86400001)
+            for limit in limits:
                 flags = [command,"--app",name,"--timeout-ms",str(limit)]
                 expected: list[str] = []
                 for probe in (pin,local):

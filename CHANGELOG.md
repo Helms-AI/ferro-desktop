@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.92.0
+
+- Set macOS accessibility deadlines with `snapshot --timeout-ms` and
+  `find --timeout-ms` or their MCP `timeout_ms` arguments. Timed-out
+  reads do not replace the previous references.
+
 ## 0.91.0
 
 - Filter accessibility searches with repeated `find --state` conditions or
