@@ -1587,3 +1587,13 @@ path captures pixels or needs XTEST. The test uses XTEST only to set up
 the pointer position. Optional session labels do not select another display.
 Independent screens, fractional scaling, live display changes, native
 Wayland, screenshots, annotation and session routing remain open.
+
+Eight metadata readings matched Cua Driver 0.87.0 on Linux arm64.
+Each private X server returned 1280 × 1024 and scale 1. With Openbox
+the pointer moved from (640, 512) to (87, 201). Without a manager it
+returned to the center between clients, so only the managed case
+demonstrates a second position.
+
+The [next six upstream commits](https://github.com/trycua/cua/compare/65dd6a8d2cc2bd6853362ac2e071e81294e2307f...44e318e0f5009c9c853479b1e76f2ffdbb8d9ba1)
+changed only rust/Cargo.lock under libs/cua-driver. The agent-desktop
+head remained 433a9ca. This comparison leaves both source pins in place.
