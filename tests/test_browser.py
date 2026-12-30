@@ -128,6 +128,8 @@ class Browser(unittest.TestCase):
         self.assertNotIn("Record 275",limited["tree_markdown"])
         expanded=json.loads(run_driver("call","get_window_state",json.dumps({**args,"max_elements":2000})))
         self.assertIn("Record 275",expanded["tree_markdown"])
+        late = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "Record 275"})))
+        self.assertIn("Record 275", late["tree_markdown"])
 
     def test_cua_tree_limits(self) -> None:
         window = json.loads(self.observe("Search catalog"))["data"]["window"]

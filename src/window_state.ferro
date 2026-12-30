@@ -162,7 +162,9 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config
             return discovery_failure("get_window_state", "tool_invocation_failed", "Accessibility permission required")
         }
         request.limits = query.limits
-        if request.limits.nodes == 0u64 { request.limits.nodes = config.limits.nodes }
+        if request.limits.nodes == 0u64 {
+            request.limits.nodes = if query.filter == "" { config.limits.nodes } else { 2000u64 }
+        }
         if request.limits.depth == 0u64 { request.limits.depth = config.limits.depth }
         if request.limits.timeout == 0u64 { request.limits.timeout = config.limits.timeout }
         request.tree_query = query.filter
