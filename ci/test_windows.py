@@ -310,6 +310,7 @@ class Windows(unittest.TestCase):
                                      "params":{"name":"get_desktop_state","arguments":{"metadata_only":mode}}}))
         payload = ("\n".join(frames)+"\n").encode()
         reference: list[str] = []
+        summaries: list[str] = []
         for command in ([pin,"mcp","--direct","--legacy-mcp"],[self.binary,"mcp"]):
             output = subprocess.check_output(command,input=payload,timeout=20)
             replies = [json.loads(line) for line in output.splitlines()]
@@ -325,13 +326,15 @@ class Windows(unittest.TestCase):
                     self.assertEqual((data["x"],data["y"]),self.pointer)
                 if command[0]==pin:
                     reference.append(json.dumps(data,sort_keys=True))
+                    summaries.append(reply["result"]["content"][0]["text"])
                 else:
                     self.assertEqual(data,json.loads(reference[index-2]))
-                    self.assertEqual([item["type"] for item in reply["result"]["content"]],["text"])
-        for mode,expected in zip(modes,reference,strict=True):
+                    self.assertEqual(reply["result"]["content"],[{"type":"text","text":summaries[index-2]}])
+        for mode,expected,summary in zip(modes,reference,summaries,strict=True):
             for prefix in (["call","get_desktop_state"],["get_desktop_state"]):
                 actual = json.loads(self.cli(self.binary,*prefix,json.dumps({"metadata_only":mode})))
                 self.assertEqual(actual,json.loads(expected))
+                self.assertEqual(self.cli(self.binary,*prefix,"--text",json.dumps({"metadata_only":mode})).strip(),summary)
         for raw in ('{}','{"metadata_only":false}','{"metadata_only":"display","include_screenshot":true}'):
             self.assertEqual(subprocess.run([self.binary,"call","get_desktop_state",raw],
                                             capture_output=True,timeout=8).returncode,2)

@@ -272,3 +272,42 @@ pub fn parse_metadata(raw: str, desktop_state: bool, mut query: MetadataQuery) -
     }
     !desktop_state || query.mode != ""
 }
+
+pub fn pixel_metadata_text(data: str) -> str {
+    if member(data,"code") != "" { return "Desktop metadata unavailable." }
+    let x: str = member(data,"x")
+    if x != "" {
+        let y: str = member(data,"y")
+        return "✅ Cursor at (${x}, ${y})"
+    }
+    let width: str = member(data,"width")
+    let height: str = member(data,"height")
+    let scale: str = member(data,"scale_factor")
+    if scale.len() > 2u64 && fragment(scale,scale.len()-2u64,scale.len()) == ".0" {
+        scale = fragment(scale,0u64,scale.len()-2u64)
+    }
+    "✅ Main display: ${width}x${height} pixels @ ${scale}x"
+}
+
+pub struct MetadataArguments { pub raw: str, pub text: bool }
+
+pub fn metadata_arguments(index: u64, limit: u64) -> MetadataArguments {
+    let raw: str = ""
+    let text: bool = false
+    let i: u64 = index
+    while i < limit {
+        let argument: str = std.sys.Env.raw_arg(i)
+        if argument == "--text" && !text { text = true }
+        else if argument != "" && argument != "--text" && raw == "" { raw = argument }
+        else { return MetadataArguments { raw:"",text:false } }
+        i = i + 1u64
+    }
+    MetadataArguments { raw:raw,text:text }
+}
+
+pub fn print_metadata(data: str, text: bool) -> u8 {
+    if data == "" { return help_error() }
+    let output: str = if text { pixel_metadata_text(data) } else { data }
+    std.sys.Stdio.write_out("${output}\n")
+    if member(data,"code") == "" { 0u8 } else { 1u8 }
+}

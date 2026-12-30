@@ -44,7 +44,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "get_desktop_state" {
         return HelpPage {
             path:"get_desktop_state", usage:"ferro-desktop call get_desktop_state '{\"metadata_only\":\"display\"}'",
-            options:"Choose display or pointer for metadata_only. Optional session label.",
+            options:"Choose display or pointer for metadata_only. Optional session label. Use --text for a readable summary.",
             argv:"[\"ferro-desktop\",\"call\",\"get_desktop_state\",\"{\\\"metadata_only\\\":\\\"display\\\"}\"]",
             output:"Primary display dimensions and scale or pointer coordinates in physical pixels.",
             effects:"Reads display or pointer metadata without capturing an image."

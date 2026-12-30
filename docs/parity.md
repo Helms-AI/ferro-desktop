@@ -1608,3 +1608,8 @@ with per-monitor DPI awareness scoped to the request. Malformed CLI
 modes and screenshot options must fail. Multiple monitors, negative
 origins, mixed DPI, restricted desktops, dynamic display changes, session
 routing and capture remain unverified.
+
+For text-only clients compare display and pointer summaries from MCP
+with CLI --text on Windows and X11. The Windows test compares content
+directly to the hosted reference. X11 checks explicit text at a known
+cursor position, numeric scale formatting and duplicate flag refusal.

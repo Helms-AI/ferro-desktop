@@ -2,6 +2,9 @@
 
 ## 0.77.0
 
+- Show display size or pointer position in MCP text and CLI `--text`
+  output on Windows and X11.
+
 - Read Windows primary display dimensions, system scale and cursor
   position through the CLI and MCP metadata modes of `get_desktop_state`.
 

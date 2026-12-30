@@ -933,6 +933,16 @@ class LinuxDesktop(unittest.TestCase):
             self.assertFalse(reply["result"]["isError"])
             self.assertEqual(reply["result"]["structuredContent"],expected)
             self.assertEqual([c["type"] for c in reply["result"]["content"]],["text"])
+        texts = ("✅ Cursor at (221, 314)",f"✅ Main display: {bounds['width']}x{bounds['height']} pixels @ 1x")
+        for reply,text in zip(replies[-2:],texts,strict=True):
+            self.assertEqual(reply["result"]["content"],[{"type":"text","text":text}])
+        for mode,text in zip(("pointer","display"),texts,strict=True):
+            raw = json.dumps({"metadata_only":mode})
+            self.assertEqual(self.cli("get_desktop_state","--text",raw).strip(),text)
+            self.assertEqual(self.cli("call","get_desktop_state",raw,"--text").strip(),text)
+            duplicate = subprocess.run([self.bin,"get_desktop_state","--text",raw,"--text"],
+                                       capture_output=True,timeout=5)
+            self.assertEqual(duplicate.returncode,2)
         for values in ({"DISPLAY":""},{"WAYLAND_DISPLAY":"wayland-test"},{"XDG_SESSION_TYPE":"wayland"}):
             result = subprocess.run([self.bin,"get_desktop_state",'{"metadata_only":"pointer"}'],
                                     env={**os.environ,**values},capture_output=True,timeout=4)

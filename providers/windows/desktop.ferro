@@ -52,7 +52,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
             return rpc_error(request.id,32602u32,reason)
         }
         let failed: str = if member(output,"code") == "" { "false" } else { "true" }
-        let summary: str = if failed == "true" { "Inventory unavailable." } else { "Inventory returned." }
+        let summary: str = if name == "get_desktop_state" { pixel_metadata_text(output) } else { if failed == "true" { "Inventory unavailable." } else { "Inventory returned." } }
         return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
     }
     if name == "clipboard_read" { return clipboard_read_rpc(request,member(params,"arguments")) }
@@ -130,10 +130,15 @@ pub fn main() -> u8 {
     let tool: str = if command == "call" && start < count { std.sys.Env.raw_arg(start) } else { command }
     if tool == "clipboard_read" || tool == "list_windows" || tool == "get_desktop_state" {
         let index: u64 = if command == "call" { start + 1u64 } else { start }
+        if tool == "get_desktop_state" {
+            let options: MetadataArguments = metadata_arguments(index,count)
+            if options.raw == "" { return help_error() }
+            return print_metadata(win_desktop_metadata(options.raw),options.text)
+        }
         let raw: str = if index < count { std.sys.Env.raw_arg(index) } else { "{}" }
-        if tool == "list_windows" || tool == "get_desktop_state" {
+        if tool == "list_windows" {
             if index + 1u64 < count || raw == "" { return help_error() }
-            let result: str = if tool == "list_windows" { win_list_windows(raw) } else { win_desktop_metadata(raw) }
+            let result: str = win_list_windows(raw)
             if result == "" { return help_error() }
             std.sys.Stdio.write_out("${result}\n")
             if member(result,"code") != "" { return 1u8 }
