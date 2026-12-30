@@ -8,6 +8,23 @@ static int presses, polls;
 static bool changed, fail_press;
 static int descriptions;
 int32_t fixturePress(NSDictionary *node,NSString *action) {
+    const char *fallback=getenv("FIXTURE_FALLBACK");
+    if (fallback) {
+        assert(!dismissed);
+        if ([action isEqual:@"AXDismiss"]) {
+            if (!strcmp(fallback,"stale")) { changed=true; descriptions=1; }
+            if (!strcmp(fallback,"uncertain")) return -25204;
+            return -25206;
+        }
+        assert(strcmp(fallback,"uncertain") && strcmp(fallback,"stale"));
+        if ([action isEqual:@"AXRemoveFromParent"]) {
+            if (strcmp(fallback,"remove")) return -25206;
+        } else {
+            assert([action isEqual:@"AXPress"] && [[node objectForKey:@"AXTitle"] isEqual:@"Close"]);
+        }
+        dismissed=true;
+        return 0;
+    }
     if ([action isEqual:@"AXDismiss"]) {
         if (getenv("FIXTURE_BULK")) {
             assert(![[node objectForKey:@"AXDescription"] hasPrefix:@"Calendar,"]);
@@ -29,7 +46,9 @@ static NSDictionary *row(NSString *name,NSString *field) {
         @"AXDescription":name,@"AXChildren":@[
         @{@"AXRole":@"AXStaticText",@"AXValue":field},
         @{@"AXRole":@"AXButton",@"AXIdentifier":@"action_button",@"AXTitle":@"Open"},
-        @{@"AXRole":@"AXButton",@"AXTitle":@"Options"}]};
+        @{@"AXRole":@"AXButton",@"AXTitle":@"Options"},
+        @{@"AXRole":@"AXButton",@"AXTitle":@"Close project"},
+        @{@"AXRole":@"AXButton",@"AXTitle":@"Close"}]};
 }
 CFArrayRef fixtureWindows(uint64_t deadline) {
     assert(deadline);

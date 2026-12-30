@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.146.0
+
+- Recheck notification identity before fallback dismissal. Stop on an
+  uncertain result and reject ambiguous close controls.
+
+
 ## 0.145.0
 
 - Dismiss matching macOS notifications through the headed CLI or MCP.
