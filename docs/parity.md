@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Unfocused field timeout** — Trace the 500 ms set-value request that exceeded the five-second process limit. [Current checks](#controls-and-text)
+> **Working now · Surface dismissal** — Diagnose intermittent event failures in the macOS suite. [Current checks](#notifications-and-waits)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -80,7 +80,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
-- [ ] **Working now · Unfocused field timeout** — A 500 ms WebKit `set-value` request exceeded the five-second subprocess limit in 0.173.0. Keep the existing privacy and delivery checks.
+- [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment.
@@ -107,7 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
-- [ ] Diagnose the missing `data` response on surface dismissal in the 0.173.0 full run. The window event passed.
+- [ ] **Working now · Surface dismissal** — The full run returned no `data` for the dismissed menu in 0.173.0. The 0.174.0 targeted retry passed. Check baseline timing and inspect any error response.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
@@ -222,6 +222,7 @@ published archives separately from development results.
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 | 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | CLI and MCP checkbox state checks passed. Initial WebKit reads remain intermittent. |
 | 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | 222 of 224 macOS tests passed. Unfocused writes and surface dismissal remain open. |
+| 0.174.0 | Write verification stops starting reads after expiry. | Five WebKit field checks and a surface event retry passed. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
@@ -3460,3 +3461,14 @@ calls and 28 batches. All five probe cases passed.
 Both event cases and the profile feedback case passed together in 49 seconds. Together with the 17 browser and disclosure tests, these cover every failure and error from the 0.172.0 full run.
 
 The 0.173.0 full macOS run completed in 459 seconds with 222 passes and two errors. The profile feedback, disclosure, window event, CLI tree and navigation cases passed. Unfocused field delivery timed out and the surface event response lacked a data payload.
+
+
+## 0.174.0 — Unfocused field verification
+
+[The slow-read fixture](../ci/test_snapshot_batches.py) acknowledges one
+synthetic write and returns the unchanged field after a delay. The old
+loop performed all 25 reads. The new check bounds polling from the time
+of the write and rejects late confirmation. Earlier reference lookup
+and a native call already in progress can still exceed this interval.
+All six provider tests passed. The production build passed unfocused
+delivery, clear, stdin, readable text, secure fields and surface dismissal.
