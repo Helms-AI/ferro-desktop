@@ -1,6 +1,7 @@
 """Only capture the explicitly identified, overlapping background test windows."""
 import base64
 import json
+import os
 from pathlib import Path
 import stat
 import subprocess
@@ -121,6 +122,24 @@ class Capture(unittest.TestCase):
         self.assertEqual(preserved.read_bytes(), b"keep")
         for bad in ({"window_id": self.red, "screen": 0}, {"screen": "0"}, {"app": ""}, {"extra": "test"}):
             self.assertIn("error", json.loads(rpc("desktop_screenshot", bad)))
+
+    def test_saved_image_limit(self) -> None:
+        env = {"HOME": str(self.directory), "PATH": os.defpath}
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": "set_config", "arguments": {"max_image_dimension": 144}}}
+        response = subprocess.check_output([BINARY, "mcp", "--legacy-mcp"], env=env, text=True,
+                                           input=json.dumps(request) + "\n", timeout=8)
+        self.assertEqual(json.loads(response)["result"]["structuredContent"]["max_image_dimension"], 144)
+        for limit in (None, 192, None):
+            args = {"pid": self.owner.pid, "window_id": int(self.red[2:]),
+                    "include_accessibility_tree": False, "include_screenshot": True}
+            if limit is not None:
+                args["max_image_dimension"] = limit
+            result = subprocess.check_output([BINARY, "call", "get_window_state", json.dumps(args)],
+                                             env=env, timeout=8)
+            image = base64.b64decode(json.loads(result)["screenshot_png_b64"], validate=True)
+            width, height, color = sample(self.bundle, image)
+            self.assertEqual((max(width, height), color), (limit or 144, "Red"))
 
     def test_session_image_limit(self) -> None:
         target={"pid":self.owner.pid,"window_id":int(self.red[2:]),

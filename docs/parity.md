@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Screenshot settings** — Compare the lifetime of unnamed screenshot limits with named overrides. [Current checks](#configuration-and-permissions)
+> **Working now · Saved tree limits** — Verify the pinned ranges, reset rules and effects on subsequent accessibility walks. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -29,12 +29,14 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
-- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
+- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID. Source and installed builds passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
 - [x] The 0.164.0 paired CLI and MCP minimize, restore and maximize sequence passed on a fresh fixture. The window event check also passed again.
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
-- [ ] Verify reference-driven minimized inventory and embedded window operations. The pin timed out reading `AXMinimized`.
+- [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
+- [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
+- [ ] Verify stable window state across repeated runs. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -107,8 +109,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
 - [x] `get_config` — 0.166.0 treats non-string labels as unnamed reads. CLI tests and paired legacy and text-only MCP comparisons passed. Numeric 42 and the string "42" select different settings.
 - [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
-- [ ] **Working now · `set_config`** — Preserve the unnamed screenshot limit across connections and verify that named overrides stay isolated.
-- [ ] Verify saved walk limits, cursor settings, recovery and other platforms.
+- [x] `set_config` — 0.167.0 saves the unnamed macOS screenshot limit across connections. Named overrides stay isolated. A one-call override produced PNGs with longest edges of 144, 192 and 144 pixels.
+- [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
+- [ ] **Working now · Saved walk limits** — Verify node, depth and timeout settings, validation, reset and the effect on subsequent reads.
+- [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
 - [ ] Verify concurrent Open and Save dialog detection, responsible process scope, connection cache expiry and process ID reuse against [11488](https://github.com/trycua/cua/pull/11488).
@@ -128,9 +132,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.83.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.83.0) carries 0.164.0 via [#175](https://github.com/Helms-AI/ferro-marketplace/pull/175) and [#176](https://github.com/Helms-AI/ferro-marketplace/pull/176). A fresh Codex install matched headers and platform runtimes and reported 65 tools.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#147](https://github.com/Helms-AI/ferro-desktop/pull/147) merged in order after required checks. The newest runtime on main is 0.165.0.
-- **Verification in progress** — 0.166.0 configuration read isolation, 0.165.0 package checks and outstanding macOS regressions.
+- **Marketplace** — [0.84.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.84.0) carries 0.165.0 via [#177](https://github.com/Helms-AI/ferro-marketplace/pull/177) and [#178](https://github.com/Helms-AI/ferro-marketplace/pull/178). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard and live app inventory deadline checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#148](https://github.com/Helms-AI/ferro-desktop/pull/148) merged in order after required checks. The newest runtime on main is 0.166.0.
+- **Verification in progress** — 0.167.0 settings recovery, 0.166.0 package checks and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -171,7 +175,8 @@ published archives separately from development results.
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
-| 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. Persisted screenshot defaults are still open. |
+| 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
+| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests passed. Installed package verification is pending. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
@@ -3239,4 +3244,41 @@ The first Linux CI run and the local Windows build failed because the
 shared session parser referenced a macOS-only source file. Moving the
 read argument helper into the shared module fixed the Windows build.
 The macOS paired comparison and all 46 interop and lifecycle tests
-passed again. Linux CI must confirm the correction.
+passed again. Linux CI and the hosted Windows object check passed on the corrected commit.
+
+### Open configuration cases from the Cua reference
+
+In a disposable home, three direct stdio connections confirmed that
+the unnamed screenshot limit survives reconnection, including zero.
+A named override of 808 took precedence over a default of 640. Ending
+and restarting that named session restored 640.
+
+The pinned macOS driver accepted saved element limits of 1–2000,
+depth limits of 1–25 and timeout limits of 100–120000 ms according to
+its validation messages. It accepted decimal strings. Zero, null and
+`default` reset the depth. An invalid timeout rejected the entire update,
+including a valid element limit. A named change to the walk limits
+affected an unnamed read and a later connection. These are reference
+observations. The corresponding Ferro checks remain open.
+
+## 0.167.0 — Saved screenshot limits
+
+The first test returned 1366 instead of 640 for another session and
+for a restarted named session. The write also reported success against
+a symlink. The revised storage kept 808 in the named session and used
+640 elsewhere. Ending the named session removed its override. A saved
+zero survived reconnection, as did the maximum 32-bit unsigned value.
+An oversized update left the prior value intact. A second home was
+isolated. A symlink write failed without changing its target.
+
+On a private macOS window, 0.166.0 returned a 480-pixel image instead
+of the saved 144. Three subsequent 0.167.0 CLI processes returned
+144, 192 and 144 pixels with an explicit override on the middle read.
+All three images showed the red fixture. The pinned legacy and text-only
+comparisons and 48 local interoperability and lifecycle tests passed.
+
+All 31 combined capture and session tests passed. Storage checks covered
+a foreign SQLite database, a corrupt file, a non-private file, a hard
+link and symlinks to a file and directory. The tests verified refusal
+and unchanged contents. The offline suite passed through Windows object
+compilation.

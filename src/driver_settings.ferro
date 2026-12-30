@@ -1,0 +1,59 @@
+namespace desktop;
+
+// Named overrides stay in the connection's session table. Only default
+// settings may reach this private, separately identified database.
+pub fn settings_database(create: bool) -> Ptr {
+    let home: str = std.sys.Env.var("HOME")
+    if home.len() < 2u64 || home.byte(0u64) != 47u8 { return Ptr.null() }
+    let root: str = "${home}/.ferro-desktop"
+    if create && !private_trace_directory(root) { return Ptr.null() }
+    let db: Ptr = checked_database(root,"settings.sqlite3",create)
+    if db.is_null() { return db }
+    if !session_sql(db,"PRAGMA trusted_schema=OFF") || (create && !session_sql(db,"BEGIN IMMEDIATE")) {
+        let _ = sqlite3_close(db)
+        return Ptr.null()
+    }
+    let stmt: Ptr = prepare(db,"SELECT application_id,(SELECT COUNT(*) FROM sqlite_schema) FROM pragma_application_id")
+    if !stmt.is_null() {
+        let row: bool = sqlite3_step(stmt) == 100i32
+        let owned: bool = row && sqlite3_column_int(stmt,0i32) == 1178882886i32
+        let empty: bool = row && sqlite3_column_int(stmt,0i32) == 0i32 && sqlite3_column_int(stmt,1i32) == 0i32
+        let _ = sqlite3_finalize(stmt)
+        if owned { return db }
+        if create && empty && session_sql(db,"PRAGMA application_id=1178882886; CREATE TABLE defaults(setting TEXT PRIMARY KEY,value TEXT NOT NULL)") { return db }
+    }
+    let _ = sqlite3_close(db)
+    Ptr.null()
+}
+
+pub fn saved_dimension() -> u64 {
+    let db: Ptr = settings_database(false)
+    if db.is_null() { return 1366u64 }
+    let result: u64 = 1366u64
+    let stmt: Ptr = prepare(db,"SELECT value FROM defaults WHERE setting='max_image_dimension' AND typeof(value)='text' AND length(CAST(value AS BLOB)) BETWEEN 1 AND 10 AND instr(value,char(0))=0")
+    if !stmt.is_null() {
+        if sqlite3_step(stmt) == 100i32 {
+            let digits: str = Ptr.to_str(sqlite3_column_text(stmt,0i32))
+            if digits.len() > 0u64 && digits_end(digits,0u64) == digits.len() && decimal_digits(digits) <= 4294967295u64 {
+                result = decimal_digits(digits)
+            }
+        }
+        let _ = sqlite3_finalize(stmt)
+    }
+    let _ = sqlite3_close(db)
+    result
+}
+
+pub fn save_dimension(dimension: u64) -> bool {
+    let db: Ptr = settings_database(true)
+    if db.is_null() { return false }
+    let ok: bool = false
+    let stmt: Ptr = prepare(db,"INSERT OR REPLACE INTO defaults(setting,value) VALUES('max_image_dimension',?)")
+    if !stmt.is_null() {
+        ok = bind_string(stmt,1i32,"${dimension}") && sqlite3_step(stmt) == 101i32
+        let _ = sqlite3_finalize(stmt)
+    }
+    let committed: bool = ok && session_sql(db,"COMMIT")
+    let _ = sqlite3_close(db)
+    committed
+}

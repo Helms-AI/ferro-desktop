@@ -6,7 +6,7 @@ pub struct DriverConfig {
 }
 
 pub fn driver_config() -> DriverConfig {
-    DriverConfig { limits:TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 },maximum:1366u64 }
+    DriverConfig { limits:TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 },maximum:saved_dimension() }
 }
 
 pub fn config_schema() -> str {
@@ -49,7 +49,7 @@ pub fn dimension_schema() -> str {
     let properties: str = "{\"max_image_dimension\":${dimension},\"session\":{\"type\":\"string\"}}"
     let hints: str = "{\"readOnlyHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
     let risk: str = "{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "{\"name\":\"set_config\",\"description\":\"Set the screenshot dimension for this session only.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
+    "{\"name\":\"set_config\",\"description\":\"Set a screenshot size limit. Specify a session for a temporary override or omit it to save the default.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
 }
 
 extern fn sqlite3_changes(db: Ptr) -> i32
@@ -78,14 +78,24 @@ pub fn update_dimension(request: RequestContext, raw: str, binding: StdioBinding
     }
     let label: str = decode_target(member(raw,"session"))
     let dimension: u64 = decimal_digits(number)
-    let stmt: Ptr = prepare(db,"UPDATE sessions SET dimension=? WHERE label=? AND active=1 AND generation=?")
-    if stmt.is_null() { return rpc_result(request,session_failure()) }
-    let ok: bool = bind_string(stmt,1i32,"${dimension}") && bind_string(stmt,2i32,label) &&
-        bind_string(stmt,3i32,binding.generation) && sqlite3_step(stmt) == 101i32 && sqlite3_changes(db) == 1i32
-    let _ = sqlite3_finalize(stmt)
-    if !ok { return rpc_result(request,session_failure()) }
+    if label == "" {
+        if !save_dimension(dimension) {
+            return rpc_result(request,sdk_listing_error("tool_invocation_failed","Cannot save the private screenshot limit"))
+        }
+    } else if !bind_dimension(db,binding,label,dimension) {
+        return rpc_result(request,session_failure())
+    }
     let updated: DriverConfig = DriverConfig { limits:config.limits,maximum:dimension }
     let summary: str = if label == "" { "Config updated: max_image_dimension=${dimension}" }
         else { "Config updated: max_image_dimension=${dimension} (session-scoped; persisted default unchanged)" }
     rpc_result(request,inventory_wire(config_report("{}",updated,true,summary)))
+}
+
+pub fn bind_dimension(db: Ptr, binding: StdioBinding, label: str, dimension: u64) -> bool {
+    let stmt: Ptr = prepare(db,"UPDATE sessions SET dimension=? WHERE label=? AND active=1 AND generation=?")
+    if stmt.is_null() { return false }
+    let ok: bool = bind_string(stmt,1i32,"${dimension}") && bind_string(stmt,2i32,label) &&
+        bind_string(stmt,3i32,binding.generation) && sqlite3_step(stmt) == 101i32 && sqlite3_changes(db) == 1i32
+    let _ = sqlite3_finalize(stmt)
+    ok
 }
