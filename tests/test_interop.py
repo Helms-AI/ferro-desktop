@@ -25,6 +25,18 @@ def decode(line: str) -> object:
 
 class Interop(unittest.TestCase):
     @unittest.skipUnless(platform.system()=="Darwin","macOS CLI")
+    def test_hover_policy(self) -> None:
+        for args,expected in ((["--xy","20,30"],"POLICY_DENIED"),
+                              (["--xy","20,30","--duration","1"],"INVALID_ARGS"),
+                              (["--xy","20,30","--duration","0"],"POLICY_DENIED"),
+                              (["@smissing:e1"],"POLICY_DENIED"),
+                              (["--xy","20,30","--timeout-ms","0"],"POLICY_DENIED")):
+            with self.subTest(args=args):
+                result=subprocess.run([BINARY,"hover",*args],text=True,capture_output=True,timeout=3)
+                self.assertEqual(result.returncode,1)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"],expected)
+
+    @unittest.skipUnless(platform.system()=="Darwin","macOS CLI")
     def test_mouse_click_policy(self) -> None:
         for count in ("0","101","4294967295"):
             with self.subTest(count=count):
@@ -87,7 +99,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.150.0",
+                "version": "0.151.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -171,7 +183,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.150.0"})
+                             {"name": "ferro-desktop", "version": "0.151.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 

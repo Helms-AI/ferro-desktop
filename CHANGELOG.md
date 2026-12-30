@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.151.0
+
+- Add macOS coordinate hover for headed CLI and MCP clients with
+  pointer readback. Reject positive dwell durations in stateless mode.
+
 ## 0.150.0
 
 - Add coordinate dragging on macOS for headed CLI and MCP clients.

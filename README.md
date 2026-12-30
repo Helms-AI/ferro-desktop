@@ -545,6 +545,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
+| `--headed hover --xy X,Y` | `desktop_hover` | Move to a screen point and verify the pointer position. |
 | `--headed drag --from-xy X,Y --to-xy X,Y` | `desktop_drag` | Drag between two screen points. Inspect the destination afterwards. |
 | `--headed mouse-wheel --x X --y Y` | `desktop_mouse_wheel` | Send wheel events at a point. Check the scroll position afterwards. |
 | `--headed mouse-click --xy X,Y` | `desktop_mouse_click` | Send physical clicks at a point. Verify the effect separately. |
@@ -1222,6 +1223,15 @@ To remove matching visible alerts, use
 `desktop_dismiss_all_notifications` on a headed server. Omitting the app
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
+
+### Coordinate hover on macOS
+
+With explicit consent, use `--headed hover --xy X,Y` or `desktop_hover`
+on a headed MCP host. Use `--timeout-ms` for the time allowed before
+motion starts. A stateless command cannot hold the cursor during a
+pause. For a delayed observation, wait separately and inspect the
+application. Success verifies the pointer position only. Element
+references are still unsupported for hover.
 
 ### Coordinate dragging on macOS
 

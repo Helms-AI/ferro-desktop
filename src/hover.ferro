@@ -1,0 +1,92 @@
+namespace desktop;
+
+pub struct HoverOptions {
+    pub xy: str, pub token: str, pub duration: str, pub timeout: str,
+}
+
+pub fn new_hover() -> HoverOptions {
+    HoverOptions { xy:"",token:"",duration:"",timeout:"" }
+}
+
+pub fn hover_schema() -> str {
+    let fields: str = "{\"xy\":{\"description\":\"Absolute coordinates as x,y; requires --headed; write a negative value with = (--xy=-100,50)\",\"type\":\"string\"},\"timeout_ms\":{\"default\":5000,\"description\":\"Time budget before starting motion in milliseconds\",\"type\":\"integer\"},\"duration\":{\"description\":\"Only zero is supported for stateless hover\",\"type\":\"integer\"}}"
+    "{\"name\":\"desktop_hover\",\"description\":\"Move to a screen point and verify pointer position. Requires --headed and coordinates.\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"required\":[\"xy\"],\"additionalProperties\":false}}"
+}
+
+pub fn hover_option(key: str, value: str, mut options: HoverOptions) -> bool {
+    if value == "" { return false }
+    if key == "xy" && options.xy == "" { options.xy = value; return true }
+    if key == "ref_id" && options.token == "" { options.token = value; return true }
+    let number: u64 = 0u64
+    if !parse_read_timeout(value,mut number) { return false }
+    if key == "duration" && options.duration == "" { options.duration = value; return true }
+    if key == "timeout_ms" && options.timeout == "" { options.timeout = value; return true }
+    false
+}
+
+pub fn hover_cli(start: u64, end: u64, headed: bool) -> str {
+    let options: HoverOptions = new_hover()
+    let invalid: str = reference_error("hover","INVALID_ARGS","Provide --xy X,Y with an optional timeout")
+    let i: u64 = start
+    while i < end {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i+1u64
+        if arg.len() > 0u64 && arg.byte(0u64) == 64u8 {
+            if !hover_option("ref_id",arg,mut options) { return invalid }
+            continue
+        }
+        let split: u64 = 0u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split+1u64 }
+        let flag: str = fragment(arg,0u64,split)
+        let key: str = if flag == "--xy" { "xy" } else if flag == "--timeout-ms" { "timeout_ms" }
+            else if flag == "--duration" { "duration" } else { "" }
+        let value: str = ""
+        if split < arg.len() { value = fragment(arg,split+1u64,arg.len()) }
+        else {
+            if i >= end { return invalid }
+            value = std.sys.Env.raw_arg(i)
+            i = i+1u64
+        }
+        if !hover_option(key,value,mut options) { return invalid }
+    }
+    hover_result(options,headed)
+}
+
+pub fn hover_call(request: RequestContext, args: str) -> str {
+    let invalid: str = rpc_error(request.id,32602u32,"Expected xy and optional timing")
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return invalid }
+    let options: HoverOptions = new_hover()
+    let i: u64 = whitespace(args,1u64)
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        i = whitespace(args,whitespace(args,end)+1u64)
+        if i >= args.len() { return invalid }
+        let stop: u64 = if key == "xy" { string_end(args,i) } else { digits_end(args,i) }
+        if stop > args.len() { return invalid }
+        let raw: str = fragment(args,i,stop)
+        let value: str = if key == "xy" { decode_target(raw) } else { raw }
+        if !hover_option(key,value,mut options) { return invalid }
+        i = whitespace(args,stop)
+        if i >= args.len() || args.byte(i) != 44u8 { break }
+        i = whitespace(args,i+1u64)
+    }
+    if i+1u64 != args.len() || args.byte(i) != 125u8 || options.xy == "" || options.token != "" { return invalid }
+    tool_result(request,hover_result(options,request.headed))
+}
+
+pub fn hover_result(options: HoverOptions, headed: bool) -> str {
+    let input: PointerRequest = default_pointer()
+    if options.xy != "" && !parse_pointer_xy(options.xy,mut input) {
+        return reference_error("hover","INVALID_ARGS","Expected a finite point X,Y")
+    }
+    if decimal_digits(options.duration) != 0u64 {
+        return reference_error("hover","INVALID_ARGS","Stateless hover cannot hold the cursor. Use wait separately.")
+    }
+    if !headed { return reference_error("hover","POLICY_DENIED","Physical input requires --headed") }
+    if options.token != "" { return reference_error("hover","ACTION_NOT_SUPPORTED","Reference hover is unavailable. Provide screen coordinates.") }
+    let budget: u64 = decimal_digits(options.timeout)
+    if options.xy == "" || budget > 86400000u64 { return reference_error("hover","INVALID_ARGS","Expected coordinates and a valid timeout") }
+    if budget == 0u64 { budget = 5000u64 }
+    move_to_point("hover",input.point,monotonic_ms()+budget)
+}

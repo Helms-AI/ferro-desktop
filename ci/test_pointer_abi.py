@@ -72,6 +72,19 @@ class PointerABI(unittest.TestCase):
                     self.assertEqual(error["code"],"ACTION_NOT_SUPPORTED" if prefix else "POLICY_DENIED")
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
+            hover_env={**env,"CHECK_HOVER":"1"}
+            result=subprocess.run([desktop,"--headed","hover","--xy","20,30"],cwd=stage,env=hover_env,
+                                  capture_output=True,timeout=10,text=True)
+            self.assertEqual(result.returncode,0,result.stdout[:140])
+            hovered=json.loads(result.stdout)
+            self.assertEqual(hovered["command"],"hover")
+            self.assertEqual(hovered["data"]["disposition"]["delivery"],"delivered_verified")
+            self.assertEqual(hovered["data"]["details"]["verification_scope"],"pointer_position")
+            rpc_hover={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_hover",
+                       "arguments":{"xy":"20,30","duration":0}}}
+            reply=subprocess.check_output([desktop,"--headed","mcp"],cwd=stage,env=hover_env,timeout=10,
+                                          input=json.dumps(rpc_hover)+"\n",text=True)
+            self.assertEqual(json.loads(reply)["result"]["structuredContent"],hovered)
             drag=["drag","--from-xy","20,30","--to-xy","80,50","--duration","32","--drop-delay","16"]
             for binary in (pin,desktop):
                 denied=subprocess.run([binary,*drag],cwd=stage,env=env,timeout=10,text=True,capture_output=True)
