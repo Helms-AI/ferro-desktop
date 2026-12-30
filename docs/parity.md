@@ -118,7 +118,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 mixed settings — Both MCP profiles matched Cua for shared depth, private screenshot overrides, out-of-range values, resets and ignored nonnumeric sizes. All 20 lifecycle tests passed, including rollback on storage refusal.
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
-- [ ] **Working now · Packed screenshot settings** — Match `image.format` and `image.quality` across connections, including resets and invalid updates. Pinned Cua defaults to PNG and quality 85.
+- [ ] **Working now · Packed screenshot settings** — Match `image.format` and `image.quality` across connections, including resets and invalid updates. Pinned Cua defaults to PNG and quality 85. It accepts JPEG quality 1–95. Invalid quality preserved the saved format.
 - [ ] Check recovery and badge persistence on Windows and Linux.
 - [ ] Verify cursor rendering, session labels and visibility on each platform.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
@@ -3350,3 +3350,7 @@ Both profiles and all 21 lifecycle tests passed after saving the mode
 in the private settings store. A named change to `verbose` survived a
 new connection. An invalid mode preserved the previous settings.
 Resetting returned `minimal`. The agent cursor remains disabled.
+
+All 52 local interoperability and lifecycle tests passed. A fresh clone passed
+inventory and both MCP profiles. The offline suite also passed Windows
+object compilation. [PR #152](https://github.com/Helms-AI/ferro-desktop/pull/152).
