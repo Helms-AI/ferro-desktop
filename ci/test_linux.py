@@ -187,6 +187,7 @@ class LinuxDesktop(unittest.TestCase):
                 self.assertEqual(Path(data["path"]).stat().st_mode & 0o777,0o600)
             paths: list[Path] = []
             for label in ("Project","project","Project",""):
+                env["XDG_CACHE_HOME"] = home + ("///" if not label else "")
                 prefix = [self.bin,"--session",label] if label else [self.bin]
                 reply = subprocess.check_output([*prefix,"clipboard-get","--format","auto"],env=env,timeout=10)
                 target = Path(json.loads(reply)["data"]["path"])

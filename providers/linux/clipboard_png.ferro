@@ -144,7 +144,10 @@ pub fn png_directory_child(dir: i32, name: str, create: bool) -> i32 {
 }
 
 pub fn png_session_output(session: str) -> str {
-    let root: str = Ptr.to_str(g_get_user_cache_dir())
+    let cache: str = Ptr.to_str(g_get_user_cache_dir())
+    let limit: u64 = cache.len()
+    while limit > 1u64 && cache.byte(limit - 1u64) == 47u8 { limit = limit - 1u64 }
+    let root: str = fragment(cache,0u64,limit)
     if root.len() < 2u64 || root.len() > 3800u64 || root.byte(0u64) != 47u8 { return "" }
     let dir: i32 = openat(-100i32,"/".as_cstr(),573440i32,0i32)
     if dir < 0i32 { return "" }
