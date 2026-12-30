@@ -2330,3 +2330,14 @@ the final preflight report. Timed refusals include the measured wait,
 requested budget, fresh snapshot requirement and 250 ms retry advice.
 This guidance never initiates a retry. Other actionability checks and
 policy fingerprints still require comparisons.
+
+### Disabled disclosures (0.117.0)
+
+On a disabled GTK expander the Linux pin refused both expand and
+collapse at zero with ACTION_FAILED. At 90 ms it returned TIMEOUT and
+advised refreshing the snapshot. Ferro previously returned TIMEOUT
+in all four cases and omitted recovery advice. Both actions now use
+the same enablement report as click. The macOS provider keeps its
+separate wait outside the interaction lease and checks again before
+delivery. Disabled native Windows and macOS comparisons with the pin
+still need independent confirmation.

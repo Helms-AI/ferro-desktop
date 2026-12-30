@@ -249,7 +249,7 @@ pub fn disabled_before_delivery(result: str) -> bool {
 }
 
 pub fn disabled_deadline(command: str, budget: u64, end: u64) -> str {
-    if !waits_for_enablement(command) { return disabled_timeout(command,budget) }
+    if !waits_for_enablement(command) && !disclosure_command(command) { return disabled_timeout(command,budget) }
     let check: str = "{\"check\":\"enabled\",\"status\":\"fail\",\"reason\":\"live enabled state is false\"}"
     let report: str = "{\"actionable\":false,\"checks\":[${check}]}"
     let delivery: str = "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}"

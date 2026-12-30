@@ -90,7 +90,7 @@ pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -
     while enabled == 0i32 {
         let now: u64 = monotonic_ms()
         if now >= end {
-            return disabled_timeout(command,budget)
+            return disabled_deadline(command,budget,end)
         }
         pause_ms(if end - now < 25u64 { end - now } else { 25u64 })
         enabled = ax_flag(element, "AXEnabled")
