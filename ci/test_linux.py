@@ -1185,6 +1185,16 @@ class LinuxDesktop(unittest.TestCase):
             for prop,applicable in [("selected",True),("expanded",False)]:
                 self.assertEqual(json.loads(run("is",target,"--property",prop))["data"],
                                  {"ref":target,"property":prop,"applicable":applicable,"result":False})
+            for action in ("check","uncheck","toggle"):
+                for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+                    error = json.loads(run(action,disabled,"--timeout-ms="+ms,code=1))["error"]
+                    self.assertEqual(error["code"],code)
+                    self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+            for action,checked in (("check",True),("uncheck",False)):
+                result = json.loads(run(action,target,"--timeout-ms","500"))["data"]
+                self.assertEqual("checked" in result["post_state"].get("states",[]),checked)
+                assert self.app.stdout
+                self.assertEqual(self.app.stdout.readline().strip(),str(checked))
             for command,expected,changed in [("check",True,True),("check",True,False),("toggle",False,True),("uncheck",False,False)]:
                 receipt = json.loads(run(command,target))["data"]
                 self.assertEqual(receipt["details"]["verification_scope"],"element_state")
@@ -1245,12 +1255,31 @@ class LinuxDesktop(unittest.TestCase):
             self.assertFalse(ready.select(.15))
         self.assertFalse(error["details"]["postcondition_satisfied"])
 
+    def test_choice_enablement(self) -> None:
+        client = self.rpc()
+        snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
+        self.assertFalse(json.loads(self.invoke(client,"click",ref_id=refs["Enable choice"]))["result"]["isError"])
+        ref = refs["Unavailable choice"]
+        self.assertFalse(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
+        result = json.loads(self.invoke(client,"toggle",ref_id=ref,timeout_ms=2500))["result"]["structuredContent"]
+        self.assertEqual(result["data"]["disposition"]["delivery"],"delivered_verified")
+        self.assertNotIn("checked",result["data"]["post_state"].get("states",[]))
+        assert self.app.stdout
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(events.select(1))
+            self.assertEqual(self.app.stdout.readline().strip(),"False")
+            self.assertFalse(events.select(.2))
+
     def test_choice_mcp(self) -> None:
         client = self.rpc()
         def call(tool: str,**params: str) -> str:
             return json.dumps(json.loads(self.invoke(client,tool,**params))["result"]["structuredContent"])
         controls = json.loads(call("snapshot",app="FerroLinuxFixture"))["data"]["tree"]["children"][0]["children"]
         refs = {n.get("name"):n.get("ref_id") for n in controls}
+        timed = json.loads(self.invoke(client,"toggle",ref_id=refs["Unavailable choice"],timeout_ms=90))
+        self.assertEqual(timed["result"]["structuredContent"]["error"]["code"],"TIMEOUT")
         self.assertEqual(json.loads(call("check",ref_id=refs["Unavailable choice"]))["error"]["code"],"ELEMENT_DISABLED")
         self.assertEqual(json.loads(call("toggle",ref_id=refs["Search café"]))["error"]["code"],"ACTION_NOT_SUPPORTED")
         disabled = next(n for n in controls if n.get("name")=="Unavailable choice")

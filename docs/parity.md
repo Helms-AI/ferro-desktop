@@ -2098,3 +2098,23 @@ inputs. The [inventory](surfaces.md) pairs each Cua profile with its own
 Ferro catalog. Only supported window capture is covered. Full desktop
 capture, image resources from future tools, overlays, packed discovery,
 badge rendering and other operating systems remain open.
+
+### Explicit checkbox timeouts (0.103.0)
+
+The three agent-desktop checkbox MCP input schemas match v1.3.1.
+The private Linux GTK fixture checks both CLIs for zero and 90 ms
+on a disabled checked control and checks state and events on success.
+Ferro MCP waits through a delayed enablement and the fixture records
+one change. AppKit verifies no event on refusal and one event per
+successful change. The Windows fixture compares UI Automation errors
+against the pin. Only disabled, undelivered attempts can repeat.
+
+The pinned Linux CLI waited about 5008 ms with no flag. Ferro retains
+the existing immediate ELEMENT_DISABLED contract in this case despite
+the schema default. Automatic waits, detailed check reports, stability,
+stale identities and cancellation still require independent comparison.
+
+[Drift](https://github.com/trycua/cua/compare/9ac7ad9dcd2b87e3ed0351e77e55fbead967023e...29ec1086c480faa2c56ad57d3b34c3749d579f50)
+on 2026-12-30 brought Cua to 354 commits ahead of the pin. Within
+libs/cua-driver only the Rust and Windows installer scripts changed.
+agent-desktop remained at 433a9ca.

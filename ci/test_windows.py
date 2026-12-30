@@ -910,6 +910,20 @@ class Windows(unittest.TestCase):
         self.fixture.stdin.flush()
         self.assertEqual(int(self.fixture.stdout.readline()),1)
 
+    def test_checkbox_deadlines(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            ref = json.loads(self.cli(binary,"find",*scope,"--native-id","109","--first"))["data"]["match"]["ref_id"]
+            for action in ("check","uncheck","toggle"):
+                for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+                    with self.subTest(driver=binary.name,action=action,ms=ms):
+                        result = subprocess.run([binary,action,ref,"--timeout-ms="+ms],capture_output=True,timeout=10)
+                        self.assertEqual(result.returncode,1)
+                        error = json.loads(result.stdout)["error"]
+                        self.assertEqual(error["code"],code)
+                        self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertEqual(self.native_checked(),0)
+
     def test_checkbox_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","ELEMENT_DISABLED")):
@@ -1249,7 +1263,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.102.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.103.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

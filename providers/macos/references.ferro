@@ -197,6 +197,20 @@ pub fn control_result(refs: References, command: str, token: str, input: str) ->
         let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(input) }
         return execute_semantic(refs,request,command)
     }
+    if choice_command(command) && input != "" {
+        let budget: u64 = timed_ref_budget(input)
+        let end: u64 = monotonic_ms() + budget
+        let stats: LeaseStats = LeaseStats { bounded:true,remaining:budget,conflicts:0u64,held:0u64 }
+        loop {
+            let result: str = measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)
+            if !disabled_before_delivery(result) { return result }
+            let now: u64 = monotonic_ms()
+            if now >= end { return disabled_deadline(command,budget) }
+            pause_ms(if end-now < 25u64 { end-now } else { 25u64 })
+            let next: u64 = monotonic_ms()
+            stats.remaining = if next < end { end-next } else { 0u64 }
+        }
+    }
     if command == "focus" {
         let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(input),conflicts:0u64,held:0u64 }
         return measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)

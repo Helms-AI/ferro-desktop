@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.103.0
+
+- Accept explicit CLI and MCP timeouts for check, uncheck and toggle.
+  Recheck disabled controls before delivery and preserve verified
+  state changes, idempotence and uncertain delivery reports.
+
 ## 0.102.0
 
 - Add `mcp --text-only` for macOS Cua tools. Preserve accessibility

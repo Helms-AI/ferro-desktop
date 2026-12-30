@@ -52,8 +52,15 @@ if "--choices" in sys.argv:
         choice = Gtk.CheckButton(label=label)
         choice.set_active(label=="Unavailable choice")
         choice.set_sensitive(label!="Unavailable choice")
+        if label == "Unavailable choice":
+            unavailable = choice
         choice.connect("toggled",revert if label=="Reverts" else changed)
         box.add(choice)
+    def enable_choice(control: Gtk.Button) -> None:
+        GLib.timeout_add(450,lambda: unavailable.set_sensitive(True))
+    enable = Gtk.Button(label="Enable choice")
+    enable.connect("clicked",enable_choice)
+    box.add(enable)
 if "--disclosures" in sys.argv:
     def changed_expansion(control: Gtk.Expander, prop: object) -> None:
         print(control.get_expanded(),flush=True)

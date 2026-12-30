@@ -247,7 +247,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_check" {
         return HelpPage {
-            path: "check", usage: "ferro-desktop check REF",
+            path: "check", usage: "ferro-desktop check REF [--timeout-ms MS]",
             options: "Use a checkbox or switch ref_id. Inspect is REF --property checked first.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"check\",\"\$REF\"]",
             output: "Inspect the disposition and verification steps. Read the resulting checked state.",
@@ -256,7 +256,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_uncheck" {
         return HelpPage {
-            path: "uncheck", usage: "ferro-desktop uncheck REF",
+            path: "uncheck", usage: "ferro-desktop uncheck REF [--timeout-ms MS]",
             options: "Use a checkbox or switch ref_id. Inspect is REF --property checked first.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"uncheck\",\"\$REF\"]",
             output: "Inspect the disposition and verification steps. Read the resulting checked state.",
@@ -265,7 +265,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_toggle" {
         return HelpPage {
-            path: "toggle", usage: "ferro-desktop toggle REF",
+            path: "toggle", usage: "ferro-desktop toggle REF [--timeout-ms MS]",
             options: "Use a checkbox or switch ref_id. Inspect is REF --property checked first.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"toggle\",\"\$REF\"]",
             output: "Inspect the disposition and verification steps. Read the resulting checked state.",

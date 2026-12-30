@@ -78,7 +78,7 @@ pub fn valid_action_timeout(value: str) -> bool {
 }
 
 pub fn timed_reference(command: str) -> bool {
-    disclosure_command(command) || command == "focus" || command == "scroll-to"
+    choice_command(command) || disclosure_command(command) || command == "focus" || command == "scroll-to"
 }
 
 pub fn disclosure_command(command: str) -> bool {
@@ -115,9 +115,9 @@ pub fn semantic_delivery(command: str, label: str, verified: bool, same: bool) -
 }
 
 pub fn checkbox_schemas() -> str {
-    let check: str = control_schema("desktop_check", "Set a checkbox on if needed and verify its checked state")
-    let uncheck: str = control_schema("desktop_uncheck", "Set a checkbox off if needed and verify its checked state")
-    let toggle: str = control_schema("desktop_toggle", "Invert a checkbox once and verify its checked state")
+    let check: str = timed_ref_schema("desktop_check", "Set a checkbox on if needed and verify its checked state")
+    let uncheck: str = timed_ref_schema("desktop_uncheck", "Set a checkbox off if needed and verify its checked state")
+    let toggle: str = timed_ref_schema("desktop_toggle", "Invert a checkbox once and verify its checked state")
     "${check},${uncheck},${toggle}"
 }
 
@@ -195,4 +195,9 @@ pub fn disabled_timeout(command: str, budget: u64) -> str {
 pub fn disabled_before_delivery(result: str) -> bool {
     let error: str = member(result,"error")
     member(error,"code") == "\"ELEMENT_DISABLED\"" && member(member(error,"disposition"),"delivery") == "\"not_delivered\""
+}
+
+pub fn disabled_deadline(command: str, budget: u64) -> str {
+    if budget != 0u64 || !choice_command(command) { return disabled_timeout(command,budget) }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"The control is disabled\",\"details\":{\"actionable\":false,\"checks\":[{\"check\":\"enabled\",\"status\":\"fail\"}]},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }

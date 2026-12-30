@@ -82,6 +82,24 @@ class Choices(unittest.TestCase):
             found = json.loads(run_driver("find", "--app", "FerroChoiceFixture", "--name", "Subscribe", "--first"))
             self.assertEqual(found["data"]["match"]["states"], ["checked"] if value == "1" else [])
 
+    def test_choice_deadlines(self) -> None:
+        disabled = self.token("Disabled")
+        for action in ("check", "uncheck", "toggle"):
+            for ms, code in (("0", "ACTION_FAILED"), ("90", "TIMEOUT")):
+                result = subprocess.run([BINARY, action, disabled, "--timeout-ms="+ms],
+                                        capture_output=True, text=True, timeout=3)
+                self.assertEqual(result.returncode, 1)
+                error = json.loads(result.stdout)["error"]
+                self.assertEqual(error["code"], code)
+                self.assertEqual(error["disposition"]["delivery"], "not_delivered")
+        self.event("")
+        ref = self.token("Subscribe")
+        for action, value in (("check", "1"), ("toggle", "0")):
+            data = json.loads(run_driver(action, ref, "--timeout-ms", "500"))["data"]
+            self.assertEqual(data["post_state"]["value"], value)
+            self.event("Subscribe " + value + " active=false")
+        self.event("")
+
     def test_choice_single_delivery(self) -> None:
         for name, code, delivery in (("Ordinary", "ACTION_NOT_SUPPORTED", "not_delivered"),
                                      ("Disabled", "ELEMENT_DISABLED", "not_delivered"),
