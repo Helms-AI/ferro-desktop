@@ -1,5 +1,6 @@
 """Exercise both app and window API families with independent C callers."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,13 +17,40 @@ from fixture_app import Fixture, build_fixture
 from test_browser import read_event
 
 
-def compile_client(header: Path, library: Path, target: Path) -> None:
+def compile_client(header: Path, library: Path, target: Path, source: str = "inventory.c") -> None:
     subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", header,
-                    ROOT / "tests/fixtures/inventory.c", library, "-Wl,-rpath," + str(library.parent),
+                    ROOT / "tests/fixtures" / source, library, "-Wl,-rpath," + str(library.parent),
                     "-o", target], check=True)
 
 
 class EmbeddedInventory(unittest.TestCase):
+    def test_native_actions(self) -> None:
+        for library, header in [(REFERENCE, PIN), (LIBRARY, PIN), (LIBRARY, ROOT / "embedded")]:
+            with self.subTest(library=library.name, header=header.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                client = Path(tmp, "actions")
+                compile_client(header, library, client, "native_action.c")
+                fixture = Fixture(build_fixture("FerroNativeAction", "tests/fixtures/Windows.swift"), "--textfield")
+                try:
+                    self.assertEqual(read_event(fixture), "ready")
+                    args = [str(client), str(fixture.pid)]
+                    if library == LIBRARY:
+                        args.append("mutate-count")
+                    subprocess.run(args, check=True, timeout=18, cwd=tmp,
+                                   env={"HOME":tmp, "PATH":os.defpath, "AGENT_DESKTOP_HOME":tmp, "DO_NOT_TRACK":"1"})
+                    self.assertRegex(read_event(fixture), r"^1 Select (One|Two) active=")
+                finally:
+                    fixture.close()
+
+    def test_unreadable_clear(self) -> None:
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            client = Path(tmp, "clear")
+            compile_client(ROOT / "embedded", LIBRARY, client, "native_action.c")
+            fixture = Fixture(build_fixture("FerroNativeAction", "tests/fixtures/Windows.swift"),
+                              "--textfield", "--unreadable")
+            self.addCleanup(fixture.close)
+            self.assertEqual(read_event(fixture), "ready")
+            subprocess.run([client, str(fixture.pid), "unreadable"], check=True, timeout=18, cwd=tmp)
+
     def test_arguments(self) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
             for header in (PIN, ROOT / "embedded"):

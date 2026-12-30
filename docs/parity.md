@@ -2418,3 +2418,27 @@ cua_driver_default_apps_v1 and its SDK bindings (32cdc78c), and delivery
 of the first click after reopening a Windows WinUI menu (e9af099f).
 Check policy filtering, completion and buffer ownership, and observe
 the menu action exactly once. The agent-desktop HEAD remains 433a9ca.
+
+### Native handle actions on macOS arm64 (0.122.0)
+
+The pinned agent-desktop C client passed set-value with Unicode, clear
+and click against the original library and against Ferro with both
+headers. It observes the field independently and checks a button event,
+step evidence, results held across calls and adapter destruction, null
+output clearing, invalid policy, wrong thread and adapter, stale handles,
+and repeated cleanup. Ferro additionally rejects secure edits and headed
+delivery and ignores a corrupted step count during cleanup. One retained
+allocation owns the step, post-state and strings for each result.
+
+An AppKit field that accepts a clear but exposes no value used to report
+verified success. The new test requires unverified delivery and an unsafe
+retry. A separate rapid-launch probe reproduced intermittent missing
+application records twice in 15 runs with the PID still alive. With a
+100 ms budget for the read-only application lookup and unchanged process
+identity, 15 fresh launches passed. No mutation was replayed.
+
+Native actions remain partial. The 74 exported agent-desktop names include
+these three entry points. Open work includes additional control roles,
+state flags, focus, choice and disclosure operations, pointer, keyboard,
+scroll and drag actions, policy fallbacks, exact descriptor execution,
+failure and cancellation evidence, and Windows and Linux library support.

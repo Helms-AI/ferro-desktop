@@ -12,6 +12,11 @@ final class Counter: NSObject {
     }
 }
 
+@MainActor
+final class UnreadableField: NSTextField {
+    override func accessibilityValue() -> String? { nil }
+}
+
 @main
 @MainActor
 struct Windows {
@@ -42,6 +47,12 @@ struct Windows {
                 field.frame = NSRect(x: 40, y: 88, width: 220, height: 24)
                 field.setAccessibilityIdentifier("plain")
                 window.contentView?.addSubview(field)
+                if CommandLine.arguments.contains("--unreadable") {
+                    let unreadable = UnreadableField(frame: NSRect(x: 5, y: 5, width: 100, height: 20))
+                    unreadable.setAccessibilityIdentifier("unreadable")
+                    unreadable.stringValue = "fixture"
+                    window.contentView?.addSubview(unreadable)
+                }
                 let secure = NSSecureTextField(frame: NSRect(x: 265, y: 88, width: 60, height: 24))
                 secure.setAccessibilityIdentifier("masked")
                 secure.stringValue = "fixture"

@@ -16,6 +16,7 @@ class EmbeddedInventory(unittest.TestCase):
         for symbol in ("ad_focus_window_exact", "ad_window_op_exact", "ad_get_tree_exact", "ad_free_tree", "ad_find_exact", "ad_free_handle", "ad_get", "ad_is_exact", "ad_close_app", "ad_launch_app_exact", "ad_release_exact_window_fields", "ad_get_clipboard", "ad_set_clipboard", "ad_clear_clipboard",
                        "ad_list_displays", "ad_version", "ad_screenshot_window_exact", "ad_list_apps",
                        "ad_action_size", "ad_drag_params_size", "ad_action_step_size", "ad_element_state_size",
+                       "ad_execute_action", "ad_execute_action_with_policy", "ad_free_action_result",
                        "ad_action_result_size", "ad_execute_by_ref", "ad_execute_by_ref_timeout",
                        "ad_wait", "ad_wait_args_size", "ad_snapshot", "ad_list_surfaces_exact", "ad_exact_surface_list_count", "ad_exact_surface_list_get",
                        "ad_exact_surface_list_free", "ad_exact_surface_info_size", "ad_status", "ad_check_permissions", "ad_display_info_size", "ad_exact_window_info_size",
@@ -24,7 +25,7 @@ class EmbeddedInventory(unittest.TestCase):
                        "cua_driver_abi_is_compatible_v1", "cua_driver_session_create_v1",
                        "cua_driver_session_invoke_v1", "cua_driver_session_destroy_v1"):
             self.assertIn("exported", next(line for line in rows if line.startswith(f"| `{symbol}`")))
-        self.assertIn("absent", next(line for line in rows if line.startswith("| `ad_execute_action`")))
+        self.assertIn("absent", next(line for line in rows if line.startswith("| `ad_drag`")))
         self.assertIn("uint16_t, uint16_t", report.stdout)
         self.assertNotIn(str(Path.cwd()), report.stdout)
         self.assertEqual(report.stdout, Path("docs/embedded-surfaces.md").read_text())

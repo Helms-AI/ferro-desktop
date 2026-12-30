@@ -92,6 +92,17 @@ pub fn ad_free_handle(adapter: Ptr, handle: Ptr) -> i32 {
     0i32
 }
 
+pub fn native_references(record: Ptr) -> References {
+    let refs: References = empty_refs()
+    refs.root = dictionary_value(record,"root")
+    refs.owner.pid = send_integer(dictionary_value(record,"pid"),selector("longLongValue")).to_i32()
+    refs.owner.app = native_text(dictionary_value(record,"app"))
+    refs.owner.window = native_text(dictionary_value(record,"window"))
+    refs.owner.instance = native_text(dictionary_value(record,"instance"))
+    refs.owner.title = native_text(dictionary_value(record,"title"))
+    refs
+}
+
 pub fn native_property(adapter: Ptr, handle: Ptr, property: Ptr, out: Ptr) -> i32 {
     if handle.is_null() || !valid_capture_text(property) { return abi_error(-10i32,"Invalid property arguments") }
     let key: str = Ptr.to_str(property)
@@ -100,13 +111,7 @@ pub fn native_property(adapter: Ptr, handle: Ptr, property: Ptr, out: Ptr) -> i3
     let record: Ptr = native_record(NativeAccess.Read,adapter,token,Ptr.null())
     if record.is_null() { return abi_error(-10i32,"Invalid element handle") }
     if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility permission required") }
-    let refs: References = empty_refs()
-    refs.root = dictionary_value(record,"root")
-    refs.owner.pid = send_integer(dictionary_value(record,"pid"),selector("longLongValue")).to_i32()
-    refs.owner.app = native_text(dictionary_value(record,"app"))
-    refs.owner.window = native_text(dictionary_value(record,"window"))
-    refs.owner.instance = native_text(dictionary_value(record,"instance"))
-    refs.owner.title = native_text(dictionary_value(record,"title"))
+    let refs: References = native_references(record)
     let element: Ptr = dictionary_value(record,"element")
     if !same_window(refs,element) { return abi_error(-7i32,"Window identity changed") }
     let text: str = ""
