@@ -21,7 +21,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let frame: str = frame_schema()
     let actions: str = token_catalog()
     let portable_clipboard: str = cua_clipboard_schemas()
-    let cua: str = "${read_tools},${frame},${actions},${portable_clipboard}"
+    let placement: str = placement_schema()
+    let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement}"
     if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
@@ -32,6 +33,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
     let surfaces: str = tool_schema("desktop_list_surfaces", "List open accessibility menus, alerts, sheets and popovers for one application", "{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"}}", false)
     let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
+    let geometry: str = "{\"description\":\"Resize application window using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"height\":{\"description\":\"New window height in pixels\",\"type\":\"number\"},\"width\":{\"description\":\"New window width in pixels\",\"type\":\"number\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"}},\"required\":[\"width\",\"height\"],\"type\":\"object\"},\"name\":\"desktop_resize_window\"},{\"description\":\"Move application window to new position using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"},\"x\":{\"description\":\"New window X position; write a negative value with = (--x=-100)\",\"type\":\"number\"},\"y\":{\"description\":\"New window Y position; write a negative value with = (--y=-100)\",\"type\":\"number\"}},\"required\":[\"x\",\"y\"],\"type\":\"object\"},\"name\":\"desktop_move_window\"}"
     let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
     let wait: str = wait_schema()
     let find: str = find_schema()
@@ -50,7 +52,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
     let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = set_value_schema()
-    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${geometry},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -59,7 +61,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps", mut refs) }
     if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state", mut refs) }
     if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state", mut refs) }
-    if name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
+    if name == "\"set_window_frame\"" || name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
     if name == "\"clipboard_read\"" || name == "\"clipboard_write\"" {
         let raw: str = member(params, "arguments")
         return rpc_result(request, inventory_wire(cua_clipboard(decode_target(name), if raw == "" { "{}" } else { raw })))
@@ -81,6 +83,10 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         let q: WaitQuery = new_wait()
         if !parse_wait(member(params, "arguments"), mut q) { return rpc_error(request.id, 32602u32, "Invalid wait arguments") }
         return tool_result(request, wait_result(q, mut refs, request.session, request.session != ""))
+    }
+    if name == "\"desktop_move_window\"" || name == "\"desktop_resize_window\"" {
+        let command: str = if name == "\"desktop_move_window\"" { "move-window" } else { "resize-window" }
+        return tool_result(request,agent_placement(command,member(params,"arguments")))
     }
     if name == "\"desktop_scroll\"" { return scroll_call(request,member(params,"arguments"),refs) }
     let command: str = control_command(name)

@@ -1,0 +1,104 @@
+namespace desktop;
+
+pub fn agent_placement_field(mut query: PlacementQuery, command: str, key: str, value: str) -> bool {
+    if key == "app" || key == "window_id" {
+        if value.len() < 3u64 || value.byte(0u64) != 34u8 { return false }
+        let label: str = decode_target(value)
+        if label == "" { return false }
+        if key == "app" && query.app == "" { query.app = label }
+        else if key == "window_id" && query.window == "" && saved_window_id(label) > 0u32 { query.window = label }
+        else { return false }
+        return true
+    }
+    if command == "move-window" {
+        if key != "x" && key != "y" { return false }
+    } else if key != "width" && key != "height" { return false }
+    placement_field(mut query,key,value)
+}
+
+pub fn placement_cli(command: str, start: u64, limit: u64) -> u8 {
+    let args: str = "{"
+    let i: u64 = start
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i + 1u64
+        if fragment(arg,0u64,2u64) != "--" { return help_error() }
+        let split: u64 = 2u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split + 1u64 }
+        let key: str = fragment(arg,2u64,split)
+        if key == "window-id" { key = "window_id" }
+        let value: str = ""
+        if split == arg.len() {
+            if i == limit { return help_error() }
+            value = std.sys.Env.raw_arg(i)
+            i = i + 1u64
+        } else { value = fragment(arg,split+1u64,arg.len()) }
+        if key == "app" || key == "window_id" { value = quoted(value) }
+        else if value == "" || number_end(value,0u64) != value.len() { return help_error() }
+        if args.len() > 1u64 { args.push(",") }
+        args.push(quoted(key))
+        args.push(":")
+        args.push(value)
+    }
+    args.push("}")
+    print_result(agent_placement(command,args))
+}
+
+pub fn agent_placement(command: str, args: str) -> str {
+    let query: PlacementQuery = empty_placement()
+    if !parse_placement(args,command,mut query) { return reference_error(command,"INVALID_ARGS","Invalid window arguments") }
+    let moving: bool = command == "move-window"
+    let change: FrameChange = FrameChange { position:moving,size:!moving,frame:query.frame,tolerance:2.0,size_threshold:0.0 }
+    if !valid_frame_change(change) { return reference_error(command,"INVALID_ARGS","Invalid window geometry") }
+    let owner: WindowSelection = no_selection()
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = apply_placement(command,query,change,mut owner)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn apply_placement(command: str, query: PlacementQuery, change: FrameChange, mut owner: WindowSelection) -> str {
+    let app: str = query.app
+    let front: i32 = 0i32
+    if app == "" && query.window == "" {
+        let active: Ptr = send_object(refreshed_workspace(),selector("frontmostApplication"))
+        front = send_pid(active,selector("processIdentifier"))
+        app = native_text(send_object(active,selector("localizedName")))
+        if front <= 0i32 || app == "" { return reference_error(command,"APP_NOT_FOUND","No focused application") }
+    }
+    let sink: InventorySink = text_inventory()
+    let rows: str = collect_windows(app,true,query.window,mut owner,mut sink)
+    if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
+    if rows == "" && query.window == "" { return reference_error(command,"APP_NOT_FOUND","No matching application") }
+    if owner.matches == 0u64 || (front > 0i32 && front != owner.pid) { return reference_error(command,"WINDOW_NOT_FOUND","No matching window") }
+    if owner.matches != 1u64 { return reference_error(command,"AMBIGUOUS_TARGET","Specify a single window ID") }
+    let outcome: FrameResult = place_window(owner,change)
+    if outcome.code != 0i32 {
+        if outcome.attempted {
+            let message: str = quoted(outcome.message)
+            let delivery: str = if outcome.changed { "delivered_unverified" } else { "delivery_uncertain" }
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":${message},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+        }
+        let code: str = if outcome.code == -1i32 { "PERM_DENIED" } else if outcome.code == -5i32 { "ACTION_NOT_SUPPORTED" }
+            else if outcome.code == -7i32 { "WINDOW_NOT_FOUND" } else if outcome.code == -9i32 { "TIMEOUT" } else { "ACTION_FAILED" }
+        return reference_error(command,code,outcome.message)
+    }
+    window_change_report(command,owner,change)
+}
+
+pub fn window_change_report(command: str, owner: WindowSelection, change: FrameChange) -> str {
+    let id: str = quoted(owner.window)
+    let title: str = quoted(owner.title)
+    let pid: i32 = owner.pid
+    let instance: str = quoted(owner.instance)
+    let target: str = "{\"id\":${id},\"kind\":\"window\",\"title\":${title},\"process\":{\"pid\":${pid},\"instance\":${instance}}}"
+    let scope: str = if change.position { "window_position" } else { "window_size" }
+    let label: str = if change.position { "window_move" } else { "window_resize" }
+    let step: str = "{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":true}"
+    let frame: ScreenRect = change.frame
+    let first: str = screen_number(if change.position { frame.x } else { frame.width })
+    let second: str = screen_number(if change.position { frame.y } else { frame.height })
+    let values: str = if change.position { "\"x\":${first},\"y\":${second}" } else { "\"width\":${first},\"height\":${second}" }
+    let details: str = "{\"tolerance\":2.0,\"units\":\"points\",\"verification_scope\":\"${scope}\"}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":${details},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[${step}],\"target\":${target},${values}}}"
+}

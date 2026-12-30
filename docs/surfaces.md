@@ -207,12 +207,12 @@ Options shared across these pages include `-h, --help`.
 | `desktop_mouse_move` | `xy*` | — | `1f078061e38a` | different schema |
 | `desktop_mouse_up` | `button`, `modifiers`, `xy*` | — | `73c8f7f07c97` | absent |
 | `desktop_mouse_wheel` | `dx`, `dy`, `modifiers`, `x*`, `y*` | — | `2f99a4f77b6a` | absent |
-| `desktop_move_window` | `app`, `window_id`, `x*`, `y*` | — | `f1e27a94cc24` | absent |
+| `desktop_move_window` | `app`, `window_id`, `x*`, `y*` | — | `f1e27a94cc24` | same schema |
 | `desktop_notification_action` | `action*`, `expected_app`, `expected_title`, `index*` | — | `ae8e3d7c1acd` | absent |
 | `desktop_open_system_surface` | `surface*` | — | `421db07a3d0c` | absent |
 | `desktop_permissions` | `guide`, `request` | — | `40c5abee7181` | different schema |
 | `desktop_press` | `app`, `combo*`, `force`, `window_id` | — | `40cc9a9f2bda` | absent |
-| `desktop_resize_window` | `app`, `height*`, `width*`, `window_id` | — | `d23edf70888a` | absent |
+| `desktop_resize_window` | `app`, `height*`, `width*`, `window_id` | — | `d23edf70888a` | same schema |
 | `desktop_restore` | `app`, `window_id` | — | `855eed88057f` | absent |
 | `desktop_right_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
 | `desktop_sandbox_create` | `name*`, `provider*`, `set` | — | `e7fe9186f071` | absent |
@@ -270,7 +270,7 @@ Options shared across these pages include `-h, --help`.
 | `press_key` | `key*`, `modifiers`, `session`, `target` | — | `259d3f163a43` | absent |
 | `scroll` | `amount`, `by`, `delivery_mode`, `direction*`, `session`, `target`, `x*`, `y*` | — | `be1c9d968262` | absent |
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | — | `297407e07e65` | absent |
-| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | — | `d9a6bc8cc148` | absent |
+| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | — | `d9a6bc8cc148` | same schema |
 | `start_session` | `cursor_badge`, `session` | — | `53610b402405` | absent |
 | `type_text` | `session`, `target`, `text*` | — | `6f7edd8171a5` | absent |
 
@@ -322,7 +322,7 @@ Options shared across these pages include `-h, --help`.
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | r1 | `297407e07e65` | absent |
 | `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | absent |
 | `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | different schema |
-| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | absent |
+| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | same schema |
 | `start_recording` | `include_accessibility_tree`, `output_dir*`, `record_video`, `redact_values`, `session`, `state_timeout_ms` | r2 | `51defe56d274` | absent |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | absent |
 | `stop_recording` | `session` | r3 | `168d07c54cd4` | absent |
@@ -366,7 +366,7 @@ Options shared across these pages include `-h, --help`.
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | r1 | `297407e07e65` | absent |
 | `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | absent |
 | `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | different schema |
-| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | absent |
+| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | same schema |
 | `start_recording` | `include_accessibility_tree`, `output_dir*`, `record_video`, `redact_values`, `session`, `state_timeout_ms` | r2 | `51defe56d274` | absent |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | absent |
 | `stop_recording` | `session` | r3 | `168d07c54cd4` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-37 advertised tools.
+40 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -399,7 +399,9 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
 | `desktop_list_windows` | `app*` | — | `83c66b39593c` | same schema |
 | `desktop_mouse_move` | `xy*` | — | `d28213b7a7e0` | same schema |
+| `desktop_move_window` | `app`, `window_id`, `x*`, `y*` | — | `f1e27a94cc24` | same schema |
 | `desktop_permissions` | — | — | `99334726611c` | same schema |
+| `desktop_resize_window` | `app`, `height*`, `width*`, `window_id` | — | `d23edf70888a` | same schema |
 | `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `de38341c2c92` | same schema |
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | same schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
@@ -415,3 +417,4 @@ Options shared across these pages include `-h, --help`.
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | same schema |
 | `list_windows` | `app`, `on_screen_only`, `pid` | r2 | `c315b56e3139` | same schema |
 | `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | same schema |
+| `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | same schema |

@@ -27,8 +27,8 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline and alias behavior remain open.
 - [ ] `list-windows` — macOS scoped visible-window listing tested. Global inventory, minimized windows and ambiguous titles remain open.
 - [ ] `focus-window`
-- [ ] `resize-window`
-- [ ] `move-window`
+- [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
+- [ ] `move-window` — macOS exact visible window tested in 0.83.0.
 - [ ] `minimize`
 - [ ] `maximize`
 - [ ] `restore`
@@ -139,7 +139,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `press_key`
 - [ ] `scroll`
 - [ ] `set_agent_cursor`
-- [ ] `set_window_frame`
+- [ ] `set_window_frame` — visible macOS AppKit frame checks in 0.83.0. Other platforms and refusal parity remain open.
 - [ ] `start_session`
 - [ ] `type_text`
 
@@ -1709,3 +1709,35 @@ richer controls, secure field variants, concurrent teardown and
 non-AppKit providers still require comparisons. Without the pinned
 library the local test checks the Ferro headers against each other
 and cannot establish differential behavior.
+
+## 0.83.0 · Window placement on macOS arm64
+
+Run ci/test_window_ops.py with the pinned agent-desktop C library and
+ci/test_placement_live.py with the pinned Cua Driver executable. The
+first client checks the 40-byte operation layout, invalid enum, NaN,
+empty geometry, stale generation, move, a one-point resize and isolation
+of a sibling window. Ferro exposes only move and resize from this enum.
+
+The second test compares actual WindowServer bounds and structured
+legacy MCP responses against Cua Driver on a disposable AppKit window.
+It covers combined movement and resizing, reversal and the two-point
+size tolerance. Tests in tests/test_placement.py check CLI and modern
+MCP, invalid and duplicate arguments, owner mismatch, lock contention
+and recovery. The shared macOS provider checks the process and target
+under the interaction lock and avoids repeating an uncertain write.
+
+Still open are constrained windows, failed or partial writes, mismatched
+refusal payloads, minimized or hidden windows, virtual displays, screen
+changes, concurrent target replacement, cancellation and non-AppKit
+controls. The embedded Cua SDK, Windows and Linux still require implementation
+and verification.
+
+The same live test compares agent-desktop move-window and resize-window
+CLI responses, then restores the original bounds with desktop_move_window
+and desktop_resize_window over MCP. Success payloads, sibling isolation
+and schema fingerprints matched both pinned interfaces. A one-point
+resize sends a size request through the agent-desktop API. The Cua route
+skips size changes within its two-point tolerance. Both check final
+WindowServer geometry. Unscoped foreground selection, negative positions
+on additional screens and ambiguous matches still need comparisons.
+Ferro refuses multiple visible matches even with one focused candidate.

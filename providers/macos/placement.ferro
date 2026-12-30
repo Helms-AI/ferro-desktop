@@ -1,0 +1,130 @@
+namespace desktop;
+
+extern fn AXValueCreate(kind: u32, mut point: ScreenPoint) -> Ptr
+
+pub struct FrameChange {
+    pub position: bool,
+    pub size: bool,
+    pub frame: ScreenRect,
+    pub tolerance: f64,
+    pub size_threshold: f64,
+}
+
+pub struct FrameResult {
+    pub code: i32,
+    pub message: str,
+    pub attempted: bool,
+    pub changed: bool,
+}
+
+pub fn frame_failure(code: i32, message: str) -> FrameResult {
+    FrameResult { code:code,message:message,attempted:false,changed:false }
+}
+
+pub fn valid_frame_change(change: FrameChange) -> bool {
+    let frame: ScreenRect = change.frame
+    let position: bool = frame.x >= -10000000.0 && frame.x <= 10000000.0 && frame.y >= -10000000.0 && frame.y <= 10000000.0
+    let size: bool = frame.width > 0.0 && frame.width <= 10000000.0 && frame.height > 0.0 && frame.height <= 10000000.0
+    (change.position || change.size) && (!change.position || position) && (!change.size || size)
+}
+
+pub fn within_frame_delta(actual: f64, target: f64, delta: f64) -> bool {
+    actual >= target - delta && actual <= target + delta
+}
+
+pub fn same_frame_size(actual: ScreenRect, target: ScreenRect, delta: f64) -> bool {
+    within_frame_delta(actual.width,target.width,delta) && within_frame_delta(actual.height,target.height,delta)
+}
+
+pub fn frame_matches(actual: ScreenRect, request: FrameChange) -> bool {
+    let target: ScreenRect = request.frame
+    let positioned: bool = within_frame_delta(actual.x,target.x,request.tolerance) && within_frame_delta(actual.y,target.y,request.tolerance)
+    let sized: bool = same_frame_size(actual,target,request.tolerance)
+    return (!request.position || positioned) && (!request.size || sized)
+}
+
+pub fn placement_target(wanted: WindowSelection) -> Ptr {
+    let owner: WindowSelection = owned_window(wanted.pid,wanted.app,wanted.window)
+    if owner.matches != 1u64 || owner.instance != wanted.instance { return Ptr.null() }
+    let windows: Ptr = window_elements(wanted.pid)
+    if windows.is_null() { return Ptr.null() }
+    let window: Ptr = unique_window(windows,wanted.window)
+    if !window.is_null() { let _ = CFAutorelease(CFRetain(window)) }
+    CFRelease(windows)
+    window
+}
+
+pub fn frame_writable(window: Ptr, key: str) -> bool {
+    let writable: u8 = 0u8
+    AXUIElementIsAttributeSettable(window,ns_string(key),mut writable) == 0i32 && writable != 0u8
+}
+
+pub fn set_frame_pair(window: Ptr, position: bool, target: ScreenRect, mut result: FrameResult) -> bool {
+    let point: ScreenPoint = if position { ScreenPoint { x:target.x,y:target.y } } else {
+        ScreenPoint { x:target.width,y:target.height }
+    }
+    let value: Ptr = AXValueCreate(if position { 1u32 } else { 2u32 },mut point)
+    if value.is_null() { return false }
+    let key: str = if position { "AXPosition" } else { "AXSize" }
+    result.attempted = true
+    let status: i32 = AXUIElementSetAttributeValue(window,ns_string(key),value)
+    CFRelease(value)
+    if status == 0i32 { result.changed = true }
+    status == 0i32
+}
+
+pub fn place_under_lease(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    let window: Ptr = placement_target(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
+    let before: ScreenRect = ax_frame(window)
+    if before.width <= 0.0 || before.height <= 0.0 { return frame_failure(-4i32,"Window frame unavailable") }
+    let target: ScreenRect = change.frame
+    let moving: bool = change.position && (target.x != before.x || target.y != before.y)
+    let sizing: bool = change.size && !same_frame_size(before,target,change.size_threshold)
+    if (moving && !frame_writable(window,"AXPosition")) || (sizing && !frame_writable(window,"AXSize")) {
+        return frame_failure(-5i32,"Window does not support the requested change")
+    }
+    let result: FrameResult = frame_failure(-4i32,"Unable to verify the requested window frame")
+    if moving {
+        if process_instance(wanted.pid) != wanted.instance { return frame_failure(-7i32,"Process changed") }
+        if !set_frame_pair(window,true,target,mut result) { return result }
+    }
+    if sizing {
+        let current: Ptr = placement_target(wanted)
+        if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+        if !set_frame_pair(window,false,target,mut result) { return result }
+    }
+    let deadline: u64 = monotonic_ms()+500u64
+    let verified: u64 = 0u64
+    while monotonic_ms() < deadline {
+        let current: Ptr = placement_target(wanted)
+        if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+        let shot: Captured = empty_capture()
+        if !inspect_window(saved_window_id(wanted.window),mut shot) || shot.owner.pid != wanted.pid || shot.owner.instance != wanted.instance {
+            return result
+        }
+        if frame_matches(shot.bounds,change) {
+            if verified == 0u64 { verified = monotonic_ms() }
+            if !sizing || monotonic_ms() - verified >= 50u64 {
+                result.code = 0i32
+                result.message = ""
+                return result
+            }
+        } else { verified = 0u64 }
+        pause_ms(20u64)
+    }
+    result
+}
+
+pub fn place_window(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    if !valid_frame_change(change) { return frame_failure(-10i32,"Invalid window geometry") }
+    if AXIsProcessTrusted() == 0u8 { return frame_failure(-1i32,"Accessibility permission required") }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return frame_failure(-12i32,"Cannot open the interaction lease") }
+    let status: i32 = sqlite3_exec(lease,"BEGIN IMMEDIATE".as_cstr(),Ptr.null(),Ptr.null(),Ptr.null())
+    let result: FrameResult = if status == 0i32 { place_under_lease(wanted,change) }
+        else if status == 5i32 || status == 6i32 { frame_failure(-9i32,"Another interaction is still running") }
+        else { frame_failure(-12i32,"Cannot acquire the interaction lease") }
+    let _ = sqlite3_close(lease)
+    result
+}

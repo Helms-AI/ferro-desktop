@@ -28,7 +28,9 @@ struct Windows {
         let counter = Counter()
         let windows = ["One", "Two"].map { name -> NSWindow in
             let frame = NSRect(x: name == "One" ? 80 : 460, y: 200, width: 340, height: 140)
-            let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable],
+            let resizable = CommandLine.arguments.contains("--window-ops")
+            let style: NSWindow.StyleMask = resizable ? [.titled, .closable, .resizable, .miniaturizable] : [.titled, .closable]
+            let window = NSWindow(contentRect: frame, styleMask: style,
                                   backing: .buffered, defer: false)
             window.animationBehavior = .none
             window.title = "Ferro \"\(name)\" • café"
