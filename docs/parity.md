@@ -243,8 +243,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.105.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.105.0) carries 0.186.0 via [#220](https://github.com/Helms-AI/ferro-marketplace/pull/220) and [#221](https://github.com/Helms-AI/ferro-marketplace/pull/221). The installed headers and runtimes matched. Eight settings and session checks, six packed app tests and the delayed first-window comparison passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged in order after required checks. The newest runtime on main is 0.186.0.
-- **Verification in progress** — [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) is in CI. One of 232 local tests failed on cursor position. Three isolated reruns passed and the full suite is running again.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged in order after required checks. The newest runtime on main is 0.187.0.
+- **Verification in progress** — [0.187.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52865500368) and a second full local suite are running after one cursor discrepancy.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3684,3 +3684,5 @@ The fixture name is outside the pinned installed-app search roots. Cua reported 
 [The paired test](../ci/test_launch.py) creates two disposable apps under a private home with French strings and a Turkish localization table. Before the change, Ferro failed four cases that passed on pinned Cua. Now both drivers select the PID written by the intended app for a decomposed, case-varied exact name with an `.app` suffix and for a unique prefix. Tied queries and substring-only queries offered both candidates without starting either. A missing accent did not match.
 
 [The process-local language fixture](../tests/fixtures/PackedLaunch.m) sets a French preference inside the test executable. The legacy French folder initially tied with Base. Normalizing its language identifier resolved the tie. This preference case has only been verified with Ferro.
+
+[PR #169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged after all five required checks passed. On the first full local run, 231 of 232 passed. The cursor differed after a WebKit scroll. Three isolated reruns passed unchanged. Cause unconfirmed.
