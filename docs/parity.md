@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed app launch** — Compare first-window selection when the app is already running and its window appears late. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed app launch** — Verify delayed first-window selection across the launch suite and check that embedded launch still returns immediately for a running app. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -203,7 +203,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.184.0 packed paths — Ferro and pinned Cua launched a disposable bundle with a space and trailing slash. Ferro rejected eight invalid inputs without exiting.
 - [x] 0.184.0 embedded launch — The exact-name API still rejects paths. All four launch tests and five packed app tests passed.
 - [x] 0.184.0 launch regression — All 231 macOS tests passed together in 298 seconds.
-- [ ] **Working now · Packed app launch** — Compare delayed windows, ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [x] 0.185.0 packed macOS launch — A running fixture exposed its first window after two seconds. Pinned Cua and Ferro selected the original PID by bundle ID.
+- [ ] **Working now · Packed app launch** — Check launch regressions, then compare ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -221,7 +222,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.102.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.102.0) carries 0.183.0 via [#214](https://github.com/Helms-AI/ferro-marketplace/pull/214) and [#215](https://github.com/Helms-AI/ferro-marketplace/pull/215). The installed headers and runtimes matched. Eight settings and session checks and five packed app tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#166](https://github.com/Helms-AI/ferro-desktop/pull/166) merged in order after required checks. The newest runtime on main is 0.184.0.
-- **Verification in progress** — [0.184.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52860622268) and macOS regression checks.
+- **Verification in progress** — [0.184.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52860622268) and 0.185.0 launch regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -281,6 +282,7 @@ published archives separately from development results.
 | 0.182.0 | Explicit macOS focus grant and exact window confirmation. | All 230 macOS tests passed. |
 | 0.183.0 | Packed launch by name and bundle ID. | Absolute paths, localized names and delayed windows remain open. |
 | 0.184.0 | Packed macOS launch by absolute bundle path and recovery after invalid metadata. | Delayed windows, ambiguous instances and localized names remain open. |
+| 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
@@ -3636,3 +3638,7 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 [The paired launch test](../ci/test_launch.py) confirmed that pinned Cua accepted a path that Ferro initially rejected. Both now select the launched fixture. The path refusal test exposed an abort on a numeric bundle type. After metadata validation all eight malformed or unavailable inputs returned errors on the same connection.
 
 [PR #166](https://github.com/Helms-AI/ferro-desktop/pull/166) merged after all five checks passed. All 231 local macOS tests passed. Delayed selection for a running process is next.
+
+## 0.185.0 — Delayed first window
+
+[The paired test](../ci/test_launch.py) starts a private app and waits for its readiness signal. The app displays a window after two seconds. Pinned Cua selected its PID. Ferro initially returned “No process to select yet.” With the same 3.75-second allowance as a new process, Ferro selected the original PID and retained it on the next list call. The embedded launch path keeps its immediate check for running applications.
