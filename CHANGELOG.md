@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.57.0
+
+- Copy ordered file references on macOS using repeated `--file-url`
+  arguments and read them with `clipboard-get --format file-urls`.
+  Cua clients can write one existing file with `file_path`.
+
 ## 0.56.0
 
 - Read, replace and clear clipboard text on macOS through CLI and MCP.

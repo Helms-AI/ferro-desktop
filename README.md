@@ -306,7 +306,7 @@ The Linux runtime has no physical pointer control, screen capture, Cua tools or 
 
 For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests. Run `sh ci/test-firefox.sh` next for an isolated Firefox ESR profile with a local test page.
 
-## Clipboard text on macOS
+## Clipboard text and file references on macOS
 
 Run `ferro-desktop call clipboard_read '{}'` to list formats without
 returning text. Set `include_text` to true only when the caller needs the
@@ -317,6 +317,13 @@ Use `clipboard-set --stdin` to keep text out of process arguments. The
 limit is 128 KiB of UTF-8, including any trailing newline. Invalid UTF-8
 and NUL bytes are rejected before a write. `clipboard-set` without an
 argument writes empty text. `clipboard-clear` removes all formats.
+
+Use `clipboard-set --file-url PATH` for an existing absolute path.
+Repeat the flag to preserve order and duplicates. The equivalent MCP
+argument is `file_url`, an array of paths. Read them with
+`clipboard-get --format file-urls`. These references expose paths and
+do not copy file contents. Cua `clipboard_write` accepts either text
+or one `file_path` pointing to a regular file and resolves symlinks.
 
 The MCP names are `desktop_clipboard_get`, `desktop_clipboard_set`,
 `desktop_clipboard_clear`, `clipboard_read` and `clipboard_write`.

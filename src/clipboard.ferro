@@ -10,6 +10,7 @@ extern fn readv(fd: i32, mut buffer: PipeBuffer, count: i32) -> i64
 pub struct ClipboardRequest {
     pub text: str,
     pub include_text: bool,
+    pub files: bool,
 }
 
 pub fn parse_clipboard(name: str, raw: str, mut input: ClipboardRequest) -> bool {
@@ -33,7 +34,18 @@ pub fn parse_clipboard(name: str, raw: str, mut input: ClipboardRequest) -> bool
         else if name == "clipboard_read" && key == "include_text" && (item == "true" || item == "false") {
             input.include_text = item == "true"
             supplied = true
-        } else if name == "clipboard-get" && key == "format" && item == "\"text\"" {
+        } else if name == "clipboard-get" && key == "format" && raw.byte(start) == 34u8 {
+            let format: str = decode_target(item)
+            input.files = file_format(format)
+            if !input.files && format != "text" && format != "plain_text" && format != "plaintext" { return false }
+            supplied = true
+        } else if name == "clipboard-set" && key == "file_url" && raw.byte(start) == 91u8 {
+            input.files = true
+            input.text = item
+            supplied = true
+        } else if name == "clipboard_write" && key == "file_path" && raw.byte(start) == 34u8 {
+            input.files = true
+            input.text = "[${item}]"
             supplied = true
         } else if (name == "clipboard-set" || name == "clipboard_write") && key == "text" && raw.byte(start) == 34u8 {
             input.text = decode_target(item)
@@ -79,7 +91,7 @@ pub fn clipboard_content(board: Ptr) -> str {
 }
 
 pub fn cua_clipboard(tool: str, raw: str) -> DiscoveryResult {
-    let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false }
+    let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false, files: false }
     if !parse_clipboard(tool, raw, mut input) {
         return discovery_failure(tool, "invalid_arguments", "Expected supported clipboard arguments")
     }
@@ -87,7 +99,9 @@ pub fn cua_clipboard(tool: str, raw: str) -> DiscoveryResult {
     let board: Ptr = class_call("NSPasteboard", "generalPasteboard")
     let reading: bool = tool == "clipboard_read"
     let ok: bool = !board.is_null()
-    if ok && !reading { ok = clipboard_replace(board, input.text.as_cstr()) == 0i32 }
+    let written: str = if input.files { "file_url" } else { "text" }
+    if ok && input.files { ok = clipboard_files(board, input.text, true) == 0i32 }
+    else if ok && !reading { ok = clipboard_replace(board, input.text.as_cstr()) == 0i32 }
     let count: u64 = 0u64
     let types: str = if ok { clipboard_types(board, mut count) } else { "[]" }
     let content: str = if ok && reading && input.include_text { clipboard_content(board) } else { "null" }
@@ -99,19 +113,24 @@ pub fn cua_clipboard(tool: str, raw: str) -> DiscoveryResult {
         return DiscoveryResult { content: "Clipboard unavailable", structured: error, failed: true }
     }
     let disclosure: str = if input.include_text { "requested" } else { "omitted" }
-    let summary: str = if reading { "Clipboard read succeeded (${count} available type(s); text ${disclosure})." } else { "Clipboard write succeeded as text; inspect structuredContent.types before paste." }
-    let field: str = if reading { "\"text\":${content}" } else { "\"written_type\":\"text\"" }
+    let summary: str = if reading { "Clipboard read succeeded (${count} available type(s); text ${disclosure})." } else { "Clipboard write succeeded as ${written}; inspect structuredContent.types before paste." }
+    let field: str = if reading { "\"text\":${content}" } else { "\"written_type\":\"${written}\"" }
     let data: str = "{\"supported\":true,\"types\":${types},${field},${privacy}}"
     DiscoveryResult { content: summary, structured: data, failed: false }
 }
 
-pub fn clipboard_report(command: str, text: str) -> str {
+pub fn clipboard_report(command: str, text: str, files: bool) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let board: Ptr = class_call("NSPasteboard", "generalPasteboard")
     let data: str = ""
     let result: i32 = 0i32
     if board.is_null() { result = -4i32 }
-    else if command == "clipboard-get" {
+    else if command == "clipboard-get" && files {
+        let paths: str = clipboard_paths(board)
+        if paths == "" { result = -4i32 }
+        else if paths == "[]" { data = "{\"found\":false,\"type\":\"file_urls\"}" }
+        else { data = "{\"file_urls\":${paths},\"type\":\"file_urls\"}" }
+    } else if command == "clipboard-get" {
         let content: str = clipboard_content(board)
         if content == "" { result = -4i32 }
         else if content == "null" { data = "{\"found\":false,\"type\":\"text\"}" }
@@ -119,15 +138,15 @@ pub fn clipboard_report(command: str, text: str) -> str {
     } else {
         let clear: bool = command == "clipboard-clear"
         let value: Ptr = if clear { Ptr.null() } else { text.as_cstr() }
-        result = clipboard_replace(board, value)
+        result = if files { clipboard_files(board, text, false) } else { clipboard_replace(board, value) }
         let delivery: str = if clear { "delivered_unverified" } else { "delivered_verified" }
-        let kind: str = if clear { "" } else { ",\"type\":\"text\"" }
+        let kind: str = if clear { "" } else if files { ",\"type\":\"file_urls\"" } else { ",\"type\":\"text\"" }
         data = "{\"action\":\"${command}\",\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"clipboard_write\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\"}],\"target\":{\"kind\":\"clipboard\"}${kind}}"
     }
     objc_autoreleasePoolPop(pool)
-    if result == -10i32 { return reference_error(command, "INVALID_ARGS", "Invalid clipboard text") }
+    if result == -10i32 { return reference_error(command, "INVALID_ARGS", "Invalid clipboard input") }
     if board.is_null() || (command == "clipboard-get" && result != 0i32) {
-        return reference_error(command, "ACTION_FAILED", "Cannot access clipboard text")
+        return reference_error(command, "ACTION_FAILED", "Cannot access clipboard data")
     }
     if result != 0i32 {
         let code: str = if result == -16i32 { "APP_UNRESPONSIVE" } else { "ACTION_FAILED" }
@@ -150,7 +169,7 @@ pub fn clipboard_pipe() -> str {
         if n == 0i64 {
             let _ = copy_bytes(address_at(buffer, length), "".as_cstr(), 1u64)
             if strnlen(buffer, length) == length && valid_capture_text(buffer) {
-                result = clipboard_report("clipboard-set", Ptr.to_str(buffer))
+                result = clipboard_report("clipboard-set", Ptr.to_str(buffer), false)
             }
             break
         }
@@ -164,21 +183,42 @@ pub fn clipboard_cli(command: str, start: u64, limit: u64) -> u8 {
     let count: u64 = limit - start
     let arg: str = if count > 0u64 { std.sys.Env.raw_arg(start) } else { "" }
     if command == "clipboard-set" {
+        if arg == "--file-url" || (arg.len() >= 11u64 && fragment(arg, 0u64, 11u64) == "--file-url=") {
+            let paths: str = "["
+            let pos: u64 = start
+            while pos < limit {
+                let flag: str = std.sys.Env.raw_arg(pos)
+                pos = pos + 1u64
+                if paths.len() > 1u64 { paths.push(",") }
+                if flag == "--file-url" && pos < limit {
+                    paths.push(quoted(std.sys.Env.raw_arg(pos)))
+                    pos = pos + 1u64
+                } else if flag.len() >= 11u64 && fragment(flag, 0u64, 11u64) == "--file-url=" {
+                    paths.push(quoted(fragment(flag, 11u64, flag.len())))
+                } else { return help_error() }
+            }
+            paths.push("]")
+            return print_result(clipboard_report(command, paths, true))
+        }
         if count == 1u64 && arg == "--stdin" { return print_result(clipboard_pipe()) }
-        if count == 2u64 && arg == "--" { return print_result(clipboard_report(command, std.sys.Env.raw_arg(start + 1u64))) }
+        if count == 2u64 && arg == "--" { return print_result(clipboard_report(command, std.sys.Env.raw_arg(start + 1u64), false)) }
         if count > 1u64 || (arg.len() > 1u64 && arg.byte(0u64) == 45u8) { return help_error() }
-        return print_result(clipboard_report(command, arg))
+        return print_result(clipboard_report(command, arg, false))
     }
-    if count == 0u64 { return print_result(clipboard_report(command, "")) }
-    if command == "clipboard-get" && ((count == 1u64 && arg == "--format=text") || (count == 2u64 && arg == "--format" && std.sys.Env.raw_arg(start + 1u64) == "text")) {
-        return print_result(clipboard_report(command, ""))
+    if count == 0u64 { return print_result(clipboard_report(command, "", false)) }
+    if command == "clipboard-get" {
+        let format: str = ""
+        if count == 2u64 && arg == "--format" { format = std.sys.Env.raw_arg(start + 1u64) }
+        else if count == 1u64 && arg.len() >= 9u64 && fragment(arg, 0u64, 9u64) == "--format=" { format = fragment(arg, 9u64, arg.len()) }
+        if file_format(format) { return print_result(clipboard_report(command, "", true)) }
+        if format == "text" || format == "plaintext" || format == "plain_text" { return print_result(clipboard_report(command, "", false)) }
     }
     help_error()
 }
 
 pub fn clipboard_schemas() -> str {
-    let get: str = tool_schema("desktop_clipboard_get", "Read private text from the system clipboard.", "{\"format\":{\"type\":\"string\",\"enum\":[\"text\"]}}", false)
-    let set: str = tool_schema("desktop_clipboard_set", "Replace clipboard contents with plain text. Missing text means empty text.", "{\"text\":{\"type\":\"string\"}}", false)
+    let get: str = tool_schema("desktop_clipboard_get", "Read private text or file paths from the system clipboard.", "{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"file-urls\",\"file_urls\",\"fileurls\",\"plain_text\",\"plaintext\"]}}", false)
+    let set: str = tool_schema("desktop_clipboard_set", "Supply text or a list of existing absolute paths. Omission writes empty text.", "{\"text\":{\"type\":\"string\"},\"file_url\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1,\"maxItems\":1024}}", false)
     let clear: str = tool_schema("desktop_clipboard_clear", "Remove all system clipboard formats.", "{}", false)
     "${get},${set},${clear}"
 }
@@ -188,8 +228,8 @@ pub fn cua_clipboard_schemas() -> str {
     let read_hints: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
     let read_risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
     let read_tool: str = "{\"name\":\"clipboard_read\",\"description\":\"List available formats. Request private text only when authorized.\",\"inputSchema\":${read_schema},\"annotations\":${read_hints},\"capabilities\":[\"clipboard.read\",\"clipboard.types\"],\"risk\":${read_risk}}"
-    let schema: str = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"session\":{\"type\":\"string\"}},\"required\":[\"text\"],\"additionalProperties\":false}"
+    let schema: str = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"file_path\":{\"type\":\"string\"},\"session\":{\"type\":\"string\"}},\"oneOf\":[{\"required\":[\"text\"]},{\"required\":[\"file_path\"]}],\"additionalProperties\":false}"
     let annotations: str = "{\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false}"
     let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "${read_tool},{\"name\":\"clipboard_write\",\"description\":\"Replace clipboard contents with text.\",\"inputSchema\":${schema},\"annotations\":${annotations},\"capabilities\":[\"clipboard.write\",\"clipboard.write.text\",\"clipboard.types\"],\"risk\":${risk}}"
+    "${read_tool},{\"name\":\"clipboard_write\",\"description\":\"Write text or one absolute file reference.\",\"inputSchema\":${schema},\"annotations\":${annotations},\"capabilities\":[\"clipboard.write\",\"clipboard.write.text\",\"clipboard.write.file_url\",\"clipboard.types\"],\"risk\":${risk}}"
 }
