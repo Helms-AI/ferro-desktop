@@ -1238,3 +1238,23 @@ cleanup, session lifecycle integration, exact error details, deadlines,
 permission prompts, helper isolation, cross-application transfers and
 the Windows and Linux providers. Cua image writes currently accept PNG
 only. The embedded catalog has not changed.
+
+## 0.59.0 · Embedded background launch on macOS arm64
+
+Run `python3 -B ci/test_launch.py` after building the library. The
+[Objective-C client](../tests/fixtures/launch.m) overrides application
+lookup only in its own process to resolve a unique disposable test
+bundle. Launch Services starts a real accessory application. The client
+checks the title, PID, background state, process identity, reattachment,
+windowless launch, invalid identifiers, timeout bounds, zeroed failure
+output and safe repeated field release after destroying the adapter.
+
+The tests compile with both the shipped and pinned headers. The name
+lookup and windowless cases use the shipped header. These tests do not
+exercise installed-app discovery or the upstream runtime. The current
+implementation uses the older synchronous NSWorkspace launch selector
+with asynchronous, background and no-recents options. Explicit prompt
+and substitution controls, hard cancellation, interaction leases,
+startup settling, ambiguous installations, full launch options and
+detailed failure dispositions remain open. CLI, MCP, Linux and Windows
+launch implementations are separate work.

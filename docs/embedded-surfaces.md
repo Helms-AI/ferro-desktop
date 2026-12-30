@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-60 of 89 declared names exported.
+62 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_last_error_message` | `const char *(void)` | same spelling | exported |
 | `ad_last_error_platform_detail` | `const char *(void)` | same spelling | exported |
 | `ad_last_error_suggestion` | `const char *(void)` | same spelling | exported |
-| `ad_launch_app_exact` | `AdResult (const struct AdAdapter *, const char *, uint64_t, struct AdExactWindowInfo *)` | absent | absent |
+| `ad_launch_app_exact` | `AdResult (const struct AdAdapter *, const char *, uint64_t, struct AdExactWindowInfo *)` | same spelling | exported |
 | `ad_list_apps` | `AdResult (const struct AdAdapter *, struct AdAppList **)` | same spelling | exported |
 | `ad_list_displays` | `AdResult (const struct AdAdapter *, struct AdDisplayList **)` | same spelling | exported |
 | `ad_list_notifications` | `AdResult (const struct AdAdapter *, const struct AdNotificationFilter *, struct AdNotificationList **)` | absent | absent |
@@ -87,7 +87,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_notification_list_free` | `void (struct AdNotificationList *)` | absent | absent |
 | `ad_notification_list_get` | `const struct AdNotificationInfo *(const struct AdNotificationList *, uint32_t)` | absent | absent |
 | `ad_ref_entry_size` | `size_t (void)` | same spelling | exported |
-| `ad_release_exact_window_fields` | `void (struct AdExactWindowInfo *)` | absent | absent |
+| `ad_release_exact_window_fields` | `void (struct AdExactWindowInfo *)` | same spelling | exported |
 | `ad_resolve_element_exact` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, struct AdNativeHandle *)` | same spelling | exported |
 | `ad_screenshot` | `AdResult (const struct AdAdapter *, const struct AdScreenshotTarget *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdScreenshotTarget *, struct AdImageBuffer **)` | exported |
 | `ad_screenshot_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, struct AdImageBuffer **)` | exported |
