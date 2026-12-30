@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Reproduce a transient checked-state read failure before pressing a checkbox. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Verify the production checkbox and field behavior after bounded read recovery. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -33,6 +33,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.177.0 macOS regression — All 226 tests passed together in 286 seconds on the PR build, including MCP image delivery.
 - [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
 - [x] 0.179.0 WebKit retest — All nine affected methods passed together in 18.6 seconds without changing deadlines.
+- [x] 0.180.0 macOS checkbox preflight — A temporary read failure recovered with exactly one press. Invalid and persistently busy reads sent no press. All nine instrumented tests passed.
 - [ ] **Working now · WebKit field edits under load** — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -3574,3 +3575,7 @@ Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fix
 The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or errors, all in WebKit. Reports included missing tree content, deadline failures, unreadable checkbox state and unverified focus. All nine passed in a fresh run. The cause remains unconfirmed.
 
 [PR #161](https://github.com/Helms-AI/ferro-desktop/pull/161) merged with all five checks passing. WebKit state reads remain under investigation.
+
+## 0.180.0 — Checkbox read recovery
+
+[The instrumented test](../ci/test_snapshot_batches.py) reproduced an unreadable state after a temporary AXValue error. Ferro now checks the returned Boolean or number and retries a temporary pre-action read once. Both denied cases recorded zero presses. The original WebKit trace did not include the native error code.
