@@ -317,7 +317,6 @@ class Windows(unittest.TestCase):
                 reply = next(msg for msg in replies if msg.get("id")==index)
                 self.assertIn("result",reply,command[0].name)
                 data = reply["result"]["structuredContent"]
-                if command[0]==pin: print("Cua inventory fields",sorted(data),flush=True)
                 rows = data["windows"]
                 self.assertTrue(all(row["pid"]==self.fixture.pid for row in rows))
                 self.assertEqual({row["title"] for row in rows},set(self.names+["Tool fixture"]) if index<4 else set())

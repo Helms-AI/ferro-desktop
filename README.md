@@ -118,6 +118,13 @@ Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX1
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
 
+On Windows, use `ferro-desktop call list_windows '{"pid":123}'` or MCP
+`list_windows` to inspect one process. Replace 123 with the target PID.
+The result includes visible tool palettes and minimized windows. Use
+`on_screen_only` to exclude minimized and cloaked windows. Without a
+filter this discloses desktop titles. Higher z_index means nearer the
+front. Use `list-windows` for the accessibility IDs used by snapshot.
+
 On Windows, use `ferro-desktop call clipboard_read '{}'` or the MCP tool
 `clipboard_read` to list formats. Only request `{"include_text":true}`
 when authorized. The structured response then includes available text.

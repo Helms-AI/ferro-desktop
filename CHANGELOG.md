@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.70.0
+
+- Inspect titled Windows desktop windows with Cua-style `list_windows`.
+  Filter by PID, executable name substring or on-screen visibility.
+
 ## 0.69.0
 
 - List Windows clipboard formats through `clipboard_read` in the CLI
