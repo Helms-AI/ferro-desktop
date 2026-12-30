@@ -1,21 +1,5 @@
 namespace desktop;
 
-pub fn agent_placement_field(mut query: PlacementQuery, command: str, key: str, value: str) -> bool {
-    if key == "app" || key == "window_id" {
-        if value.len() < 3u64 || value.byte(0u64) != 34u8 { return false }
-        let label: str = decode_target(value)
-        if label == "" { return false }
-        if key == "app" && query.app == "" { query.app = label }
-        else if key == "window_id" && query.window == "" && saved_window_id(label) > 0u32 { query.window = label }
-        else { return false }
-        return true
-    }
-    if command == "move-window" {
-        if key != "x" && key != "y" { return false }
-    } else if key != "width" && key != "height" { return false }
-    placement_field(mut query,key,value)
-}
-
 pub fn placement_cli(command: str, start: u64, limit: u64) -> u8 {
     let args: str = "{"
     let i: u64 = start
@@ -46,7 +30,7 @@ pub fn placement_cli(command: str, start: u64, limit: u64) -> u8 {
 
 pub fn agent_placement(command: str, args: str) -> str {
     let query: PlacementQuery = empty_placement()
-    if !parse_placement(args,command,mut query) { return reference_error(command,"INVALID_ARGS","Invalid window arguments") }
+    if !parse_placement(args,command,mut query) || (query.window != "" && saved_window_id(query.window) == 0u32) { return reference_error(command,"INVALID_ARGS","Invalid window arguments") }
     let moving: bool = command == "move-window"
     let change: FrameChange = FrameChange { position:moving,size:!moving,frame:query.frame,tolerance:2.0,size_threshold:0.0 }
     if !valid_frame_change(change) { return reference_error(command,"INVALID_ARGS","Invalid window geometry") }

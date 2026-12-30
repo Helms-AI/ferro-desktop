@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.84.0
+
+- Set the visible frame of a restored Windows window by process and window ID.
+  The request preserves stacking order and does not request activation.
+- Request X11 window placement with `set_window_frame` and verify the
+  result against the window list. Report unchanged geometry when a
+  window manager ignores the request.
+
 ## 0.83.0
 
 - Use `move-window` and `resize-window` or their MCP equivalents with window IDs from `list-windows`.

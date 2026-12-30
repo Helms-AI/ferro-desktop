@@ -1473,6 +1473,42 @@ class LinuxDesktop(unittest.TestCase):
                                      json.loads(json.dumps(expected["tree"]).replace(expected["snapshot_id"],"ID")))
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
+    def test_windows_frame(self) -> None:
+        def frames() -> dict[int,dict[str,int]]:
+            listed = json.loads(self.cli("call","list_windows",json.dumps({"pid":self.app.pid})))
+            return {row["window_id"]:row["bounds"] for row in listed["windows"] if row["pid"]==self.app.pid}
+
+        original = frames()
+        self.assertEqual(len(original),2)
+        target,sibling = sorted(original)
+        first = original[target]
+        args = {"pid":self.app.pid,"window_id":target,"x":74.5,"y":88,
+                "width":first["width"]+41,"height":first["height"]+38}
+        raw = json.dumps(args)
+        for bad in (raw[:-1]+',"pid":1}',raw[:-1]+',"extra":0}',
+                    json.dumps({**args,"width":0}),json.dumps({**args,"window_id":4294967295}),
+                    json.dumps({**args,"pid":self.app.pid+1})):
+            refused = subprocess.run([self.bin,"call","set_window_frame",bad],capture_output=True,timeout=5)
+            self.assertNotEqual(refused.returncode,0)
+        for env in ({"WAYLAND_DISPLAY":"wayland-test"},{"XDG_SESSION_TYPE":"wayland"}):
+            blocked = subprocess.run([self.bin,"call","set_window_frame",raw],env={**os.environ,**env},
+                                     capture_output=True,timeout=5)
+            self.assertNotEqual(blocked.returncode,0)
+        self.assertEqual(frames(),original)
+        result = json.loads(self.cli("call","set_window_frame",raw))
+        self.assertEqual(result["route"],"system_api")
+        self.assertEqual(result["delivery"],{"mode":"not_applicable"})
+        managed = bool(os.environ.get("FERRO_TEST_WM"))
+        self.assertEqual(result["effect"],"confirmed" if managed else "suspected_noop")
+        expected = {"x":75,"y":88,"width":first["width"]+41,"height":first["height"]+38}
+        self.assertEqual(frames(),{target:expected if managed else first,sibling:original[sibling]})
+        request = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"set_window_frame",
+                   "arguments":{"pid":self.app.pid,"window_id":target,**first}}}
+        reply = json.loads(subprocess.check_output([self.bin,"mcp"],input=json.dumps(request)+"\n",text=True,timeout=5))
+        self.assertEqual(reply["result"]["structuredContent"]["effect"],"confirmed")
+        self.assertEqual(frames(),original)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
     def test_windows_cua(self) -> None:
         params = {"pid":self.app.pid,"on_screen_only":True}
         result = json.loads(self.cli("call","list_windows",json.dumps(params)))
@@ -1582,6 +1618,8 @@ class LinuxDesktop(unittest.TestCase):
         pages = {p["mcp_tool"]:p for p in catalog["commands"] if p["mcp_tool"]}
         self.assertEqual({k:v["input_schema"] for k,v in pages.items()},live)
         self.assertTrue(pages["desktop_click"]["mutates_ui"])
+        self.assertTrue(pages["set_window_frame"]["mutates_ui"])
+        self.assertFalse(live["set_window_frame"]["additionalProperties"])
         self.assertTrue(pages["desktop_scroll_to"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll_to"]["properties"]),{"ref_id","timeout_ms"})
         self.assertFalse(pages["desktop_snapshot"]["mutates_ui"])
@@ -1595,7 +1633,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),29)
+        self.assertEqual(len(pages),30)
         self.assertEqual(live["get_desktop_state"]["required"],["metadata_only"])
         self.assertEqual(live["get_desktop_state"]["properties"]["metadata_only"]["enum"],["display","pointer"])
         self.assertFalse(pages["get_desktop_state"]["mutates_ui"])

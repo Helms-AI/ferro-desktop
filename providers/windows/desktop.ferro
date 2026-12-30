@@ -1,9 +1,10 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.83.0" }
+pub fn product_version() -> str { "0.84.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
+    let placement: str = placement_schema()
     let inventory: str = tool_schema("list_windows","List titled Windows desktop windows in front-to-back order","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
     let read: str = cua_clipboard_read_schema()
     let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
@@ -27,7 +28,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${clipboard},${read},${inventory},${metadata},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${metadata},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -44,6 +45,12 @@ pub fn observe(command: str, app: str) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
+    if name == "set_window_frame" {
+        let result: str = win_placement(member(params,"arguments"))
+        let failed: str = if member(result,"refusal") != "" { "true" } else { "false" }
+        let message: str = if failed == "true" { member(member(result,"refusal"),"message") } else { member(result,"summary") }
+        return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${message}}],\"structuredContent\":${result},\"isError\":${failed}}")
+    }
     if name == "list_windows" || name == "get_desktop_state" {
         let args: str = member(params,"arguments")
         let output: str = if name == "list_windows" { win_list_windows(args) } else { win_desktop_metadata(args) }
@@ -128,6 +135,14 @@ pub fn main() -> u8 {
     if wants_help(command,start,count) { return run_help(first,count) }
     if command == "mcp" && count == start { return serve(session,false,headed) }
     let tool: str = if command == "call" && start < count { std.sys.Env.raw_arg(start) } else { command }
+    if tool == "set_window_frame" {
+        let frame_index: u64 = if command == "call" { first + 2u64 } else { first + 1u64 }
+        if frame_index + 1u64 != count { return help_error() }
+        let output: str = win_placement(std.sys.Env.raw_arg(frame_index))
+        if member(output,"refusal") != "" { std.sys.Stdio.write_err("${output}\n"); return 1u8 }
+        std.sys.Stdio.write_out("${output}\n")
+        return 0u8
+    }
     if tool == "clipboard_read" || tool == "list_windows" || tool == "get_desktop_state" {
         let index: u64 = if command == "call" { start + 1u64 } else { start }
         if tool == "get_desktop_state" {
