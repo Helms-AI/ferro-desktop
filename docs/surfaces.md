@@ -202,7 +202,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | same schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | same schema |
 | `desktop_minimize` | `app`, `window_id` | — | `855eed88057f` | same schema |
-| `desktop_mouse_click` | `button`, `count`, `modifiers`, `xy*` | — | `a572fb12fd11` | absent |
+| `desktop_mouse_click` | `button`, `count`, `modifiers`, `xy*` | — | `a572fb12fd11` | same schema |
 | `desktop_mouse_down` | `button`, `modifiers`, `xy*` | — | `73c8f7f07c97` | same schema |
 | `desktop_mouse_move` | `xy*` | — | `1f078061e38a` | different schema |
 | `desktop_mouse_up` | `button`, `modifiers`, `xy*` | — | `73c8f7f07c97` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-58 advertised tools.
+59 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -406,6 +406,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | local schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | local schema |
 | `desktop_minimize` | `app`, `window_id` | — | `855eed88057f` | local schema |
+| `desktop_mouse_click` | `button`, `count`, `modifiers`, `xy*` | — | `a572fb12fd11` | local schema |
 | `desktop_mouse_down` | `button`, `modifiers`, `xy*` | — | `73c8f7f07c97` | local schema |
 | `desktop_mouse_move` | `xy*` | — | `d28213b7a7e0` | local schema |
 | `desktop_mouse_up` | `button`, `modifiers`, `xy*` | — | `73c8f7f07c97` | local schema |

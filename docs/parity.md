@@ -21,6 +21,7 @@ can ship together. Each release still needs platform and failure checks.
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
 | 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.143.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally. Hosted checks and a Windows menu timeout need verification. Live alerts and focus restoration remain open. |
 | [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
+| 0.148.0 | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
 
 The [two latest Cua commits](https://github.com/trycua/cua/compare/d7b3434713468806618c3951b4773a44bc38b7e3...3c90423c5763eb5fe45cdb028deb8a2bfafca423)
 through 3c90423c left the driver unchanged on December 30.
@@ -119,7 +120,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `hover`
 - [ ] `drag` — 0.137.0 covers C event construction in the macOS recorder. Physical delivery remains open.
 - [ ] `mouse-move` — 0.135.0 covers macOS C moves and interruption in a recorder. Physical delivery remains open.
-- [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. Physical delivery remains open.
+- [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. 0.148.0 adds recorded CLI and MCP clicks. Physical delivery remains open.
 - [ ] `mouse-down` — 0.147.0 covers macOS CLI and MCP stateless refusal. Other platforms remain open.
 - [ ] `mouse-up` — 0.147.0 covers macOS CLI and MCP stateless refusal. Other platforms remain open.
 - [ ] `mouse-wheel` — 0.136.0 covers the macOS C recorder. Physical routing and application response remain open.
@@ -2819,3 +2820,16 @@ requests return `ACTION_NOT_SUPPORTED` because a stateless process cannot
 guarantee release. The CLI comparison used the pinned headless executable.
 The Ferro CLI and MCP recorder had no system event posting symbol.
 These checks establish refusal behavior only.
+
+## 0.148.0 — macOS coordinate clicks
+
+The CLI initially exited with status 2. The new command and MCP tool
+validate points, buttons, counts and distinct modifier keys. Headless
+policy takes precedence over the click limit for valid unsigned counts.
+Tests compared counts of 0, 101 and 4294967295 against the pinned CLI.
+
+The recording executable cannot post system events. Both interfaces
+produced two pointer moves and two right button press and release pairs
+with Shift held and click states 1 and 2. The response marks delivery
+unverified and automatic retries unsafe. The recorder does not prove
+the effect on a real application.

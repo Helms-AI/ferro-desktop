@@ -2,6 +2,7 @@
 #include "agent_desktop.h"
 #include "recording_cache.h"
 #include <assert.h>
+#include <stdlib.h>
 
 static CGPoint position;
 static int revoke_at, right_after;
@@ -10,6 +11,15 @@ static int posted,deny,held,ignore,takeover;
 static CGEventType types[12];
 static CGEventFlags flags[12];
 static int64_t clicks[12];
+
+__attribute__((destructor)) static void verify_cli_click(void) {
+    if (!getenv("CHECK_DOUBLE_CLICK")) return;
+    assert(posted==6 && position.x==40 && position.y==50);
+    for (int i=2;i<6;i++) {
+        assert(types[i]==(i%2?kCGEventRightMouseUp:kCGEventRightMouseDown));
+        assert(flags[i]==kCGEventFlagMaskShift && clicks[i]==i/2);
+    }
+}
 
 bool fixtureTrusted(void) { return !deny; }
 bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
