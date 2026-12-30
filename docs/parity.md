@@ -2233,7 +2233,7 @@ The shared registry uses WinSQLite in memory. Windows app inventory
 under the Cua name, UIA token binding, browser and recording tools,
 daemon transport and long-running expiry verification remain open.
 
-### Unfocused WebKit field writes
+### Unfocused WebKit field writes (0.112.0)
 
 In a fresh fixture, both the macOS agent pin and Ferro returned
 `ACTION_FAILED` with unsafe retry and an unchanged empty AX value.
@@ -2241,3 +2241,11 @@ The pin reported `delivered_unverified` after a successful AX call,
 while Ferro reported `unknown`. Default text also returned the prompt
 in the pin and an empty string in Ferro. Keep these gaps separate
 from successful focused text entry.
+
+The WebKit regression now confirms accepted but unverified writes
+remain unsafe to repeat without echoing the submitted value. Native
+write errors still return unknown delivery. Empty and whitespace-only
+values use the accessible label for readable text. Explicit value
+reads preserve the literal string. Nonblank values retain surrounding
+spaces. Other roles, inaccessible readback and the complete structured
+diagnostic steps remain open.

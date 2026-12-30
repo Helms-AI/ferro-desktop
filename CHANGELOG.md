@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.112.0
+
+- macOS field reads distinguish readable text from literal contents.
+  A successful Accessibility write with mismatched readback reports
+  unverified delivery and remains unsafe to repeat.
+
 ## 0.111.0
 
 - Add private sessions to Windows legacy and text-only MCP with
