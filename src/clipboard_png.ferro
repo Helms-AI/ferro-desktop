@@ -5,62 +5,9 @@ extern fn CGImageSourceGetCount(source: Ptr) -> u64
 extern fn CGImageSourceGetStatus(source: Ptr) -> i32
 extern fn CGImageSourceGetStatusAtIndex(source: Ptr, index: u64) -> i32
 extern fn CGImageSourceCreateImageAtIndex(source: Ptr, index: u64, options: Ptr) -> Ptr
-extern fn crc32(initial: u64, buffer: Ptr, count: u32) -> u64
 extern fn pread(fd: i32, buffer: Ptr, count: u64, offset: i64) -> i64
 @link_name("open")
 extern fn png_open(path: Ptr, flags: i32) -> i32
-
-pub fn png_byte(data: Ptr, pos: u64) -> u64 {
-    let byte: u32 = 0u32
-    let _ = read_id(mut byte, address_at(data, pos), 1u64)
-    byte.to_u64()
-}
-
-pub fn png_word(data: Ptr, pos: u64) -> u64 {
-    let result: u64 = 0u64
-    let i: u64 = 0u64
-    while i < 4u64 {
-        result = result * 256u64 + png_byte(data, pos + i)
-        i = i + 1u64
-    }
-    result
-}
-
-pub fn png_chunks(data: Ptr, size: u64) -> bool {
-    if size < 45u64 || size > 67108864u64 { return false }
-    if png_word(data, 0u64) != 2303741511u64 || png_word(data, 4u64) != 218765834u64 { return false }
-    let width: u64 = png_word(data, 16u64)
-    let height: u64 = png_word(data, 20u64)
-    if height == 0u64 || width == 0u64 || width > 67108864u64 / height { return false }
-    let pos: u64 = 8u64
-    let count: u64 = 0u64
-    let pixels: bool = false
-    let ended: bool = false
-    while pos + 12u64 <= size && count < 65536u64 {
-        let length: u64 = png_word(data, pos)
-        let next: u64 = pos + length + 12u64
-        if next > size { return false }
-        let kind: u64 = png_word(data, pos + 4u64)
-        let i: u64 = 0u64
-        while i < 4u64 {
-            let code: u64 = png_byte(data, pos + 4u64 + i)
-            if !(code >= 65u64 && code <= 90u64) && !(i != 2u64 && code >= 97u64 && code <= 122u64) { return false }
-            i = i + 1u64
-        }
-        if crc32(0u64, address_at(data, pos + 4u64), (length + 4u64).to_u32()) != png_word(data, next - 4u64) { return false }
-        if count == 0u64 {
-            if kind != 1229472850u64 || length != 13u64 { return false }
-        } else if kind == 1229472850u64 { return false }
-        else if kind == 1229209940u64 {
-            if ended { return false }
-            pixels = true
-        } else if kind == 1229278788u64 { return pixels && length == 0u64 && next == size }
-        else if pixels { ended = true }
-        pos = next
-        count = count + 1u64
-    }
-    false
-}
 
 pub fn valid_png(data: Ptr) -> bool {
     if data.is_null() || !png_chunks(CFDataGetBytePtr(data), CFDataGetLength(data).to_u64()) { return false }
@@ -177,3 +124,6 @@ pub fn export_clipboard_png(bytes: Ptr, output: str, session: str) -> str {
     let file: str = quoted(path)
     "{\"type\":\"image\",\"path\":${file},\"width\":${width},\"height\":${height}}"
 }
+
+pub fn png_allocate(size: u64) -> Ptr { CFAllocatorAllocate(Ptr.null(),size.to_i64(),0u64) }
+pub fn png_release(memory: Ptr) { CFAllocatorDeallocate(Ptr.null(),memory) }

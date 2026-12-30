@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.72.0" }
+pub fn product_version() -> str { "0.73.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -25,7 +25,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let inventory: str = tool_schema("list_windows","List X11 client windows in stacking order when available","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
     let read: str = cua_clipboard_read_schema()
     let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
-    let clipboard: str = tool_schema("desktop_clipboard_get","Read private clipboard text or local file references on X11","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
+    let clipboard: str = tool_schema("desktop_clipboard_get","Read X11 text or file references, or export a PNG to a new absolute path","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\",\"image\",\"png\"]},\"out\":{\"type\":\"string\"}}",false)
     let delay: str = wait_schema()
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
@@ -65,7 +65,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     if name == "desktop_clipboard_get" {
         let requested: ClipboardFormat = requested_clipboard_format("text")
-        if !clipboard_get_args(member(params,"arguments"),mut requested) { return rpc_error(request.id,32602u32,"Expected text, file_urls or auto format") }
+        if !x11_output_rpc(member(params,"arguments"),mut requested) { return rpc_error(request.id,32602u32,"Choose text, file_urls or auto. Image export requires an absolute out path.") }
         return tool_result(request,linux_clipboard("clipboard-get",requested))
     }
     if name == "desktop_mouse_move" {
@@ -141,8 +141,8 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
     }
     if command == "clipboard-clear" && count == 1u64 { return linux_clipboard(command,requested_clipboard_format("text")) }
     if command == "clipboard-get" {
-        let format: str = clipboard_cli_format(start,count - 1u64)
-        if accepts_clipboard_format(format) { return linux_clipboard(command,requested_clipboard_format(format)) }
+        let requested: ClipboardFormat = requested_clipboard_format("text")
+        if x11_output_cli(start,count-1u64,mut requested) { return linux_clipboard(command,requested) }
         return ""
     }
     if command == "list-displays" && count == 1u64 { return linux_displays() }

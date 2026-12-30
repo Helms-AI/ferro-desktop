@@ -1,0 +1,126 @@
+namespace desktop;
+
+pub fn png_allocate(size: u64) -> Ptr { g_malloc0(size) }
+pub fn png_release(memory: Ptr) { g_free(memory) }
+
+extern fn linkat(old_dir: i32, old_name: Ptr, new_dir: i32, new_name: Ptr, flags: i32) -> i32
+extern fn pwrite(fd: i32, bytes: Ptr, size: u64, offset: i64) -> i64
+extern fn fsync(fd: i32) -> i32
+
+pub fn export_png_at(directory: i32, name: str, data: Ptr, size: u64) -> bool {
+    // Linux arm64 O_TMPFILE | O_WRONLY | O_CLOEXEC. Link only a complete
+    // unnamed inode, refusing an existing destination including a symlink.
+    let fd: i32 = openat(directory,".".as_cstr(),4734977i32,384i32)
+    if fd < 0i32 { return false }
+    let pos: u64 = 0u64
+    while pos < size {
+        let written: i64 = pwrite(fd,png_offset(data,pos),size-pos,pos.to_i64())
+        if written <= 0i64 { break }
+        pos = pos + written.to_u64()
+    }
+    let ok: bool = pos == size && fsync(fd) == 0i32 && linkat(fd,"".as_cstr(),directory,name.as_cstr(),4096i32) == 0i32
+    let _ = g_close(fd,Ptr.null())
+    ok
+}
+
+pub fn publish_png(path: str, data: Ptr, size: u64) -> bool {
+    // Anchor every component with O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC.
+    let dir: i32 = openat(-100i32,"/".as_cstr(),573440i32,0i32)
+    if dir < 0i32 { return false }
+    let first: u64 = 1u64
+    let ok: bool = false
+    while first < path.len() {
+        let end: u64 = first
+        while end < path.len() && path.byte(end) != 47u8 { end = end + 1u64 }
+        let name: str = fragment(path,first,end)
+        if name == "" || name == "." || name == ".." { break }
+        if end == path.len() {
+            ok = export_png_at(dir,name,data,size)
+            break
+        }
+        let next: i32 = openat(dir,name.as_cstr(),573440i32,0i32)
+        if next < 0i32 { break }
+        let _ = g_close(dir,Ptr.null())
+        dir = next
+        first = end + 1u64
+    }
+    let _ = g_close(dir,Ptr.null())
+    ok
+}
+
+pub fn x11_png_result(path: str, data: Ptr, size: u64) -> str {
+    if !png_chunks(data,size) || !png_pixels(data,size) {
+        return linux_failure("clipboard-get","ACTION_FAILED","Invalid clipboard PNG")
+    }
+    if !publish_png(path,data,size) {
+        return linux_failure("clipboard-get","ACTION_FAILED","Choose a new file in a writable directory without symlinks")
+    }
+    let width: u64 = png_word(data,16u64)
+    let height: u64 = png_word(data,20u64)
+    let output: str = quoted(path)
+    clipboard_get_success("{\"type\":\"image\",\"path\":${output},\"width\":${width},\"height\":${height}}")
+}
+
+pub fn x11_output_args(format: str, path: str, mut request: ClipboardFormat) -> bool {
+    if format != "image" && format != "png" && format != "auto" { return false }
+    if path.len() < 2u64 || path.len() >= 4096u64 || path.byte(0u64) != 47u8 { return false }
+    for i in 0..path.len() {
+        if path.byte(i) == 0u8 { return false }
+    }
+    request = requested_clipboard_format(format)
+    request.output = path
+    true
+}
+
+pub fn x11_output_rpc(raw: str, mut request: ClipboardFormat) -> bool {
+    if clipboard_get_args(raw,mut request) { return true }
+    let start: u64 = whitespace(raw,0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw,start,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw,start+1u64)
+    let format: str = ""
+    let output: str = ""
+    for i in 0..2u64 {
+        if pos >= end-1u64 { return false }
+        let stop: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,stop))
+        let first: u64 = whitespace(raw,whitespace(raw,stop)+1u64)
+        if raw.byte(first) != 34u8 { return false }
+        let last: u64 = string_end(raw,first)
+        let value: str = decode_target(fragment(raw,first,last))
+        if value == "" { return false }
+        if key == "format" && format == "" { format = value }
+        else if key == "out" && output == "" { output = value }
+        else { return false }
+        pos = whitespace(raw,last)
+        if i == 0u64 { pos = whitespace(raw,pos+1u64) }
+    }
+    pos == end-1u64 && x11_output_args(format,output,mut request)
+}
+
+pub fn x11_output_cli(first: u64, count: u64, mut request: ClipboardFormat) -> bool {
+    let format: str = clipboard_cli_format(first,count)
+    if accepts_clipboard_format(format) {
+        request = requested_clipboard_format(format)
+        return true
+    }
+    format = ""
+    let output: str = ""
+    let pos: u64 = first
+    while pos < first+count {
+        let flag: str = std.sys.Env.raw_arg(pos)
+        pos = pos + 1u64
+        let split: u64 = 0u64
+        while split < flag.len() && flag.byte(split) != 61u8 { split = split + 1u64 }
+        let key: str = fragment(flag,0u64,split)
+        let value: str = ""
+        if split < flag.len() { value = fragment(flag,split+1u64,flag.len()) }
+        else if pos < first+count { value = std.sys.Env.raw_arg(pos); pos = pos + 1u64 }
+        if value == "" { return false }
+        if key == "--format" && format == "" { format = value }
+        else if key == "--out" && output == "" { output = value }
+        else { return false }
+    }
+    x11_output_args(format,output,mut request)
+}

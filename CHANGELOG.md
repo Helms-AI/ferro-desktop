@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.73.0
+
+- Export an X11 clipboard PNG to a new absolute path through CLI or MCP.
+  The export preserves original bytes and refuses existing files and
+  symlinks. Linux and macOS share PNG validation with system zlib.
+
 ## 0.72.0
 
 - Select file references or text automatically on Windows and X11.

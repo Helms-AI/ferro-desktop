@@ -215,6 +215,10 @@ if "--clipboard" in sys.argv:
         def transfer(widget: Gtk.Widget, data: Gtk.SelectionData, info: int, timestamp: int) -> None:
             if "--trace-selection" in sys.argv: print("text requested",flush=True)
             raw = "café".encode("latin1" if target == "STRING" else "utf8")
+            if target=="image/png":
+                import base64
+                raw = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+                if "--bad-png" in sys.argv: raw = raw[:-1]+b"\0"
             if target in ("text/uri-list","x-special/gnome-copied-files"):
                 raw = (b"# local\r\nfile:///tmp/caf%C3%A9%20%23.txt\r\nfile://remote/tmp/private\n"
                        b"https://example.invalid/\nfile://LOCALHOST/tmp/second+item\n")
