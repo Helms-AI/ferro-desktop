@@ -98,12 +98,6 @@ pub fn parse_token_args(raw: str, click: bool, nested: bool, mut command: TokenC
     command.snapshot != "" && (click || command.has_value)
 }
 
-pub fn token_refusal(code: str, message: str, details: str) -> DiscoveryResult {
-    let text: str = quoted(message)
-    let data: str = "{\"status\":\"refused\",\"refusal\":{\"code\":\"${code}\",\"message\":${text}${details}}}"
-    DiscoveryResult { content: message, structured: data, failed: true }
-}
-
 pub fn stale_token() -> DiscoveryResult {
     token_refusal("stale_element_token", "Read get_window_state again to obtain a current element_token.", "")
 }

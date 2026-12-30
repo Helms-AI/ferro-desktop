@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.110.0
+
+- Linux Cua MCP profiles now support private sessions and five desktop
+  tools. The Linux runtime requires the system SQLite library.
+
 ## 0.109.0
 
 - Make the macOS read-only permission report available through

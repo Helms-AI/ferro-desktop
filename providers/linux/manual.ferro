@@ -159,5 +159,5 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_clear" {
         return HelpPage { path: "clear", usage: "ferro-desktop clear REF [--timeout-ms MS]", options: "Requires an editable field. No value argument.", argv: "[\"ferro-desktop\",\"clear\",\"\$REF\"]", output: "Reports verified delivery only after observing an empty field.", effects: "Removes existing field contents. No clipboard access or focus change." }
     }
-    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line on stdin.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "One JSON response per request. Use tools/list for schemas.", effects: "Only explicit tool calls access the desktop. Closing stdin releases live handles. Named snapshots remain available until replacement or expiry." }
+    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line on stdin. Use --legacy-mcp or --text-only for private sessions on this connection.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "One JSON response per request. Use tools/list for schemas.", effects: "Only explicit tool calls access the desktop. Closing stdin releases live handles. Named snapshots remain available until replacement or expiry." }
 }

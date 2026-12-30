@@ -11,13 +11,6 @@ pub fn cua_read_tools() -> str {
     "${windows_tool},${apps_tool},${metadata}"
 }
 
-pub fn sdk_lifecycle_schema(name: str, operation: str, description: str, fields: str) -> str {
-    let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
-    let risk: str = "{\"class\":\"r0\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
-    let input: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[],\"additionalProperties\":true}"
-    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":${input},\"capabilities\":[\"session.lifecycle.${operation}\"],\"risk\":${risk},\"annotations\":${annotations}}"
-}
-
 pub fn cua_embedded_catalog() -> str {
     let listing: str = list_sessions_schema()
     let status: str = get_session_schema()
@@ -191,4 +184,41 @@ pub fn find_schema() -> str {
 pub fn state_schema(action: str, description: str) -> str {
     let properties: str = "{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"}}"
     "{\"name\":\"desktop_${action}\",\"description\":\"agent-desktop ${action}: ${description}\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":${properties},\"type\":\"object\"}}"
+}
+
+pub fn connection_label() -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let id: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+    let implicit: str = "mcp-${id}"
+    objc_autoreleasePoolPop(pool)
+    implicit
+}
+
+pub fn legacy_tool(tool: str) -> bool {
+    tool == "check_permissions" || is_inventory(tool) || tool == "set_window_frame" ||
+        tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
+}
+
+pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
+    let sessions: StdioSessions = refs.sessions
+    if tool == "check_permissions" { return rpc_result(request,inventory_wire(permission_probe(raw))) }
+    if tool == "set_window_frame" {
+        let missing: str = missing_frame_field(raw)
+        if missing != "" {
+            let detail: str = "missing field `${missing}`"
+            let data: str = "{\"code\":\"invalid_arguments\",\"detail\":\"${detail}\",\"tool\":\"set_window_frame\"}"
+            let error: DiscoveryResult = DiscoveryResult { content:"set_window_frame: invalid arguments: ${detail}",structured:data,failed:true }
+            return rpc_result(request,inventory_wire(error))
+        }
+    }
+    if binding.generation == "" || (tool != "get_window_state" && tool != "click" && tool != "set_value") { return dispatch_tool(request,params,mut refs) }
+    // A fresh generation never falls back to a previous token cache.
+    let private_refs: References = empty_refs()
+    private_refs.history = sessions.db
+    private_refs.text_only = refs.text_only
+    let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,mut private_refs)
+    // Keep only the bounded snapshot history between calls. Re-resolve native
+    // elements against the current session generation on every action.
+    discard(mut private_refs)
+    reply
 }
