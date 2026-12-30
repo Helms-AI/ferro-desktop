@@ -13,10 +13,13 @@ from test_interop import BINARY
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 
-def exchange(binary: Path, pid: int) -> list[str]:
-    flags = ["--direct", "--no-overlay"] if binary == PIN else ["--packed-mcp"]
+def exchange(binary: Path, pid: int, *, allow_focus: bool = False) -> list[str]:
+    flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
             {"select":pid,"focus":True}, {"select":pid}, {"select":0}, {}]
+    if allow_focus:
+        flags.append("--allow-foreground")
+        args = [{"focus":True},{"select":pid,"focus":True}]
     frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
         "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
         json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"}),
@@ -89,6 +92,28 @@ class PackedApps(unittest.TestCase):
                     self.assertEqual(len(replies[2]["result"]["tools"]),1)
                     initial = next(json.loads(line) for line in exchange(binary,app.pid) if json.loads(line).get("id")==9)
                     self.assertTrue("Selected: none." in initial["result"]["content"][0]["text"])
+
+    def test_focus_requires_selection(self) -> None:
+        for binary in (PIN,BINARY):
+            if binary == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=binary.name):
+                replies = {json.loads(line)["id"]:json.loads(line) for line in exchange(binary,0,allow_focus=True)
+                           if "id" in json.loads(line)}
+                self.assertEqual(replies[3]["result"]["content"][0]["text"],"focus requires select or launch")
+                self.assertTrue(replies[4]["result"]["isError"])
+
+    def test_focus_grant_scope(self) -> None:
+        for flags in (["--allow-foreground"],["--packed-mcp","--foreground"],
+                      ["--packed-mcp","--allow-foreground","--headed"]):
+            result = subprocess.run([BINARY,"mcp",*flags],input="",text=True,capture_output=True,timeout=5)
+            self.assertNotEqual(result.returncode,0)
+        for flags in ([],["--allow-foreground"]):
+            frame = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                "name":"desktop_mouse_down","arguments":{}}})
+            reply = subprocess.check_output([BINARY,"mcp","--packed-mcp",*flags],
+                                            input=frame+"\n",text=True,timeout=5)
+            self.assertEqual(json.loads(reply)["error"]["code"],-32602)
 
     def test_packed_refusals(self) -> None:
         invalid = ['{"select":1,"select":2}', '{"focus":0}', '{"extra":true}',

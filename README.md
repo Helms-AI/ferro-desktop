@@ -839,7 +839,13 @@ appears with `other_space: true`. Multiple unranked windows have no front
 window ID. Unknown Space membership alone cannot make a window eligible.
 Use `{"select":123}` with a listed PID and call `apps` again to see the
 selection. It lasts only for this connection. An invalid PID leaves the
-previous selection intact. Focus and launch are unavailable. Browser hints, `computer` and `browser` remain open on the parity checklist.
+previous selection intact.
+
+To allow focus only, start `ferro-desktop mcp --packed-mcp --allow-foreground`.
+Pass `{"select":123,"focus":true}` to `apps`. The driver verifies the process
+and exact window. An ambiguous window order prevents activation. This flag
+does not grant physical input. Launch, browser hints, `computer` and `browser`
+remain open on the parity checklist.
 
 ## Private Cua sessions on Linux
 

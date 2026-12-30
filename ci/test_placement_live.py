@@ -13,6 +13,7 @@ sys.path.insert(0,str(BUILD.parent / "tests"))
 from fixture_app import Fixture, build_fixture
 from test_browser import read_event
 from test_interop import run_driver
+from test_packed_apps import exchange
 
 
 class Bounds(TypedDict):
@@ -49,6 +50,28 @@ def invoke(probe: Probe, pid: int, window: int, frame: Bounds, *flags: str) -> s
 
 
 class LivePlacement(unittest.TestCase):
+    def test_packed_focus(self) -> None:
+        name = "FerroPackedFocus"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        ids = windows(app.pid)
+        self.assertEqual(len(ids),2)
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            witness = Probe(AGENT,Path(directory))
+            for binary in (CUA,FERRO):
+                with self.subTest(driver=binary.name):
+                    replies = {json.loads(line)["id"]:json.loads(line) for line in exchange(binary,app.pid,allow_focus=True)
+                               if "id" in json.loads(line)}
+                    text = replies[9]["result"]["content"][0]["text"]
+                    apps = json.JSONDecoder().raw_decode(text.split("first: ",1)[1])[0]
+                    target = next(row["window_id"] for row in apps if row["pid"]==app.pid)
+                    self.assertIn(target,ids)
+                    result = replies[4]["result"]
+                    self.assertFalse(result.get("isError"),result["content"][0]["text"][:110])
+                    rows = json.loads(witness.run("list-windows","--app",name))["data"]
+                    self.assertEqual([w["id"] for w in rows if w["is_focused"]],[f"w-{target}"])
+
     def test_bring_to_front(self) -> None:
         pinned("deps/cuda-drivers")
         name = "FerroFrontScoped"

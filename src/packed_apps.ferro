@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub struct PackedSelection { pub enabled: bool, pub pid: i32, pub instance: str }
+pub struct PackedSelection { pub enabled: bool, pub allow_focus: bool, pub pid: i32, pub instance: str }
 
 pub fn packed_message(request: RequestContext, message: str, failed: bool) -> str {
     let text: str = quoted(message)
@@ -11,7 +11,7 @@ pub fn packed_message(request: RequestContext, message: str, failed: bool) -> st
 pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str {
     if !refs.packed.enabled { return "" }
     if method == "\"tools/list\"" {
-        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List visible apps or select a PID. Focus is disabled.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
+        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List visible apps or select a PID. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
     }
     if method != "\"tools/call\"" { return "" }
     if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
@@ -39,14 +39,19 @@ pub fn profile_response(request: RequestContext, method: str, params: str, mut r
     if (!sdk_optional_null(raw) && ((pid == 0u64 && raw != "0") || pid > 4294967295u64)) || (focus != "" && focus != "false" && focus != "true") || (!sdk_optional_null(launch) && launch.byte(0u64) != 34u8) {
         return rpc_error(request.id,32602u32,"Invalid apps request, nothing sent: invalid type")
     }
-    if focus == "true" { return packed_message(request,"Window focus is disabled.",true) }
+    if focus == "true" && !refs.packed.allow_focus {
+        return packed_message(request,"Window focus is disabled. Start packed MCP with --allow-foreground for focus only.",true)
+    }
+    if focus == "true" && sdk_optional_null(raw) && sdk_optional_null(launch) {
+        return packed_message(request,"focus requires select or launch",true)
+    }
     if !sdk_optional_null(launch) {
         if !sdk_optional_null(raw) { return packed_message(request,"use either select or launch",true) }
         return packed_message(request,"Launch is unavailable.",true)
     }
-    if sdk_optional_null(raw) { return packed_inventory(request,0i32,mut refs.packed) }
+    if sdk_optional_null(raw) { return packed_inventory(request,0i32,false,mut refs.packed) }
     if pid == 0u64 || pid > 2147483647u64 { return packed_missing(request) }
-    return packed_inventory(request,pid.to_i32(),mut refs.packed)
+    return packed_inventory(request,pid.to_i32(),focus == "true",mut refs.packed)
 }
 
 pub fn packed_missing(request: RequestContext) -> str {
@@ -126,7 +131,7 @@ pub fn packed_row(all: Ptr, start: i64, pid: i32, app: str) -> str {
     "{\"pid\":${pid},\"app\":${name},\"windows\":[${windows}],\"window_id\":${front},\"title\":${label}${marker}}"
 }
 
-pub fn packed_inventory(request: RequestContext, target: i32, mut selection: PackedSelection) -> str {
+pub fn packed_inventory(request: RequestContext, target: i32, focus: bool, mut selection: PackedSelection) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let all: Ptr = CGWindowListCopyWindowInfo(16u32,0u32)
     if all.is_null() {
@@ -135,14 +140,14 @@ pub fn packed_inventory(request: RequestContext, target: i32, mut selection: Pac
     }
     let candidates: Ptr = packed_candidates(all,target)
     let response: str = if candidates.is_null() { packed_message(request,"Window inventory unavailable",true) }
-        else { packed_visible(request,candidates,target,mut selection) }
+        else { packed_visible(request,candidates,target,focus,mut selection) }
     if !candidates.is_null() { CFRelease(candidates) }
     CFRelease(all)
     objc_autoreleasePoolPop(pool)
     response
 }
 
-pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, mut selection: PackedSelection) -> str {
+pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, focus: bool, mut selection: PackedSelection) -> str {
     let rows: str = ""
     let seen: [i32; 50] = [0i32; 50]
     let count: u64 = 0u64
@@ -155,8 +160,15 @@ pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, mut select
             if target == pid {
                 let instance: str = process_instance(pid)
                 if instance == "" { return packed_missing(request) }
+                if focus && !packed_on_screen(info) && i+1i64 < CFArrayGetCount(all) {
+                    return packed_message(request,"ambiguous window order, cannot focus",true)
+                }
                 selection.pid = pid
                 selection.instance = instance
+                if focus {
+                    let problem: str = focus_packed_window(pid,window_number(info),instance)
+                    if problem != "" { return packed_message(request,problem,true) }
+                }
                 return packed_message(request,"Selected ${name} (pid ${pid}).",false)
             }
             let duplicate: bool = false
@@ -175,4 +187,18 @@ pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, mut select
     let owner: i32 = selection.pid
     if owner > 0i32 && process_instance(owner) == selection.instance { selected = "${owner}" }
     packed_message(request,"Apps with visible windows, frontmost first: [${rows}]. Selected: ${selected}. Select one with {\"select\":PID}.",false)
+}
+
+// Reuse the exact-window path and verify the response before acknowledging focus.
+pub fn focus_packed_window(pid: i32, id: i64, instance: str) -> str {
+    if process_instance(pid) != instance { return "selected process changed" }
+    let result: DiscoveryResult = bring_to_front("{\"pid\":${pid},\"window_id\":${id}}")
+    if result.failed { return result.content }
+    let data: str = result.structured
+    if member(data,"activated") != "true" || member(data,"pid") != "${pid}"
+        || member(data,"window_id") != "${id}" || member(member(data,"exact_window_effect"),"verified") != "true"
+        || process_instance(pid) != instance {
+        return "could not verify activation of this window"
+    }
+    ""
 }
