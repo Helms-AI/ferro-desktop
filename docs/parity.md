@@ -11,7 +11,7 @@
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.82.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.82.0) carries 0.163.0 via [#172](https://github.com/Helms-AI/ferro-marketplace/pull/172) and [#173](https://github.com/Helms-AI/ferro-marketplace/pull/173). A fresh Codex install matched the headers and platform runtimes, reported 65 tools and passed private clipboard checks. Marketplace main CI passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#144](https://github.com/Helms-AI/ferro-desktop/pull/144) merged in order after required checks passed, through 0.163.0. Package verification is tracked separately.
-- **Verification in progress** — 0.163.0 passed hosted checks and matched eight Cua walk budgets. Local live regressions under load remain open. A repeat missed fixture content or responses on all five browser checks.
+- **Verification in progress** — [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) passed paired native and WebKit tree comparisons on a fresh run. All five related CLI checks passed across runs. Full macOS regression testing is underway.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -50,7 +50,7 @@ published archives separately from development results.
 | [0.161.0](https://github.com/Helms-AI/ferro-desktop/pull/142) | macOS CLI and paired MCP query limits passed. A one-match search found button 275 and a separate CLI process resolved its reference. Hosted checks passed. | Initial default-timeout comparisons returned partial trees under load. The unchanged baseline passed on retest. Cross-platform parity remains open. |
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
-| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. The broader browser test timed out waiting for fixture text. |
+| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
@@ -3137,3 +3137,11 @@ The broader browser test twice timed out waiting for Search catalog.
 CLI limits, tree output and full formats passed. The partial reference
 and default budget cases timed out. Response notes,
 background input metadata and incremental reads still need verification.
+
+On a later run the default WebKit read lacked three observations.
+A fresh run passed all three paired tests, including the full browser
+comparison. Both outstanding CLI cases passed with unchanged deadlines.
+The pinned agent-desktop adapter returned -9 instead of -3 and session
+start timed out during the first regression run. All 15 session tests
+passed on rerun. Inventory, help, ABI checks, MCP sessions and Windows
+object compilation passed. Both upstream heads were unchanged.
