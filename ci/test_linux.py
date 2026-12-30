@@ -2096,6 +2096,38 @@ class LinuxDesktop(unittest.TestCase):
             state = json.loads(self.invoke(client,"is",ref_id=ref,property="focused"))["result"]["structuredContent"]
             self.assertTrue(state["data"]["result"])
 
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires pinned CLI")
+    def test_click_deadlines(self) -> None:
+        for binary in (os.environ["AGENT_DESKTOP_LINUX"],str(self.bin)):
+            with tempfile.TemporaryDirectory() as home:
+                env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+                data = json.loads(subprocess.check_output([binary,"snapshot","--app","FerroLinuxFixture"],
+                                                          env=env,text=True,timeout=8))["data"]
+                ref = next(n["ref_id"] for n in data["tree"]["children"][0]["children"] if n.get("name")=="Unavailable")
+                for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+                    with self.subTest(binary=binary,ms=ms):
+                        proc = subprocess.run([binary,"click",ref,"--timeout-ms="+ms],env=env,
+                                              text=True,capture_output=True,timeout=8)
+                        self.assertEqual(proc.returncode,1)
+                        error = json.loads(proc.stdout)["error"]
+                        self.assertEqual(error["code"],code)
+                        self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+
+    def test_click_mcp_deadline(self) -> None:
+        client = self.rpc()
+        snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
+        refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
+        refusal = json.loads(self.invoke(client,"click",ref_id=refs["Unavailable"],timeout_ms=90))["result"]
+        self.assertEqual(refusal["structuredContent"]["error"]["code"],"TIMEOUT")
+        success = json.loads(self.invoke(client,"click",ref_id=refs["Search café"],timeout_ms=500))["result"]
+        self.assertEqual(success["structuredContent"]["data"]["disposition"]["retry"],"unsafe")
+        assert self.app.stdout
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(events.select(2))
+            self.assertEqual(self.app.stdout.readline().strip(),"Search café")
+            self.assertFalse(events.select(.2))
+
     def test_click(self) -> None:
         client = subprocess.Popen([self.bin,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         self.addCleanup(client.communicate,timeout=5)

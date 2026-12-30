@@ -771,6 +771,19 @@ class Windows(unittest.TestCase):
                 self.assertEqual(self.user.GetForegroundWindow(),self.foreground)
                 self.assertEqual(self.pointer_position(),self.pointer)
 
+    def test_click_deadlines(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            ref = json.loads(self.cli(binary,"find",*scope,"--native-id","101","--first"))["data"]["match"]["ref_id"]
+            for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+                with self.subTest(driver=binary.name,ms=ms):
+                    result = subprocess.run([binary,"click",ref,"--timeout-ms="+ms],capture_output=True,timeout=10)
+                    self.assertEqual(result.returncode,1)
+                    error = json.loads(result.stdout)["error"]
+                    self.assertEqual(error["code"],code)
+                    self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertEqual(self.action_count(),0)
+
     def test_click_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         def locate(key: str) -> str:
@@ -1263,7 +1276,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.103.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.104.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

@@ -199,7 +199,7 @@ pub fn linux_attempt(session: str, refs: References, command: str, token: str, i
 }
 
 pub fn linux_dispatch(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
-    if !disclosure_command(command) && !(choice_command(command) && input != "") { return linux_attempt(session,refs,command,token,input,headed) }
+    if !disclosure_command(command) && !(press_command(command) && input != "") { return linux_attempt(session,refs,command,token,input,headed) }
     let budget: u64 = timed_ref_budget(input)
     let end: u64 = g_get_monotonic_time().to_u64()/1000u64 + budget
     loop {

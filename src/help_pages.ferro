@@ -165,7 +165,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_click" {
         return HelpPage {
-            path: "click", usage: "ferro-desktop [--headed] click REF",
+            path: "click", usage: "ferro-desktop [--headed] click REF [--timeout-ms MS]",
             options: "Use --headed before the command in a visible browser. Accessible actions show a page glow lasting at least five seconds in headed mode and cursor halo on visible targets without moving the physical pointer. Use a qualified ref_id for an enabled link, button, checkbox or switch. For element_token use call click.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"click\",\"\$REF\"]",
             output: "Inspect data.disposition and steps. Confirm navigation or a state change independently.",

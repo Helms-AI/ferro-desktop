@@ -233,7 +233,7 @@ class Windows(unittest.TestCase):
             assert server.stdin and server.stdout and self.app.stdout
             with selectors.DefaultSelector() as selector:
                 selector.register(server.stdout, selectors.EVENT_READ)
-                def call(n: int, name: str, args: dict[str, str] | dict[str, str | bool]) -> str:
+                def call(n: int, name: str, args: dict[str, str] | dict[str, str | bool] | dict[str, str | int]) -> str:
                     assert server.stdin and server.stdout
                     request = {"jsonrpc": "2.0", "id": n, "method": "tools/call",
                                "params": {"name": name, "arguments": args}}
@@ -260,6 +260,11 @@ class Windows(unittest.TestCase):
                 self.assertIn("SNAPSHOT_NOT_FOUND", run_driver("mcp", stdin=json.dumps(foreign) + "\n"))
                 disabled = next(c for c in snap["tree"]["children"] if c.get("name") == "Zoom")
                 self.assertTrue(json.loads(call(3, "desktop_click", {"ref_id": disabled["ref_id"]}))["result"]["isError"])
+                for ms, code in ((0, "ACTION_FAILED"), (90, "TIMEOUT")):
+                    timed = json.loads(call(200+ms, "desktop_click", {"ref_id": disabled["ref_id"], "timeout_ms": ms}))
+                    error = timed["result"]["structuredContent"]["error"]
+                    self.assertEqual(error["code"], code)
+                    self.assertEqual(error["disposition"]["delivery"], "not_delivered")
                 click = json.loads(call(4, "desktop_click", ref))["result"]
                 self.assertFalse(click["isError"], click)
                 self.assertEqual(click["structuredContent"]["data"]["disposition"],

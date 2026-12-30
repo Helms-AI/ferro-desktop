@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.103.0" }
+pub fn product_version() -> str { "0.104.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -10,7 +10,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
-    let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
+    let click: str = timed_ref_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
     let focus: str = timed_ref_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
     let delay: str = wait_schema()
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")

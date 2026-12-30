@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.104.0
+
+- Accept explicit timeouts on reference-based accessibility clicks.
+  Wait only while the target is disabled and delivery has not begun.
+
 ## 0.103.0
 
 - Accept explicit CLI and MCP timeouts for check, uncheck and toggle.

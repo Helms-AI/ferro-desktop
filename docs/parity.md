@@ -2118,3 +2118,17 @@ stale identities and cancellation still require independent comparison.
 on 2026-12-30 brought Cua to 354 commits ahead of the pin. Within
 libs/cua-driver only the Rust and Windows installer scripts changed.
 agent-desktop remained at 433a9ca.
+
+### Reference click budgets (0.104.0)
+
+The desktop_click input schema matches the pin. The Linux fixture
+compares zero and 90 ms refusals on the same disabled GTK button.
+A successful timed MCP click produces one observed event with unsafe
+retry. Windows compares disabled button failures with the pinned CLI.
+The AppKit test checks the disabled zoom control. Cua token clicks
+retain their separate transport and delivery policy.
+
+As with checkboxes, omitted budgets still refuse immediately. The
+explicit budget covers disabled preflight retries. In-flight native
+calls, visibility, detailed stability checks, focus fallback, time
+spent resolving stale references and cancellation need further work.
