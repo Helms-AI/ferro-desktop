@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit regressions** — Measure accessibility calls on fresh snapshots and verify that fallback preserves the tree. [Current checks](#screens-and-browsers)
+> **Working now · WebKit regressions** — Recheck CLI search and Cua tree output with the built driver. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -63,7 +63,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
 - [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
-- [ ] **Working now · WebKit regressions** — Two isolated 0.171.0 checks reproduced the issue. The CLI snapshot exceeded five seconds and the Cua tree test could not find “Search catalog”. Compare native calls per node, secure fields and fallback when attributes are unavailable.
+- [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
+- [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
+- [ ] **Working now · WebKit regressions** — Recheck CLI search, Cua tree output, protected fields, text waits and checkbox states in the production build.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
@@ -208,6 +210,7 @@ published archives separately from development results.
 | 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | 51 interoperability and lifecycle tests and six local launcher checks passed. |
 | 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
+| 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | Production browser and regression checks are in progress. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
@@ -3402,3 +3405,16 @@ Browser tests accounted for 26 reports, tokens seven, disclosure three,
 feedback three, events two and scrolling one. The host was heavily
 loaded. These results remain open until the causes are established
 and the checks pass. No test deadline was increased.
+
+## 0.172.0 — Fresh snapshot reads
+
+[The provider comparison](../ci/test_snapshot_batches.py) counts native
+attribute calls on disposable macOS windows. Fresh snapshots initially
+made no batch calls. The updated AppKit read used 24 single and eight
+batch calls. WebKit used 58 single and 23 batch calls. The fallback
+counts exclude failed batch attempts. Comparisons normalized generated
+snapshot IDs and retained reference positions, states and text.
+
+The first WebKit read after navigation sometimes lacked the document.
+The comparison waits for the fixture label before measuring the three
+paths. Cold-start reliability and full-run stability remain open.
