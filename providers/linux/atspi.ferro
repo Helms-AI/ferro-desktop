@@ -81,6 +81,33 @@ pub fn linux_observe(command: str, query: str, mut refs: References) -> str {
 }
 
 pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQuery, mut refs: References) -> str {
+    linux_query_until(command,query,requested,options,0u64,mut refs)
+}
+
+pub fn linux_window_inventory(listing: InventoryRequest, mut refs: References) -> str {
+    let timeout: u64 = listing.timeout
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    let result: str = linux_query_until("list-windows",listing.app,"",default_query(),start+timeout,mut refs)
+    // AT-SPI timeouts are process-wide. Restore normal values before serving another call.
+    if !refs.root.is_null() { atspi_set_timeout(1000i32,2000i32) }
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout { return inventory_deadline_error(timeout,elapsed) }
+    result
+}
+
+pub fn atspi_window_budget(deadline: u64) -> bool {
+    if deadline == 0u64 { return true }
+    let now: u64 = monotonic_ms()
+    if now >= deadline { return false }
+    let left: u64 = deadline-now
+    let normal: i32 = if left < 1000u64 { left.to_i32() } else { 1000i32 }
+    let startup: i32 = if left < 2000u64 { left.to_i32() } else { 2000i32 }
+    atspi_set_timeout(normal,startup)
+    true
+}
+
+pub fn linux_query_until(command: str, query: str, requested: str, options: SnapshotQuery, deadline: u64, mut refs: References) -> str {
     if refs.root.is_null() {
         let status: i32 = atspi_init()
         if status == 0i32 || status == 1i32 {
@@ -89,6 +116,7 @@ pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQu
         }
     }
     if refs.root.is_null() { return linux_failure(command, "PERM_DENIED", "No AT-SPI desktop is available") }
+    if !atspi_window_budget(deadline) { return "" }
     atspi_accessible_clear_cache(refs.root)
     let count: i32 = atspi_accessible_get_child_count(refs.root, Ptr.null())
     if count < 0i32 || count > 4096i32 { return linux_failure(command, "APP_UNRESPONSIVE", "Could not enumerate accessibility applications") }
@@ -98,6 +126,7 @@ pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQu
     let selected_name: str = ""
     let matches: i32 = 0i32
     while i < count {
+        if !atspi_window_budget(deadline) { return "" }
         let child: Ptr = atspi_accessible_get_child_at_index(refs.root, i, Ptr.null())
         i = i + 1i32
         if child.is_null() { continue }
@@ -109,7 +138,7 @@ pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQu
                 if command == "list-windows" {
                     matches = matches + 1i32
                     atspi_accessible_clear_cache(child)
-                    let rows: str = linux_window_rows(child, name, pid, instance)
+                    let rows: str = linux_window_rows(child, name, pid, instance, deadline)
                     if rows != "" {
                         if apps != "" { apps.push(",") }
                         apps.push(rows)

@@ -1,0 +1,23 @@
+namespace desktop;
+
+pub fn inventory_cli(start: u64, limit: u64) -> u8 {
+    let query: InventoryRequest = inventory_defaults()
+    if !window_inventory_args(start,limit,mut query) { return help_error() }
+    print_result(window_inventory_result(query))
+}
+
+pub fn window_inventory_result(query: InventoryRequest) -> str {
+    let timeout: u64 = query.timeout
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    let deadline: u64 = start+timeout
+    let selection: WindowSelection = no_selection()
+    let sink: InventorySink = text_inventory()
+    let data: str = if query.app == "" { global_inventory(deadline,mut sink) }
+        else { collect_window_scope(query.app,false,"",WindowScope.AppInventory,deadline,mut selection,mut sink) }
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout { return inventory_deadline_error(timeout,elapsed) }
+    if sink.failed { return reference_error("list-windows","APP_UNRESPONSIVE","Window inventory changed while reading") }
+    if data == "" { return reference_error("list-windows","APP_NOT_FOUND","No matching application") }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-windows\",\"data\":${data}}"
+}

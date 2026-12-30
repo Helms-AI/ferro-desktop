@@ -19,6 +19,10 @@ pub fn rect_part(rect: Ptr, offset: u64) -> i64 {
 }
 
 pub fn linux_window_bounds(window: Ptr) -> str {
+    linux_component_bounds(window,false)
+}
+
+pub fn linux_component_bounds(window: Ptr, floating: bool) -> str {
     let iface: Ptr = atspi_accessible_get_component_iface(window)
     if iface.is_null() { return "null" }
     let rect: Ptr = atspi_component_get_extents(iface, 0i32, Ptr.null())
@@ -30,6 +34,11 @@ pub fn linux_window_bounds(window: Ptr) -> str {
     let height: i64 = rect_part(rect, 12u64)
     g_free(rect)
     if x == -2147483648i64 || y == -2147483648i64 || width <= 0i64 || height <= 0i64 { return "null" }
+    if floating {
+        let left: str = pixel_origin(x)
+        let top: str = pixel_origin(y)
+        return "{\"x\":${left}.0,\"y\":${top}.0,\"width\":${width}.0,\"height\":${height}.0}"
+    }
     pixel_bounds(x,y,width,height)
 }
 
@@ -38,7 +47,7 @@ pub fn linux_window_row(window: Ptr, name: str, pid: u32, instance: str) -> str 
     let id: str = linux_window_id(window)
     if !linux_window_key(id) { return "" }
     let title: str = quoted(take_text(atspi_accessible_get_name(window, Ptr.null())))
-    let bounds: str = linux_window_bounds(window)
+    let bounds: str = linux_component_bounds(window,true)
     let states: Ptr = atspi_accessible_get_state_set(window)
     if states.is_null() { return "" }
     let active: str = if atspi_state_set_contains(states,1i32) != 0i32 { "true" } else { "false" }
@@ -49,11 +58,13 @@ pub fn linux_window_row(window: Ptr, name: str, pid: u32, instance: str) -> str 
     "{\"accessible\":true,\"app_name\":${app},\"bounds\":${bounds},\"id\":\"${id}\",\"is_focused\":${active},\"minimized\":${minimized},\"pid\":${pid},\"process_instance\":\"${instance}\",\"title\":${title},\"visible\":${visible}}"
 }
 
-pub fn linux_window_rows(app: Ptr, name: str, pid: u32, instance: str) -> str {
+pub fn linux_window_rows(app: Ptr, name: str, pid: u32, instance: str, deadline: u64) -> str {
+    if !atspi_window_budget(deadline) { return "" }
     let count: i32 = atspi_accessible_get_child_count(app, Ptr.null())
     let rows: str = ""
     let i: i32 = 0i32
     while i < count && i < 4096i32 {
+        if !atspi_window_budget(deadline) { break }
         let window: Ptr = atspi_accessible_get_child_at_index(app,i,Ptr.null())
         i = i + 1i32
         if window.is_null() { continue }

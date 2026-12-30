@@ -1394,6 +1394,33 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(json.loads(self.cli("snapshot","--app",app))["data"]["window"],
                              json.loads(pinned("snapshot","--app",app))["data"]["window"])
 
+    def test_windows_deadlines(self) -> None:
+        app = "FerroLinuxFixture"
+        args = ["list-windows","--app",app]
+        expected = json.loads(self.cli(*args))
+        self.assertEqual(len(expected["data"]),2)
+        frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                 "params":{"name":"desktop_list_windows","arguments":{"app":app,"timeout_ms":5000}}}
+        for timeout,code in ((5000,""),(0,"TIMEOUT"),(86400001,"INVALID_ARGS")):
+            outputs: list[str] = []
+            for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
+                if not binary:
+                    continue
+                with tempfile.TemporaryDirectory() as home:
+                    result = subprocess.run([binary,*args,"--timeout-ms",str(timeout)],text=True,
+                                            env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"},
+                                            capture_output=True,timeout=10)
+                self.assertEqual(result.returncode,1 if code else 0,(binary,result.stdout[:150]))
+                payload = json.loads(result.stdout)
+                if code:
+                    self.assertEqual(payload["error"]["code"],code)
+                else:
+                    self.assertEqual(payload,expected)
+                outputs.append(json.dumps(payload,sort_keys=True))
+            self.assertEqual(outputs[0],outputs[-1])
+        reply = json.loads(subprocess.check_output([self.bin,"mcp"],text=True,input=json.dumps(frame)+"\n",timeout=8))
+        self.assertEqual(reply["result"]["structuredContent"],expected)
+
     def test_windows_invalid(self) -> None:
         missing = subprocess.run([self.bin,"list-windows","--app","Absent"],capture_output=True,timeout=6)
         self.assertEqual(json.loads(missing.stdout)["error"]["code"],"APP_NOT_FOUND")

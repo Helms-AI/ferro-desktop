@@ -32,28 +32,27 @@ pub fn inventory_option(key: str, value: str, mut query: InventoryRequest) -> bo
     true
 }
 
-pub fn inventory_cli(start: u64, limit: u64) -> u8 {
-    let query: InventoryRequest = inventory_defaults()
+pub fn window_inventory_args(start: u64, limit: u64, mut query: InventoryRequest) -> bool {
     let at: u64 = start
     while at < limit {
         let arg: str = std.sys.Env.raw_arg(at)
         at = at + 1u64
-        if arg.len() < 3u64 || fragment(arg,0u64,2u64) != "--" { return help_error() }
+        if arg.len() < 3u64 || fragment(arg,0u64,2u64) != "--" { return false }
         let split: u64 = 2u64
         while split < arg.len() && arg.byte(split) != 61u8 { split = split+1u64 }
         let key: str = fragment(arg,2u64,split)
         if key == "timeout-ms" { key = "timeout_ms" }
-        else if key != "app" { return help_error() }
+        else if key != "app" { return false }
         let value: str = ""
         if split < arg.len() { value = fragment(arg,split+1u64,arg.len()) }
         else {
-            if at == limit { return help_error() }
+            if at == limit { return false }
             value = std.sys.Env.raw_arg(at)
             at = at + 1u64
         }
-        if !inventory_option(key,value,mut query) { return help_error() }
+        if !inventory_option(key,value,mut query) { return false }
     }
-    print_result(window_inventory_result(query))
+    true
 }
 
 pub fn inventory_options(raw: str, mut query: InventoryRequest) -> bool {
@@ -93,18 +92,6 @@ pub fn inventory_deadline_error(timeout: u64, elapsed: u64) -> str {
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"list-windows\",\"error\":${error}}"
 }
 
-pub fn window_inventory_result(query: InventoryRequest) -> str {
-    let timeout: u64 = query.timeout
-    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(timeout,0u64) }
-    let start: u64 = monotonic_ms()
-    let deadline: u64 = start+timeout
-    let selection: WindowSelection = no_selection()
-    let sink: InventorySink = text_inventory()
-    let data: str = if query.app == "" { global_inventory(deadline,mut sink) }
-        else { collect_window_scope(query.app,false,"",WindowScope.AppInventory,deadline,mut selection,mut sink) }
-    let elapsed: u64 = monotonic_ms()-start
-    if elapsed >= timeout { return inventory_deadline_error(timeout,elapsed) }
-    if sink.failed { return reference_error("list-windows","APP_UNRESPONSIVE","Window inventory changed while reading") }
-    if data == "" { return reference_error("list-windows","APP_NOT_FOUND","No matching application") }
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-windows\",\"data\":${data}}"
+pub fn window_list_schema() -> str {
+    "{\"name\":\"desktop_list_windows\",\"description\":\"List desktop windows, optionally filtered by application\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by exact case-insensitive name\",\"type\":\"string\"},\"timeout_ms\":{\"description\":\"Inventory deadline in milliseconds (default 5000)\",\"type\":\"integer\"}},\"type\":\"object\"}}"
 }

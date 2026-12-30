@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.88.0
+
+- Set a window listing deadline on Windows and Linux with `--timeout-ms`
+  or MCP `timeout_ms`. Expired requests discard partial results.
+
 ## 0.87.0
 
 - List macOS windows across applications through `list-windows` and
