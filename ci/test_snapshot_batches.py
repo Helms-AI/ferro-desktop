@@ -1,0 +1,121 @@
+"""Compare fresh tree reads with the scalar fallback on a private window."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from typing import NamedTuple
+import unittest
+
+from test_surface_inventory import BUILD, ROOT, Fixture, build_fixture, read_event
+
+
+class Observation(NamedTuple):
+    tree: str
+    scalars: int
+    batches: int
+
+
+class SnapshotReads(unittest.TestCase):
+    stage: Path
+    binary: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        temp = tempfile.TemporaryDirectory(dir=BUILD)
+        cls.addClassCleanup(temp.cleanup)
+        cls.stage = Path(temp.name)
+        module = cls.stage / "snapshot.ll"
+        subprocess.run([BUILD / "release/ferro", "build", "--plugger", "plugger.lock", "src",
+                        "--emit-llvm", module, "-o", cls.stage / "unused"], cwd=ROOT, check=True)
+        code = module.read_text()
+        for symbol, replacement in (("AXUIElementCopyAttributeValue", "fixtureScalar"),
+                                    ("AXUIElementCopyMultipleAttributeValues", "fixtureBatch")):
+            if f"@{symbol}(" not in code:
+                raise RuntimeError(f"Missing provider call {symbol}")
+            code = code.replace(f"@{symbol}(", f"@{replacement}(")
+        module.write_text(code)
+        flags: list[str] = json.loads((ROOT / "plugger.lock").read_text())["targets"]["macos-arm64"]["link_flags"]
+        cls.binary = cls.stage / "probe"
+        subprocess.run(["clang", "-target", "arm64-apple-macosx15.0.0", "-O2", module,
+                        ROOT / "tests/fixtures/snapshot_reads.c", *flags, "-o", cls.binary], check=True)
+
+    def observe(self, name: str, mode: str) -> Observation:
+        result = subprocess.run([self.binary, "snapshot", "--app", name], capture_output=True, text=True,
+                                env={"HOME": str(self.stage), "PATH": "/usr/bin:/bin", "FIXTURE_READS": mode},
+                                timeout=10, check=False)
+        if result.returncode:
+            code: str = json.loads(result.stdout)["error"]["code"]
+            self.fail(f"{name} snapshot ({mode}) failed with {code}")
+        self.assertNotIn("fixture-only-sentinel", result.stdout)
+        self.assertNotIn("unguarded value", result.stderr)
+        tree = json.dumps(json.loads(result.stdout)["data"]["tree"], sort_keys=True)
+        return Observation(re.sub(r"@s[a-z0-9]+:", "@snapshot:", tree),
+                           result.stderr.count("scalar\n"), result.stderr.count("batch\n"))
+
+    def compare(self, name: str, source: str, ready: str, label: str) -> None:
+        fixture = Fixture(build_fixture(name, source))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), ready)
+        # WKNavigationDelegate reports navigation before the AX subtree exists.
+        # Compare the three transports only after the same label is visible.
+        if source.endswith("Browser.swift"):
+            subprocess.run([self.binary, "wait", "--app", name, "--text", label, "--timeout", "4000"],
+                           env={"HOME": str(self.stage), "PATH": "/usr/bin:/bin"},
+                           capture_output=True, check=True, timeout=5)
+        normal = self.observe(name, "native")
+        self.assertGreater(normal.batches, 0)
+        self.assertIn(label, normal.tree)
+        fallback = self.observe(name, "scalar")
+        self.assertEqual(normal.tree, fallback.tree)
+        self.assertEqual(normal.tree, self.observe(name, "short").tree)
+        self.assertLess(normal.scalars + normal.batches, fallback.scalars)
+        print(name, normal.scalars, "scalar +", normal.batches, "batch vs", fallback.scalars, "scalar")
+
+    def test_wait(self) -> None:
+        name = "FerroBatchWait"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Outline.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready active=false")
+        result = subprocess.run([self.binary, "wait", "--app", name, "--text", "Sections", "--timeout", "4000"],
+                                env={"HOME": str(self.stage), "PATH": "/usr/bin:/bin"},
+                                capture_output=True, check=True, text=True, timeout=5)
+        self.assertTrue(json.loads(result.stdout)["data"]["found"])
+        self.assertIn("batch\n", result.stderr)
+        self.assertNotIn("expanded\n", result.stderr)
+        self.assertNotIn("unguarded value", result.stderr)
+
+    def test_expired_wait(self) -> None:
+        name = "FerroBatchDeadline"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Outline.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready active=false")
+        result = subprocess.run([self.binary, "wait", "--app", name, "--text", "Sections", "--timeout", "2000"],
+                                env={"HOME": str(self.stage), "PATH": "/usr/bin:/bin", "FIXTURE_READS": "slow"},
+                                capture_output=True, text=True, timeout=6)
+        self.assertNotEqual(result.returncode, 0, "An expired read returned a late match")
+        self.assertEqual(json.loads(result.stdout)["error"]["code"], "TIMEOUT")
+        self.assertEqual(result.stderr.count("batch\n"), 1)
+
+    def test_filtered_search(self) -> None:
+        name = "FerroBatchFind"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Outline.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready active=false")
+        command = [self.binary, "find", "--app", name, "--role", "checkbox", "--count", "--state", "checked"]
+        for mode in ("native", "scalar", "short"):
+            result = subprocess.run(command, capture_output=True, check=True, text=True, timeout=5,
+                                    env={"HOME": str(self.stage), "PATH": "/usr/bin:/bin", "FIXTURE_READS": mode})
+            self.assertEqual(json.loads(result.stdout)["data"], {"count": 0})
+            self.assertIn("batch\n", result.stderr)
+            self.assertNotIn("unguarded value", result.stderr)
+
+    def test_native(self) -> None:
+        self.compare("FerroBatchOutline", "tests/fixtures/Outline.swift", "ready active=false", "Sections")
+
+    def test_webkit(self) -> None:
+        self.compare("FerroBatchWeb", "tests/fixtures/Browser.swift", "fixture://catalog/ active=false", "Search catalog")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -19,10 +19,10 @@ pub fn matches_node(options: FindOptions, element: Ptr, role: str, name: str, va
     matches_text(name, options.text, false) || matches_text(value, options.text, false) || matches_text(description, options.text, false)
 }
 
-pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, value: str, ref: str, path: str, subrole: str, walk: WalkState) {
+pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, value: str, ref: str, path: str, subrole: str, description: str, walk: WalkState) {
     let options: FindOptions = matches.options
     if options.selection == "wait" {
-        if !wait_contains(name, options.text) && !wait_contains(value, options.text) && !wait_contains(ax_text(element, "AXDescription"), options.text) { return }
+        if !wait_contains(name, options.text) && !wait_contains(value, options.text) && !wait_contains(description, options.text) { return }
         if matches.total == 0u64 {
             matches.first_role = quoted(role)
             if ref != "" { matches.first_ref = quoted(ref) }

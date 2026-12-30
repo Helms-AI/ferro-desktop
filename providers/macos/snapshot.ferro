@@ -7,7 +7,7 @@ extern fn CFNullGetTypeID() -> u64
 
 // Attribute names are autoreleased strings in the capture pool. This array
 // borrows them until the traversal is complete.
-pub fn restore_attributes() -> Ptr {
+pub fn structural_attributes() -> Ptr {
     let keys: Ptr = CFArrayCreateMutable(Ptr.null(),5i64,Ptr.null())
     if keys.is_null() { return Ptr.null() }
     let role: Ptr = ns_string("AXRole")
@@ -45,7 +45,7 @@ pub fn optional_text(value: Ptr) -> str {
 
 // Validate each position before using any result. A failed batch falls
 // back to the same scalar reads as the original snapshot traversal.
-pub fn restore_values(element: Ptr, keys: Ptr) -> Ptr {
+pub fn structural_values(element: Ptr, keys: Ptr) -> Ptr {
     if element.is_null() || keys.is_null() { return Ptr.null() }
     let slot: str = buffer_of(8u64)
     let status: i32 = AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr())
@@ -69,7 +69,7 @@ pub fn restore_values(element: Ptr, keys: Ptr) -> Ptr {
 }
 
 pub struct WalkState {
-    pub restore_keys: Ptr,
+    pub structural_keys: Ptr,
     pub plan: TreeReadPlan,
     pub view: TreeView,
     pub focused: Ptr,
@@ -132,7 +132,9 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     if !scrollable && !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     let token: str = register_reference(element, name, role, location, mut walk)
-    if walk.plan.identity_only || walk.projection.format != "" { return token }
+    // Only serialized snapshots need this action list and state rendering.
+    // Search predicates and Cua projections collect their own evidence.
+    if !walk.plan.serialize { return token }
     if role == "group" && !disclosure { return ",\"ref_id\":\"${token}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if scrollable { actions = "\"Scroll\"" }
@@ -236,12 +238,14 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     let filtering: bool = walk.projection.query != ""
     walk.visited = walk.visited + 1u64
     if !filtering { walk.remaining = walk.remaining - 1u64 }
-    let values: Ptr = restore_values(element,walk.restore_keys)
+    let values: Ptr = structural_values(element,walk.structural_keys)
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
     let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
     let title: str = if values.is_null() { ax_text(element,"AXTitle") } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) }
-    let description: str = if !values.is_null() { optional_text(CFArrayGetValueAtIndex(values,3i64)) } else if title == "" || walk.projection.format != "" { ax_text(element, "AXDescription") } else { "" }
+    let needs_description: bool = title == "" || walk.projection.format != "" || matches.options.selection == "wait"
+    let description: str = if !values.is_null() { optional_text(CFArrayGetValueAtIndex(values,3i64)) }
+        else if needs_description { ax_text(element, "AXDescription") } else { "" }
     let name: str = accessible_name(subrole, title, description)
     let value: str = ""
     if read_text_value(walk.plan,role,subrole,name) {
@@ -305,7 +309,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         let id: str = walk.id
         let n: u64 = walk.refs
         let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
-        visit_match(mut matches, element, role, name, value, ref, path, subrole, walk)
+        visit_match(mut matches, element, role, name, value, ref, path, subrole, description, walk)
         if matches.options.selection != "wait" && matches.options.selection != "count" {
             // Each branch owns its buffer, since growing a shared string can invalidate sibling paths.
             if path != "" { child_path.push(path); child_path.push(",") }
@@ -313,7 +317,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let boundary: bool = projecting && indexed && branch.indexed_depth >= walk.projection.limits.depth
-    if !walk.plan.structural && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    if values.is_null() && !walk.plan.structural && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && stop {
@@ -508,9 +512,9 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
             CFRelease(process)
         }
     }
-    let keys: Ptr = if plan.identity_only { restore_attributes() } else { Ptr.null() }
+    let keys: Ptr = if plan.structural || filter.active { structural_attributes() } else { Ptr.null() }
     let walk: WalkState = WalkState {
-        restore_keys: keys, plan: plan, focused: focus, frame: frame,
+        structural_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
         id: id, refs: 0u64, visited: 0u64, pending: 0u64, remaining: budget, complete: true,
     }
