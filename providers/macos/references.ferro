@@ -154,6 +154,7 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
 }
 
 pub fn resolve_control(refs: References, command: str, token: str, input: str, policy: LeaseStats) -> str {
+    let focus_end: u64 = if command == "focus" && policy.remaining > 0u64 { monotonic_ms() + policy.remaining } else { 0u64 }
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
     if error != "" { return error }
@@ -187,7 +188,9 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
     if policy.bounded && command != "focus" && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
     let panel: Ptr = control_feedback(refs.owner, element)
-    let result: str = if editing && policy.bounded {
+    let result: str = if command == "focus" && policy.bounded {
+        focus_until(element,false,focus_end)
+    } else if editing && policy.bounded {
         write_field(element,input,command,policy.remaining)
     } else { deliver_control(element,role,command,input,editing) }
     finish_feedback(panel)
@@ -326,21 +329,65 @@ pub fn focus_control(element: Ptr) -> str {
     focus_receipt(element,false)
 }
 
+extern fn AXUIElementGetPid(element: Ptr, mut pid: i32) -> i32
+
+pub fn verified_focus() -> str {
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+}
+
+// Some controls delegate editing to a child while their own AXFocused stays false.
+pub fn observed_focus(target: Ptr, end: u64) -> bool {
+    let pid: i32 = 0i32
+    if AXUIElementGetPid(target,mut pid) != 0i32 || pid <= 0i32 { return false }
+    let app: Ptr = AXUIElementCreateApplication(pid)
+    if app.is_null() { return false }
+    if end != 0u64 && monotonic_ms() >= end { CFRelease(app); return false }
+    let current: Ptr = ax_copy(app,"AXFocusedUIElement",AXUIElementGetTypeID())
+    CFRelease(app)
+    let depth: u64 = 0u64
+    while !current.is_null() {
+        if end != 0u64 && monotonic_ms() >= end { CFRelease(current); return false }
+        let matched: bool = CFEqual(current,target) != 0u8
+        if matched || depth == 2u64 {
+            CFRelease(current)
+            return matched
+        }
+        let parent: Ptr = ax_copy(current,"AXParent",AXUIElementGetTypeID())
+        CFRelease(current)
+        current = parent
+        depth = depth + 1u64
+    }
+    false
+}
+
 pub fn focus_receipt(element: Ptr, allow_unverified: bool) -> str {
+    focus_until(element,allow_unverified,monotonic_ms()+timed_ref_budget(""))
+}
+
+pub fn focus_until(element: Ptr, allow_unverified: bool, end: u64) -> str {
+    // Zero permits a single attempt with immediate verification and no polling.
+    if end != 0u64 && monotonic_ms() >= end { return reference_error("focus","TIMEOUT","Focus deadline expired before delivery") }
     let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()), selector("numberWithBool:"), 1u8)
     let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXFocused"), flag)
     let attempt: u64 = 0u64
-    while status == 0i32 && attempt < 25u64 {
+    while status == 0i32 && attempt < 25u64 && (end == 0u64 || monotonic_ms() < end) {
         let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
         if !focus.is_null() {
             let focused: bool = CFBooleanGetValue(focus) != 0u8
             CFRelease(focus)
-            if focused {
-                return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+            if focused && (end == 0u64 || monotonic_ms() < end) {
+                return verified_focus()
             }
         }
+        if attempt == 0u64 && (end == 0u64 || monotonic_ms() < end) && observed_focus(element,end) {
+            return verified_focus()
+        }
+        if end == 0u64 || monotonic_ms()+10u64 >= end { break }
         sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
         attempt = attempt + 1u64
+    }
+    if (status == -25200i32 || status == -25204i32) && (end == 0u64 || monotonic_ms() < end) && observed_focus(element,end) {
+        return verified_focus()
     }
     if allow_unverified && status == 0i32 {
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"

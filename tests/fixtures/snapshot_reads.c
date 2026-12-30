@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static AXUIElementRef focusTarget;
+static unsigned parentReads;
 static int wrote = 0;
 static int choiceReady = 0;
 
@@ -14,6 +16,12 @@ AXError fixtureAction(AXUIElementRef node, CFStringRef action) {
 
 AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
     const char *mode = getenv("FIXTURE_READS");
+    if (mode && !strncmp(mode,"focus-",6) && CFEqual(key,kAXFocusedAttribute)) {
+        fputs("focus attempt\n",stderr);
+        focusTarget = node;
+        if (!strcmp(mode,"focus-invalid")) return kAXErrorInvalidUIElement;
+        return !strcmp(mode,"focus-uncertain") ? kAXErrorFailure : kAXErrorSuccess;
+    }
     if (mode && strcmp(mode, "write") == 0 && CFEqual(key, kAXValueAttribute)) {
         fputs("write attempt\n", stderr);
         wrote = 1;
@@ -25,6 +33,30 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     const char *mode = getenv("FIXTURE_READS");
+    if (focusTarget && mode) {
+        if (CFEqual(key,kAXFocusedAttribute)) {
+            *result = CFRetain(kCFBooleanFalse);
+            return kAXErrorSuccess;
+        }
+        if (CFEqual(key,kAXFocusedUIElementAttribute)) {
+            fputs("focus witness\n",stderr);
+            if (!strcmp(mode,"focus-late")) {
+                struct timespec delay = {0, 650000000};
+                nanosleep(&delay,NULL);
+            }
+            parentReads = 0;
+            *result = !strcmp(mode,"focus-invalid") ? CFRetain(focusTarget) : AXUIElementCreateSystemWide();
+            return kAXErrorSuccess;
+        }
+        if (CFEqual(key,kAXParentAttribute)) {
+            fputs("focus parent\n",stderr);
+            ++parentReads;
+            if (!strcmp(mode,"focus-missing")) return kAXErrorNoValue;
+            unsigned depth = !strcmp(mode,"focus-grandchild") ? 2 : !strcmp(mode,"focus-deep") ? 3 : 1;
+            *result = parentReads == depth ? CFRetain(focusTarget) : AXUIElementCreateSystemWide();
+            return kAXErrorSuccess;
+        }
+    }
     if (CFEqual(key,kAXEnabledAttribute)) choiceReady = 1;
     if (choiceReady && mode && strncmp(mode, "choice-", 7) == 0 && CFEqual(key,kAXValueAttribute)) {
         static unsigned reads = 0;

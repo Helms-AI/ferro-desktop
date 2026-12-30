@@ -179,6 +179,35 @@ class SnapshotReads(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "TIMEOUT")
         self.assertEqual(result.stderr.count("batch\n"), 1)
 
+    def test_delegated_focus(self) -> None:
+        name = "FerroFocusEditor"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "fixture://catalog/ active=false")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        subprocess.run([self.binary, "wait", "--app", name, "--text", "Search catalog", "--timeout", "4000"],
+                       env=env, capture_output=True, check=True, timeout=5)
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        field = reference(json.loads(snap.stdout)["data"]["tree"], "textfield", "Search catalog")
+        self.assertTrue(field)
+        for mode,verified in (("child",True),("grandchild",True),("uncertain",True),
+                              ("missing",False),("invalid",False),("deep",False),("late",False),("zero",True)):
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary,"focus",field,"--timeout-ms=0" if mode == "zero" else "--timeout-ms=500"],env={**env,"FIXTURE_READS":"focus-"+mode},
+                                        capture_output=True,text=True,timeout=5)
+                reply = json.loads(result.stdout)
+                self.assertEqual(result.stderr.count("focus attempt\n"),1)
+                self.assertEqual(reply["ok"],verified)
+                receipt = reply["data" if verified else "error"]["disposition"]
+                self.assertEqual(receipt["retry"],"unsafe")
+                self.assertEqual(receipt["delivery"],"delivered_verified" if verified else "unknown")
+                if mode == "invalid":
+                    self.assertNotIn("focus witness",result.stderr)
+                if mode == "late":
+                    self.assertNotIn("focus parent",result.stderr)
+                self.assertLessEqual(result.stderr.count("focus parent\n"),2)
+
     def test_unverified_write_budget(self) -> None:
         name = "FerroBatchEditor"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))
