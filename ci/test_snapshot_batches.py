@@ -8,6 +8,7 @@ from typing import NamedTuple
 import unittest
 
 from test_surface_inventory import BUILD, ROOT, Fixture, build_fixture, read_event
+from test_browser import reference
 
 
 class Observation(NamedTuple):
@@ -30,7 +31,8 @@ class SnapshotReads(unittest.TestCase):
         subprocess.run([BUILD / "release/ferro", "build", "--plugger", "plugger.lock", "src",
                         "--emit-llvm", module, "-o", cls.stage / "unused"], cwd=ROOT, check=True)
         code = module.read_text()
-        for symbol, replacement in (("AXUIElementCopyAttributeValue", "fixtureScalar"),
+        for symbol, replacement in (("AXUIElementSetAttributeValue", "fixtureSet"),
+                                    ("AXUIElementCopyAttributeValue", "fixtureScalar"),
                                     ("AXUIElementCopyMultipleAttributeValues", "fixtureBatch")):
             if f"@{symbol}(" not in code:
                 raise RuntimeError(f"Missing provider call {symbol}")
@@ -99,6 +101,30 @@ class SnapshotReads(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, "An expired read returned a late match")
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "TIMEOUT")
         self.assertEqual(result.stderr.count("batch\n"), 1)
+
+    def test_unverified_write_budget(self) -> None:
+        name = "FerroBatchEditor"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "fixture://catalog/ active=false")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin", "FIXTURE_READS": "write"}
+        subprocess.run([self.binary, "wait", "--app", name, "--text", "Search catalog", "--timeout", "4000"],
+                       env=env, capture_output=True, check=True, timeout=5)
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        field = reference(json.loads(snap.stdout)["data"]["tree"], "textfield", "Search catalog")
+        self.assertTrue(field)
+        result = subprocess.run([self.binary, "set-value", field, "--timeout-ms=500", "--stdin"],
+                                env=env, capture_output=True, input="fixture-write-only", text=True, timeout=10)
+        self.assertNotIn("fixture-write-only", result.stdout + result.stderr)
+        self.assertNotEqual(result.returncode, 0)
+        error = json.loads(result.stdout)["error"]
+        self.assertEqual(error["code"], "ACTION_FAILED")
+        self.assertEqual(error["disposition"], {"delivery": "delivered_unverified", "retry": "unsafe"})
+        self.assertEqual(result.stderr.count("write attempt\n"), 1)
+        reads = result.stderr.count("verification\n")
+        self.assertGreater(reads, 0)
+        self.assertLessEqual(reads, 3, "Verification continued after the 500 ms budget")
 
     def test_filtered_search(self) -> None:
         name = "FerroBatchFind"

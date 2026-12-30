@@ -3,7 +3,17 @@ import AppKit
 @MainActor
 final class SurfaceApp: NSApplication {
     var bar: NSAccessibilityElement?
-    override func accessibilityMenuBar() -> Any? { bar }
+    private var menuReads = 0
+    override func accessibilityMenuBar() -> Any? {
+        if bar != nil && CommandLine.arguments.contains("--signal-menu-poll") {
+            menuReads += 1
+            // Leave the first sample intact. Signal once on the next poll.
+            if menuReads == 2 {
+                FileHandle.standardOutput.write(Data("polled active=\(isActive)\n".utf8))
+            }
+        }
+        return bar
+    }
     var fixtureWindow: NSWindow?
     override func accessibilityFocusedWindow() -> Any? { fixtureWindow }
 }

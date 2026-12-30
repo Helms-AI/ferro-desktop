@@ -51,7 +51,12 @@ class Events(unittest.TestCase):
         p.communicate(timeout=5)
 
     def check(self, process: subprocess.Popen[str], kind: str, pid: int, app: str = APP) -> str:
-        data = json.loads(process.communicate(timeout=7)[0])["data"]
+        reply = json.loads(process.communicate(timeout=7)[0])
+        if not reply["ok"]:
+            error = reply["error"]
+            counts = error.get("details", {}).get("baseline_counts")
+            self.fail(f"{kind} failed with {error['code']} and baseline {counts}")
+        data = reply["data"]
         self.assertTrue(data["found"])
         self.assertNotIn("target_unresolved",data)
         event = data["event"]
@@ -91,10 +96,13 @@ class Events(unittest.TestCase):
 
     def test_surface(self) -> None:
         name = "FerroEventSurface"
-        f = Fixture(build_fixture(name,"tests/fixtures/Surfaces.swift"),"--bar","--close-bar")
+        f = Fixture(build_fixture(name,"tests/fixtures/Surfaces.swift"),"--bar","--close-bar","--signal-menu-poll")
         self.addCleanup(f.close)
         self.assertEqual(read_event(f),"active=false")
         close = self.watch("surface-dismissed",app=name)
+        # Trigger the transition only once the watcher has polled the open menu.
+        self.assertEqual(read_event(f), "polled active=false")
+        self.assertIsNone(close.poll())
         Path(f.directory.name,"close").touch()
         self.assertEqual(read_event(f),"closed active=false")
         event = json.loads(self.check(close,"surface_dismissed",f.pid,name))

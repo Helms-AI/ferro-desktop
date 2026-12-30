@@ -137,7 +137,7 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     ""
 }
 
-pub fn resolve_control(refs: References, command: str, token: str, input: str, require_visible: bool) -> str {
+pub fn resolve_control(refs: References, command: str, token: str, input: str, policy: LeaseStats) -> str {
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
     if error != "" { return error }
@@ -169,9 +169,11 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, r
     CFRelease(enabled)
     if !ready && command == "focus" { return reference_error(command,"ACTION_NOT_SUPPORTED","The disabled control does not support focus") }
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
-    if require_visible && command != "focus" && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
+    if policy.bounded && command != "focus" && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
     let panel: Ptr = control_feedback(refs.owner, element)
-    let result: str = deliver_control(element, role, command, input, editing)
+    let result: str = if editing && policy.bounded {
+        write_field(element,input,command,policy.remaining)
+    } else { deliver_control(element,role,command,input,editing) }
     finish_feedback(panel)
     result
 }
@@ -180,7 +182,7 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
     if disclosure_command(command) { return apply_disclosure(element, role, command) }
     if choice_command(command) { return apply_choice(element, role, command) }
     if command == "focus" { return focus_control(element) }
-    if editing { return write_field(element, input, command) }
+    if editing { return write_field(element, input, command, timed_ref_budget("")) }
     let status: i32 = AXUIElementPerformAction(element, ns_string("AXPress"))
     if status != 0i32 {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm AXPress delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
@@ -266,7 +268,7 @@ pub fn measured_control(refs: References, command: str, token: str, input: str, 
     let acquired: u64 = monotonic_ms()
     let result: str = if check_current && !current_tokens(session, refs, history) {
         reference_error(command, "STALE_REF", "A newer snapshot replaced these tokens")
-    } else { resolve_control(refs, command, token, input, stats.bounded) }
+    } else { resolve_control(refs, command, token, input, stats) }
     objc_autoreleasePoolPop(pool)
     stats.held = monotonic_ms() - acquired
     // Closing rolls back the empty transaction. No state or action payload is stored.
@@ -274,20 +276,25 @@ pub fn measured_control(refs: References, command: str, token: str, input: str, 
     result
 }
 
-pub fn write_field(element: Ptr, input: str, command: str) -> str {
+pub fn write_field(element: Ptr, input: str, command: str, budget: u64) -> str {
+    // Once delivered, only read back the value. A slow native call must
+    // not start another verification or trigger a second write.
+    let deadline: u64 = monotonic_ms() + budget
     let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXValue"), ns_string(input))
     let verified: bool = false
     let attempt: u64 = 0u64
-    while status == 0i32 && attempt < 25u64 {
+    while status == 0i32 && attempt < 25u64 && monotonic_ms() < deadline {
         // Missing AXValue cannot prove a successful clear.
         let value: Ptr = ax_copy(element,"AXValue",CFStringGetTypeID())
         if !value.is_null() {
-            verified = native_text(value) == input
+            verified = native_text(value) == input && monotonic_ms() < deadline
             CFRelease(value)
             if verified { break }
         }
-        sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
         attempt = attempt + 1u64
+        let now: u64 = monotonic_ms()
+        if now >= deadline || attempt >= 25u64 { break }
+        pause_ms(if deadline-now < 10u64 { deadline-now } else { 10u64 })
     }
     if !verified {
         let delivery: str = if status == 0i32 { "delivered_unverified" } else { "unknown" }

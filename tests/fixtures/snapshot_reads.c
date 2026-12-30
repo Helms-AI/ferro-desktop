@@ -4,8 +4,27 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int wrote = 0;
+
+AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
+    const char *mode = getenv("FIXTURE_READS");
+    if (mode && strcmp(mode, "write") == 0 && CFEqual(key, kAXValueAttribute)) {
+        fputs("write attempt\n", stderr);
+        wrote = 1;
+        return kAXErrorSuccess;
+    }
+    return AXUIElementSetAttributeValue(node, key, value);
+}
+
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
+    if (wrote && CFEqual(key, kAXValueAttribute)) {
+        fputs("verification\n", stderr);
+        struct timespec delay = {0, 220000000};
+        nanosleep(&delay, NULL);
+        *result = CFRetain(CFSTR(""));
+        return kAXErrorSuccess;
+    }
     fputs("scalar\n", stderr);
     if (CFEqual(key, kAXFocusedAttribute)) fputs("focused\n", stderr);
     if (CFEqual(key, kAXExpandedAttribute)) fputs("expanded\n", stderr);
