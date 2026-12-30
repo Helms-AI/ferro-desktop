@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Settings regression checks** — Check macOS window trees, session persistence and packaged configuration after the saved limit fixes. [Current checks](#configuration-and-permissions)
+> **Working now · Mixed configuration updates** — Check screenshot and window tree changes in a single call. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -36,7 +36,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
 - [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
 - [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
-- [ ] Verify stable window state across repeated runs. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
+- [ ] Verify stable window state across repeated runs. In 0.168.0 the pinned minimize and focus calls failed, and Ferro returned no front window on three assertions. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -113,8 +113,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
 - [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
-- [ ] **Working now · Settings regression checks** — Recheck missing WebKit observations and truncation details in isolation. Native comparisons and 50 session and interoperability tests passed.
-- [ ] Compare mixed screenshot and tree changes in one request, including failure and session isolation.
+- [x] 0.168.0 settings checks — Offline tests, both MCP profiles, inventory checks in a clean clone and all four window tree tests passed across runs. WebKit required a separate retry.
+- [ ] **Working now · Mixed configuration updates** — Pinned Cua shares depth across sessions, keeps a named screenshot size private and preserves both values on overflow. Match this in Ferro.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -180,7 +180,7 @@ published archives separately from development results.
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
 | 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests and a clean marketplace 0.86.0 install passed. |
-| 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | Broader regression checks are running. |
+| 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | WebKit passed in isolation. Cold reads and mixed changes remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
@@ -3304,3 +3304,15 @@ against the same warmed window. The first full walk had shown a transient
 one-node difference, so the test opens the tree before comparing it.
 The checks include saved depths of 1 and 25, a one-node default, explicit
 limits, and timeouts of 4500 and 7100 milliseconds.
+
+Fifty offline interoperability and session tests passed, along with
+Windows object compilation and clean-clone inventory and MCP checks.
+The first WebKit run missed observations and truncation details.
+A subsequent browser wait timed out. All four window tree tests
+passed across reruns with unchanged deadlines. Timing under load
+remains open. [PR #150](https://github.com/Helms-AI/ferro-desktop/pull/150).
+
+All nine embedded inventory checks passed. Of 13 placement tests,
+three had failures or errors. The reference failed to minimize or
+focus its test windows. Ferro missed the front window in three
+assertions. The stability item stays open.
