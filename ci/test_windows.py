@@ -201,7 +201,13 @@ class Windows(unittest.TestCase):
         self.assertIsNone(terminated.poll())
         self.fixture.terminate()
         self.fixture.wait(timeout=5)
+        # Destroying the active fixture can leave no foreground HWND
+        # until Windows selects its successor. Keep the teardown check.
+        deadline = time.monotonic()+1
         self.foreground = self.user.GetForegroundWindow()
+        while self.foreground is None and time.monotonic()<deadline:
+            time.sleep(.01)
+            self.foreground = self.user.GetForegroundWindow()
         raw,_ = terminated.communicate(timeout=8)
         self.assertEqual(terminated.returncode,0,raw[:400])
         event = json.loads(raw)["data"]["event"]
@@ -416,6 +422,68 @@ class Windows(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
                          os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
                          "The Cua reference runs only on disposable hosted Windows")
+    def test_cua_sessions(self) -> None:
+        pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
+        def probe(binary: Path, flags: list[str]) -> str:
+            with subprocess.Popen([binary,"mcp",*flags],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                  encoding="utf-8") as client:
+                timer = threading.Timer(30,client.kill)
+                timer.start()
+                def exchange(index: int, method: str, params: str) -> str:
+                    assert client.stdin and client.stdout
+                    frame = {"jsonrpc":"2.0","id":index,"method":method,"params":json.loads(params)}
+                    client.stdin.write(json.dumps(frame)+"\n")
+                    client.stdin.flush()
+                    for line in client.stdout:
+                        row = json.loads(line)
+                        if row.get("id")==index:
+                            self.assertIn("result",row,(binary.name,method,row))
+                            return json.dumps(row["result"])
+                    raise AssertionError((binary.name,flags,method,index,"unexpected EOF"))
+                def call(index: int, name: str, **args: str|int) -> str:
+                    result = exchange(index,"tools/call",json.dumps({"name":name,"arguments":args}))
+                    return json.dumps(json.loads(result)["structuredContent"])
+                try:
+                    exchange(1,"initialize",'{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}')
+                    assert client.stdin
+                    client.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+                    tools = json.loads(exchange(2,"tools/list","{}"))["tools"]
+                    if binary != pin:
+                        self.assertEqual({t["name"] for t in tools},{"list_windows","get_desktop_state","clipboard_read",
+                            "set_window_frame","start_session","end_session","get_session","list_sessions"})
+                        self.assertEqual({t["name"] for t in tools if "session" not in t["inputSchema"]["properties"]},{"list_sessions"})
+                    self.assertEqual(json.loads(call(3,"list_sessions"))["sessions"],[])
+                    windows = json.loads(call(4,"list_windows",session="review",pid=self.fixture.pid))["windows"]
+                    self.assertEqual({row["pid"] for row in windows},{self.fixture.pid})
+                    self.assertEqual(json.loads(call(5,"get_session",session="review"))["state"],"active")
+                    self.assertTrue(json.loads(call(6,"start_session",session="other"))["active"])
+                    self.assertEqual(json.loads(call(7,"list_sessions",limit=1))["next_cursor"],"o:1")
+                    self.assertFalse(json.loads(call(8,"end_session",session="review"))["active"])
+                    lookup = json.loads(call(9,"get_session",session="review"))
+                    # v0.87 refused lookup before dispatch. The pinned lifecycle
+                    # handler returns session_not_started for a closed session.
+                    if binary == pin:
+                        self.assertEqual(lookup["refusal"]["code"],"session_ended")
+                    else:
+                        self.assertEqual(lookup["code"],"session_not_started")
+                    ended = json.loads(call(10,"list_windows",session="review"))["refusal"]["code"]
+                    self.assertEqual(ended,"session_ended")
+                    self.assertTrue(json.loads(call(11,"start_session",session="review"))["revived"])
+                    self.assertFalse(json.loads(call(12,"end_session",session="other"))["active"])
+                    return str(ended)
+                finally:
+                    try:
+                        client.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        client.kill()
+                        client.communicate()
+                        raise
+                    finally:
+                        timer.cancel()
+        reference = probe(pin,["--direct","--legacy-mcp"])
+        for profile in ("--legacy-mcp","--text-only"):
+            self.assertEqual(probe(self.binary,[profile]),reference)
+
     def test_cua_window_inventory(self) -> None:
         pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
         frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
@@ -1306,7 +1374,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.110.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.111.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

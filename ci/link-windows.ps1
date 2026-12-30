@@ -15,7 +15,7 @@ if ($LASTEXITCODE) { throw "Windows SDK interface compilation failed" }
     '.build/uia.obj', 'ole32.lib', 'oleaut32.lib', 'uiautomationcore.lib'
     'uuid.lib', 'libcmt.lib', 'libucrt.lib', 'libvcruntime.lib'
     'kernel32.lib', 'user32.lib', 'shcore.lib', 'dwmapi.lib'
-    'advapi32.lib', 'bcrypt.lib', 'crypt32.lib'
+    'winsqlite3.lib', 'advapi32.lib', 'bcrypt.lib', 'crypt32.lib'
 )
 & link.exe @desktopLink /out:plugin/runtime/ferro-desktop-windows-x86_64.exe
 if ($LASTEXITCODE) { throw "Windows link failed" }

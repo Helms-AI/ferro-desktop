@@ -1,12 +1,17 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.110.0" }
+pub fn product_version() -> str { "0.111.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
     let placement: str = placement_schema()
-    let inventory: str = tool_schema("list_windows","List titled Windows desktop windows in front-to-back order","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
+    let extra: str = if legacy { ",\"session\":{\"type\":\"string\"}" } else { "" }
+    let inventory: str = tool_schema("list_windows","List titled Windows desktop windows in front-to-back order","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}${extra}}",false)
     let read: str = cua_clipboard_read_schema()
+    if legacy {
+        let sessions: str = mcp_session_catalog()
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${inventory},${metadata},${read},${placement},${sessions}]}"
+    }
     let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
@@ -58,6 +63,11 @@ pub fn observe_until(command: str, app: str, deadline: u64) -> str {
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    if request.legacy { return legacy_request(request,params,mut refs) }
+    windows_tool(request,params,mut refs)
+}
+
+pub fn windows_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
     if name == "set_window_frame" {
         let result: str = win_placement(member(params,"arguments"))
@@ -152,6 +162,10 @@ pub fn main() -> u8 {
     let command: str = if count > first { std.sys.Env.raw_arg(first) } else { "" }
     let start: u64 = first+1u64
     if wants_help(command,start,count) { return run_help(first,count) }
+    if command == "mcp" && count == start+1u64 && !headed {
+        let profile: str = std.sys.Env.raw_arg(start)
+        if profile == "--legacy-mcp" || profile == "--text-only" { return serve("",true,false) }
+    }
     if command == "mcp" && count == start { return serve(session,false,headed) }
     let tool: str = if command == "call" && start < count { std.sys.Env.raw_arg(start) } else { command }
     if tool == "set_window_frame" {
