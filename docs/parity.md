@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Repeated WebKit cold starts** — Run five rounds of tree reads, navigation, field edits and stale-target refusal. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Compare visible windows and application selection with pinned Cua. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
-- [ ] **Working now · Repeated WebKit cold starts** — Repeat tree reads, navigation and field edits in fresh processes. Earlier stale references in 0.172.0 and 0.176.0 remain unexplained.
+- [x] 0.177.0 WebKit cold starts — Five rounds passed all 20 checks for CLI trees, navigation, stale-target rejection, field edits and text reads.
 - [x] 0.176.0 partial Cua trees — The 22-node fixture used 77 calls versus 137 on each fallback path. Editable field and role order matched. All six production tree tests passed, including the 15-node limit.
 - [x] 0.176.0 Cua tree regressions — All seven instrumented cases passed together. Six production tree tests and 11 token tests passed in one run.
 - [x] 0.176.0 macOS — Both scroll pointer checks and partial Cua references passed in the full suite.
@@ -172,7 +172,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] MCP — 4 MiB request boundary and recovery on macOS, Linux X11 and Windows. 0.157.0
 - [x] MCP — Eight concurrent duration waits and overload refusal on macOS. 0.158.0
 - [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
-- [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
+- [ ] **Working now · Packed MCP `apps`** — Compare application listing, selection, focus, launch and failures.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -3545,3 +3545,5 @@ All four injected cases passed. This demonstrates one failure mode.
 The original full-run traces do not identify which identity check failed.
 
 All 29 WebKit methods passed in the 0.177.0 full run. This single pass does not establish the cause of earlier failures.
+
+Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fixture and MCP server. No stale reference interrupted a valid edit. The old submit reference after navigation was rejected in every round. The cause of the earlier intermittent failures remains unconfirmed.
