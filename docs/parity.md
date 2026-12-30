@@ -237,8 +237,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.104.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.104.0) carries 0.185.0 via [#218](https://github.com/Helms-AI/ferro-marketplace/pull/218) and [#219](https://github.com/Helms-AI/ferro-marketplace/pull/219). The installed headers and runtimes matched. Eight settings and session checks, five packed app tests and the delayed first-window comparison passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#167](https://github.com/Helms-AI/ferro-desktop/pull/167) merged in order after required checks. The newest runtime on main is 0.185.0.
-- **Verification in progress** — [#168](https://github.com/Helms-AI/ferro-desktop/pull/168) passed all 232 macOS tests.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged in order after required checks. The newest runtime on main is 0.186.0.
+- **Verification in progress** — [0.186.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52863578322) is running. All 232 local macOS tests passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3669,3 +3669,5 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 [The paired test](../tests/test_packed_apps.py) starts two copies of a unique private bundle. Pinned Cua selected an existing PID by ID. Ferro first refused all duplicates. It now checks that every matching app shares the requested ID and URL, verifies the bundle metadata and uses the process returned by Launch Services. The test checks membership and retained selection. It does not establish a deterministic order between instances.
 
 The fixture name is outside the pinned installed-app search roots. Cua reported it as uninstalled and Ferro refused the ambiguous name. Neither changed selection. A different-path third instance was tested only with Ferro. The embedded API still rejects multiple matches.
+
+[PR #168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged after all five checks passed. The 232-test macOS regression passed. Installed duplicate-instance verification is pending.
