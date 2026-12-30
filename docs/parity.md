@@ -1449,3 +1449,18 @@ The [agent-desktop Windows reader at 433a9ca](https://github.com/vercel-labs/age
 factors owner responsiveness into a separate decision. The session and
 text conversion files match the pin. Full cross-repository drift remains
 open because both GitHub comparisons reached the 300-file limit.
+
+### 0.68.0 Windows file references
+
+Run 52682123264 confirmed the Windows pin returned the two ordered
+Unicode paths and Ferro rejected the file format. The CLI and MCP now
+accept file-urls, file_urls and fileurls. CF_HDROP decoding checks the
+header, wide-character flag, offsets, final double NUL and resource
+limits before returning paths. No filesystem access is required.
+
+The hosted fixture uses nonexistent paths with spaces, punctuation and
+non-ASCII names. It also checks missing text, repeated reads, the
+clipboard sequence number and refusal of 1,025 paths. Malformed native
+buffers, ANSI lists, delayed rendering, cancellation and live owner
+changes still need isolated test evidence. Images, auto selection,
+writes and Cua clipboard operations remain open on Windows.

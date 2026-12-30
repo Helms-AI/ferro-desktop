@@ -837,6 +837,21 @@ class Windows(unittest.TestCase):
         self.assertEqual(data,[pin["data"],{"type":"text","found":False},pin["data"]])
         self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
         self.assertTrue(all(not Path(name).exists() for name in files))
+        oversized = ("Add-Type -AssemblyName System.Windows.Forms; "
+                     "$paths = New-Object System.Collections.Specialized.StringCollection; "
+                     "1..1025 | ForEach-Object { [void]$paths.Add($env:FIRST_PATH + $_) }; "
+                     "[System.Windows.Forms.Clipboard]::SetFileDropList($paths)")
+        self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
+        subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",oversized],
+                       env={**env,"FIRST_PATH":files[0]},check=True,timeout=15)
+        sequence = self.user.GetClipboardSequenceNumber()
+        for binary in (self.pin,self.binary):
+            result = subprocess.run([binary,"clipboard-get","--format","file-urls"],
+                                    env=env,capture_output=True,timeout=10)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_FAILED")
+            self.assertNotIn(files[0],json.dumps(json.loads(result.stdout),ensure_ascii=False).replace(chr(92)*2,chr(92)))
+        self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
 
     def check_held_clipboard(self, has_text: bool) -> None:
         holder = tk.Tk()
@@ -924,7 +939,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.67.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.68.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
