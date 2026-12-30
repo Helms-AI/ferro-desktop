@@ -845,12 +845,16 @@ class Windows(unittest.TestCase):
         scope = ["--app",self.app,"--window-id",self.target()]
         for binary in (self.pin,self.binary):
             ref = json.loads(self.cli(binary,"find",*scope,"--native-id","101","--first"))["data"]["match"]["ref_id"]
-            for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+            for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT"),("","TIMEOUT")):
                 with self.subTest(driver=binary.name,ms=ms):
-                    result = subprocess.run([binary,"click",ref,"--timeout-ms="+ms],capture_output=True,timeout=10)
+                    options = ["--timeout-ms="+ms] if ms else []
+                    started = time.monotonic()
+                    result = subprocess.run([binary,"click",ref,*options],capture_output=True,timeout=10)
                     self.assertEqual(result.returncode,1)
                     error = json.loads(result.stdout)["error"]
                     self.assertEqual(error["code"],code)
+                    if not ms:
+                        self.assertGreaterEqual(time.monotonic()-started,4.8)
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
         self.assertEqual(self.action_count(),0)
 

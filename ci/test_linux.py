@@ -1256,13 +1256,19 @@ class LinuxDesktop(unittest.TestCase):
         self.assertFalse(error["details"]["postcondition_satisfied"])
 
     def test_choice_enablement(self) -> None:
+        self.check_choice_enablement(timeout_ms=2500)
+
+    def test_choice_default_enablement(self) -> None:
+        self.check_choice_enablement()
+
+    def check_choice_enablement(self,**options: int) -> None:
         client = self.rpc()
         snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
         refs = {n.get("name"):n.get("ref_id") for n in snapshot["data"]["tree"]["children"][0]["children"]}
         self.assertFalse(json.loads(self.invoke(client,"click",ref_id=refs["Enable choice"]))["result"]["isError"])
         ref = refs["Unavailable choice"]
         self.assertFalse(json.loads(self.invoke(client,"is",ref_id=ref,property="enabled"))["result"]["structuredContent"]["data"]["result"])
-        result = json.loads(self.invoke(client,"toggle",ref_id=ref,timeout_ms=2500))["result"]["structuredContent"]
+        result = json.loads(self.invoke(client,"toggle",ref_id=ref,**options))["result"]["structuredContent"]
         self.assertEqual(result["data"]["disposition"]["delivery"],"delivered_verified")
         self.assertNotIn("checked",result["data"]["post_state"].get("states",[]))
         assert self.app.stdout
@@ -1280,7 +1286,7 @@ class LinuxDesktop(unittest.TestCase):
         refs = {n.get("name"):n.get("ref_id") for n in controls}
         timed = json.loads(self.invoke(client,"toggle",ref_id=refs["Unavailable choice"],timeout_ms=90))
         self.assertEqual(timed["result"]["structuredContent"]["error"]["code"],"TIMEOUT")
-        self.assertEqual(json.loads(call("check",ref_id=refs["Unavailable choice"]))["error"]["code"],"ELEMENT_DISABLED")
+        self.assertEqual(json.loads(call("check",ref_id=refs["Unavailable choice"]))["error"]["code"],"TIMEOUT")
         self.assertEqual(json.loads(call("toggle",ref_id=refs["Search café"]))["error"]["code"],"ACTION_NOT_SUPPORTED")
         disabled = next(n for n in controls if n.get("name")=="Unavailable choice")
         self.assertEqual(set(disabled["states"]),{"disabled","checked"})
@@ -1923,7 +1929,7 @@ class LinuxDesktop(unittest.TestCase):
         client.stdin.flush()
         with selectors.DefaultSelector() as ready:
             ready.register(client.stdout,selectors.EVENT_READ)
-            self.assertTrue(ready.select(11 if tool=="scroll" else 5))
+            self.assertTrue(ready.select(11 if tool=="scroll" else 8 if tool=="check" else 5))
         line = client.stdout.readline()
         self.assertNotIn("never-return-this",line)
         self.assertTrue(line)
@@ -2128,13 +2134,17 @@ class LinuxDesktop(unittest.TestCase):
                 data = json.loads(subprocess.check_output([binary,"snapshot","--app","FerroLinuxFixture"],
                                                           env=env,text=True,timeout=8))["data"]
                 ref = next(n["ref_id"] for n in data["tree"]["children"][0]["children"] if n.get("name")=="Unavailable")
-                for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+                for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT"),("","TIMEOUT")):
                     with self.subTest(binary=binary,ms=ms):
-                        proc = subprocess.run([binary,"click",ref,"--timeout-ms="+ms],env=env,
+                        options = ["--timeout-ms="+ms] if ms else []
+                        started = time.monotonic()
+                        proc = subprocess.run([binary,"click",ref,*options],env=env,
                                               text=True,capture_output=True,timeout=8)
                         self.assertEqual(proc.returncode,1)
                         error = json.loads(proc.stdout)["error"]
                         self.assertEqual(error["code"],code)
+                        if not ms:
+                            self.assertGreaterEqual(time.monotonic()-started,4.8)
                         self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
     def test_click_mcp_deadline(self) -> None:
@@ -2212,7 +2222,7 @@ class LinuxDesktop(unittest.TestCase):
             client.stdin.flush()
             with selectors.DefaultSelector() as ready:
                 ready.register(client.stdout,selectors.EVENT_READ)
-                self.assertTrue(ready.select(5))
+                self.assertTrue(ready.select(8))
             line = client.stdout.readline()
             self.assertNotIn("never-return-this",line)
             self.assertIn("structuredContent",line)
@@ -2223,7 +2233,7 @@ class LinuxDesktop(unittest.TestCase):
         old = snap()
         current = snap()
         self.assertNotEqual(old,current)
-        for token,code in [(old+"1","SNAPSHOT_NOT_FOUND"),(current+"2","ELEMENT_DISABLED"),(current+"3","STALE_REF")]:
+        for token,code in [(old+"1","SNAPSHOT_NOT_FOUND"),(current+"2","TIMEOUT"),(current+"3","STALE_REF")]:
             result = json.loads(send("desktop_click","ref_id",token))["result"]
             self.assertTrue(result["isError"])
             self.assertEqual(result["structuredContent"]["error"]["code"],code)
