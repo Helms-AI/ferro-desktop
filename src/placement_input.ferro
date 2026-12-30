@@ -68,7 +68,7 @@ pub fn parse_placement(raw: str, command: str, mut query: PlacementQuery) -> boo
         let stop: u64 = value_end(raw,first,0u64)
         let value: str = fragment(raw,first,stop)
         if command == "bring_to_front" {
-            if key != "pid" && key != "window_id" { return false }
+            if key != "pid" && key != "window_id" && key != "session" { return false }
             if !placement_field(mut query,key,value) { return false }
         } else if command == "set_window_frame" {
             if !placement_field(mut query,key,value) { return false }

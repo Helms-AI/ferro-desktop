@@ -91,6 +91,23 @@ class Placement(unittest.TestCase):
             self.assertFalse(result.get("isError",False),result)
             self.assertEqual(frames(),start)
 
+    def test_activation_contract(self) -> None:
+        for flags in ((),("--legacy-mcp",),("--text-only",)):
+            request = json.dumps({"jsonrpc":"2.0","method":"tools/list","id":1})
+            tools = json.loads(run_driver("mcp",*flags,stdin=request+"\n"))["result"]["tools"]
+            matches = [tool for tool in tools if tool["name"]=="bring_to_front"]
+            self.assertEqual(len(matches),1)
+            tool = matches[0]
+            self.assertEqual(tool["capabilities"],["window.activate"])
+            self.assertFalse(tool["annotations"]["readOnlyHint"])
+            self.assertEqual(tool["inputSchema"]["required"],["pid"])
+            self.assertEqual(set(tool["inputSchema"]["properties"]),{"pid","window_id","session"})
+        for raw in ('{}','{"pid":0}','{"pid":1,"window_id":0}','{"pid":1,"pid":2}',
+                    '{"pid":1,"window_id":4294967296}','{"pid":1,"session":3}','{"pid":1,"force":true}'):
+            result = subprocess.run([BINARY,"call","bring_to_front",raw],capture_output=True,timeout=4)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stderr)["refusal"]["code"],"invalid_arguments")
+
     def test_catalog(self) -> None:
         for flags in ((),("--legacy-mcp",)):
             request = json.dumps({"jsonrpc":"2.0","method":"tools/list","id":1})

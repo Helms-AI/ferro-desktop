@@ -291,7 +291,7 @@ Options shared across these pages include `-h, --help`.
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
 | `agent_display` | `action*`, `display_id`, `height`, `name`, `session`, `width` | r2 | `0e2a61c172b0` | absent |
-| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `e1967ed7c6e6` | absent |
+| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `e1967ed7c6e6` | different schema |
 | `browser_cdp` | `delivery_mode`, `method*`, `params`, `session`, `tab_id*`, `target_id*` | r2 | `12220b34ae98` | absent |
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | different schema |
@@ -335,7 +335,7 @@ Options shared across these pages include `-h, --help`.
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
 | `agent_display` | `action*`, `display_id`, `height`, `name`, `session`, `width` | r2 | `0e2a61c172b0` | absent |
-| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `e1967ed7c6e6` | absent |
+| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `e1967ed7c6e6` | different schema |
 | `browser_cdp` | `delivery_mode`, `method*`, `params`, `session`, `tab_id*`, `target_id*` | r2 | `12220b34ae98` | absent |
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | different schema |
@@ -374,10 +374,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-45 advertised tools.
+46 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `f1b12a812120` | local schema |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | — | `6522eeaa23c1` | local schema |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | local schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
@@ -426,10 +427,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro legacy MCP
 
-14 advertised tools.
+15 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `f1b12a812120` | local schema |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | — | `6522eeaa23c1` | local schema |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | local schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
@@ -447,10 +449,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro text-only MCP
 
-14 advertised tools.
+15 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `f1b12a812120` | local schema |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | — | `6522eeaa23c1` | local schema |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | local schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
