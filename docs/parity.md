@@ -220,8 +220,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.102.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.102.0) carries 0.183.0 via [#214](https://github.com/Helms-AI/ferro-marketplace/pull/214) and [#215](https://github.com/Helms-AI/ferro-marketplace/pull/215). The installed headers and runtimes matched. Eight settings and session checks and five packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#165](https://github.com/Helms-AI/ferro-desktop/pull/165) merged in order after required checks. The newest runtime on main is 0.183.0.
-- **Verification in progress** — [#166](https://github.com/Helms-AI/ferro-desktop/pull/166) passed all 231 macOS tests.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#166](https://github.com/Helms-AI/ferro-desktop/pull/166) merged in order after required checks. The newest runtime on main is 0.184.0.
+- **Verification in progress** — [0.184.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52860622268) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3634,3 +3634,5 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 ## 0.184.0 — Packed app bundle paths
 
 [The paired launch test](../ci/test_launch.py) confirmed that pinned Cua accepted a path that Ferro initially rejected. Both now select the launched fixture. The path refusal test exposed an abort on a numeric bundle type. After metadata validation all eight malformed or unavailable inputs returned errors on the same connection.
+
+[PR #166](https://github.com/Helms-AI/ferro-desktop/pull/166) merged after all five checks passed. All 231 local macOS tests passed. Delayed selection for a running process is next.
