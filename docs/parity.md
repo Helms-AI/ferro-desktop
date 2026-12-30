@@ -52,6 +52,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
+- [ ] [Default browser](https://github.com/trycua/cua/pull/11548) — Resolve URL-only launches using the OS default, preserving exclusions and confirmation requirements.
+- [ ] [Windows lifecycle](https://github.com/trycua/cua/pull/11535) — Verify UIA element lifetime during scrolling and restore the original window state after overlapping foreground guards.
+- [ ] [Launch isolation](https://github.com/trycua/cua/pull/11541) — Check Linux child stream isolation, unambiguous terminal selection and recovery from malformed macOS bundle strings.
 - [x] `list-apps` — 0.165.0 recovered from a transient invalid ID. Source and installed builds passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
@@ -78,6 +81,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Screens and browsers
 
+- [ ] [Native browser tabs](https://github.com/trycua/cua/pull/11548) — Compare `browser_window_tabs` and `select_browser_tab` on macOS, Windows and Linux across CLI, MCP, SDKs and C ABI 1.3. Check private and excluded windows, session ownership, stale references and time limits.
+- [ ] [Browser snapshots](https://github.com/trycua/cua/pull/11521) — Include distinct accessibility descriptions and HTML tooltips, even on unnamed containers. Check duplicate suppression.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -148,6 +153,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Configuration and permissions
 
+- [ ] [Settings preservation](https://github.com/trycua/cua/pull/11529) — Verify concurrent preference updates and file rules for debug images. Check [atomic agent configuration writes](https://github.com/trycua/cua/pull/11541) including permissions and symbolic links.
 - [ ] Review [Cua security prompt handling](https://github.com/trycua/cua/pull/11517) with synthetic fixtures. Preserve user approvals and leave real security dialogs untouched.
 
 - [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
@@ -293,7 +299,9 @@ published archives separately from development results.
 | 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 
-The latest December 30 check found 32 more agent-desktop commits
+The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
+
+The prior December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
 platforms. [Cua advanced 14 commits](https://github.com/trycua/cua/compare/8236758d1fee8b751accc135b8bf1c5439fcdd23...9cd018cdfa5ded4d08bbed37b67cf568b77a46fc)
 through 9cd018cd. The verification pins are unchanged.
