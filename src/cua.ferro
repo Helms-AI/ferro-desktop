@@ -56,13 +56,13 @@ pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
 }
 
 pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: References) -> str {
-    cua_scoped_request(request,params,tool,request.session,request.session != "",mut refs)
+    cua_scoped_request(request,params,tool,request.session,request.session != "",driver_config(),mut refs)
 }
 
-pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope: str, persist: bool, mut refs: References) -> str {
+pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope: str, persist: bool, config: DriverConfig, mut refs: References) -> str {
     let raw: str = member(params, "arguments")
     let image: Ptr = Ptr.null()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", scope, persist, mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", scope, persist, config, mut refs, mut image) }
         else if tool == "bring_to_front" { bring_to_front(raw) }
         else if tool == "set_window_frame" { set_window_frame(raw) }
         else if tool == "click" || tool == "set_value" { token_action(tool, raw, scope, persist, refs) }
@@ -114,7 +114,7 @@ pub fn cua_cli(start: u64, limit: u64, command: str, session: str) -> u8 {
     }
     let image: Ptr = Ptr.null()
     let refs: References = empty_refs()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, destination, session, true, mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, destination, session, true, driver_config(), mut refs, mut image) }
         else if tool == "get_config" { config_read(if supplied { raw } else { "{}" }) }
         else if tool == "check_permissions" { permission_probe(if supplied { raw } else { "{}" }) }
         else if tool == "bring_to_front" { bring_to_front(raw) }

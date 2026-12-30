@@ -18,6 +18,10 @@ pub fn config_schema() -> str {
 }
 
 pub fn config_read(raw: str) -> DiscoveryResult {
+    config_report(raw,driver_config(),false,"Driver configuration")
+}
+
+pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str) -> DiscoveryResult {
     let query: MetadataQuery = MetadataQuery { mode:"",label:false }
     if raw != "" && !parse_metadata(raw,false,mut query) {
         return discovery_failure("get_config","invalid_arguments","Expected an object with an optional session label")
@@ -26,7 +30,6 @@ pub fn config_read(raw: str) -> DiscoveryResult {
     if label.len() >= 14u64 && fragment(label,0u64,14u64) == "__cua_runtime_" {
         return discovery_failure("get_config","invalid_arguments","reserved session identifier")
     }
-    let config: DriverConfig = driver_config()
     let nodes: u64 = config.limits.nodes
     let depth: u64 = config.limits.depth
     let timeout: u64 = config.limits.timeout
@@ -34,6 +37,54 @@ pub fn config_read(raw: str) -> DiscoveryResult {
     let version: str = product_version()
     let saved: str = "{\"max_depth\":null,\"max_elements\":null,\"timeout_ms\":null}"
     let tree: str = "{\"max_depth\":${depth},\"max_elements\":${nodes},\"timeout_ms\":${timeout},\"saved\":${saved}}"
-    let data: str = "{\"schema_version\":1,\"version\":\"${version}\",\"platform\":\"macos\",\"source_sha\":null,\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"png\",\"quality\":85},\"agent_cursor\":{\"enabled\":false},\"cursor\":{\"badges\":\"off\"}}"
-    DiscoveryResult { content:"Driver configuration",structured:data,failed:false }
+    let values: str = "\"version\":\"${version}\",\"platform\":\"macos\",\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"png\",\"quality\":85}"
+    let data: str = if updated { "{${values}}" } else {
+        "{\"schema_version\":1,${values},\"source_sha\":null,\"agent_cursor\":{\"enabled\":false},\"cursor\":{\"badges\":\"off\"}}"
+    }
+    DiscoveryResult { content:summary,structured:data,failed:false }
+}
+
+pub fn dimension_schema() -> str {
+    let dimension: str = "{\"description\":\"Max dimension for screenshot resizing (0 = no limit).\",\"maximum\":4294967295,\"minimum\":0,\"type\":\"integer\"}"
+    let properties: str = "{\"max_image_dimension\":${dimension},\"session\":{\"type\":\"string\"}}"
+    let hints: str = "{\"readOnlyHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
+    let risk: str = "{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "{\"name\":\"set_config\",\"description\":\"Set the screenshot dimension for this session only.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
+}
+
+extern fn sqlite3_changes(db: Ptr) -> i32
+
+pub fn update_dimension(request: RequestContext, raw: str, binding: StdioBinding, db: Ptr, config: DriverConfig) -> str {
+    let args: str = session_payload(raw)
+    let value: str = member(args,"max_image_dimension")
+    let start: u64 = whitespace(args,1u64)
+    if start >= args.len() { return rpc_result(request,session_input_error()) }
+    if args.byte(start) == 125u8 {
+        return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
+    }
+    let end: u64 = string_end(args,start)
+    let first: u64 = whitespace(args,whitespace(args,end)+1u64)
+    let stop: u64 = whitespace(args,value_end(args,first,0u64))
+    if value == "" || stop >= args.len() || args.byte(stop) != 125u8 { return rpc_result(request,session_input_error()) }
+    let digits: str = if value.byte(0u64) == 34u8 { decode_target(value) } else { value }
+    if digits == "" || digits_end(digits,0u64) != digits.len() {
+        return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
+    }
+    let offset: u64 = 0u64
+    while offset+1u64 < digits.len() && digits.byte(offset) == 48u8 { offset = offset+1u64 }
+    let number: str = fragment(digits,offset,digits.len())
+    if number.len() > 10u64 || decimal_digits(number) > 4294967295u64 {
+        return rpc_result(request,sdk_listing_error("tool_invocation_failed","max_image_dimension ${number} exceeds u32::MAX"))
+    }
+    let label: str = decode_target(member(raw,"session"))
+    let dimension: u64 = decimal_digits(number)
+    let stmt: Ptr = prepare(db,"UPDATE sessions SET dimension=? WHERE label=? AND active=1 AND generation=?")
+    if stmt.is_null() { return rpc_result(request,session_failure()) }
+    let ok: bool = bind_string(stmt,1i32,"${dimension}") && bind_string(stmt,2i32,label) &&
+        bind_string(stmt,3i32,binding.generation) && sqlite3_step(stmt) == 101i32 && sqlite3_changes(db) == 1i32
+    let _ = sqlite3_finalize(stmt)
+    if !ok { return rpc_result(request,session_failure()) }
+    let updated: DriverConfig = DriverConfig { limits:config.limits,maximum:dimension }
+    let summary: str = "Config updated: max_image_dimension=${dimension} (session-scoped; persisted default unchanged)"
+    rpc_result(request,inventory_wire(config_report("{}",updated,true,summary)))
 }

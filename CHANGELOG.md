@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.160.0
+
+- Add session-scoped screenshot sizing to the macOS Cua legacy and
+  text-only MCP profiles. Keep explicit read limits and isolate sessions.
+
 ## 0.159.0
 
 - Expose macOS driver settings through get_config. Bound Cua window

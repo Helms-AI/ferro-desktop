@@ -16,6 +16,7 @@ class Summary(TypedDict):
 
 
 class SessionData(TypedDict, total=False):
+    max_image_dimension: int
     accessibility: bool
     accessibility_scope: str
     screen_recording: bool
@@ -49,6 +50,22 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual("code" in data or "refusal" in data,frame["result"].get("isError",False))
             results.append(data)
         return results
+
+    def test_session_dimensions(self) -> None:
+        label={"session":"one"}
+        rows=self.calls(("set_config",{**label,"max_image_dimension":128}),
+                        ("start_session",label),("get_config",label),
+                        ("get_config",{"session":"two"}),("get_config",{}),
+                        ("set_config",{**label,"max_image_dimension":4294967296}),
+                        ("get_config",label),("end_session",label),
+                        ("set_config",{**label,"max_image_dimension":22}),
+                        ("start_session",label),("get_config",label),
+                        ("set_config",{**label,"max_image_dimension":0}),("get_config",label))
+        self.assertEqual([rows[i]["max_image_dimension"] for i in (0,2,3,4,6,10,11,12)],
+                         [128,128,1366,1366,128,1366,0,0])
+        self.assertEqual(rows[5]["code"],"tool_invocation_failed")
+        self.assertEqual(rows[8]["refusal"]["code"],"session_ended")
+        self.assertEqual(self.calls(("get_config",label))[0]["max_image_dimension"],1366)
 
     def test_config_read(self) -> None:
         config=json.loads(run_driver("call","get_config","{}"))

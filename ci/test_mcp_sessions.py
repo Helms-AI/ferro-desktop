@@ -91,6 +91,18 @@ class DirectSessions(unittest.TestCase):
                 cases.extend([("get_config",{"session":"read"}),("get_session",{"session":"read"}),
                               ("end_session",{"session":"read"}),("get_config",{"session":"read"}),
                               ("get_config",{"session":"__cua_runtime_reserved"})])
+                cases.extend([("set_config",{"session":"dim","max_image_dimension":160}),
+                              ("get_config",{"session":"dim"}),("get_config",{"session":"other"}),
+                              ("set_config",{"session":"dim","max_image_dimension":-1}),
+                              ("set_config",{"session":"dim","max_image_dimension":None}),
+                              ("set_config",{"session":"dim","max_image_dimension":"unused"}),
+                              ("set_config",{"session":"dim","max_image_dimension":"0000000000160"}),
+                              ("set_config",{"session":"dim","max_image_dimension":4294967296}),
+                              ("get_config",{"session":"dim"}),("end_session",{"session":"dim"}),
+                              ("set_config",{"session":"dim","max_image_dimension":0}),
+                              ("start_session",{"session":"dim"}),("get_config",{"session":"dim"}),
+                              ("set_config",{"session":"dim","max_image_dimension":0}),
+                              ("get_config",{"session":"dim"})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")
@@ -98,6 +110,8 @@ class DirectSessions(unittest.TestCase):
                     response = json.loads(reply())
                     self.assertEqual(response["id"],seq)
                     data: SessionRow = response["result"]["structuredContent"]
+                    if tool == "set_config" and "version" in data:
+                        self.assertRegex(data.pop("version"),r"^0\.[0-9]+\.[0-9]+$")
                     if tool == "get_config" and "get_window_state" in data:
                         self.assertEqual(data["get_window_state"]["max_elements"],250)
                         self.assertEqual(data.pop("agent_cursor"),{"enabled":binary==CUA})

@@ -118,11 +118,10 @@ pub fn frame_metadata(shot: Captured, path: str, extra: str, tree: str, elapsed:
     DiscoveryResult { content: content, structured: data, failed: false }
 }
 
-pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut refs: References, mut image: Ptr) -> DiscoveryResult {
+pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, mut refs: References, mut image: Ptr) -> DiscoveryResult {
     let start: u64 = monotonic_ms()
     let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: "" }
     query.capture.frame_only = true
-    let config: DriverConfig = driver_config()
     query.capture.maximum = config.maximum
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
         return discovery_failure("get_window_state", "invalid_arguments", "Specify a positive pid and window_id and request accessibility or an image")

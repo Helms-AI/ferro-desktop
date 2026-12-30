@@ -9,7 +9,7 @@ pub struct StdioSessions {
 
 pub fn open_stdio_sessions() -> StdioSessions {
     let db: Ptr = connection_history()
-    let schema: str = "CREATE TABLE sessions(label TEXT PRIMARY KEY, touched INTEGER, active INTEGER, generation TEXT, badge INTEGER)"
+    let schema: str = "CREATE TABLE sessions(label TEXT PRIMARY KEY, touched INTEGER, active INTEGER, generation TEXT, badge INTEGER, dimension TEXT)"
     if !db.is_null() && sqlite3_exec(db,schema.as_cstr(),Ptr.null(),Ptr.null(),Ptr.null()) != 0i32 {
         let _ = sqlite3_close(db)
         db = Ptr.null()
@@ -24,16 +24,19 @@ pub struct StdioBinding {
     pub expired: bool,
     pub generation: str,
     pub touched: u64,
+    pub dimension: str,
 }
 
 pub fn binding_at(db: Ptr, label: str, now: u64, mut binding: StdioBinding) -> bool {
-    let stmt: Ptr = prepare(db,"SELECT active,generation,touched FROM sessions WHERE label=?")
+    let stmt: Ptr = prepare(db,"SELECT active,generation,touched,COALESCE(dimension,'') FROM sessions WHERE label=?")
     if stmt.is_null() { return false }
     let result: i32 = if bind_string(stmt,1i32,label) { sqlite3_step(stmt) } else { -1i32 }
     if result == 100i32 {
         let generation: str = Ptr.to_str(sqlite3_column_text(stmt,1i32))
         binding.generation = fragment(generation,0u64,generation.len())
         binding.touched = decimal_digits(Ptr.to_str(sqlite3_column_text(stmt,2i32)))
+        let dimension: str = Ptr.to_str(sqlite3_column_text(stmt,3i32))
+        binding.dimension = fragment(dimension,0u64,dimension.len())
         binding.found = true
         let open: bool = sqlite3_column_int(stmt,0i32) == 1i32
         binding.expired = open && now >= binding.touched && now-binding.touched >= 300000u64
@@ -44,7 +47,7 @@ pub fn binding_at(db: Ptr, label: str, now: u64, mut binding: StdioBinding) -> b
 }
 
 pub fn write_binding(db: Ptr, label: str, now: u64, generation: str, active: bool, badge: str) -> bool {
-    let sql: str = "INSERT INTO sessions VALUES(?, ?, ?, ?, ?) ON CONFLICT(label) DO UPDATE SET touched=excluded.touched, active=excluded.active, generation=excluded.generation, badge=CASE WHEN excluded.badge=-1 AND sessions.active=1 AND sessions.generation=excluded.generation THEN sessions.badge ELSE excluded.badge END"
+    let sql: str = "INSERT INTO sessions(label,touched,active,generation,badge) VALUES(?, ?, ?, ?, ?) ON CONFLICT(label) DO UPDATE SET dimension=CASE WHEN sessions.active=1 AND excluded.active=1 AND sessions.generation=excluded.generation THEN sessions.dimension ELSE NULL END, touched=excluded.touched, active=excluded.active, generation=excluded.generation, badge=CASE WHEN excluded.badge=-1 AND sessions.active=1 AND sessions.generation=excluded.generation THEN sessions.badge ELSE excluded.badge END"
     let stmt: Ptr = prepare(db,sql)
     if stmt.is_null() { return false }
     let visible: i32 = if badge == "false" { 0i32 } else if badge == "true" { 1i32 } else { -1i32 }
@@ -169,7 +172,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
         visible = member(badge,"show_session_label")
         if !sdk_optional_null(visible) && visible != "true" && visible != "false" { return sdk_listing_argument(tool,visible,"a boolean") }
     }
-    let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64 }
+    let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64,dimension:"" }
     if !binding_at(sessions.db,label,now,mut binding) { return session_failure() }
     let key: str = if label == "" { sessions.implicit } else { label }
     if tool == "get_session" {
@@ -242,7 +245,7 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     }
 
     let now: u64 = monotonic_ms()
-    let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64 }
+    let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64,dimension:"" }
     if sessions.db.is_null() || !binding_at(sessions.db,label,now,mut binding) {
         return rpc_result(request,session_failure())
     }
@@ -251,6 +254,7 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     if !binding.found || binding.expired {
         // An idle connection must never regain the previous token cache.
         let fresh: bool = binding.expired || request.session == ""
+        binding.dimension = ""
         binding.generation = if fresh { snapshot_id() } else { "" }
         if fresh && binding.generation == "" { return rpc_result(request,session_failure()) }
         binding.active = true
