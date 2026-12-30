@@ -1,10 +1,19 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "trace" {
+        return HelpPage {
+            path: "trace", usage: "ferro-desktop --session ID trace show [--event PREFIX] [--limit N]",
+            options: "Show up to 500 recent events. Set limit to 0 for all events. Prefix filtering is case sensitive.",
+            argv: "[\"ferro-desktop\",\"--session\",\"ID\",\"trace\",\"show\",\"--limit\",\"10\"]",
+            output: "Compare matched_events, returned_events and truncated before interpreting the page.",
+            effects: "Reads private command metadata and records the trace request.",
+        }
+    }
     if tool == "session" {
         return HelpPage {
-            path: "session", usage: "ferro-desktop session start --no-trace [--name NAME] | list | end [ID]",
-            options: "Set AGENT_DESKTOP_SESSION or pass --session ID to select a session. Tracing is unavailable.",
+            path: "session", usage: "ferro-desktop session start [--no-trace] [--name NAME] | list | end [ID]",
+            options: "Set AGENT_DESKTOP_SESSION or pass --session ID to select a session. Use --no-trace to omit command events.",
             argv: "[\"ferro-desktop\",\"session\",\"list\"]",
             output: "Use the generated session_id. A display name does not select a session.",
             effects: "Stores a private session record. Ending a session preserves its metadata.",
@@ -432,6 +441,7 @@ pub fn help_pixels(tool: str) -> str {
 
 pub fn help_alias(tool: str, topic: str) -> bool { (is_inventory(tool) || tool == "clipboard_read" || tool == "clipboard_write") && topic == tool }
 pub fn extra_manual(mut book: Manual) {
+    add_page(mut book, "trace", "Inspect private command events", "null")
     add_page(mut book, "session", "Manage private agent sessions", "null")
     add_page(mut book, "call", "Run a Cua-style tool with a JSON object", "null")
 }

@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.124.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.125.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -64,15 +64,25 @@ pub fn main() -> u8 {
         session = std.sys.Env.var("AGENT_DESKTOP_SESSION")
         if session != "" && !valid_session(session) { return print_result(lifecycle_error("Invalid active session ID")) }
     }
-    if command == "session" && !headed {
-        return print_result(agent_session_command(start,limit,session))
-    }
+    let trace: AgentTrace = AgentTrace { id:session,segment:"",pid:0i32,command:command,started:0u64,clock:0u64 }
     if command != "version" && session.len() >= 9u64 && fragment(session,0u64,5u64) == "run-s" {
         let binding: AgentRunScope = agent_run_scope(session)
         if !binding.available { return print_result(lifecycle_storage_error()) }
-        if binding.ended { return print_result(reference_error(command,"INVALID_ARGS","Session '${session}' has ended")) }
+        let ending: bool = command == "session" && start < limit && std.sys.Env.raw_arg(start) == "end"
+        if binding.ended && !ending { return print_result(reference_error(command,"INVALID_ARGS","Session '${session}' has ended")) }
+        if binding.trace && !binding.ended && traceable_command(command) && !begin_trace(mut trace) {
+            return print_result(reference_error(command,"INTERNAL","Cannot start the command trace"))
+        }
         session = binding.key
     }
+    let result: u8 = dispatch_cli(command,start,limit,count,session,headed,trace)
+    if trace.segment != "" { finish_trace(trace,result) }
+    result
+}
+
+pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: str, headed: bool, trace: AgentTrace) -> u8 {
+    if !headed && command == "session" { return print_result(agent_session_command(start,limit,trace.id)) }
+    if !headed && command == "trace" { return print_result(trace_show_command(start,limit,trace)) }
     if headed { enable_headed_feedback() }
     if command == "highlight" {
         if count < 2u64 || count > 33u64 { return help_error() }

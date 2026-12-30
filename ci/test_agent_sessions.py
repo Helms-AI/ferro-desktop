@@ -23,6 +23,30 @@ class Session(TypedDict, total=False):
     activation: Activation
     sessions: list["Session"]
 
+class TraceEvent(TypedDict, total=False):
+    event: str
+    command: str
+    session_id: str
+    segment: str
+    seq: int
+    ok: bool
+
+class Segment(TypedDict):
+    event_count: int
+    pid: int
+    schema: int
+    segment: str
+
+class TracePage(TypedDict):
+    events: list[TraceEvent]
+    segments: list[Segment]
+    returned_events: int
+    matched_events: int
+    total_events: int
+    truncated: bool
+    session_id: str
+    trace: str
+
 class Error(TypedDict):
     code: str
 
@@ -82,6 +106,84 @@ class AgentSessions(unittest.TestCase):
                 replies = list(workers.map(lambda _: call(root,"end",sid),range(8)))
             self.assertEqual(len({result["data"]["ended_at"] for result in replies}),1)
             self.assertTrue(all(item.stat().st_mode & 0o077 == 0 for item in root.iterdir()))
+
+    def test_trace_migration(self) -> None:
+        binary = Path(".build/ferro-desktop").resolve()
+        with tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as home:
+            root = Path(home)
+            store = root / "ferro-desktop-runs-v1.sqlite3"
+            store.touch(mode=0o600)
+            with sqlite3.connect(store) as db:
+                db.executescript("PRAGMA application_id=1178882643;"
+                    "CREATE TABLE runs(id TEXT PRIMARY KEY,label TEXT,created INTEGER NOT NULL,"
+                    "ended INTEGER,scope TEXT NOT NULL UNIQUE);"
+                    "INSERT INTO runs VALUES('run-slegacy','existing',1,NULL,lower(hex(randomblob(16))));")
+            db.close()
+            env = {"HOME":home,"AGENT_DESKTOP_HOME":home,"PATH":os.defpath}
+            def run(*args: str) -> str:
+                return subprocess.check_output([binary,*args],cwd=home,env=env,text=True,timeout=10)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as workers:
+                pages = list(workers.map(lambda _: run("--session","run-slegacy","session","list"),range(8)))
+            for page in pages:
+                row = json.loads(page)["data"]["sessions"][0]
+                self.assertEqual((row["trace"],row["name"],row["created_at"]),("off","existing",1))
+            active = json.loads(run("session","start"))["data"]["session_id"]
+            env["AGENT_DESKTOP_SESSION"] = active
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as workers:
+                list(workers.map(lambda _: run("session","list"),range(8)))
+            trace: TracePage = json.loads(run("trace","show","--limit","0"))["data"]
+            self.assertEqual(trace["total_events"],26)
+            self.assertEqual(len(trace["segments"]),9)
+            self.assertEqual({event["session_id"] for event in trace["events"]},{active})
+            for segment in trace["segments"]:
+                actual = [row["seq"] for row in trace["events"] if row["segment"]==segment["segment"]]
+                self.assertEqual(actual,list(range(segment["event_count"])))
+
+    def test_trace(self) -> None:
+        for binary in (Path(".build/agent-pin/target/debug/agent-desktop").resolve(),
+                       Path(".build/ferro-desktop").resolve()):
+            with self.subTest(binary=binary.name), tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as home:
+                env={"HOME":home,"AGENT_DESKTOP_HOME":home,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                def run(*args: str, status: int=0) -> TracePage:
+                    proc = subprocess.run([binary,*args],env=env,cwd=home,timeout=8,capture_output=True,text=True)
+                    self.assertEqual(proc.returncode,status,proc.stdout[:160])
+                    result = json.loads(proc.stdout)
+                    self.assertEqual(result["ok"],status==0)
+                    if args[0]=="trace":
+                        self.assertNotIn("private display name",proc.stdout)
+                    page: TracePage = result.get("data",{})
+                    return page
+                run("trace","show",status=1)
+                disabled = run("session","start","--no-trace")["session_id"]
+                run("--session",disabled,"trace","show",status=1)
+                start = run("session","start","--name","private display name")
+                self.assertEqual(start["trace"],"on")
+                sid = start["session_id"]
+                env["AGENT_DESKTOP_SESSION"] = sid
+                run("session","list")
+                page = run("trace","show","--limit","0")
+                self.assertEqual(page["session_id"],sid)
+                self.assertEqual([row["event"] for row in page["events"]],
+                                 ["trace.meta","command.start","command.end","trace.meta","command.start"])
+                self.assertEqual([row["seq"] for row in page["events"]],[0,1,2,0,1])
+                self.assertTrue(page["events"][2]["ok"])
+                self.assertEqual(page["events"][2]["command"],"session")
+                self.assertEqual([seg["event_count"] for seg in page["segments"]],[3,2])
+                self.assertEqual(page["returned_events"],5)
+                self.assertEqual(page["total_events"],5)
+                self.assertFalse(page["truncated"])
+                selected = run("trace","show","--event","command.","--limit","2")
+                self.assertEqual(selected["matched_events"],5)
+                self.assertEqual(selected["total_events"],8)
+                self.assertTrue(selected["truncated"])
+                self.assertEqual([row["event"] for row in selected["events"]],["command.end","command.start"])
+                run("get","@smissing:e1",status=1)
+                failed = run("trace","show","--event","command.end","--limit","1")["events"][0]
+                self.assertEqual(failed["command"],"get")
+                self.assertFalse(failed["ok"])
+                self.assertEqual(run("trace","show","--event","unknown")["events"],[])
+                run("session","end")
+                run("trace","show",status=1)
 
     def test_lifecycle(self) -> None:
         for binary in (Path(".build/agent-pin/target/debug/agent-desktop").resolve(),

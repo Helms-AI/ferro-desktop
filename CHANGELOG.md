@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.125.0
+
+- New macOS agent sessions record command events by default. Inspect
+  them with `trace show`. Existing sessions keep tracing disabled.
+
 ## 0.124.0
 
 - Start, list and end private macOS agent sessions with tracing disabled.

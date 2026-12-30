@@ -28,13 +28,24 @@ pub fn native_text(value: Ptr) -> str {
 }
 
 // Darwin arm64 PROC_PIDTBSDINFO. Check the full record before reading either timestamp.
+pub struct ProcessBirth { pub seconds: u64, pub micros: u64 }
+
+pub fn process_birth(pid: i32) -> ProcessBirth {
+    let birth: ProcessBirth = ProcessBirth { seconds:0u64,micros:0u64 }
+    let bytes: str = buffer_of(136u64)
+    if proc_pidinfo(pid,3i32,0u64,bytes.as_cstr(),136i32) != 136i32 { return birth }
+    let micros: u64 = little_word(bytes,128u64)
+    if micros >= 1000000u64 { return birth }
+    birth.seconds = little_word(bytes,120u64)
+    birth.micros = micros
+    birth
+}
+
 pub fn process_instance(pid: i32) -> str {
-    let bytes: str = ""
-    while bytes.len() < 136u64 { bytes.push_byte(0u8) }
-    if proc_pidinfo(pid, 3i32, 0u64, bytes.as_cstr(), 136i32) != 136i32 { return "" }
-    let seconds: u64 = little_word(bytes, 120u64)
-    let micros: u64 = little_word(bytes, 128u64)
-    if seconds == 0u64 || micros >= 1000000u64 { return "" }
+    let birth: ProcessBirth = process_birth(pid)
+    let seconds: u64 = birth.seconds
+    let micros: u64 = birth.micros
+    if seconds == 0u64 { return "" }
     "macos-proc-v1:${seconds}:${micros}"
 }
 

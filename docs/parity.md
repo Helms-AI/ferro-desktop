@@ -2486,3 +2486,19 @@ Default tracing, trace show and export, artifact settings, garbage
 collection, full error details, long-lived clients during concurrent
 end, MCP lifecycle operations, Windows and Linux remain open. Storage
 is private to Ferro. The upstream CLI cannot consume the Ferro database.
+
+### macOS CLI trace events (0.125.0)
+
+[The trace comparison](../ci/test_agent_sessions.py) pairs session list,
+trace show and a failed get with agent-desktop. It checks default tracing
+behavior for new runs, --no-trace, ended runs, segment sequence, prefix
+filtering, latest-N ordering, an unlimited page and command failure.
+A preexisting no-trace database retained its metadata and trace choice
+through concurrent migration. Eight writers produced eight complete
+command segments and a ninth in-progress reader. Only allowlisted
+commands emit metadata. No argument or desktop content is recorded.
+
+Still open are nested events such as ref.resolve.start and
+ref.resolve.error, structured failure codes, remaining command families,
+explicit retention and GC, export, cross-transport recording, artifacts,
+monotonic recovery across clock changes and non-macOS support.

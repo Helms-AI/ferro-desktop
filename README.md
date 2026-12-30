@@ -860,8 +860,19 @@ Cua driver bindings and desktop permissions remain independent.
 Ferro stores its own SQLite database in the macOS user cache. To
 isolate runs, set `AGENT_DESKTOP_HOME` to an existing absolute directory
 you own with permissions 0700. The directory must be private and free
-of symlinks. Ending a run keeps its metadata. Trace recording and
-artifact capture are unavailable in this release.
+of symlinks. Ending a run keeps its metadata.
+
+Omit `--no-trace` to record command events. Before ending the run,
+use `ferro-desktop --session ID trace show --event command. --limit 10`
+to read the last ten matching events. Prefix matching is case sensitive.
+The default limit is 500. Set it to zero to read every match.
+
+Traces contain process IDs, session IDs, timestamps, command names and
+success flags. They omit command arguments, output, field values,
+clipboard data, window titles and screenshots. Supported CLI events
+cover observation, reference actions, window operations, session lists
+and trace reads. A missing end event can mean an interrupted command.
+A trace cannot prove whether an action reached its target.
 
 ## Private Cua sessions on macOS
 

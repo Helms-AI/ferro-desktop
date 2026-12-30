@@ -3,7 +3,7 @@ namespace desktop;
 // The agent lifecycle has persistent run IDs. Cua stdio handles never
 // open this store and run IDs convey no desktop permissions.
 pub struct AgentSessionRequest {
-    pub operation: str, pub scope: str, pub label: str, pub target: str,
+    pub operation: str, pub scope: str, pub label: str, pub target: str, pub trace: bool,
 }
 
 pub fn lifecycle_error(message: str) -> str {
@@ -60,7 +60,7 @@ pub fn initialize_agent_sessions(db: Ptr) -> bool {
         if check.is_null() { return false }
         let owned: bool = sqlite3_step(check) == 100i32 && sqlite3_column_int(check,0i32) == 1178882643i32
         let _ = sqlite3_finalize(check)
-        return owned
+        return owned && ensure_trace_schema(db)
     }
     if !session_sql(db,"BEGIN IMMEDIATE") { return false }
     let stmt: Ptr = prepare(db,"SELECT application_id,(SELECT COUNT(*) FROM sqlite_schema) FROM pragma_application_id")
@@ -71,7 +71,7 @@ pub fn initialize_agent_sessions(db: Ptr) -> bool {
     let _ = sqlite3_finalize(stmt)
     if !fresh && !known { return false }
     if fresh && !session_sql(db,"PRAGMA application_id=1178882643; CREATE TABLE runs(id TEXT PRIMARY KEY,label TEXT,created INTEGER NOT NULL,ended INTEGER,scope TEXT NOT NULL UNIQUE)") { return false }
-    session_sql(db,"COMMIT")
+    session_sql(db,"COMMIT") && ensure_trace_schema(db)
 }
 
 pub fn valid_agent_label(label: str) -> bool {
@@ -84,20 +84,21 @@ pub fn valid_agent_label(label: str) -> bool {
     true
 }
 
-pub fn start_agent_session(db: Ptr, label: str, scope: str) -> str {
+pub fn start_agent_session(db: Ptr, label: str, scope: str, trace: bool) -> str {
+    let mode: str = if trace { "on" } else { "off" }
     let nonce: str = snapshot_id()
     let id: str = "run-${nonce}"
-    let statement: Ptr = prepare(db,"INSERT INTO runs(id,label,scope,created) SELECT ?,NULLIF(?,''),lower(hex(randomblob(16))),CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE NOT EXISTS(SELECT 1 FROM runs WHERE id=? AND ended IS NOT NULL) RETURNING created")
+    let statement: Ptr = prepare(db,"INSERT INTO runs(id,label,scope,created,tracing) SELECT ?,NULLIF(?,''),lower(hex(randomblob(16))),CAST(unixepoch('subsec')*1000 AS INTEGER),?4 WHERE NOT EXISTS(SELECT 1 FROM runs WHERE id=?3 AND ended IS NOT NULL) RETURNING created")
     if statement.is_null() { return lifecycle_storage_error() }
     let result: str = lifecycle_storage_error()
-    let bound: bool = bind_string(statement,1i32,id) && bind_string(statement,2i32,label) && bind_string(statement,3i32,scope)
+    let bound: bool = bind_string(statement,1i32,id) && bind_string(statement,2i32,label) && bind_string(statement,3i32,scope) && sqlite3_bind_int(statement,4i32,if trace { 1i32 } else { 0i32 }) == 0i32
     let step: i32 = if bound { sqlite3_step(statement) } else { -1i32 }
     if step == 101i32 { result = lifecycle_error("Session '${scope}' has ended") }
     if step == 100i32 {
         let created: u64 = decimal_digits(Ptr.to_str(sqlite3_column_text(statement,0i32)))
         let name: str = if label == "" { "null" } else { quoted(label) }
         if sqlite3_step(statement) == 101i32 {
-            result = lifecycle_success("{\"activation\":{\"environment\":\"AGENT_DESKTOP_SESSION\",\"value\":\"${id}\"},\"artifacts\":\"events\",\"created_at\":${created},\"name\":${name},\"next\":\"export AGENT_DESKTOP_SESSION=${id}\",\"session_id\":\"${id}\",\"trace\":\"off\"}")
+            result = lifecycle_success("{\"activation\":{\"environment\":\"AGENT_DESKTOP_SESSION\",\"value\":\"${id}\"},\"artifacts\":\"events\",\"created_at\":${created},\"name\":${name},\"next\":\"export AGENT_DESKTOP_SESSION=${id}\",\"session_id\":\"${id}\",\"trace\":\"${mode}\"}")
         }
     }
     let _ = sqlite3_finalize(statement)
@@ -121,7 +122,7 @@ pub fn end_agent_session(db: Ptr, id: str) -> str {
 }
 
 pub fn list_agent_sessions(db: Ptr, scope: str) -> str {
-    let stmt: Ptr = prepare(db,"SELECT id, label, created, ended FROM runs ORDER BY created,rowid")
+    let stmt: Ptr = prepare(db,"SELECT id, label, created, ended,tracing FROM runs ORDER BY created,rowid")
     if stmt.is_null() { return lifecycle_storage_error() }
     let rows: str = ""
     let status: i32 = sqlite3_step(stmt)
@@ -141,7 +142,7 @@ pub fn list_agent_sessions(db: Ptr, scope: str) -> str {
 pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
     if start >= limit || (scope != "" && !valid_session(scope)) { return lifecycle_error("Invalid session scope or operation") }
     let operation: str = std.sys.Env.raw_arg(start)
-    let request: AgentSessionRequest = AgentSessionRequest { operation:operation,scope:scope,label:"",target:scope }
+    let request: AgentSessionRequest = AgentSessionRequest { operation:operation,scope:scope,label:"",target:scope,trace:false }
     let i: u64 = start + 1u64
     if operation == "start" {
         let disabled: bool = false
@@ -156,7 +157,7 @@ pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
             } else { return lifecycle_error("Unsupported session start options") }
             i = i+1u64
         }
-        if !disabled { return lifecycle_error("Use --no-trace until trace recording is available") }
+        request.trace = !disabled
     } else if operation == "end" {
         if i+1u64 == limit { request.target = std.sys.Env.raw_arg(i) }
         if i+1u64 < limit || !valid_session(request.target) { return lifecycle_error("Supply a valid session ID") }
@@ -166,7 +167,7 @@ pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
     let response: str = lifecycle_storage_error()
     if !db.is_null() {
         if initialize_agent_sessions(db) {
-            if request.operation == "start" { response = start_agent_session(db,request.label,request.scope) }
+            if request.operation == "start" { response = start_agent_session(db,request.label,request.scope,request.trace) }
             else if request.operation == "list" { response = list_agent_sessions(db,request.scope) }
             else { response = end_agent_session(db,request.target) }
         }
@@ -177,6 +178,7 @@ pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
 }
 
 pub fn agent_session_row(stmt: Ptr) -> str {
+    let mode: str = if sqlite3_column_int(stmt,4i32) == 1i32 { "on" } else { "off" }
     let id: str = quoted(Ptr.to_str(sqlite3_column_text(stmt,0i32)))
     let label: Ptr = sqlite3_column_text(stmt,1i32)
     let name: str = if label.is_null() { "null" } else { quoted(Ptr.to_str(label)) }
@@ -187,26 +189,27 @@ pub fn agent_session_row(stmt: Ptr) -> str {
         let timestamp: u64 = decimal_digits(Ptr.to_str(finished))
         ended = "${timestamp}"
     }
-    "{\"session_id\":${id},\"name\":${name},\"trace\":\"off\",\"artifacts\":\"events\",\"created_at\":${created},\"ended_at\":${ended}}"
+    "{\"session_id\":${id},\"name\":${name},\"trace\":\"${mode}\",\"artifacts\":\"events\",\"created_at\":${created},\"ended_at\":${ended}}"
 }
 
 // Bind retained references to the private run record. The public ID alone
 // in another state directory cannot select its reference cache.
-pub struct AgentRunScope { pub key: str, pub ended: bool, pub available: bool }
+pub struct AgentRunScope { pub key: str, pub ended: bool, pub available: bool, pub trace: bool }
 
 pub fn agent_run_scope(id: str) -> AgentRunScope {
-    let result: AgentRunScope = AgentRunScope { key:id,ended:false,available:false }
+    let result: AgentRunScope = AgentRunScope { key:id,ended:false,available:false,trace:false }
     let pool: Ptr = objc_autoreleasePoolPush()
     let db: Ptr = agent_session_database()
     if !db.is_null() {
         if initialize_agent_sessions(db) {
-            let stmt: Ptr = prepare(db,"SELECT scope,ended FROM runs WHERE id=?")
+            let stmt: Ptr = prepare(db,"SELECT scope,ended,tracing FROM runs WHERE id=?")
             if !stmt.is_null() {
                 if bind_string(stmt,1i32,id) {
                     let status: i32 = sqlite3_step(stmt)
                     if status == 100i32 {
                         let key: str = Ptr.to_str(sqlite3_column_text(stmt,0i32))
                         result.key = "agent-${key}"
+                        result.trace = sqlite3_column_int(stmt,2i32) == 1i32
                         result.ended = !sqlite3_column_text(stmt,1i32).is_null()
                         result.available = key.len() == 32u64
                     } else if status == 101i32 { result.available = true }
