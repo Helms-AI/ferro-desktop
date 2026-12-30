@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Duplicate app instances** — Verify [#168](https://github.com/Helms-AI/ferro-desktop/pull/168) in the full macOS suite and platform CI. [Current checks](#interfaces-and-runtime)
+> **Working now · Duplicate app instances** — Verify [#168](https://github.com/Helms-AI/ferro-desktop/pull/168) in the remaining CI check. The full macOS suite passed. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -216,7 +216,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.186.0 shared bundle ID — Pinned Cua and Ferro selected an existing process from two running instances of one private bundle. The test accepts either PID.
 - [x] 0.186.0 refusal recovery — Both drivers preserved selection after refusing the fixture name. With a third instance at another path, Ferro refused the shared ID and retained the selected PID.
 - [x] 0.186.0 focused checks — All six packed app tests and five launch tests passed, including the embedded exact-name API.
-- [ ] **Working now · Duplicate app instances** — Verify the full macOS regression and platform CI for [#168](https://github.com/Helms-AI/ferro-desktop/pull/168).
+- [x] 0.186.0 regression — All 232 local macOS tests passed in 307 seconds. Linux and Windows passed in PR CI.
+- [ ] **Working now · Duplicate app instances** — Finish CI and verify the installed runtime for [#168](https://github.com/Helms-AI/ferro-desktop/pull/168).
 - [ ] Packed launch by localized name — Compare localized display names and equally ranked matches.
 - [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
