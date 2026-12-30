@@ -1,4 +1,5 @@
 #include "agent_desktop.h"
+#include <ApplicationServices/ApplicationServices.h>
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
@@ -30,6 +31,34 @@ static void check_geometry(struct AdAdapter *adapter, uint32_t pid, AdRect wante
         usleep(25000);
     }
     assert(0 && "window did not reach requested geometry");
+}
+
+static void check_minimized(uint32_t pid, bool wanted) {
+    AXUIElementRef owner = AXUIElementCreateApplication((pid_t)pid);
+    for (unsigned attempt=0; attempt<80; attempt++) {
+        CFArrayRef windows = NULL;
+        assert(AXUIElementCopyAttributeValue(owner,kAXWindowsAttribute,(CFTypeRef *)&windows)==kAXErrorSuccess);
+        bool first = false, second = false;
+        for (CFIndex i=0; i<CFArrayGetCount(windows); i++) {
+            AXUIElementRef win = CFArrayGetValueAtIndex(windows,i);
+            CFStringRef title = NULL;
+            CFBooleanRef state = NULL;
+            assert(AXUIElementCopyAttributeValue(win,kAXTitleAttribute,(CFTypeRef *)&title)==kAXErrorSuccess);
+            assert(AXUIElementCopyAttributeValue(win,kAXMinimizedAttribute,(CFTypeRef *)&state)==kAXErrorSuccess);
+            if (CFStringFind(title,CFSTR("One"),0).location!=kCFNotFound) first = CFBooleanGetValue(state)==wanted;
+            if (CFStringFind(title,CFSTR("Two"),0).location!=kCFNotFound) {
+                assert(!CFBooleanGetValue(state));
+                second = true;
+            }
+            CFRelease(state);
+            CFRelease(title);
+        }
+        CFRelease(windows);
+        if (first && second) { CFRelease(owner); return; }
+        usleep(25000);
+    }
+    CFRelease(owner);
+    assert(0 && "window minimization mismatch");
 }
 
 int main(int argc,char **argv) {
@@ -67,6 +96,24 @@ int main(int argc,char **argv) {
     wanted.width = op.width;
     wanted.height = op.height;
     check_geometry(adapter,pid,wanted,other);
+    op.kind = AD_WINDOW_OP_KIND_MINIMIZE;
+    assert(ad_window_op_exact(adapter,&stale,op)!=AD_RESULT_OK);
+    check_minimized(pid,false);
+    assert(ad_window_op_exact(adapter,one,op)==AD_RESULT_OK);
+    check_minimized(pid,true);
+    op.kind = AD_WINDOW_OP_KIND_RESTORE;
+    assert(ad_window_op_exact(adapter,one,op)==AD_RESULT_OK);
+    check_minimized(pid,false);
+    check_geometry(adapter,pid,wanted,other);
+    op.kind = AD_WINDOW_OP_KIND_MAXIMIZE;
+    assert(ad_window_op_exact(adapter,one,op)==AD_RESULT_OK);
+    struct AdExactWindowList *updated = NULL;
+    assert(ad_list_windows_exact(adapter,app,false,&updated)==AD_RESULT_OK);
+    const AdExactWindowInfo *full = lookup(updated,pid,"One");
+    assert(full && full->window.has_bounds);
+    assert(full->window.bounds.width>wanted.width && full->window.bounds.height>wanted.height);
+    check_geometry(adapter,pid,full->window.bounds,other);
+    ad_exact_window_list_free(updated);
     ad_exact_window_list_free(list);
     ad_adapter_destroy(adapter);
 }

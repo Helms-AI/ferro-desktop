@@ -11,7 +11,7 @@ class WindowOperations(unittest.TestCase):
     def exercise(self, library: Path, header: Path) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
             client = Path(tmp,"window")
-            subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", header,
+            subprocess.run(["clang", "-std=c11", "-framework", "ApplicationServices", "-Wall", "-Wextra", "-Werror", "-I", header,
                             ROOT / "tests/fixtures/window_ops.c", library, "-Wl,-rpath," + str(library.parent),
                             "-o", client], check=True)
             fixture = Fixture(build_fixture("FerroWindowOperationFixture","tests/fixtures/Windows.swift"),"--window-ops")

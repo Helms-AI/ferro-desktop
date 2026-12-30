@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.85.0
+
+- Minimize, restore and maximize macOS windows through the CLI, MCP and
+  `ad_window_op_exact`. Restore uses a saved window ID and checks its
+  owner and accessibility state even when the window is off screen.
+
 ## 0.84.0
 
 - Set the visible frame of a restored Windows window by process and window ID.

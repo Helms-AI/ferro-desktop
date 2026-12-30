@@ -335,6 +335,16 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Sends one background accessibility press. Verify the effect before any retry. No coordinate fallback.",
         }
     }
+    if tool == "desktop_minimize" || tool == "desktop_maximize" || tool == "desktop_restore" {
+        let action: str = fragment(tool,8u64,tool.len())
+        return HelpPage {
+            path:action,usage:"ferro-desktop ${action} [--app NAME] [--window-id ID]",
+            options:"Use a window ID from list-windows to select one window.",
+            argv:"[\"ferro-desktop\",\"${action}\",\"--window-id\",\"w-123\"]",
+            output:"Window identity and delivery status.",
+            effects:"Changes window state. Restore clears minimization and does not undo a resize.",
+        }
+    }
     if tool == "desktop_move_window" || tool == "desktop_resize_window" {
         let moving: bool = tool == "desktop_move_window"
         return HelpPage {
@@ -374,7 +384,7 @@ pub fn session_guide() -> str {
 
 pub fn help_mutation(tool: str) -> str {
     let gateway: bool = tool == "call" || tool == "mcp"
-    let mutation: str = if gateway || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let mutation: str = if gateway || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
     mutation
 }
 

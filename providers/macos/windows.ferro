@@ -135,6 +135,11 @@ pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: 
 }
 
 pub fn collect_windows(query: str, selecting: bool, requested: str, mut selection: WindowSelection, mut sink: InventorySink) -> str {
+    collect_window_scope(query,selecting,requested,false,mut selection,mut sink)
+}
+
+pub fn collect_window_scope(query: str, selecting: bool, requested: str, minimized_only: bool, mut selection: WindowSelection, mut sink: InventorySink) -> str {
+    if minimized_only && (!selecting || saved_window_id(requested) == 0u32) { return "" }
     let pool: Ptr = objc_autoreleasePoolPush()
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
@@ -156,7 +161,7 @@ pub fn collect_windows(query: str, selecting: bool, requested: str, mut selectio
         let instance: str = process_instance(pid)
         if instance == "" { continue }
         matched = true
-        if info.is_null() { info = CGWindowListCopyWindowInfo(17u32, 0u32) }
+        if info.is_null() { info = CGWindowListCopyWindowInfo(if minimized_only { 16u32 } else { 17u32 }, 0u32) }
         if info.is_null() { sink.failed = true; break }
         let elements: Ptr = Ptr.null()
         let inspected: bool = false
@@ -171,6 +176,11 @@ pub fn collect_windows(query: str, selecting: bool, requested: str, mut selectio
                 let number: i64 = send_integer(dictionary_value(entry, "kCGWindowNumber"), selector("integerValue"))
                 let id: str = "w-${number}"
                 if requested != "" && requested != id { continue }
+                if minimized_only {
+                    elements = window_elements(pid)
+                    let candidate: Ptr = unique_window(elements,id)
+                    if candidate.is_null() || minimized_state(candidate) != 1i32 { continue }
+                }
                 selection.matches = selection.matches + 1u64
                 selection.app = native_text(name)
                 selection.pid = pid

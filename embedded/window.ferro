@@ -25,16 +25,19 @@ pub fn apply_window_op(adapter: Ptr, win: Ptr, op: Ptr) -> i32 {
     let kind: u64 = abi_field(op,0u64,4u64)
     if kind > 4u64 { return abi_error(-10i32,"Invalid window operation") }
     if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
-    if kind > 1u64 { return abi_error(-5i32,"This window operation is unavailable") }
     let frame: ScreenRect = ScreenRect { x:0.0,y:0.0,width:0.0,height:0.0 }
     if kind == 0u64 {
         frame.width = window_number_field(op,8u64)
         frame.height = window_number_field(op,16u64)
-    } else {
+    } else if kind == 1u64 {
         frame.x = window_number_field(op,24u64)
         frame.y = window_number_field(op,32u64)
     }
-    let request: FrameChange = FrameChange { tolerance:2.0,size_threshold:0.0,position:kind == 1u64,size:kind == 0u64,frame:frame }
+    let action: WindowChange = if kind == 2u64 { WindowChange.Minimize }
+        else if kind == 3u64 { WindowChange.Maximize }
+        else if kind == 4u64 { WindowChange.Restore }
+        else { WindowChange.Geometry }
+    let request: FrameChange = FrameChange { action:action,tolerance:2.0,size_threshold:0.0,position:kind == 1u64,size:kind == 0u64,frame:frame }
     let result: FrameResult = place_window(wanted,request)
     if result.code == 0i32 { return 0i32 }
     let error: i32 = abi_error(result.code,result.message)

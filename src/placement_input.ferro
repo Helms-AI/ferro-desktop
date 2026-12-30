@@ -74,6 +74,7 @@ pub fn parse_placement(raw: str, command: str, mut query: PlacementQuery) -> boo
         if pos == end-1u64 { break }
         pos = whitespace(raw,pos+1u64)
     }
+    if state_command(command) { return true }
     if command == "move-window" { return query.has_x && query.has_y }
     if command == "resize-window" { return query.frame.width > 0.0 && query.frame.height > 0.0 }
     query.pid > 0i32 && query.id > 0u32 && query.has_x && query.has_y
@@ -94,8 +95,13 @@ pub fn agent_placement_field(mut query: PlacementQuery, command: str, key: str, 
         else { return false }
         return true
     }
+    if state_command(command) { return false }
     if command == "move-window" {
         if key != "x" && key != "y" { return false }
     } else if key != "width" && key != "height" { return false }
     placement_field(mut query,key,value)
+}
+
+pub fn state_command(command: str) -> bool {
+    command == "minimize" || command == "maximize" || command == "restore"
 }
