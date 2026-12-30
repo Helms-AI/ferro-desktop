@@ -1388,9 +1388,17 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(item["bounds"],{k:item[k] for k in ("x","y","width","height")})
             self.assertTrue(item["app_name"])
         self.assertEqual(json.loads(self.cli("list_windows",'{"pid":4294967295}')),{"windows":[]})
+        for app in ("ATSPI","  Spi_ApP  ","\u2003ATSPI\u00a0","","  "):
+            filtered = json.loads(self.cli("list_windows",json.dumps({**params,"app":app})))
+            self.assertEqual(filtered,result)
+        for query in ({"app":"Catalog"},{"app":"FakeLabel"},{"app":"ATSPI","pid":4294967295}):
+            self.assertEqual(json.loads(self.cli("list_windows",json.dumps(query))),{"windows":[]})
+        self.assertEqual(json.loads(self.cli("list_windows",'{"app":"ATSPI","on_screen_only":true}')),result)
+        self.assertNotEqual(subprocess.run([self.bin,"list_windows",'{"app":"","app":"ATSPI"}'],
+                                           capture_output=True,timeout=8).returncode,0)
         frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
                              "params":{"name":"list_windows","arguments":value}})
-                  for i,value in enumerate(({"pid":0},{"pid":"42"},{"pid":4294967296},{"on_screen_only":1},{"app":"FakeLabel"},params))]
+                  for i,value in enumerate(({"pid":0},{"pid":"42"},{"pid":4294967296},{"on_screen_only":1},{"app":False},{"app":"\x00"},{**params,"app":"  ATSPI "}))]
         replies = list(map(json.loads,subprocess.check_output([self.bin,"mcp"],input="\n".join(frames)+"\n",
                                                            text=True,timeout=10).splitlines()))
         for failure in replies[:-1]: self.assertEqual(failure["error"]["code"],-32602)
@@ -1490,7 +1498,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertIn("--headed",self.cli("scroll","--help"))
         self.assertEqual(len(pages),27)
         self.assertEqual(live["list_apps"]["properties"],{})
-        self.assertEqual(set(live["list_windows"]["properties"]),{"pid","on_screen_only"})
+        self.assertEqual(set(live["list_windows"]["properties"]),{"pid","app","on_screen_only"})
         read = next(t for t in json.loads(reply)["result"]["tools"] if t["name"]=="clipboard_read")
         self.assertEqual(read["capabilities"],["clipboard.read","clipboard.types"])
         self.assertTrue(read["annotations"]["readOnlyHint"])

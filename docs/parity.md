@@ -134,7 +134,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `invoke_menu`
 - [ ] `list_apps` — macOS inventory and lifecycle examples below.
 - [ ] `list_sessions`
-- [ ] `list_windows` — partial macOS CLI and MCP evidence below.
+- [ ] `list_windows` — partial macOS, Windows and X11 CLI and MCP evidence below.
 - [ ] `parse_visual_regions`
 - [ ] `press_key`
 - [ ] `scroll`
@@ -1557,3 +1557,22 @@ Exports use 0700 directories and 0600 files. Session labels are hashed
 for path construction. These paths isolate exports within the user
 cache, not the shared X11 clipboard. Expiration and cleanup, unsupported
 filesystems, Windows and Wayland still require work.
+
+## 0.75.0 · X11 application filters
+
+The pinned Cua window inventory checks the window application name
+and optional platform aliases. Linux uses the class from WM_CLASS.
+The private GTK fixture checks mixed-case substring matches, Unicode
+whitespace, blank filters, title exclusion, PID and visibility intersection,
+malformed inputs and MCP recovery. Blank filters can reveal all titles.
+Embedded NUL and duplicate keys fail closed. The class and PID are
+client assertions and grant no access. Unicode case mapping differences
+between GLib and Rust, independent app aliases, malformed WM_CLASS
+properties and native Wayland remain open.
+
+With and without Openbox, each ordinary and minimized fixture run on
+private Xvfb matched Cua Driver 0.87.0 for the four original queries and
+nine additional filters. These included the window class, a title-only
+substring, the interpreter name, an absent name, empty and whitespace
+names, Unicode padding and PID and visibility combinations. All 52
+decoded responses and exit statuses matched on Linux arm64.

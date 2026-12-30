@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.75.0
+
+- Filter X11 `list_windows` results by application name with the CLI
+  and MCP. Combine `app` with a PID and visibility filter.
+
 ## 0.74.0
 
 - Export X11 clipboard PNGs without supplying a destination. Named
