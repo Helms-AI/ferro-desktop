@@ -163,3 +163,11 @@ pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
 
 pub fn message_buffer(capacity: u64) -> Ptr { g_malloc0(capacity) }
 pub fn message_utf8(bytes: Ptr, size: u64) -> bool { field_utf8(bytes,size) }
+
+pub struct InputPoll { pub fd: i32, pub events: i16, pub revents: i16 }
+@link_name("poll")
+extern fn poll_input(mut item: InputPoll, count: u64, timeout: i32) -> i32
+pub fn message_ready(timeout: u64) -> bool {
+    let item: InputPoll = InputPoll { fd:0i32,events:1i16,revents:0i16 }
+    poll_input(mut item,1u64,timeout.to_i64().to_i32()) > 0i32
+}

@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.158.0
+
+- Allow eight concurrent duration waits on one standard MCP connection.
+  Handle pings, duplicate IDs and timer cancellation while waits are pending.
+
 ## 0.157.0
 
 - Limit standard MCP messages to 4 MiB and reject invalid UTF-8 and raw

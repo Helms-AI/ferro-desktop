@@ -1,0 +1,69 @@
+namespace desktop;
+
+// A timer owns only its correlation ID and response, never desktop references.
+pub struct PendingDelay { pub key: str, pub due: u64, pub reply: str }
+pub struct DelayQueue { pub slots: [PendingDelay; 8] }
+
+pub fn empty_delay() -> PendingDelay { PendingDelay { key:"",due:0u64,reply:"" } }
+pub fn new_delays() -> DelayQueue {
+    let empty: PendingDelay = empty_delay()
+    DelayQueue { slots:[empty; 8] }
+}
+
+pub fn delay_key(id: str) -> str {
+    if id.len() > 0u64 && id.byte(0u64) == 34u8 { return quoted(decode_target(id)) }
+    id
+}
+
+pub fn cancel_delay(id: str, mut delays: DelayQueue) {
+    if id == "" { return }
+    let key: str = delay_key(id)
+    for i in 0..8u64 {
+        let slot: PendingDelay = delays.slots[i]
+        if slot.key == key { delays.slots[i] = empty_delay() }
+    }
+}
+
+pub fn flush_delays(mut delays: DelayQueue) -> u64 {
+    let now: u64 = monotonic_ms()
+    let next: u64 = 0u64
+    for i in 0..8u64 {
+        let slot: PendingDelay = delays.slots[i]
+        if slot.key != "" {
+            if slot.due <= now {
+                let reply: str = slot.reply
+                std.sys.Stdio.write_out("${reply}\n")
+                delays.slots[i] = empty_delay()
+            } else if next == 0u64 || slot.due-now < next { next = slot.due-now }
+        }
+    }
+    next
+}
+
+pub fn schedule_call(request: RequestContext, params: str, mut refs: References, mut delays: DelayQueue) -> str {
+    let _ = flush_delays(mut delays)
+    let free_slot: u64 = 8u64
+    let id: str = request.id
+    let key: str = delay_key(id)
+    let duplicate: bool = false
+    for i in 0..8u64 {
+        let slot: PendingDelay = delays.slots[i]
+        if slot.key == "" && free_slot == 8u64 { free_slot = i }
+        if slot.key == key { duplicate = true }
+    }
+    if free_slot == 8u64 {
+        return "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"8 tool calls are already running; retry when one finishes\"}],\"isError\":true,\"resultType\":\"complete\"}}"
+    }
+    if duplicate { return rpc_error(id,32600u32,"Invalid Request: a call with this id is running") }
+    if member(params,"name") == "\"desktop_wait\"" {
+        let q: WaitQuery = new_wait()
+        if parse_wait(member(params,"arguments"),mut q) && q.duration != "" {
+            let ms: u64 = decimal_digits(q.duration)
+            let reply: str = tool_result(request,wait_success("{\"waited_ms\":${ms}}"))
+            if ms == 0u64 { return reply }
+            delays.slots[free_slot] = PendingDelay { key:key,due:monotonic_ms()+ms,reply:reply }
+            return ""
+        }
+    }
+    call_tool(request,params,mut refs)
+}

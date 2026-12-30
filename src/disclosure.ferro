@@ -34,3 +34,11 @@ pub fn message_utf8(bytes: Ptr, size: u64) -> bool {
     CFRelease(text)
     true
 }
+
+pub struct InputPoll { pub fd: i32, pub events: i16, pub revents: i16 }
+@link_name("poll")
+extern fn poll_input(mut item: InputPoll, count: u32, timeout: i32) -> i32
+pub fn message_ready(timeout: u64) -> bool {
+    let item: InputPoll = InputPoll { fd:0i32,events:1i16,revents:0i16 }
+    poll_input(mut item,1u32,timeout.to_i64().to_i32()) > 0i32
+}
