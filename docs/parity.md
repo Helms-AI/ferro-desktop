@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed app launch** — Finish protected CI for [#167](https://github.com/Helms-AI/ferro-desktop/pull/167). Next, check duplicate instances and localized app names. [Current checks](#interfaces-and-runtime)
+> **Working now · Duplicate app instances** — Compare two running copies with the same name and bundle ID. Check which process is selected and whether a refusal preserves the previous selection. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -207,7 +207,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.185.0 packed macOS launch — A running fixture exposed its first window after two seconds. Pinned Cua and Ferro selected the original PID by bundle ID.
 - [x] 0.185.0 focused checks — Five launch tests, five packed app tests and 53 interoperability and session tests passed.
 - [x] 0.185.0 regression — All 231 macOS tests passed together in 303 seconds. Linux and Windows passed in PR CI.
-- [ ] **Working now · Packed app launch** — Compare ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [ ] **Working now · Duplicate app instances** — Compare launch by name and bundle ID with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [ ] Packed launch by localized name — Compare localized display names and equally ranked matches.
 - [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
