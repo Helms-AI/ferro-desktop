@@ -1,16 +1,17 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.118.0" }
+pub fn product_version() -> str { "0.119.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
     let placement: str = placement_schema()
     let extra: str = if legacy { ",\"session\":{\"type\":\"string\"}" } else { "" }
+    let activation: str = activation_schema(extra)
     let inventory: str = tool_schema("list_windows","List titled Windows desktop windows in front-to-back order","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}${extra}}",false)
     let read: str = cua_clipboard_read_schema()
     if legacy {
         let sessions: str = mcp_session_catalog()
-        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${inventory},${metadata},${read},${placement},${sessions}]}"
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${inventory},${metadata},${read},${placement},${activation},${sessions}]}"
     }
     let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
     let directional: str = directional_schema()
@@ -33,7 +34,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let surfaces: str = inventory_schema()
     let window_focus: str = focus_window_schema()
     let windows: str = window_list_schema()
-    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${metadata},${apps},${windows},${window_focus},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${activation},${metadata},${apps},${windows},${window_focus},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn win_listing(command: str, listing: InventoryRequest) -> str {
@@ -69,10 +70,10 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
 
 pub fn windows_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
-    if name == "set_window_frame" {
-        let result: str = win_placement(member(params,"arguments"))
+    if name == "set_window_frame" || name == "bring_to_front" {
+        let result: str = win_window_action(name,member(params,"arguments"))
         let failed: str = if member(result,"refusal") != "" { "true" } else { "false" }
-        let message: str = if failed == "true" { member(member(result,"refusal"),"message") } else { member(result,"summary") }
+        let message: str = if failed == "true" { member(member(result,"refusal"),"message") } else if name == "bring_to_front" { "\"Activated and verified the foreground window.\"" } else { member(result,"summary") }
         return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${message}}],\"structuredContent\":${result},\"isError\":${failed}}")
     }
     if name == "list_windows" || name == "get_desktop_state" {
@@ -168,10 +169,10 @@ pub fn main() -> u8 {
     }
     if command == "mcp" && count == start { return serve(session,false,headed) }
     let tool: str = if command == "call" && start < count { std.sys.Env.raw_arg(start) } else { command }
-    if tool == "set_window_frame" {
+    if tool == "set_window_frame" || tool == "bring_to_front" {
         let frame_index: u64 = if command == "call" { first + 2u64 } else { first + 1u64 }
         if frame_index + 1u64 != count { return help_error() }
-        let output: str = win_placement(std.sys.Env.raw_arg(frame_index))
+        let output: str = win_window_action(tool,std.sys.Env.raw_arg(frame_index))
         if member(output,"refusal") != "" { std.sys.Stdio.write_err("${output}\n"); return 1u8 }
         std.sys.Stdio.write_out("${output}\n")
         return 0u8

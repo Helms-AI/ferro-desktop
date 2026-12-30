@@ -37,10 +37,7 @@ pub fn x_activate_client(display: Ptr, connection: Ptr, query: PlacementQuery) -
     let filter: WindowQuery = WindowQuery { pid:query.pid.to_u64(),app:"",visible_only:false }
     let xid: u32 = query.id
     if xid == 0u32 {
-        let rows: str = member(x_client_list(display,connection,filter),"windows")
-        if rows.len() <= 2u64 { return missing }
-        let first: str = fragment(rows,1u64,value_end(rows,1u64,0u64))
-        xid = decimal_digits(member(first,"window_id")).to_u32()
+        xid = first_client_id(x_client_list(display,connection,filter))
     }
     if xid == 0u32 { return missing }
     let before: str = x_client_scan(display,connection,filter,xid)
@@ -57,9 +54,7 @@ pub fn x_activate_client(display: Ptr, connection: Ptr, query: PlacementQuery) -
         if current == "" { return unavailable }
         if member(current,"is_on_screen") == "true" && x_active_client(connection,root,atom) == xid && x_focus_within(connection,root,xid) {
             if confirmed && monotonic_ms() < deadline {
-                let prior: str = if previous == 0u32 { "null" } else { "${previous}" }
-                let pid: i32 = query.pid
-                return "{\"activated\":true,\"status\":\"activated\",\"request_accepted\":true,\"path\":\"x11_net_active_window\",\"pid\":${pid},\"window_id\":${xid},\"front_window_id\":${xid},\"previous_window_id\":${prior},\"unminimized\":false,\"exact_window_effect\":{\"verified\":true}}"
+                return foreground_receipt(query.pid.to_u32(),xid.to_u64(),previous.to_u64(),"x11_net_active_window",false)
             }
             confirmed = true
         } else { confirmed = false }

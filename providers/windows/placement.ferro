@@ -73,16 +73,30 @@ pub fn win_place_frame(target: FrameTarget, frame: ScreenRect, outer: Ptr) -> st
     frame_reply("unverifiable",source)
 }
 
-pub fn win_placement(raw: str) -> str {
+pub fn win_window_action(tool: str, raw: str) -> str {
     let query: PlacementQuery = empty_placement()
-    let invalid: str = read_pixel_frame(raw,mut query)
-    if invalid != "" { return invalid }
+    if tool == "bring_to_front" {
+        if !parse_placement(raw,tool,mut query) { return frame_error("invalid_arguments","Provide pid and an optional window_id") }
+        if query.id == 0u32 {
+            let owner: i32 = query.pid
+            query.id = first_client_id(win_list_windows("{\"pid\":${owner}}"))
+            if query.id == 0u32 { return frame_error("window_not_found","No matching window") }
+        }
+    } else {
+        let invalid: str = read_pixel_frame(raw,mut query)
+        if invalid != "" { return invalid }
+    }
     let pid: u32 = query.pid.to_u32()
     let window: Ptr = Ptr.from_u64(query.id.to_u64())
     if pid == GetCurrentProcessId() || win_owner(window) != pid { return frame_error("window_not_found","No matching window") }
     let process: Ptr = OpenProcess(4096u32,0i32,pid)
     if process.is_null() { return frame_error("operation_failed","Cannot verify process identity") }
     let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:win_instance(process) }
+    if tool == "bring_to_front" {
+        let receipt: str = win_bring_forward(target)
+        let _ = win_close(process)
+        return receipt
+    }
     let outer: Ptr = LocalAlloc(0u32,32u64)
     let result: str = frame_error("operation_failed","Cannot allocate frame storage")
     if !outer.is_null() {
