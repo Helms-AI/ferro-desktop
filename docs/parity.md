@@ -40,7 +40,7 @@ can ship together. Each release still needs platform and failure checks.
 | [0.159.0](https://github.com/Helms-AI/ferro-desktop/pull/140) | Cua configuration reads passed on macOS. The 275-button WebKit fixture now stops at 250 nodes by default and exposes the final button with an explicit 2,000-node budget. A filtered query also reached button 275 after fixing the default search limit. | Cursor settings differ. Saved settings and other platforms remain open. |
 | [0.160.0](https://github.com/Helms-AI/ferro-desktop/pull/141) | Session screenshot limits matched Cua in isolated legacy and text-only calls on macOS. | Decoded fixture images passed at 128 pixels, with a 160-pixel override and a larger sibling capture. The write schema only exposes the dimension and session. |
 | [0.161.0](https://github.com/Helms-AI/ferro-desktop/pull/142) | macOS CLI and paired MCP query limits passed. A one-match search found button 275 and a separate CLI process resolved its reference. Hosted checks passed. | Initial default-timeout comparisons returned partial trees under load. The unchanged baseline passed on retest. Cross-platform parity remains open. |
-| 0.162.0 | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Retest pending. Additional diagnostics remain open. |
+| 0.162.0 | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Retest pending. Additional diagnostics remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [f907ae75](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...f907ae754b3eaf434320e096ab187166f416ca55),
@@ -3066,3 +3066,18 @@ The first cross-process read of the final button returned STALE_REF.
 Restoring the visited node count instead of the match count fixed the
 readback. No search text is saved. Both the CLI and paired MCP tests
 passed again after the change.
+
+## 0.162.0 — Full Cua tree representations
+
+Before the change, the macOS CLI rejected full_output and MCP returned
+no tree. A first implementation added a format marker. The pinned driver
+skips that step for a full read. It also preserves both representations
+for each explicit format, including elements and markdown. The corrected
+small CLI comparison and paired MCP reads passed.
+
+The larger 275-button test timed out under load during setup and the
+ordinary baseline read before it could test the expanded limit. Keep
+that check open. Extra walk diagnostics, background input metadata and
+text fidelity remain separate work. The pinned native walker also reserves
+budget for sibling controls outside web content. Verify this separately
+from the WebKit cases.
