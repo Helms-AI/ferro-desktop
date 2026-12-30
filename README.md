@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 40 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 42 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -1218,3 +1218,11 @@ To remove matching visible alerts, use
 `desktop_dismiss_all_notifications` on a headed server. Omitting the app
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
+
+### Stateless mouse holds on macOS
+
+`mouse-down` and `mouse-up` accept `--xy X,Y`, an optional `--button`
+and repeatable `--modifiers`. The MCP tools are `desktop_mouse_down` and
+`desktop_mouse_up`. Both refuse headless input. Even with `--headed`,
+these commands refuse to hold a button because they cannot guarantee
+release. No pointer event is sent.

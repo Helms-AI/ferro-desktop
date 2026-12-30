@@ -891,3 +891,11 @@ To remove matching visible alerts, use
 `desktop_dismiss_all_notifications` on a headed server. Omitting the app
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
+
+### Stateless mouse holds on macOS
+
+`mouse-down` and `mouse-up` accept `--xy X,Y`, an optional `--button`
+and repeatable `--modifiers`. The MCP tools are `desktop_mouse_down` and
+`desktop_mouse_up`. Both refuse headless input. Even with `--headed`,
+these commands refuse to hold a button because they cannot guarantee
+release. No pointer event is sent.

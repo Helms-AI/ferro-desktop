@@ -1,5 +1,6 @@
 """Capture Quartz events in a disposable executable. Never post real input."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -38,6 +39,38 @@ class PointerABI(unittest.TestCase):
             subprocess.run([client],timeout=10,cwd=stage,check=True)
             self.assertTrue((stage/"ferro-desktop-actions-v1.sqlite3").is_file())
 
+            fixture=stage/"fixture.o"
+            subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-Wall","-Wextra","-Werror",
+                            "-c","-Dmain=fixtureClient","-I",ROOT/"embedded",
+                            ROOT/"tests/fixtures/pointer_recording.c","-o",fixture],check=True)
+            desktop=stage/"desktop"
+            subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-O2",module,fixture,*flags,
+                            "-o",desktop],check=True,cwd=ROOT)
+            self.assertNotIn("_CGEventPost",subprocess.check_output(["nm","-u",desktop],text=True))
+            env={"HOME":str(stage),"AGENT_DESKTOP_HOME":str(stage),"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+            pin=BUILD/"agent-pin/target/debug/agent-desktop"
+            for command in ("mouse-down","mouse-up"):
+                for options,code in [(["--xy=-12, 34","--button","middle","--modifiers","cmd"],"POLICY_DENIED"),
+                                   (["--xy","40,50","--modifiers","meta","--modifiers","cmd"],"INVALID_ARGS"),
+                                   (["--xy","4,5","--button","bad"],"INVALID_ARGS"),
+                                   (["--xy","1e999,5"],"INVALID_ARGS"),
+                                   (["--xy","NaN,5"],"INVALID_ARGS")]:
+                    for binary in (pin,desktop):
+                        result=subprocess.run([binary,command,*options],capture_output=True,text=True,cwd=stage,env=env,timeout=10)
+                        self.assertEqual(result.returncode,1,(binary.name,result.stdout[:130]))
+                        self.assertEqual(json.loads(result.stdout)["error"]["code"],code)
+                held=subprocess.run([desktop,"--headed",command,"--xy","40,50"],env=env,cwd=stage,
+                                    capture_output=True,text=True,timeout=10)
+                self.assertEqual(held.returncode,1)
+                self.assertEqual(json.loads(held.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+                rpc={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                    "name":"desktop_"+command.replace("-","_"),"arguments":{"xy":"40,50","modifiers":["ALT","shift"]}}}
+                for prefix in ([],["--headed"]):
+                    lines=subprocess.check_output([desktop,*prefix,"mcp"],input=json.dumps(rpc)+"\n",
+                                                  env=env,cwd=stage,timeout=10,text=True)
+                    error=json.loads(lines)["result"]["structuredContent"]["error"]
+                    self.assertEqual(error["code"],"ACTION_NOT_SUPPORTED" if prefix else "POLICY_DENIED")
+                    self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
 if __name__ == "__main__":
     unittest.main()
