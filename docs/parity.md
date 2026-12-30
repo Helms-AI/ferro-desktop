@@ -5,7 +5,7 @@
 ## Combined functionality checklist
 
 > [!IMPORTANT]
-> **Working now · macOS window verification** — Investigate focus, minimization and app inventory failures during 0.164.0 regression testing. [PR #145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged · [Test results](#01640--verbose-cua-tree-reads)
+> **Working now · macOS window verification** — Reproduce missing partial inventory reports for invalid AppKit process IDs in `list-apps`. [PR #145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged · [Test results](#01640--verbose-cua-tree-reads)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -26,7 +26,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
-- [ ] **Working now · 0.164.0** — Recheck `focus-window`, `bring_to_front`, minimized inventory, window state and `list-apps` deadlines on disposable macOS windows.
+- [ ] **Working now · `list-apps`** — Report invalid AppKit process IDs in partial inventories. Verify the CLI and MCP against the pin.
+- [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
+- [ ] Recheck minimized inventory and window state after two failures of the pinned minimize command.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -3158,3 +3160,9 @@ failures and three errors across 13 tests. The pinned driver failed two
 minimize calls. Ferro missed expected foreground windows and an activation
 field. App inventory deadline responses differed. The remaining macOS
 suites did not run in this pass.
+
+On focused retest, window focus and foreground activation passed.
+The pinned minimize command failed twice again. The app inventory
+comparison reproduced a missing partial result. The pin reported an
+invalid AppKit process ID of -1. Ferro omitted the record without
+marking the list incomplete. This needs a deterministic fixture.
