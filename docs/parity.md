@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Mixed settings verification** — Verify configuration in the packaged runtime and embedded interfaces. [Current checks](#configuration-and-permissions)
+> **Working now · Cursor badge settings** — Compare saved badge modes, resets and invalid values across connections. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -115,8 +115,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
 - [x] 0.168.0 settings checks — Offline tests, both MCP profiles, inventory checks in a clean clone and all four window tree tests passed across runs. WebKit required a separate retry.
 - [x] 0.169.0 mixed settings — Both MCP profiles matched Cua for shared depth, private screenshot overrides, out-of-range values, resets and ignored nonnumeric sizes. All 20 lifecycle tests passed, including rollback on storage refusal.
-- [ ] **Working now · Mixed settings verification** — Verify package inventory and persistence with the built runtime.
-- [ ] Verify cursor settings, recovery and other platforms.
+- [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
+- [ ] **Working now · Cursor badge settings** — Match `cursor.badges` across sessions. Pinned Cua defaults to `minimal`, accepts `verbose` and `off`, and rejects unknown modes.
+- [ ] Compare `image.format` and `image.quality` in new packed MCP sessions. Check PNG and JPEG bytes, resets and quality limits.
+- [ ] Verify cursor rendering, session labels and visibility on each platform.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
 - [ ] Verify concurrent Open and Save dialog detection, responsible process scope, connection cache expiry and process ID reuse against [11488](https://github.com/trycua/cua/pull/11488).
@@ -182,7 +184,7 @@ published archives separately from development results.
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
 | 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests and a clean marketplace 0.86.0 install passed. |
 | 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | WebKit passed in isolation. Cold reads and mixed changes remain open. |
-| 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | Package and interoperability checks are running. |
+| 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | 51 interoperability and lifecycle tests and six local launcher checks passed. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
@@ -3330,3 +3332,5 @@ shared screenshot size of 420 survived a named override of 100, while
 the depth of 4 applied to both sessions. An oversized value rejected
 the group. A failed write preserved a private override of 220 and
 left the unrelated file untouched.
+
+Using the macOS launcher and the locally built runtime, six checks passed for storage, scope and MCP responses. Marketplace verification remains separate.
