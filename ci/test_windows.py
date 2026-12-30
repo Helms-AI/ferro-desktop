@@ -374,6 +374,50 @@ class Windows(unittest.TestCase):
                              capture_output=True,timeout=10)
         self.assertEqual(json.loads(bad.stdout)["error"]["code"],"WINDOW_NOT_FOUND")
 
+    @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
+                         os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
+                         "Foreground comparison requires disposable Windows")
+    def test_bring_to_front(self) -> None:
+        pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
+        pid = self.fixture.pid
+        first,second = [int(w["id"][2:]) for w in self.inventory(self.pin)["windows"]]
+        if self.foreground == first:
+            first,second = second,first
+        for binary,flags,target in ((pin,["--direct","--legacy-mcp"],first),
+                                    (self.binary,["--legacy-mcp"],second),
+                                    (self.binary,["--text-only"],first),
+                                    (self.binary,[],first)):
+            previous = self.user.GetForegroundWindow()
+            init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+                    "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}
+            call = {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+                    "name":"bring_to_front","arguments":{"pid":pid,"window_id":target}}}
+            steps = [json.dumps(init),'{"jsonrpc":"2.0","method":"notifications/initialized"}',json.dumps(call)]
+            rows = subprocess.check_output([binary,"mcp",*flags],input=("\n".join(steps)+"\n").encode(),timeout=20)
+            reply = next(json.loads(line) for line in rows.splitlines() if json.loads(line).get("id")==2)
+            print("Window activation",binary.name,json.dumps(reply)[:850],flush=True)
+            self.assertEqual(self.user.GetForegroundWindow(),target)
+            self.foreground = target
+            self.assertIn("result",reply)
+            self.assertFalse(reply["result"].get("isError",False))
+            if binary == self.binary:
+                data = reply["result"]["structuredContent"]
+                self.assertEqual(data,{"activated":True,"pid":pid,"window_id":target,"front_window_id":target,
+                                 "previous_window_id":previous,"status":"activated","request_accepted":True,
+                                 "path":"set_foreground_window","unminimized":False,
+                                 "exact_window_effect":{"verified":True}})
+        for bad in ({"pid":pid+1,"window_id":second},{"pid":pid,"window_id":second+(1<<32)}):
+            result = subprocess.run([self.binary,"call","bring_to_front",json.dumps(bad)],capture_output=True,timeout=8)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(self.user.GetForegroundWindow(),first)
+        self.user.ShowWindow(wintypes.HWND(second),6)
+        self.assertTrue(self.user.IsIconic(wintypes.HWND(second)))
+        data = json.loads(self.cli(self.binary,"call","bring_to_front",json.dumps({"pid":pid,"window_id":second})))
+        self.assertTrue(data["unminimized"])
+        self.assertEqual(self.user.GetForegroundWindow(),second)
+        self.foreground = second
+        self.assertFalse(self.user.IsIconic(wintypes.HWND(second)))
+
     def test_window_frame(self) -> None:
         pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
         pid = self.fixture.pid
