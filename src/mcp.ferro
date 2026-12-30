@@ -54,6 +54,11 @@ pub fn serve(session: str, legacy: bool, headed: bool) -> u8 {
 }
 
 pub fn serve_connection(session: str, legacy: bool, headed: bool, mut refs: References) -> u8 {
+    if !legacy {
+        let result: u8 = receive_messages(session,headed,mut refs)
+        close_connection(mut refs)
+        return result
+    }
     while true {
         match std.sys.Stdio.read_line() {
             .Some(line) => {
@@ -65,4 +70,69 @@ pub fn serve_connection(session: str, legacy: bool, headed: bool, mut refs: Refe
     }
     close_connection(mut refs)
     0u8
+}
+
+@link_name("memchr")
+extern fn message_find(source: Ptr, byte_value: i32, count: u64) -> Ptr
+@link_name("memmove")
+extern fn message_copy(destination: Ptr, source: Ptr, count: u64) -> Ptr
+
+pub struct MessageInput {
+    pub storage: Ptr, pub size: u64, pub oversized: bool,
+}
+
+pub fn message_response(input: MessageInput, session: str, headed: bool, mut refs: References) -> str {
+    if input.oversized {
+        return rpc_error("null",32600u32,"Invalid Request: message exceeds 4194304 bytes")
+    }
+    if input.size == 0u64 { return "" }
+    let bytes: Ptr = input.storage
+    if !message_find(bytes,0i32,input.size).is_null() || !message_utf8(bytes,input.size) {
+        return rpc_error("null",32700u32,"Parse error")
+    }
+    let _ = message_copy(Ptr.from_u64(bytes.to_u64()+input.size),"".as_cstr(),1u64)
+    let line: str = Ptr.to_str(bytes)
+    if whitespace(line,0u64) == line.len() { return "" }
+    handle_frame(line,session,false,headed,mut refs)
+}
+
+pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 {
+    // One capped frame, its NUL terminator and a separate read window.
+    let limit: u64 = 4194304u64
+    let capacity: u64 = 65536u64
+    let bytes: Ptr = message_buffer(limit+1u64+capacity)
+    if bytes.is_null() { return 1u8 }
+    let chunk: Ptr = Ptr.from_u64(bytes.to_u64()+limit+1u64)
+    let input: MessageInput = MessageInput { storage:bytes,size:0u64,oversized:false }
+    let status: u8 = 0u8
+    while true {
+        let count: i64 = field_read(chunk,capacity)
+        if count < 0i64 {
+            status = 1u8
+            break
+        }
+        let end: u64 = chunk.to_u64()+count.to_u64()
+        let offset: u64 = chunk.to_u64()
+        while offset < end || count == 0i64 {
+            let cursor: Ptr = Ptr.from_u64(offset)
+            let newline: Ptr = message_find(cursor,10i32,end-offset)
+            let stop: u64 = if newline.is_null() { end } else { newline.to_u64() }
+            let length: u64 = stop-offset
+            if length > limit-input.size { input.oversized = true }
+            if !input.oversized && length > 0u64 {
+                let _ = message_copy(Ptr.from_u64(bytes.to_u64()+input.size),cursor,length)
+                input.size = input.size+length
+            }
+            if newline.is_null() && count > 0i64 { break }
+            let reply: str = message_response(input,session,headed,mut refs)
+            if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
+            input.size = 0u64
+            input.oversized = false
+            if count == 0i64 { break }
+            offset = stop+1u64
+        }
+        if count == 0i64 { break }
+    }
+    release_field_buffer(bytes)
+    status
 }

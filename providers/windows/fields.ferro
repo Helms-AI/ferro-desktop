@@ -134,3 +134,6 @@ pub fn field_read(output: Ptr, capacity: u64) -> i64 {
 pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
     size == 0u64 || MultiByteToWideChar(65001u32,8u32,buffer,size.to_i64().to_i32(),Ptr.null(),0i32) > 0i32
 }
+
+pub fn message_buffer(capacity: u64) -> Ptr { LocalAlloc(64u32,capacity) }
+pub fn message_utf8(bytes: Ptr, size: u64) -> bool { field_utf8(bytes,size) }

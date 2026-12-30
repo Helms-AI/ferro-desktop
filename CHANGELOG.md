@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.157.0
+
+- Limit standard MCP messages to 4 MiB and reject invalid UTF-8 and raw
+  NUL bytes before routing. Recover at the next line after a bad request.
+
 ## 0.156.0
 
 - Check Windows shortcut policy on key-down and key-up calls through

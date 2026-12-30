@@ -160,3 +160,6 @@ pub fn field_read(output: Ptr, capacity: u64) -> i64 {
 pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
     g_utf8_validate(buffer,size.to_i64(),Ptr.null()) != 0i32
 }
+
+pub fn message_buffer(capacity: u64) -> Ptr { g_malloc0(capacity) }
+pub fn message_utf8(bytes: Ptr, size: u64) -> bool { field_utf8(bytes,size) }
