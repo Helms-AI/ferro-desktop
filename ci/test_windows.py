@@ -315,11 +315,12 @@ class Windows(unittest.TestCase):
             replies = [json.loads(line) for line in output.splitlines()]
             for index in range(2,5):
                 reply = next(msg for msg in replies if msg.get("id")==index)
-                self.assertIn("result",reply)
+                self.assertIn("result",reply,command[0].name)
                 data = reply["result"]["structuredContent"]
+                if command[0]==pin: print("Cua inventory fields",sorted(data),flush=True)
                 rows = data["windows"]
                 self.assertTrue(all(row["pid"]==self.fixture.pid for row in rows))
-                self.assertEqual({row["title"] for row in rows},set(self.names) if index<4 else set())
+                self.assertEqual({row["title"] for row in rows},set(self.names+["Tool fixture"]) if index<4 else set())
                 if command[0]==pin:
                     reference.append(json.dumps(data,sort_keys=True))
                 else:
@@ -1017,7 +1018,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.69.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.70.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

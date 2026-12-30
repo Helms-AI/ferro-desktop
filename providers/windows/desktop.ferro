@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.69.0" }
+pub fn product_version() -> str { "0.70.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let read: str = cua_clipboard_read_schema()
