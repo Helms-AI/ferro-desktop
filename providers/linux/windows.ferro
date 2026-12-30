@@ -214,11 +214,7 @@ pub fn focus_linux_client(display: Ptr, connection: Ptr, row: str, mut refs: Ref
         return linux_failure("focus-window","ACTION_NOT_SUPPORTED","Cannot uniquely match the visible X11 window")
     }
     if x_active_client(connection,root,atom) != xid {
-        let event: XFrameMessage = XFrameMessage { header:8225u32,window:xid,atom:atom,flags:1u32,x:0i32,y:0i32,width:0i32,height:0i32 }
-        let sequence: u32 = xcb_send_event_checked(connection,0u8,root,1572864u32,mut event)
-        let error: Ptr = xcb_request_check(connection,sequence)
-        if !error.is_null() {
-            g_free(error)
+        if !x_request_focus(connection,root,atom,xid) {
             return linux_failure("focus-window","ACTION_FAILED","X11 rejected the activation request")
         }
     }
@@ -236,4 +232,15 @@ pub fn focus_linux_client(display: Ptr, connection: Ptr, row: str, mut refs: Ref
         g_usleep(50000u64)
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Window focus did not settle\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn x_request_focus(connection: Ptr, root: u32, atom: u32, xid: u32) -> bool {
+    let event: XFrameMessage = XFrameMessage { header:8225u32,window:xid,atom:atom,flags:1u32,x:0i32,y:0i32,width:0i32,height:0i32 }
+    let sequence: u32 = xcb_send_event_checked(connection,0u8,root,1572864u32,mut event)
+    let error: Ptr = xcb_request_check(connection,sequence)
+    if !error.is_null() {
+        g_free(error)
+        return false
+    }
+    true
 }

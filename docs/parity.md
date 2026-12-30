@@ -2341,3 +2341,25 @@ the same enablement report as click. The macOS provider keeps its
 separate wait outside the interaction lease and checks again before
 delivery. Disabled native Windows and macOS comparisons with the pin
 still need independent confirmation.
+
+### Linux foreground activation (0.118.0)
+
+The original Linux CLI rejected bring_to_front. In an offline Xvfb
+session with Openbox, the v0.87 binary activated a GTK window, repeated
+the request, changed to its sibling and selected a window by PID.
+That binary also activated a window with a mismatched PID. Ferro
+deliberately refuses this mismatch before sending a request. The PID
+property is client supplied and cannot establish authorization.
+
+Ferro targets the newer source contract in wire/activate.rs. The older
+binary returns platform, prior_active and window_id. Tests exercise
+both CLI selectors, repeat activation, session profiles, focus readback
+through AT-SPI, a minimized client, missing display, unmanaged X11,
+Wayland refusal and rejected selectors. The provider confirms the active
+XID and keyboard focus inside its window tree twice. As in the source
+X11 path, unminimized is false even when Openbox maps a hidden client.
+Inspect current visibility separately. An unconfirmed effect may have
+changed focus. Never replay it automatically.
+
+Exact source-binary comparison, modal ownership, XID reuse races,
+window-manager diversity, interruption and Wayland remain open.

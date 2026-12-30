@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.118.0
+
+- On managed Linux X11, bring_to_front checks the process and window,
+  requests activation and confirms both keyboard focus and the active
+  window. Available through CLI and all three Linux MCP profiles.
+
 ## 0.117.0
 
 - Disabled expand and collapse now distinguish a single check at zero

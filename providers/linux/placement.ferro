@@ -64,12 +64,16 @@ pub fn x_apply_placement(display: Ptr, connection: Ptr, query: PlacementQuery) -
     x_placement_reply("unverifiable")
 }
 
-pub fn x_placement(raw: str) -> str {
+pub fn x_window_action(tool: str, raw: str) -> str {
     let query: PlacementQuery = empty_placement()
-    let invalid: str = read_pixel_frame(raw,mut query)
-    if invalid != "" { return invalid }
+    if tool == "bring_to_front" {
+        if !parse_placement(raw,tool,mut query) { return frame_error("invalid_arguments","Provide pid and an optional window_id") }
+    } else {
+        let invalid: str = read_pixel_frame(raw,mut query)
+        if invalid != "" { return invalid }
+    }
     if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" {
-        return frame_error("operation_failed","Window placement is unavailable on Wayland")
+        return frame_error("operation_failed","Window control is unavailable on Wayland")
     }
     let lease: i32 = linux_lease(true)
     if lease < 0i32 { return frame_error("operation_failed","Cannot acquire the interaction lock") }
@@ -78,7 +82,9 @@ pub fn x_placement(raw: str) -> str {
     if !display.is_null() {
         let connection: Ptr = xcb_connect(Ptr.null(),Ptr.null())
         if !connection.is_null() {
-            if xcb_connection_has_error(connection) == 0i32 { result = x_apply_placement(display,connection,query) }
+            if xcb_connection_has_error(connection) == 0i32 {
+                result = if tool == "bring_to_front" { x_activate_client(display,connection,query) } else { x_apply_placement(display,connection,query) }
+            }
             xcb_disconnect(connection)
         }
         let _ = XCloseDisplay(display)
