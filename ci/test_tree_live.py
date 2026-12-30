@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import re
 import tempfile
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 import unittest
 from fixture_app import Fixture, build_fixture
 from inventory import BUILD, CUA, FERRO, Probe, pinned
@@ -12,6 +12,7 @@ from test_interop import run_driver
 
 
 class Tree(TypedDict):
+    tree_format: NotRequired[str]
     truncated: bool
     timeout_ms: int
     elements_complete: bool
@@ -23,11 +24,15 @@ class Tree(TypedDict):
     snapshot_id: str
 
 
-def tree(probe: Probe, pid: int, window: int, *flags: str, query: str = "", **bounds: int) -> Tree:
+def tree(probe: Probe, pid: int, window: int, *flags: str, query: str = "",
+         full_output: bool | None = None, **bounds: int) -> Tree:
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                        "clientInfo": {"name": "fixture", "version": "1.0"}}}
     args: dict[str, str | int] = {**bounds, "pid": pid, "window_id": window, "include_screenshot": False, "tree_format": "both"}
+    if full_output is not None:
+        del args["tree_format"]
+        args["full_output"] = full_output
     if query:
         args["query"] = query
     call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
@@ -56,6 +61,15 @@ class TreeContract(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             expected = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay")
             actual = tree(Probe(FERRO, Path(directory)), browser.pid, key)
+            for full in (False, True):
+                with self.subTest(full_output=full):
+                    reference = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay",
+                                     full_output=full, timeout_ms=10000)
+                    tested = tree(Probe(FERRO, Path(directory)), browser.pid, key, full_output=full, timeout_ms=10000)
+                    self.assertEqual(tested.get("tree_format"), reference.get("tree_format"))
+                    self.assertEqual("elements" in tested, "elements" in reference)
+                    self.assertEqual(tested["tree_markdown"], re.sub(' = "•+"', '', reference["tree_markdown"]))
+                    self.assertEqual(tested["element_count"], reference["element_count"])
             limits: list[dict[str, int]] = [{"max_depth": 1}, {"max_depth": 2}, {"max_elements": 1},
                                              {"max_elements": 3}, {"timeout_ms": 3000}]
             for bounds in limits:

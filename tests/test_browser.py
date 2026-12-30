@@ -147,6 +147,35 @@ class Browser(unittest.TestCase):
         blank = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "  "})))
         self.assertTrue(blank["truncated"])
         self.assertIn("max_elements=250", blank["truncation_hint"])
+        whole = {k: v for k, v in args.items() if k != "tree_format"}
+        whole["full_output"] = True
+        full = json.loads(run_driver("call", "get_window_state", json.dumps(whole)))
+        self.assertNotIn("tree_format", full)
+        self.assertEqual(full["tree_markdown"], expanded["tree_markdown"])
+        self.assertEqual(len(full["elements"]), len(expanded["elements"]))
+        reduced = {**whole, "tree_format": "elements", "max_elements": 1}
+        single_row = json.loads(run_driver("call", "get_window_state", json.dumps(reduced)))
+        self.assertEqual(len(single_row["elements"]), 1)
+        self.assertTrue(single_row["truncated"])
+        self.assertIn("tree_markdown", single_row)
+        self.assertNotIn("tree_format", single_row)
+        ordinary = json.loads(run_driver("call", "get_window_state", json.dumps({**whole, "full_output": False})))
+        self.assertEqual(ordinary["tree_format"], "markdown")
+        self.assertNotIn("elements", ordinary)
+        self.assertIn("max_elements=250", ordinary["truncation_hint"])
+
+    def test_cua_full_formats(self) -> None:
+        window = json.loads(self.observe("Search catalog"))["data"]["window"]
+        args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
+                "full_output": True, "max_elements": 1, "timeout_ms": 10000}
+        for requested in ("elements", "markdown", "both"):
+            with self.subTest(requested=requested):
+                raw = run_driver("call", "get_window_state", json.dumps({**args, "tree_format": requested}))
+                tree = json.loads(raw)
+                self.assertNotIn("tree_format", tree)
+                self.assertIn("AXWindow", tree["tree_markdown"])
+                self.assertEqual([item["role"] for item in tree["elements"]], ["AXWindow"])
+                self.assertTrue(tree["truncated"])
 
     def test_cua_tree_limits(self) -> None:
         window = json.loads(self.observe("Search catalog"))["data"]["window"]

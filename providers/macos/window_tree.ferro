@@ -152,7 +152,9 @@ pub fn projected_tree(tree: TreeOutput, id: str, complete: bool, revision: str) 
     let returned: u64 = if tree.query == "" { n } else { tree.returned }
     let done: str = if complete { "true" } else { "false" }
     let truncated: str = if complete { "false" } else { "true" }
-    let output: str = "\"snapshot_id\":\"${id}\",\"tree_format\":\"${format}\",\"element_count\":${n},\"returned_element_count\":${returned},\"total_element_count\":${n},\"elements_complete\":${done},\"truncated\":${truncated},\"ui_tree_revision\":${revision}"
+    // Full reads expose the original pair of trees without a format marker.
+    let presentation: str = if format == "full" { "" } else { ",\"tree_format\":\"${format}\"" }
+    let output: str = "\"snapshot_id\":\"${id}\"${presentation},\"element_count\":${n},\"returned_element_count\":${returned},\"total_element_count\":${n},\"elements_complete\":${done},\"truncated\":${truncated},\"ui_tree_revision\":${revision}"
     let timeout: u64 = tree.limits.timeout
     output.push(",\"timeout_ms\":${timeout}")
     if tree.reason != "" { output.push(tree_field("truncation_hint", tree.reason)) }
