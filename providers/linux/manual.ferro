@@ -101,6 +101,7 @@ pub fn help_page(tool: str) -> HelpPage {
             effects:"PNG export creates a private file. Request clipboard contents only when authorized."
         }
     }
+    if tool == "desktop_key_down" || tool == "desktop_key_up" { return key_hold_help(tool) }
     if tool == "desktop_mouse_down" || tool == "desktop_mouse_up" { return hold_help(tool) }
     if tool == "desktop_mouse_move" {
         return HelpPage {

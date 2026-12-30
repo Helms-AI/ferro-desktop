@@ -1,0 +1,16 @@
+namespace desktop;
+
+pub fn virtual_terminal(key: str) -> bool {
+    if key.len() < 2u64 || key.len() > 3u64 || key.byte(0u64) != 102u8 || key.byte(1u64) == 48u8 { return false }
+    if digits_end(key,1u64) != key.len() { return false }
+    let number: u64 = decimal_digits(fragment(key,1u64,key.len()))
+    number >= 1u64 && number <= 12u64
+}
+
+pub fn blocked_shortcut(mask: u64, key: str) -> bool {
+    if key == "super" || key == "super_l" || key == "meta" || key == "win" { return true }
+    if (mask & 4u64) != 0u64 && (key == "f4" || key == "tab" || key == "f2") { return true }
+    if (mask & 1u64) != 0u64 && (key == "l" || key == "d" || key == "tab") { return true }
+    (mask & 6u64) == 6u64 && (key == "t" || key == "backspace" || key == "delete" ||
+        key == "forwarddelete" || key == "l" || virtual_terminal(key))
+}

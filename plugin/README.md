@@ -939,9 +939,9 @@ and repeatable `--modifiers`. The MCP tools are `desktop_mouse_down` and
 these commands refuse to hold a button because they cannot guarantee
 release. No pointer event is sent.
 
-### Stateless key holds on macOS
+### Stateless key holds on macOS and Linux X11
 
-`key-down COMBO` and `key-up COMBO` check shortcut syntax and macOS policy.
+`key-down COMBO` and `key-up COMBO` check shortcut syntax and platform policy.
 The MCP tools are `desktop_key_down` and `desktop_key_up`. A blocked shortcut
 returns `POLICY_DENIED`. Even with `--force`, a valid request returns
 `ACTION_NOT_SUPPORTED` because a stateless process cannot guarantee release.
