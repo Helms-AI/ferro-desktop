@@ -18,6 +18,7 @@ static CFArrayRef membership(Connection owner, int32_t mask, CFArrayRef windows)
         case 2: return CFBridgingRetain(@[@0,@3,@2]);
         case 3: return CFBridgingRetain(@[@1]);
         case 4: return CFBridgingRetain(@[@4]);
+        case 8: return CFBridgingRetain(@[@1]);
         case 5: return CFBridgingRetain(@[@2,@"invalid"]);
         case 6: return CFBridgingRetain(@[@0]);
         case 7: return NULL;
@@ -46,10 +47,14 @@ void *fixtureLookup(void *handle, const char *symbol) {
 CFArrayRef fixtureWindowList(uint32_t options, uint32_t window) {
     assert(window == 0 && (options == 16 || options == 17));
     NSMutableArray<NSDictionary<NSString *,id> *> *rows = [NSMutableArray array];
-    for (unsigned index = 1; index <= 7; index++) {
-        [rows addObject:@{@"kCGWindowNumber":@(index),@"kCGWindowOwnerPID":@81,
+    for (unsigned index = 1; index <= (getenv("MULTI") ? 8 : 7); index++) {
+        BOOL packed = getenv("PACKED") != NULL;
+        if (packed && options == 17 && index >= 2) continue;
+        unsigned owner = packed && !(index == 3 && getenv("MIXED")) ? 81 + index : 82;
+        if (index == 8) owner = 84;
+        [rows addObject:@{@"kCGWindowNumber":@(index),@"kCGWindowOwnerPID":@(packed ? owner : 81),
             @"kCGWindowOwnerName":@"Window fixture",@"kCGWindowName":@"Document",
-            @"kCGWindowLayer":@0,@"kCGWindowIsOnscreen":@(index<3),
+            @"kCGWindowLayer":@0,@"kCGWindowIsOnscreen":@(packed ? index == 1 : index<3),
             @"kCGWindowBounds":@{@"X":@0,@"Y":@0,@"Width":@320,@"Height":@240}}];
     }
     return CFBridgingRetain(rows);

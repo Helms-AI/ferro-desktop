@@ -833,11 +833,13 @@ you restart it. Use default MCP for UI Automation controls.
 ## Packed app selection on macOS
 
 Run `ferro-desktop mcp --packed-mcp`. Call `apps` with `{}` to list up
-to 50 applications with visible, normal-layer windows, frontmost first.
+to 50 applications with normal-layer windows, frontmost first. When no
+window of an app is on screen, a confirmed window on another macOS Space
+appears with `other_space: true`. Multiple unranked windows have no front
+window ID. Unknown Space membership alone cannot make a window eligible.
 Use `{"select":123}` with a listed PID and call `apps` again to see the
 selection. It lasts only for this connection. An invalid PID leaves the
-previous selection intact. Focus and launch are unavailable. Other Spaces,
-browser hints, `computer` and `browser` remain open on the parity checklist.
+previous selection intact. Focus and launch are unavailable. Browser hints, `computer` and `browser` remain open on the parity checklist.
 
 ## Private Cua sessions on Linux
 

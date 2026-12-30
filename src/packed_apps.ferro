@@ -61,9 +61,54 @@ pub fn packed_owner(info: Ptr) -> i32 {
     pid
 }
 
+pub fn packed_on_screen(info: Ptr) -> bool {
+    send_flag(dictionary_value(info,"kCGWindowIsOnscreen"),selector("boolValue")) != 0u8
+}
+
+// Borrow dictionaries only while the WindowServer result remains retained.
+pub fn packed_candidates(source: Ptr, target: i32) -> Ptr {
+    let list: Ptr = CFArrayCreateMutable(Ptr.null(),0i64,Ptr.null())
+    if list.is_null() { return list }
+    let spaces: SpaceQuery = space_query()
+    let other: bool = false
+    while true {
+        let i: i64 = 0i64
+        while i < CFArrayGetCount(source) {
+            let info: Ptr = CFArrayGetValueAtIndex(source,i)
+            i = i + 1i64
+            let pid: i32 = packed_owner(info)
+            if pid == 0i32 || (target != 0i32 && target != pid) || packed_on_screen(info) == other { continue }
+            if !other { CFArrayAppendValue(list,info); continue }
+            let fields: str = window_membership(spaces,info,window_number(info))
+            if member("{${fields}}","on_current_space") != "false" { continue }
+            let index: i64 = 0i64
+            let visible: bool = false
+            while index < CFArrayGetCount(list) {
+                let prior: Ptr = CFArrayGetValueAtIndex(list,index)
+                if !packed_on_screen(prior) && packed_owner(prior) > pid { break }
+                if packed_on_screen(prior) && packed_owner(prior) == pid { visible = true; break }
+                index = index + 1i64
+            }
+            if !visible { CFArrayInsertValueAtIndex(list,index,info) }
+        }
+        if other { break }
+        other = true
+    }
+    list
+}
+
+extern fn CFArrayInsertValueAtIndex(array: Ptr, index: i64, value: Ptr)
+
 pub fn packed_row(all: Ptr, start: i64, pid: i32, app: str) -> str {
     let windows: str = ""
-    let front: i64 = window_number(CFArrayGetValueAtIndex(all,start))
+    let head: Ptr = CFArrayGetValueAtIndex(all,start)
+    let id_head: i64 = window_number(head)
+    let other: bool = !packed_on_screen(head)
+    let marker: str = if other { ",\"other_space\":true" } else { "" }
+    let front: str = "${id_head}"
+    if other && start+1i64 < CFArrayGetCount(all) && packed_owner(CFArrayGetValueAtIndex(all,start+1i64)) == pid {
+        front = "null"
+    }
     let label: str = ""
     let i: i64 = start
     while i < CFArrayGetCount(all) {
@@ -71,24 +116,27 @@ pub fn packed_row(all: Ptr, start: i64, pid: i32, app: str) -> str {
         if packed_owner(info) == pid {
             let id: i64 = window_number(info)
             let title: str = quoted(scalar_prefix(native_text(dictionary_value(info,"kCGWindowName")),80u64))
-            let first: str = if i == start { "true" } else { "false" }
+            let first: str = if front == "null" { "null" } else if i == start { "true" } else { "false" }
             if i == start { label = title } else { windows.push(",") }
             windows.push("{\"window_id\":${id},\"title\":${title},\"front\":${first}}")
         }
         i = i + 1i64
     }
     let name: str = quoted(app)
-    "{\"pid\":${pid},\"app\":${name},\"windows\":[${windows}],\"window_id\":${front},\"title\":${label}}"
+    "{\"pid\":${pid},\"app\":${name},\"windows\":[${windows}],\"window_id\":${front},\"title\":${label}${marker}}"
 }
 
 pub fn packed_inventory(request: RequestContext, target: i32, mut selection: PackedSelection) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
-    let all: Ptr = CGWindowListCopyWindowInfo(17u32,0u32)
+    let all: Ptr = CGWindowListCopyWindowInfo(16u32,0u32)
     if all.is_null() {
         objc_autoreleasePoolPop(pool)
         return packed_message(request,"Window inventory unavailable",true)
     }
-    let response: str = packed_visible(request,all,target,mut selection)
+    let candidates: Ptr = packed_candidates(all,target)
+    let response: str = if candidates.is_null() { packed_message(request,"Window inventory unavailable",true) }
+        else { packed_visible(request,candidates,target,mut selection) }
+    if !candidates.is_null() { CFRelease(candidates) }
     CFRelease(all)
     objc_autoreleasePoolPop(pool)
     response
