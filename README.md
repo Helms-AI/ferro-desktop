@@ -850,7 +850,11 @@ Use `{"launch":"Example"}` with an exact name, bundle identifier or absolute
 macOS `.app` directory path instead of a PID. The driver reuses a matching
 process or requests a background launch. In either case, it waits up to
 3.75 seconds for a window. If it has none yet, call `apps` to refresh the list. Relative paths,
-malformed bundles and ambiguous running instances are refused.
+malformed bundles and ambiguous names are refused. If several processes
+share a bundle ID, the driver asks Launch Services to resolve that ID only
+when all matching instances have the same bundle URL. It checks the
+returned path before selecting a process. Different paths leave the
+previous selection intact.
 Browser hints, `computer` and
 `browser` remain open on the parity checklist.
 
