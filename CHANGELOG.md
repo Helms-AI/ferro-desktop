@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.119.0
+
+- Windows bring_to_front verifies the owner and foreground window.
+  It can restore a minimized window. The CLI and all three MCP
+  profiles share the same activation route.
+
 ## 0.118.0
 
 - On managed Linux X11, bring_to_front checks the process and window,

@@ -37,7 +37,7 @@ pub fn connection_label() -> str {
 }
 
 pub fn legacy_tool(tool: str) -> bool {
-    tool == "list_windows" || tool == "get_desktop_state" || tool == "clipboard_read" || tool == "set_window_frame"
+    tool == "list_windows" || tool == "get_desktop_state" || tool == "clipboard_read" || tool == "set_window_frame" || tool == "bring_to_front"
 }
 
 pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {

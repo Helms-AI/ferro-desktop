@@ -2363,3 +2363,19 @@ changed focus. Never replay it automatically.
 
 Exact source-binary comparison, modal ownership, XID reuse races,
 window-manager diversity, interruption and Wayland remain open.
+
+### Windows foreground activation (0.119.0)
+
+Hosted job 163248325865 compared two windows owned by the fixture.
+The v0.87 reference activated the first and returned hexadecimal
+handles. Ferro reported an unknown tool and the foreground remained
+unchanged. The response now targets the pinned source format with
+numeric handles. The implementation checks the PID and process
+generation, restores a minimized window when necessary and samples
+the foreground twice. It avoids changing topmost status or injecting
+input. Windows foreground policy can deny the request.
+
+Hosted tests cover CLI, MCP profiles, repeated requests, restoration,
+invalid ownership and the pointer. Foreground restrictions, modal
+dialogs, cancellation, racing handle reuse and comparison with a
+Windows build of the exact source pin remain open.

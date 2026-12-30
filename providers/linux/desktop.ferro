@@ -16,7 +16,7 @@ pub fn close_connection(mut refs: References) {
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db); refs.sessions.db = Ptr.null() }
     close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.118.0" }
+pub fn product_version() -> str { "0.119.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -29,7 +29,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let applications: str = tool_schema("list_apps","List Linux processes, client windows and desktop entries","{${label}}",false)
     let capture: str = tool_schema("desktop_screenshot","Capture the selected X11 display as a PNG. May include private content.","{\"screen\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"output_path\":{\"type\":\"string\"}}",false)
     let metadata: str = desktop_metadata_schema("Read X11 screen dimensions or pointer coordinates in pixels without image capture.")
-    let activation: str = "{\"name\":\"bring_to_front\",\"description\":\"Activate a managed X11 window and confirm keyboard focus\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"pid\"],\"properties\":{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2147483647},\"window_id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295}${extra}}}}"
+    let activation: str = activation_schema(extra)
     let placement: str = placement_schema()
     let window_focus: str = focus_window_schema()
     let inventory: str = tool_schema("list_windows","List X11 client windows in stacking order when available","{\"app\":{\"type\":\"string\"},\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"on_screen_only\":{\"type\":\"boolean\"}${extra}}",false)

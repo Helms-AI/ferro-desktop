@@ -1,0 +1,39 @@
+namespace desktop;
+
+extern fn ShowWindowAsync(window: Ptr, command: i32) -> i32
+extern fn DwmFlush() -> i32
+
+pub fn win_bring_forward(target: FrameTarget) -> str {
+    let window: Ptr = target.window
+    if !win_frame_target(target) || IsWindowEnabled(window) == 0i32 {
+        return frame_error("window_not_found","No matching enabled window")
+    }
+    let previous: u64 = GetForegroundWindow().to_u64()
+    let restored: bool = IsIconic(window) != 0i32
+    let uncertain: str = frame_error("foreground_unavailable","Inspect the foreground before trying again")
+    if restored {
+        if ShowWindowAsync(window,9i32) == 0i32 { return uncertain }
+        let limit: u64 = monotonic_ms()+500u64
+        while IsIconic(window) != 0i32 {
+            if monotonic_ms() >= limit || !win_frame_target(target) { return uncertain }
+            pause_ms(25u64)
+        }
+    }
+    if !win_frame_target(target) || IsWindowEnabled(window) == 0i32 { return uncertain }
+    let id: u64 = window.to_u64()
+    if GetForegroundWindow().to_u64() != id { let _ = SetForegroundWindow(window) }
+    let end: u64 = monotonic_ms()+1000u64
+    if restored { let _ = DwmFlush() }
+    let confirmed: bool = false
+    while monotonic_ms() < end {
+        if !win_frame_target(target) || IsWindowEnabled(window) == 0i32 { return uncertain }
+        if IsIconic(window) == 0i32 && GetForegroundWindow().to_u64() == id {
+            if confirmed {
+                return foreground_receipt(target.pid,id,previous,"set_foreground_window",restored)
+            }
+            confirmed = true
+        } else { confirmed = false }
+        pause_ms(25u64)
+    }
+    uncertain
+}

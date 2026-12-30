@@ -25,3 +25,22 @@ pub fn read_pixel_frame(raw: str, mut query: PlacementQuery) -> str {
     }
     ""
 }
+
+pub fn foreground_receipt(pid: u32, id: u64, previous: u64, path: str, restored: bool) -> str {
+    let prior: str = if previous == 0u64 { "null" } else { "${previous}" }
+    let unminimized: str = if restored { "true" } else { "false" }
+    "{\"activated\":true,\"status\":\"activated\",\"request_accepted\":true,\"path\":\"${path}\",\"pid\":${pid},\"window_id\":${id},\"front_window_id\":${id},\"previous_window_id\":${prior},\"unminimized\":${unminimized},\"exact_window_effect\":{\"verified\":true}}"
+}
+
+pub fn first_client_id(inventory: str) -> u32 {
+    let rows: str = member(inventory,"windows")
+    if rows.len() <= 2u64 { return 0u32 }
+    let first: str = fragment(rows,1u64,value_end(rows,1u64,0u64))
+    let id: u64 = decimal_digits(member(first,"window_id"))
+    if id > 4294967295u64 { return 0u32 }
+    id.to_u32()
+}
+
+pub fn activation_schema(extra: str) -> str {
+    "{\"name\":\"bring_to_front\",\"description\":\"Activate a window and verify it is in the foreground\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"pid\"],\"properties\":{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2147483647},\"window_id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295}${extra}}}}"
+}
