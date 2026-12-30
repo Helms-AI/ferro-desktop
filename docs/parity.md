@@ -2269,6 +2269,14 @@ indirect native call signatures. An isolated build removes both
 active Space symbols to verify null fallback. Per-window membership,
 multi-display Space mapping and localized names need further checks.
 
+The macOS embedded catalog now carries the scoped window schema.
+A C client compared both headers and the source SDK with an empty PID
+filter result. The owning handle can use its own label. A different
+label or a bare driver claiming a bound label is refused. Unbound,
+empty and numeric labels on bare reads matched the reference with
+the PID filter retained. This does not establish parity for other
+tools or malformed and duplicate arguments.
+
 The inventory now marks each Ferro row as a local schema. Compare
 the upstream rows to evaluate schema differences. The Cua repository
 advanced to 891ddaa8, 363 commits ahead of the pin with no driver path
