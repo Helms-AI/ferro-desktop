@@ -213,7 +213,8 @@ pub fn packed_launch(request: RequestContext, name: str, focus: bool, mut select
     let pool: Ptr = objc_autoreleasePoolPush()
     let storage: str = buffer_of(96u64)
     let window: Ptr = storage.as_cstr()
-    let status: i32 = if path { launch_bundle_path(name,3750u64,window) } else { launch_exact(name,3750u64,window) }
+    let wait: u64 = 3750u64
+    let status: i32 = if path { launch_bundle_path(name,wait,window) } else { launch_exact(name,wait,wait,window) }
     if status != 0i32 {
         objc_autoreleasePoolPop(pool)
         if status == -7i32 { return packed_message(request,"No process to select yet. Call apps to list apps.",false) }

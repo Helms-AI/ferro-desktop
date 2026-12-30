@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.185.0
+
+- Packed MCP on macOS waits up to 3.75 seconds for a running app to show
+  its first window when launched by exact name or bundle ID. The embedded
+  exact-name API still checks a running app immediately.
+
 ## 0.184.0
 
 - Launch an absolute macOS app bundle path in packed MCP. Validate bundle

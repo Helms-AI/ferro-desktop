@@ -848,8 +848,8 @@ does not grant physical input.
 
 Use `{"launch":"Example"}` with an exact name, bundle identifier or absolute
 macOS `.app` directory path instead of a PID. The driver reuses a matching
-process or requests a background launch. A new process has up to 3.75 seconds to expose a
-window. If it has none yet, call `apps` to refresh the list. Relative paths,
+process or requests a background launch. In either case, it waits up to
+3.75 seconds for a window. If it has none yet, call `apps` to refresh the list. Relative paths,
 malformed bundles and ambiguous running instances are refused.
 Browser hints, `computer` and
 `browser` remain open on the parity checklist.
