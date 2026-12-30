@@ -9,12 +9,12 @@
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.80.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.80.0) carries 0.138.0. The installed action and foreground checks need a fresh run before publishing the standalone archive.
+- **Marketplace** — [0.80.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.80.0) carries 0.138.0. The installed action and foreground checks need a fresh run before publishing the standalone archive. Marketplace main subsequently merged the 0.139.0 and 0.144.0 packages in [#161](https://github.com/Helms-AI/ferro-marketplace/pull/161) and [#162](https://github.com/Helms-AI/ferro-marketplace/pull/162). Neither is a verified standalone release.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#127](https://github.com/Helms-AI/ferro-desktop/pull/127) merged in order after required checks passed, through 0.146.0. Package verification is tracked separately.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#130](https://github.com/Helms-AI/ferro-desktop/pull/130) merged in order after required checks passed, through 0.149.0. Package verification is tracked separately.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#131](https://github.com/Helms-AI/ferro-desktop/pull/131) merged in order after required checks passed, through 0.150.0. Package verification is tracked separately.
 - **In review** — #132 through #143 still need merge verification.
-- **In development** — 0.163.0 matched eight Cua walk budgets. The full regression run remains open.
+- **In development** — 0.163.0 matched eight Cua walk budgets. Local offline tests and Windows object compilation passed. The full regression run remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
