@@ -1,5 +1,6 @@
 #include <ApplicationServices/ApplicationServices.h>
 #include "agent_desktop.h"
+#include "recording_cache.h"
 #include <assert.h>
 
 static CGPoint position;

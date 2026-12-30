@@ -1,0 +1,97 @@
+namespace desktop;
+
+pub fn notification_catalog() -> str {
+    tool_schema("desktop_list_notifications","Read private notifications from an open Notification Center",
+        "{\"app\":{\"description\":\"Filter to notifications from this app\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of notifications to return\",\"type\":\"integer\"},\"text\":{\"description\":\"Filter to notifications containing this text\",\"type\":\"string\"}}",false)
+}
+
+pub fn notification_record(item: Ptr) -> str {
+    let index: u64 = abi_field(item,0u64,4u64)
+    let app: str = quoted(Ptr.to_str(Ptr.from_u64(abi_field(item,8u64,8u64))))
+    let title: str = quoted(Ptr.to_str(Ptr.from_u64(abi_field(item,16u64,8u64))))
+    let body: str = quoted(Ptr.to_str(Ptr.from_u64(abi_field(item,24u64,8u64))))
+    let actions: Ptr = Ptr.from_u64(abi_field(item,32u64,8u64))
+    let length: u64 = abi_field(item,40u64,4u64)
+    let extra: str = ""
+    if length > 0u64 {
+        extra.push(",\"actions\":[")
+        for i in 0..length {
+            if i != 0u64 { extra.push(",") }
+            extra.push(quoted(Ptr.to_str(Ptr.from_u64(abi_field(actions,i*8u64,8u64)))))
+        }
+        extra.push("]")
+    }
+    "{\"index\":${index},\"app_name\":${app},\"title\":${title},\"body\":${body}${extra}}"
+}
+
+pub fn notification_report(app: str, text: str, limit: u32) -> str {
+    let scan: NotificationScan = NotificationScan { app:app,text:text,limit:limit,index:0u32,
+        deadline:monotonic_ms()+5000u64,records:class_call("NSMutableArray","array"),status:0i32,target:0u32,row:Ptr.null() }
+    let status: i32 = list_visible_notifications(mut scan)
+    if status == -14i32 { return reference_error("list-notifications","POLICY_DENIED","Open Notification Center before listing notifications") }
+    if status != 0i32 { return reference_error("list-notifications",if status == -9i32 { "TIMEOUT" } else { "INTERNAL" },"Cannot read notifications") }
+    let rows: str = ""
+    let count: u64 = inventory_count(scan.records).to_u64()
+    for i in 0..count {
+        if i != 0u64 { rows.push(",") }
+        rows.push(notification_record(inventory_item(scan.records,i.to_u32())))
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-notifications\",\"data\":{\"count\":${count},\"notifications\":[${rows}]}}"
+}
+
+pub struct NotificationOptions {
+    pub app: str, pub text: str, pub limit: u32, pub by_app: bool, pub by_text: bool, pub bounded: bool,
+}
+
+pub fn notification_options() -> NotificationOptions {
+    NotificationOptions { app:"",text:"",limit:4294967295u32,by_app:false,by_text:false,bounded:false }
+}
+
+pub fn notification_option(key: str, value: str, mut options: NotificationOptions) -> bool {
+    if key == "limit" && !options.bounded && value != "" && value.len() <= 10u64 &&
+        digits_end(value,0u64) == value.len() && decimal_digits(value) <= 4294967295u64 {
+        options.limit = decimal_digits(value).to_u32()
+        options.bounded = true
+        return true
+    }
+    for i in 0..value.len() { if value.byte(i) == 0u8 { return false } }
+    if key == "app" && !options.by_app { options.app = value; options.by_app = true; return true }
+    if key == "text" && !options.by_text { options.text = value; options.by_text = true; return true }
+    false
+}
+
+pub fn notification_cli(start: u64, end: u64) -> str {
+    let options: NotificationOptions = notification_options()
+    let i: u64 = start
+    while i < end {
+        let flag: str = std.sys.Env.raw_arg(i)
+        if i+1u64 >= end || fragment(flag,0u64,2u64) != "--" ||
+            !notification_option(fragment(flag,2u64,flag.len()),std.sys.Env.raw_arg(i+1u64),mut options) {
+            return reference_error("list-notifications","INVALID_ARGS","Expected --app, --text or --limit with a value")
+        }
+        i = i+2u64
+    }
+    notification_report(options.app,options.text,options.limit)
+}
+
+pub fn notification_call(request: RequestContext, raw: str) -> str {
+    let args: str = if raw == "" { "{}" } else { raw }
+    let options: NotificationOptions = notification_options()
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return rpc_error(request.id,32602u32,"Expected notification filters") }
+    let i: u64 = whitespace(args,1u64)
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        let start: u64 = whitespace(args,whitespace(args,end)+1u64)
+        let stop: u64 = value_end(args,start,0u64)
+        let value: str = fragment(args,start,stop)
+        let string: bool = args.byte(start) == 34u8
+        if string == (key == "limit") || !notification_option(key,if string { decode_target(value) } else { value },mut options) {
+            return rpc_error(request.id,32602u32,"Invalid notification filter")
+        }
+        i = whitespace(args,stop)
+        if i < args.len() && args.byte(i) == 44u8 { i = whitespace(args,i+1u64) }
+    }
+    if i+1u64 != args.len() || args.byte(i) != 125u8 { return rpc_error(request.id,32602u32,"Invalid notification filters") }
+    tool_result(request,notification_report(options.app,options.text,options.limit))
+}

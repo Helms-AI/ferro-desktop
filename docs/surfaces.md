@@ -197,7 +197,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_launch` | `activate`, `app*`, `args`, `cdp`, `cwd`, `env`, `no_attach`, `timeout` | — | `088a0292cff3` | absent |
 | `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
-| `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | absent |
+| `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | same schema |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | same schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-52 advertised tools.
+53 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -399,6 +399,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_is` | `property`, `ref_id*` | — | `9508eeda2fa0` | local schema |
 | `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | local schema |
 | `desktop_list_displays` | — | — | `99334726611c` | local schema |
+| `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | local schema |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | local schema |
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | local schema |
 | `desktop_maximize` | `app`, `window_id` | — | `855eed88057f` | local schema |

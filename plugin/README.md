@@ -865,3 +865,8 @@ For a named action, pass `ad_notification_action` the observed row index,
 app and title. Keep Notification Center open. Focus fallback or headed
 policy is required. A successful press has an unverified outcome.
 Do not automatically retry it. Release results with `ad_free_action_result`.
+
+Use `list-notifications --app Calendar --limit 2` or call the MCP tool
+`desktop_list_notifications` with `app`, `text` and `limit` filters.
+Only request notifications you are authorized to read. The command
+returns private content to the caller and leaves Notification Center open.
