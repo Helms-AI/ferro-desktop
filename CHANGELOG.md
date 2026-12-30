@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.179.0
+
+- Include apps on other macOS Spaces in packed app discovery when they
+  have no visible window here. Leave the front window unknown when the
+  off-screen order cannot be determined.
+
 ## 0.178.0
 
 - List visible macOS windows by application and select a process with
