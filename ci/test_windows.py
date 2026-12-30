@@ -979,11 +979,17 @@ class Windows(unittest.TestCase):
 
     def test_field_stdin(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for binary in (self.pin,self.binary):
+        for binary in (self.binary,self.pin):
             ref = json.loads(self.cli(binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
             for raw in (b"private-marker\xff",b"private-marker\x00",b"x"*131073,"private-marker Δ".encode(),b""):
                 before = self.native_text()
                 result = subprocess.run([binary,"set-value",ref,"--stdin"],input=raw,capture_output=True,timeout=10)
+                current = self.user.GetForegroundWindow()
+                if binary == self.pin and result.returncode == 0:
+                    self.assertIn(current,(self.foreground,int(scope[-1][2:])))
+                    self.foreground = current
+                else:
+                    self.assertEqual(self.foreground,current)
                 self.assertNotIn(b"private-marker",result.stdout+result.stderr)
                 if raw in (b"","private-marker Δ".encode()):
                     self.assertEqual(result.returncode,0)
