@@ -850,7 +850,7 @@ class Windows(unittest.TestCase):
                                     env=env,capture_output=True,timeout=10)
             self.assertNotEqual(result.returncode,0)
             self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_FAILED")
-            self.assertNotIn(files[0],json.dumps(json.loads(result.stdout),ensure_ascii=False).replace(chr(92)*2,chr(92)))
+            self.assertNotIn(Path(files[0]).name,json.dumps(json.loads(result.stdout),ensure_ascii=False))
         self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
 
     def check_held_clipboard(self, has_text: bool) -> None:
