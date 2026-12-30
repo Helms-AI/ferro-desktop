@@ -222,7 +222,3 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     discard(mut private_refs)
     reply
 }
-
-pub fn inactive_session(label: str, found: bool) -> str {
-    sdk_listing_error("session_not_started","Session has not started")
-}

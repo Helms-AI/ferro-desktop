@@ -170,7 +170,7 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
     if !binding_at(sessions.db,label,now,mut binding) { return session_failure() }
     let key: str = if label == "" { sessions.implicit } else { label }
     if tool == "get_session" {
-        if !binding.active { return inactive_session(label,binding.found) }
+        if !binding.active { return sdk_listing_error("session_not_started","Session has not started") }
         return session_wire_ok("Session status",binding_summary(label,now-binding.touched))
     }
     if tool == "end_session" {

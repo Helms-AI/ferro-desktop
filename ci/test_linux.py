@@ -2186,7 +2186,7 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(json.loads(call("list_sessions",cursor="o:1"))["sessions"][0]["session"],"test")
             self.assertFalse(json.loads(call("end_session",session="test"))["active"])
             self.assertEqual(json.loads(call("list_windows",session="test"))["refusal"]["code"],"session_ended")
-            self.assertEqual(json.loads(call("get_session",session="test"))["refusal"]["code"],"session_ended")
+            self.assertEqual(json.loads(call("get_session",session="test"))["code"],"session_not_started")
             self.assertTrue(json.loads(call("start_session",session="test"))["revived"])
             self.assertEqual(json.loads(call("get_session",session="sibling"))["state"],"active")
             self.assertEqual(json.loads(call("start_session",session="__cua_runtime_x"))["code"],"invalid_arguments")
