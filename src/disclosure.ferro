@@ -1,11 +1,11 @@
 namespace desktop;
 
-pub fn timed_ref_cli(command: str, start: u64, limit: u64, session: str) -> u8 {
+pub fn timed_ref_cli(command: str, start: u64, limit: u64, session: str, mut trace: AgentTrace) -> u8 {
     let args: ControlArgs = control_args("","")
     if !timed_ref_args(command,start,limit,mut args) { return help_error() }
     let buffer: Ptr = if args.piped { field_buffer() } else { Ptr.null() }
     let error: str = if args.piped { read_field_input(buffer,mut args) } else { "" }
-    let result: str = if error == "" { cached_action(command,args,session) } else { error }
+    let result: str = if error == "" { traced_cached_action(command,args,session,mut trace) } else { error }
     if !buffer.is_null() { release_field_buffer(buffer) }
     print_result(result)
 }

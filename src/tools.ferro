@@ -79,10 +79,10 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
 }
 
 pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References) -> str {
-    scoped_tool(request,params,mut refs,request.session,false)
+    scoped_tool(request,params,mut refs,new_agent_trace(request.session,""))
 }
 
-pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, public_id: str, tracing: bool) -> str {
+pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, trace: AgentTrace) -> str {
     let name: str = member(params, "name")
     if name == "\"check_permissions\"" {
         return rpc_result(request,inventory_wire(permission_probe(member(params,"arguments"))))
@@ -132,7 +132,7 @@ pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, p
     if command != "" {
         let args: ControlArgs = control_args("","")
         if !parse_control(command, member(params, "arguments"), mut args) { return rpc_error(request.id, 32602u32, "Invalid control arguments") }
-        return tool_result(request, dispatch_ref(request.session, refs, command, args))
+        return tool_result(request, dispatch_run_ref(request.session,refs,command,args,trace))
     }
     if name == "\"desktop_snapshot\"" || name == "\"desktop_find\"" {
         let target: SnapshotQuery = default_query()
@@ -146,7 +146,7 @@ pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, p
         if fields != "" && fields != "null" && (fields.byte(0u64) != 123u8 || whitespace(fields, 1u64) != fields.len() - 1u64) {
             return rpc_error(request.id, 32602u32, "Expected empty status arguments")
         }
-        return tool_result(request, scoped_status(request.session,public_id,tracing,request.session == "",refs))
+        return tool_result(request, scoped_status(request.session,trace.id,trace.segment != "",request.session == "",refs))
     }
     let surfaces_requested: bool = name == "\"desktop_list_surfaces\""
     let operation: Operation = Operation.Version
@@ -179,11 +179,15 @@ pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, p
 }
 
 pub fn dispatch_ref(session: str, refs: References, command: str, args: ControlArgs) -> str {
+    dispatch_run_ref(session,refs,command,args,new_agent_trace("",command))
+}
+
+pub fn dispatch_run_ref(session: str, refs: References, command: str, args: ControlArgs, trace: AgentTrace) -> str {
     let token: str = args.token
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if session != "" && fragment(token, 0u64, prefix.len()) != prefix {
-        return cached_action(command, args, session)
+        return cached_action_in_run(command,args,session,trace)
     }
     control_result(refs, command, args)
 }

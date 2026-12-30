@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.131.0
+
+- Record macOS cached reference lookup starts and failures in CLI,
+  MCP and C traces. Failed lookups include a structured error code.
+
 ## 0.130.0
 
 - Start, list and end macOS sessions through MCP, inspect their events

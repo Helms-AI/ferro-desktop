@@ -2574,3 +2574,11 @@ and per-call binding overrides. The legacy Cua catalog stays separate.
 
 Cursor, multi-agent and screenshot options, session GC, concurrent
 request scheduling, cancellation and cross-platform behavior remain open.
+
+### Cached reference failures in macOS traces
+
+Paired tests exercise missing references through CLI get and click,
+an MCP get and C execute-by-reference. Lookup start and error events
+agree in order and code. The recorder omits supplied IDs and live
+names. Successful lookup details, in-memory references, scroll, wait,
+other CLI failures and interrupted reads still need comparison.

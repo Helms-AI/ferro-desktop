@@ -199,9 +199,9 @@ class AgentConnection(unittest.TestCase):
                         assert process.stdout is not None
                         self.assertTrue(select.select([process.stdout],[],[],6)[0])
                         return process.stdout.readline()
-                    def tool(index: int,name: str) -> McpEnvelope:
+                    def tool(index: int,name: str,token: str = "") -> McpEnvelope:
                         send(json.dumps({"jsonrpc":"2.0","id":index,"method":"tools/call",
-                                         "params":{"name":name,"arguments":{}}}))
+                                         "params":{"name":name,"arguments":{"ref_id":token} if token else {}}}))
                         result: McpEnvelope = json.loads(read())["result"]["structuredContent"]
                         return result
                     try:
@@ -210,6 +210,8 @@ class AgentConnection(unittest.TestCase):
                         self.assertIn("result",json.loads(read()))
                         send('{"jsonrpc":"2.0","method":"notifications/initialized"}')
                         active = tool(2,"desktop_status")
+                        missing = tool(5,"desktop_get","@smissing:e1")
+                        self.assertEqual(missing["error"]["code"],"SNAPSHOT_NOT_FOUND")
                         events: TracePage = json.loads(cli("--session",sid,"trace","show"))["data"]
                         cli("session","end",sid)
                         ended = tool(3,"desktop_status")
@@ -218,7 +220,9 @@ class AgentConnection(unittest.TestCase):
                             self.assertEqual(active["data"]["session_id"],sid)
                             self.assertTrue(active["data"]["tracing"])
                         with self.subTest(stage="trace"):
-                            self.assertEqual([e["command"] for e in events["events"] if e["event"]=="command.end"],["status"])
+                            self.assertEqual([e["command"] for e in events["events"] if e["event"]=="command.end"],["status","get"])
+                            failures = [e for e in events["events"] if e["event"]=="ref.resolve.error"]
+                            self.assertEqual([e.get("code") for e in failures],["SNAPSHOT_NOT_FOUND"])
                         for row in (ended,blocked):
                             with self.subTest(command=row["command"]):
                                 self.assertFalse(row["ok"])
@@ -373,6 +377,9 @@ class AgentSessions(unittest.TestCase):
                         self.assertEqual(info["session_id"],sid)
                         self.assertTrue(info["tracing"])
                         self.assertEqual(info["artifacts"],"events")
+                nested = [e for e in active["events"] if e["event"].startswith("ref.resolve.")]
+                self.assertEqual([e["event"] for e in nested],["ref.resolve.start","ref.resolve.error"])
+                self.assertEqual(nested[-1].get("code"),"SNAPSHOT_NOT_FOUND")
                 completed = [e for e in active["events"] if e["event"]=="command.end"]
                 self.assertEqual([e["command"] for e in completed],["status","wait","snapshot","execute_by_ref"])
                 self.assertEqual([e.get("code") for e in completed],[None,None,"APP_NOT_FOUND","SNAPSHOT_NOT_FOUND"])
@@ -488,6 +495,13 @@ class AgentSessions(unittest.TestCase):
                 failed = run("trace","show","--event","command.end","--limit","1")["events"][0]
                 self.assertEqual(failed["command"],"get")
                 self.assertFalse(failed["ok"])
+                self.assertEqual(failed.get("code"),"SNAPSHOT_NOT_FOUND")
+                run("click","@smissing:e1",status=1)
+                errors = run("trace","show","--event","ref.resolve.")["events"]
+                self.assertEqual([e["event"] for e in errors],["ref.resolve.start","ref.resolve.error"]*2)
+                self.assertEqual([e.get("code") for e in errors[1::2]],["SNAPSHOT_NOT_FOUND"]*2)
+                if binary.name == "ferro-desktop":
+                    self.assertNotIn("smissing",json.dumps(errors))
                 self.assertEqual(run("trace","show","--event","unknown")["events"],[])
                 run("session","end")
                 run("trace","show",status=1)

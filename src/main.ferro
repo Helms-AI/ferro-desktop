@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.130.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.131.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -75,12 +75,12 @@ pub fn main() -> u8 {
         }
         session = binding.key
     }
-    let result: u8 = dispatch_cli(command,start,limit,count,session,headed,trace)
+    let result: u8 = dispatch_cli(command,start,limit,count,session,headed,mut trace)
     if trace.segment != "" { finish_trace(trace,result) }
     result
 }
 
-pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: str, headed: bool, trace: AgentTrace) -> u8 {
+pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: str, headed: bool, mut trace: AgentTrace) -> u8 {
     if !headed && command == "session" { return print_result(agent_session_command(start,limit,trace.id)) }
     if !headed && command == "trace" { return print_result(trace_show_command(start,limit,trace)) }
     if headed { enable_headed_feedback() }
@@ -131,11 +131,11 @@ pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: s
     if command == "wait" { return wait_cli(start, limit, session) }
     if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
     if command == "scroll" { return scroll_cli(start,limit,session) }
-    if timed_reference(command) { return timed_ref_cli(command, start, limit, session) }
+    if timed_reference(command) { return timed_ref_cli(command, start, limit, session,mut trace) }
     if command == "get" || command == "is" {
         let args: ControlArgs = control_args("","")
         if !property_args(start,limit,mut args) { return help_error() }
-        return print_result(cached_action(command,args,session))
+        return print_result(traced_cached_action(command,args,session,mut trace))
     }
     if count == 1u64 {
         if command == "mcp" && headed { return headed_server(session) }
