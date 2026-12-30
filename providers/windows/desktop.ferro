@@ -27,16 +27,30 @@ pub fn tool_catalog(legacy: bool) -> str {
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
-    let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
+    let windows: str = window_list_schema()
     "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${metadata},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
+pub fn win_window_listing(listing: InventoryRequest) -> str {
+    let timeout: u64 = listing.timeout
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    let result: str = observe_until("list-windows",listing.app,start+timeout)
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout { return inventory_deadline_error(timeout,elapsed) }
+    result
+}
+
 pub fn observe(command: str, app: str) -> str {
+    observe_until(command,app,0u64)
+}
+
+pub fn observe_until(command: str, app: str, deadline: u64) -> str {
     if command == "list-displays" { return windows_displays() }
     let version: str = product_version()
     let data: str = ""
     if command == "version" { data = "{\"version\":\"${version}\",\"os\":\"windows\",\"target\":\"x86_64\"}" }
-    else { data = enumerate_windows(command, app) }
+    else { data = win_inventory_until(command,app,"",deadline) }
     if data == "" {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Window inventory changed or exceeded its limit. Refresh before selecting a target.\"}}"
     }
@@ -92,11 +106,15 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
         return tool_result(request,win_search(search,recording(request.session),mut refs))
     }
+    if name == "desktop_list_windows" {
+        let listing: InventoryRequest = inventory_defaults()
+        if !inventory_options(member(params,"arguments"),mut listing) { return rpc_error(request.id,32602u32,"Invalid inventory arguments") }
+        return tool_result(request,win_window_listing(listing))
+    }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
     else if name == "desktop_list_displays" { command = "list-displays" }
     else if name == "desktop_list_surfaces" { command = "list-surfaces" }
-    else if name == "desktop_list_windows" { command = "list-windows" }
     else if name == "desktop_list_apps" { command = "list-apps" }
     else { return rpc_error(request.id,32602u32,"Unknown tool") }
     let args: str = member(params,"arguments")
@@ -174,6 +192,10 @@ pub fn main() -> u8 {
         let format: str = clipboard_cli_format(start,count-start)
         if !accepts_clipboard_format(format) { return help_error() }
         response = win_clipboard_get(requested_clipboard_format(format))
+    } else if command == "list-windows" {
+        let listing: InventoryRequest = inventory_defaults()
+        if !window_inventory_args(start,count,mut listing) { return help_error() }
+        response = win_window_listing(listing)
     } else if command == "list-surfaces" {
         response = inventory_cli(start,count)
         if response == "" { return help_error() }
@@ -211,7 +233,7 @@ pub fn main() -> u8 {
         }
         response = win_resolve(session,command,token,key,headed,mut refs)
     } else {
-        if command != "version" && command != "list-displays" && command != "list-apps" && command != "list-windows" { return help_error() }
+        if command != "version" && command != "list-displays" && command != "list-apps" { return help_error() }
         let app: str = ""
         if count != start {
             if command == "version" || command == "list-displays" || count != start+2u64 || std.sys.Env.raw_arg(start) != "--app" { return help_error() }

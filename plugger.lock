@@ -2,7 +2,7 @@
   "schema_version": 1,
   "targets": {
     "windows-x86_64": {
-      "sources": ["src/placement_input.ferro", "providers/common/pixel_frame.ferro", "src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro", "providers/common/disclosure.ferro", "src/search.ferro", "src/wait_core.ferro", "providers/common/wait.ferro", "providers/common/events.ferro", "providers/common/surfaces.ferro", "providers/common/inventory.ferro", "providers/common/displays.ferro", "providers/common/scroll.ferro", "src/scroll_options.ferro"],
+      "sources": ["src/window_inventory.ferro", "src/placement_input.ferro", "providers/common/pixel_frame.ferro", "src/json.ferro", "src/discovery.ferro", "src/mcp.ferro", "src/help.ferro", "src/control.ferro", "src/find.ferro", "src/observation.ferro", "providers/common/search.ferro", "providers/common/disclosure.ferro", "src/search.ferro", "src/wait_core.ferro", "providers/common/wait.ferro", "providers/common/events.ferro", "providers/common/surfaces.ferro", "providers/common/inventory.ferro", "providers/common/displays.ferro", "providers/common/scroll.ferro", "src/scroll_options.ferro"],
       "sha256": "c5062f8a6e150750390f045bece41044c985b8ae9ba1f506b98d7d69de793a9b",
       "link_flags": []
     },
