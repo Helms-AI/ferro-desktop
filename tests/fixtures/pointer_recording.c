@@ -6,11 +6,11 @@
 
 static CGPoint position;
 static int revoke_at, right_after;
-static int64_t vertical[12],horizontal[12];
+static int64_t vertical[48],horizontal[48];
 static int posted,deny,held,ignore,takeover;
-static CGEventType types[12];
-static CGEventFlags flags[12];
-static int64_t clicks[12];
+static CGEventType types[48];
+static CGEventFlags flags[48];
+static int64_t clicks[48];
 
 __attribute__((destructor)) static void verify_cli_click(void) {
     if (!getenv("CHECK_DOUBLE_CLICK")) return;
@@ -46,6 +46,12 @@ __attribute__((destructor)) static void verify_cli_drag(void) {
     assert(position.x==80 && position.y==50);
 }
 
+__attribute__((destructor)) static void verify_cli_hover(void) {
+    if (!getenv("CHECK_HOVER")) return;
+    assert(posted==18 && position.x==20 && position.y==30);
+    for(int i=0;i<posted;i++) assert(types[i]==kCGEventMouseMoved);
+}
+
 bool fixtureTrusted(void) { return !deny; }
 bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
     (void)source;
@@ -53,7 +59,7 @@ bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
 }
 CGPoint fixtureLocation(CGEventRef event) { (void)event; return position; }
 void fixturePost(CGEventTapLocation tap,CGEventRef event) {
-    assert(tap==kCGHIDEventTap && posted<12);
+    assert(tap==kCGHIDEventTap && posted<48);
     assert(CGEventGetLocation(event).x>=0);
     types[posted]=CGEventGetType(event);
     flags[posted]=CGEventGetFlags(event);
