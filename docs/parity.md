@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed screenshot settings** — Compare image format and quality across new sessions. [Current checks](#configuration-and-permissions)
+> **Working now · Window stability** — Compare minimize and restore with independent window state checks. [Current checks](#apps-and-windows)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -19,6 +19,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
+- [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
+- [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
+- [ ] Verify stability in a full run. The 0.168.0 run reported six failures and six errors across 221 tests.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -36,7 +39,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
 - [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
 - [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
-- [ ] Verify stable window state across repeated runs. In 0.168.0 the pinned minimize and focus calls failed, and Ferro returned no front window on three assertions. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
+- [x] 0.168.0 fresh macOS fixtures — Focus, front window selection and the embedded action comparison passed on retry. The 11 clipboard checks passed.
+- [ ] **Working now · Window stability** — Repeat minimize and restore. The pinned driver reported a successful minimize step but timed out reading `AXMinimized` (−25204). Its embedded minimize assertion also failed.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -116,9 +120,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
 - [x] 0.168.0 settings checks — Offline tests, both MCP profiles, inventory checks in a clean clone and all four window tree tests passed across runs. WebKit required a separate retry.
 - [x] 0.169.0 mixed settings — Both MCP profiles matched Cua for shared depth, private screenshot overrides, out-of-range values, resets and ignored nonnumeric sizes. All 20 lifecycle tests passed, including rollback on storage refusal.
+- [x] Installed 0.169.0 — Six macOS settings and paired MCP tests passed through marketplace 0.88.0, including mixed updates.
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
-- [ ] **Working now · Packed screenshot settings** — Match `image.format` and `image.quality` across connections, including resets and invalid updates. Pinned Cua defaults to PNG and quality 85.
+- [x] 0.171.0 packed image preferences — Both MCP profiles and 22 macOS lifecycle tests passed. Saved JPEG quality, resets and rejected changes matched pinned Cua. Image output remains separate.
 - [ ] Check recovery and badge persistence on Windows and Linux.
 - [ ] Verify cursor rendering, session labels and visibility on each platform.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
@@ -144,9 +149,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.87.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.87.0) carries 0.168.0 via [#183](https://github.com/Helms-AI/ferro-marketplace/pull/183) and [#184](https://github.com/Helms-AI/ferro-marketplace/pull/184). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#151](https://github.com/Helms-AI/ferro-desktop/pull/151) merged in order after required checks. The newest runtime on main is 0.169.0.
-- **Verification in progress** — 0.170.0 development, 0.169.0 marketplace packaging and outstanding macOS regressions.
+- **Marketplace** — [0.88.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.88.0) carries 0.168.0 via [#185](https://github.com/Helms-AI/ferro-marketplace/pull/185) and [#186](https://github.com/Helms-AI/ferro-marketplace/pull/186). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#152](https://github.com/Helms-AI/ferro-desktop/pull/152) merged in order after required checks. The newest runtime on main is 0.170.0.
+- **Verification in progress** — 0.171.0 image preferences, 0.170.0 marketplace verification and macOS regression retests.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -192,6 +197,7 @@ published archives separately from development results.
 | 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | WebKit passed in isolation. Cold reads and mixed changes remain open. |
 | 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | 51 interoperability and lifecycle tests and six local launcher checks passed. |
 | 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
+| 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
@@ -3350,3 +3356,15 @@ Both profiles and all 21 lifecycle tests passed after saving the mode
 in the private settings store. A named change to `verbose` survived a
 new connection. An invalid mode preserved the previous settings.
 Resetting returned `minimal`. The agent cursor remains disabled.
+
+All 52 local interoperability and lifecycle tests passed. A fresh clone passed
+inventory and both MCP profiles. The offline suite also passed Windows
+object compilation. [PR #152](https://github.com/Helms-AI/ferro-desktop/pull/152).
+
+## 0.171.0 — Packed image preferences
+
+A new connection initially reported PNG and quality 85 after saving
+JPEG and quality 67. Both MCP comparisons now pass. Invalid quality
+preserved the format and screenshot dimension. Resetting restored PNG
+and quality 85. These results cover settings only. The packed tools
+and JPEG output remain unchecked.

@@ -142,6 +142,16 @@ class DirectSessions(unittest.TestCase):
                     ("set_config", {"cursor.badges": True}), ("set_config", {"cursor.badges": "other"}),
                     ("set_config", {"cursor.badges": None}), ("get_config", {}),
                     ("set_config", {"cursor.badges": "default"}), ("get_config", {})])
+                cases.extend([
+                    ("set_config", {"image.format": "jpeg", "image.quality": 67, "cursor.badges": "verbose",
+                                    "max_image_dimension": 501, "get_window_state.max_depth": 3}),
+                    ("get_config", {}), ("set_config", {"image.format": "PNG"}),
+                    ("set_config", {"image.quality": " 095 ", "session": "img"}),
+                    ("set_config", {"image.quality": 1}), ("set_config", {"image.quality": "+5"}),
+                    ("set_config", {"image.quality": 0}), ("set_config", {"image.quality": 96}),
+                    ("set_config", {"image.format": None}), ("set_config", {"image.quality": True}),
+                    ("get_config", {}), ("set_config", {"image.format": "default", "image.quality": "default"}),
+                    ("get_config", {})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")

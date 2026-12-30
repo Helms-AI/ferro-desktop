@@ -5,12 +5,13 @@ pub struct DriverConfig {
     pub saved: SavedWalk,
     pub maximum: u64,
     pub badges: str,
+    pub image: ImageDefaults,
 }
 
 pub fn driver_config() -> DriverConfig {
     let saved: SavedWalk = SavedWalk { nodes:"null",depth:"null",timeout:"null" }
     let limits: TreeLimits = TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 }
-    let config: DriverConfig = DriverConfig { limits:limits,saved:saved,maximum:1366u64,badges:"minimal" }
+    let config: DriverConfig = DriverConfig { limits:limits,saved:saved,maximum:1366u64,badges:"minimal",image:ImageDefaults { format:"png", quality:85u64 } }
     load_driver_settings(mut config)
     config
 }
@@ -40,11 +41,13 @@ pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str
     let depth: u64 = config.limits.depth
     let timeout: u64 = config.limits.timeout
     let dimension: u64 = config.maximum
+    let format: str = config.image.format
+    let quality: u64 = config.image.quality
     let badges: str = config.badges
     let version: str = product_version()
     let saved: str = saved_walk_json(config.saved)
     let tree: str = "{\"max_depth\":${depth},\"max_elements\":${nodes},\"timeout_ms\":${timeout},\"saved\":${saved}}"
-    let values: str = "\"version\":\"${version}\",\"platform\":\"macos\",\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"png\",\"quality\":85}"
+    let values: str = "\"version\":\"${version}\",\"platform\":\"macos\",\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"${format}\",\"quality\":${quality}}"
     let data: str = if updated { "{${values}}" } else {
         "{\"schema_version\":1,${values},\"source_sha\":null,\"agent_cursor\":{\"enabled\":false},\"cursor\":{\"badges\":\"${badges}\"}}"
     }
@@ -54,11 +57,12 @@ pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str
 pub fn config_update_schema() -> str {
     let dimension: str = "{\"description\":\"Max dimension for screenshot resizing (0 = no limit).\",\"maximum\":4294967295,\"minimum\":0,\"type\":\"integer\"}"
     let badges: str = "\"cursor.badges\":{\"type\":\"string\",\"enum\":[\"minimal\",\"verbose\",\"off\",\"default\"],\"description\":\"Saved session label preference. Does not enable cursor rendering.\"}"
+    let image: str = image_setting_schema()
     let walk: str = walk_setting_schema()
-    let properties: str = "{\"max_image_dimension\":${dimension},${walk},${badges},\"session\":{\"type\":\"string\"}}"
+    let properties: str = "{\"max_image_dimension\":${dimension},${walk},${badges},${image},\"session\":{\"type\":\"string\"}}"
     let hints: str = "{\"readOnlyHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
     let risk: str = "{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "{\"name\":\"set_config\",\"description\":\"Save cursor badge preferences, window tree limits or screenshot size. A session makes only the screenshot size temporary.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
+    "{\"name\":\"set_config\",\"description\":\"Save cursor, tree and screenshot preferences. A session makes only the screenshot size temporary.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
 }
 
 extern fn sqlite3_changes(db: Ptr) -> i32
@@ -98,6 +102,8 @@ pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBin
     }
     let edit: WalkEdit = walk_edit(args)
     if edit.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",edit.error)) }
+    let image: ImageEdit = image_edit(args)
+    if image.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",image.error)) }
     let raw_badge: str = member(args,"cursor.badges")
     let badge: str = badge_update(raw_badge)
     if raw_badge != "" && badge == "" {
@@ -109,7 +115,8 @@ pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBin
         let mode: str = if badge == "default" { "minimal" } else { badge }
         changes = if changes == "" { "cursor.badges=${mode}" } else { "cursor.badges=${mode}, ${changes}" }
     }
-    if number == "" && changes == "" {
+    let changed: bool = changes != "" || image.summary != ""
+    if number == "" && !changed {
         return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
     }
     let label: str = decode_target(member(raw,"session"))
@@ -124,21 +131,26 @@ pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBin
             return rpc_result(request,session_failure())
         }
     }
-    if (persistent != "" || changes != "") && !save_defaults(edit.settings,persistent,badge) {
+    if (persistent != "" || changed) && !save_defaults(edit.settings,persistent,badge,image) {
         if scoped { let _ = session_sql(db,"ROLLBACK") }
-        let detail: str = if changes == "" { "Cannot save the private screenshot limit" } else { "Cannot save private driver settings" }
+        let detail: str = if !changed { "Cannot save the private screenshot limit" } else { "Cannot save private driver settings" }
         return rpc_result(request,sdk_listing_error("tool_invocation_failed",detail))
     }
     if scoped && !session_sql(db,"COMMIT") {
         let _ = session_sql(db,"ROLLBACK")
         return rpc_result(request,session_failure())
     }
-    let updated: DriverConfig = if changes == "" { config } else { driver_config() }
+    let updated: DriverConfig = if !changed { config } else { driver_config() }
     updated.maximum = dimension
     let summary: str = "Config updated: "
-    if changes != "" { summary.push("${changes} (applies now)") }
+    let images: str = image.summary
+    if images != "" { summary.push("${images} (applies to new sessions)") }
+    if changes != "" {
+        if images != "" { summary.push(", ") }
+        summary.push("${changes} (applies now)")
+    }
     if number != "" {
-        if changes != "" { summary.push(", ") }
+        if changed { summary.push(", ") }
         summary.push("max_image_dimension=${dimension}")
         if scoped { summary.push(" (session-scoped; persisted default unchanged)") }
     }

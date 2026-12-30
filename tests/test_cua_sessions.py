@@ -30,7 +30,13 @@ class CursorSettings(TypedDict):
     badges: str
 
 
+class ImageSettings(TypedDict):
+    format: str
+    quality: int
+
+
 class SessionData(TypedDict, total=False):
+    image: ImageSettings
     cursor: CursorSettings
     get_window_state: WalkSettings
     max_image_dimension: int
@@ -77,6 +83,20 @@ class Lifecycle(unittest.TestCase):
                                         timeout=8, text=True).splitlines()
         self.assertEqual(len(lines), len(cases))
         return [json.loads(line)["result"]["structuredContent"] for line in lines]
+
+    def test_image_defaults(self) -> None:
+        with tempfile.TemporaryDirectory(dir=".build") as root:
+            home = Path(root).resolve()
+            read: tuple[str, dict[str, str | int]] = ("get_config", {})
+            self.config_exchange(home, ("set_config", {"session": "one", "image.format": "jpeg", "image.quality": 67}))
+            rows = self.config_exchange(home, read,
+                ("set_config", {"image.format": "png", "image.quality": 96, "max_image_dimension": 90}), read)
+            self.assertEqual(rows[0]["image"], {"format": "jpeg", "quality": 67})
+            self.assertEqual(rows[1]["code"], "tool_invocation_failed")
+            self.assertEqual(rows[2]["image"], rows[0]["image"])
+            self.assertEqual(rows[2]["max_image_dimension"], 1366)
+            self.config_exchange(home, ("set_config", {"image.format": "default", "image.quality": "default"}))
+            self.assertEqual(self.config_exchange(home, read)[0]["image"], {"format": "png", "quality": 85})
 
     def test_badge_defaults(self) -> None:
         with tempfile.TemporaryDirectory(dir=".build") as root:
