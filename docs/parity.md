@@ -2042,8 +2042,8 @@ up to 500 ms. Zero permits a single delivery with native verification.
 ### Connection-local Cua lifecycle on macOS arm64 (0.100.0)
 
 [Paired stdio probes](../ci/test_mcp_sessions.py) use the pinned direct
-process without overlays. They compare 21 replies, bounding elapsed times,
-including duplicate starts, errors, pagination, ending one sibling and
+process without overlays. They compare 28 replies, bounding elapsed times,
+including reserved labels, closed-session refusals, pagination, ending one sibling and
 reviving its name. The [legacy inventory](surfaces.md#cua-legacy-mcp)
 now compares against Ferro's legacy profile. The mixed profile remains
 separate. The embedded catalog shares six descriptors with legacy MCP.

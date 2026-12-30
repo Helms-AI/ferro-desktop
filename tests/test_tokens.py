@@ -177,7 +177,7 @@ class Tokens(unittest.TestCase):
         private = self.request("get_window_state",**self.args,session="private")["structuredContent"]
         self.assertFalse(self.request("end_session",session="private").get("isError"))
         denied = self.request("click",session="private",element_token=link(private))
-        self.assertEqual(denied["structuredContent"]["code"],"session_ended")
+        self.assertEqual(denied["structuredContent"]["refusal"]["code"],"session_ended")
         cli = ("--session","cua-local","call")
         shared: State = json.loads(run_driver(*cli,"get_window_state",json.dumps(self.args)))
         result = self.request("click",element_token=link(shared))

@@ -39,12 +39,16 @@ class DirectSessions(unittest.TestCase):
                 server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
                 a = {"session":"A 🌳"}
                 b = {"session":"beta"}
-                cases = [("get_session",a),("list_sessions",{}),("start_session",b),("start_session",a),
+                cases = [("start_session",{"session":"__cua_runtime_reserved"}),
+                         ("get_session",{"session":"__cua_runtime_reserved"}),
+                         ("list_sessions",{"session":"__cua_runtime_reserved"}),
+                         ("end_session",{"session":"__cua_runtime_reserved"}),
+                         ("get_session",a),("list_sessions",{}),("start_session",b),("start_session",a),
                          ("start_session",a),("get_session",{}),("get_session",a),("list_sessions",{"limit":1}),
                          ("list_sessions",{"cursor":"o:1"}),("list_sessions",{"cursor":"invalid"}),
                          ("list_sessions",{"limit":101}),("list_sessions",{"limit":-1}),
                          ("get_session",{"session":7}),("start_session",{"cursor_badge":"bad"}),
-                         ("end_session",a),("get_session",a),("get_session",b),("start_session",a),
+                         ("end_session",a),("set_window_frame",a),("get_window_state",a),("click",a),("get_session",a),("get_session",b),("start_session",a),
                          ("end_session",a),("end_session",b),("list_sessions",{})]
                 results: list[str] = []
                 for seq,(tool,args) in enumerate(cases,2):

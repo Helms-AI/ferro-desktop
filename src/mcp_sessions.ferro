@@ -185,17 +185,29 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     let sessions: StdioSessions = refs.sessions
     let tool: str = decode_target(member(params,"name"))
     let raw: str = member(params,"arguments")
-    if session_operation(tool) { return rpc_result(request,lifecycle_request(sessions,tool,raw)) }
-    if tool != "get_window_state" && tool != "click" && tool != "set_value" { return dispatch_tool(request,params,mut refs) }
     let label: str = decode_target(member(raw,"session"))
+    let reserved: str = "__cua_runtime_"
+    if label.len() >= reserved.len() && fragment(label,0u64,reserved.len()) == reserved {
+        return rpc_result(request,sdk_listing_error("invalid_arguments","reserved session identifier"))
+    }
+    if session_operation(tool) { return rpc_result(request,lifecycle_request(sessions,tool,raw)) }
+
     let now: u64 = monotonic_ms()
     let binding: StdioBinding = StdioBinding { found:false,active:false,generation:"",touched:0u64 }
     if sessions.db.is_null() || !binding_at(sessions.db,label,now,mut binding) {
         return rpc_result(request,session_failure())
     }
     if !binding.found { return dispatch_tool(request,params,mut refs) }
-    if !binding.active { return rpc_result(request,sdk_listing_error("session_ended","Start the session again before continuing")) }
+    if !binding.active {
+        let message: str = if label == "" {
+            "this transport's unnamed session has ended; call start_session without a session label to start a new one"
+        } else {
+            "session '${label}' has ended; call start_session with session '${label}' to start it again, or use a new session label"
+        }
+        return rpc_result(request,inventory_wire(token_refusal("session_ended",message,"")))
+    }
     if !write_binding(sessions.db,label,now,binding.generation,true,"") { return rpc_result(request,session_failure()) }
+    if tool != "get_window_state" && tool != "click" && tool != "set_value" { return dispatch_tool(request,params,mut refs) }
     // A fresh generation never falls back to a previous token cache.
     let private_refs: References = empty_refs()
     private_refs.history = sessions.db
