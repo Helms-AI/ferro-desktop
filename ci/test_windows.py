@@ -977,6 +977,21 @@ class Windows(unittest.TestCase):
                     self.assertEqual(self.native_text(),expected)
                 self.foreground = self.user.GetForegroundWindow()
 
+    def test_field_stdin(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for binary in (self.pin,self.binary):
+            ref = json.loads(self.cli(binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
+            for raw in (b"private-marker\xff",b"private-marker\x00",b"x"*131073,"private-marker Δ".encode(),b""):
+                before = self.native_text()
+                result = subprocess.run([binary,"set-value",ref,"--stdin"],input=raw,capture_output=True,timeout=10)
+                self.assertNotIn(b"private-marker",result.stdout+result.stderr)
+                if raw in (b"","private-marker Δ".encode()):
+                    self.assertEqual(result.returncode,0)
+                    self.assertEqual(self.native_text(),raw.decode())
+                else:
+                    self.assertEqual(json.loads(result.stdout)["error"]["code"],"INVALID_ARGS")
+                    self.assertEqual(self.native_text(),before)
+
     def test_protected_fields(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         old = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
@@ -1283,7 +1298,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.105.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.106.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

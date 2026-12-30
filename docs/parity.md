@@ -2146,3 +2146,17 @@ The pin returns an INVALID_ARGS tool result for an omitted value.
 Ferro retains its JSON-RPC invalid parameters response. Both refuse
 delivery. Default waits, stdin, focus policy, transient failures
 and interruption during native writes remain open.
+
+### Piped field input (0.106.0)
+
+The CLI accepts one source for set-value. It checks a bounded buffer
+before dispatch, preserves UTF-8 bytes through EOF and refuses terminal
+input, NULs, invalid sequences and more than 131072 bytes. Linux and
+Windows tests compare the same native field before and after refusal
+and read back Unicode and empty edits. The WebKit test distinguishes
+a literal --stdin value from a pipe. Native provider limits still
+apply, including the Windows field limit of 32767 UTF-16 units.
+
+Other stdin commands, cancellation while a writer remains open,
+full diagnostic equivalence and platform-specific multiline behavior
+remain separate checks. No input content belongs in a receipt.

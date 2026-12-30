@@ -110,6 +110,19 @@ class Disclosures(unittest.TestCase):
 
 
 class DisclosureProtocol(unittest.TestCase):
+    def test_field_stdin_preflight(self) -> None:
+        for raw in (b"private-marker\xff", b"private-marker\x00", b"x"*131073):
+            result = subprocess.run([BINARY,"set-value","@smissing:e1","--stdin"],input=raw,capture_output=True,timeout=4)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],"INVALID_ARGS")
+            self.assertNotIn(b"private-marker",result.stdout+result.stderr)
+        for raw in (b"", b"x"*131072, b"line\r\n"):
+            result = subprocess.run([BINARY,"set-value","@smissing:e1","--stdin"],input=raw,capture_output=True,timeout=4)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        for args in (["--stdin","other"],["other","--stdin"],["--stdin","--stdin"]):
+            result = subprocess.run([BINARY,"set-value","@smissing:e1",*args],input=b"",capture_output=True,timeout=4)
+            self.assertEqual(result.returncode,2)
+
     def test_field_arguments(self) -> None:
         token = "@smissing:e1"
         for args in (["--timeout-ms=10"], ["hello","--timeout-ms=10","--timeout-ms=20"],
