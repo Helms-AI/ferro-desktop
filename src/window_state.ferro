@@ -177,7 +177,9 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config
         let presentation: TreePresentation = tree_presentation(
             query.full == "true", query.verbose == "true", search, query.format, query.limits.nodes, config.limits.nodes)
         request.limits.nodes = presentation.nodes
-        if request.limits.depth == 0u64 { request.limits.depth = config.limits.depth }
+        if request.limits.depth == 0u64 {
+            request.limits.depth = if search || query.full == "true" { 25u64 } else { config.limits.depth }
+        }
         if request.limits.timeout == 0u64 { request.limits.timeout = config.limits.timeout }
         request.walk_diagnostics = presentation.diagnostics
         request.tree_query = if search { query.filter } else { "" }

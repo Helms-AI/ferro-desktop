@@ -19,7 +19,15 @@ class Summary(TypedDict):
     transport: str
 
 
+class WalkSettings(TypedDict):
+    max_elements: int
+    max_depth: int
+    timeout_ms: int
+    saved: dict[str, int | None]
+
+
 class SessionData(TypedDict, total=False):
+    get_window_state: WalkSettings
     max_image_dimension: int
     accessibility: bool
     accessibility_scope: str
@@ -64,6 +72,30 @@ class Lifecycle(unittest.TestCase):
                                         timeout=8, text=True).splitlines()
         self.assertEqual(len(lines), len(cases))
         return [json.loads(line)["result"]["structuredContent"] for line in lines]
+
+    def test_saved_walk(self) -> None:
+        with tempfile.TemporaryDirectory(dir=".build") as root:
+            home = Path(root).resolve()
+            read: tuple[str, dict[str, str | int]] = ("get_config", {})
+            self.config_exchange(home, ("set_config", {"max_image_dimension": 501}))
+            initial = self.config_exchange(home, ("set_config", {"get_window_state.max_depth": 25,
+                "get_window_state.max_elements": 1, "get_window_state.timeout_ms": 4500}), read)
+            saved = {"max_depth": 25, "max_elements": 1, "timeout_ms": 4500}
+            self.assertEqual(initial[1]["get_window_state"]["saved"], saved)
+            rows = self.config_exchange(home, ("set_config", {"get_window_state.max_elements": 17,
+                                              "get_window_state.timeout_ms": 99}), read)
+            self.assertEqual(rows[0]["code"], "tool_invocation_failed")
+            self.assertEqual(rows[1]["get_window_state"]["saved"], saved)
+            self.assertEqual(rows[1]["max_image_dimension"], 501)
+            invalid = self.config_exchange(home, ("set_config", {"get_window_state.max_depth": "default\x00x"}), read)
+            self.assertEqual(invalid[0]["code"], "tool_invocation_failed")
+            self.assertEqual(invalid[1]["get_window_state"]["saved"], saved)
+            self.config_exchange(home, ("set_config", {"session": "test", "get_window_state.max_elements": 0,
+                                      "get_window_state.timeout_ms": "default", "get_window_state.max_depth": 0}))
+            final = self.config_exchange(home, read)[0]
+            self.assertEqual(final["get_window_state"], {"max_depth": 25, "max_elements": 250, "timeout_ms": 1000,
+                                                        "saved": dict.fromkeys(saved)})
+            self.assertEqual(final["max_image_dimension"], 501)
 
     def test_saved_dimension(self) -> None:
         with tempfile.TemporaryDirectory(dir=".build") as root:

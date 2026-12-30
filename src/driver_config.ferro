@@ -2,11 +2,16 @@ namespace desktop;
 
 pub struct DriverConfig {
     pub limits: TreeLimits,
+    pub saved: SavedWalk,
     pub maximum: u64,
 }
 
 pub fn driver_config() -> DriverConfig {
-    DriverConfig { limits:TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 },maximum:saved_dimension() }
+    let saved: SavedWalk = SavedWalk { nodes:"null",depth:"null",timeout:"null" }
+    let limits: TreeLimits = TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 }
+    let config: DriverConfig = DriverConfig { limits:limits,saved:saved,maximum:1366u64 }
+    load_driver_settings(mut config)
+    config
 }
 
 pub fn config_schema() -> str {
@@ -35,7 +40,7 @@ pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str
     let timeout: u64 = config.limits.timeout
     let dimension: u64 = config.maximum
     let version: str = product_version()
-    let saved: str = "{\"max_depth\":null,\"max_elements\":null,\"timeout_ms\":null}"
+    let saved: str = saved_walk_json(config.saved)
     let tree: str = "{\"max_depth\":${depth},\"max_elements\":${nodes},\"timeout_ms\":${timeout},\"saved\":${saved}}"
     let values: str = "\"version\":\"${version}\",\"platform\":\"macos\",\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"png\",\"quality\":85}"
     let data: str = if updated { "{${values}}" } else {
@@ -44,18 +49,20 @@ pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str
     DiscoveryResult { content:summary,structured:data,failed:false }
 }
 
-pub fn dimension_schema() -> str {
+pub fn config_update_schema() -> str {
     let dimension: str = "{\"description\":\"Max dimension for screenshot resizing (0 = no limit).\",\"maximum\":4294967295,\"minimum\":0,\"type\":\"integer\"}"
-    let properties: str = "{\"max_image_dimension\":${dimension},\"session\":{\"type\":\"string\"}}"
+    let walk: str = walk_setting_schema()
+    let properties: str = "{\"max_image_dimension\":${dimension},${walk},\"session\":{\"type\":\"string\"}}"
     let hints: str = "{\"readOnlyHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
     let risk: str = "{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "{\"name\":\"set_config\",\"description\":\"Set a screenshot size limit. Specify a session for a temporary override or omit it to save the default.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
+    "{\"name\":\"set_config\",\"description\":\"Save window tree limits or set a screenshot size limit. A session makes only the screenshot size temporary.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
 }
 
 extern fn sqlite3_changes(db: Ptr) -> i32
 
-pub fn update_dimension(request: RequestContext, raw: str, binding: StdioBinding, db: Ptr, config: DriverConfig) -> str {
+pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBinding, db: Ptr, config: DriverConfig) -> str {
     let args: str = session_payload(raw)
+    if has_walk_settings(args) { return update_walk_settings(request,args,config) }
     let value: str = member(args,"max_image_dimension")
     let start: u64 = whitespace(args,1u64)
     if start >= args.len() { return rpc_result(request,session_input_error()) }
@@ -85,7 +92,7 @@ pub fn update_dimension(request: RequestContext, raw: str, binding: StdioBinding
     } else if !bind_dimension(db,binding,label,dimension) {
         return rpc_result(request,session_failure())
     }
-    let updated: DriverConfig = DriverConfig { limits:config.limits,maximum:dimension }
+    let updated: DriverConfig = DriverConfig { limits:config.limits,saved:config.saved,maximum:dimension }
     let summary: str = if label == "" { "Config updated: max_image_dimension=${dimension}" }
         else { "Config updated: max_image_dimension=${dimension} (session-scoped; persisted default unchanged)" }
     rpc_result(request,inventory_wire(config_report("{}",updated,true,summary)))

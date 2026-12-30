@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.168.0
+
+- Save and reset macOS window tree limits across sessions. Reject
+  invalid groups without changing the saved limits.
+- Include native title bar buttons in macOS driver window trees.
+
 ## 0.167.0
 
 - Save unnamed macOS screenshot limits across connections. Named limits

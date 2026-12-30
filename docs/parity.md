@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Saved tree limits** — Verify the pinned ranges, reset rules and effects on subsequent accessibility walks. [Current checks](#configuration-and-permissions)
+> **Working now · Settings regression checks** — Check macOS window trees, session persistence and packaged configuration after the saved limit fixes. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -19,7 +19,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
-- [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
+- [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
 - [x] `get` and `is` — Live property and state checks on native controls. 0.28.0, 0.31.0, 0.80.0, 0.108.0
@@ -111,7 +111,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
 - [x] `set_config` — 0.167.0 saves the unnamed macOS screenshot limit across connections. Named overrides stay isolated. A one-call override produced PNGs with longest edges of 144, 192 and 144 pixels.
 - [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
-- [ ] **Working now · Saved walk limits** — Verify node, depth and timeout settings, validation, reset and the effect on subsequent reads.
+- [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
+- [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
+- [ ] **Working now · Settings regression checks** — Recheck missing WebKit observations and truncation details in isolation. Native comparisons and 50 session and interoperability tests passed.
+- [ ] Compare mixed screenshot and tree changes in one request, including failure and session isolation.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -132,9 +135,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.84.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.84.0) carries 0.165.0 via [#177](https://github.com/Helms-AI/ferro-marketplace/pull/177) and [#178](https://github.com/Helms-AI/ferro-marketplace/pull/178). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard and live app inventory deadline checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#148](https://github.com/Helms-AI/ferro-desktop/pull/148) merged in order after required checks. The newest runtime on main is 0.166.0.
-- **Verification in progress** — 0.167.0 settings recovery, 0.166.0 package checks and outstanding macOS regressions.
+- **Marketplace** — [0.86.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.86.0) carries 0.167.0 via [#181](https://github.com/Helms-AI/ferro-marketplace/pull/181) and [#182](https://github.com/Helms-AI/ferro-marketplace/pull/182). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#149](https://github.com/Helms-AI/ferro-desktop/pull/149) merged in order after required checks. The newest runtime on main is 0.167.0.
+- **Verification in progress** — 0.168.0 saved tree limits and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -176,11 +179,12 @@ published archives separately from development results.
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
-| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests passed. Installed package verification is pending. |
+| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests and a clean marketplace 0.86.0 install passed. |
+| 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | Broader regression checks are running. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
-420 commits ahead of the pin. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
+422 commits ahead of the pin. The two newest commits affect spacesd. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
@@ -3282,3 +3286,21 @@ a foreign SQLite database, a corrupt file, a non-private file, a hard
 link and symlinks to a file and directory. The tests verified refusal
 and unchanged contents. The offline suite passed through Windows object
 compilation.
+
+On Linux, the paired Xvfb run reported 21 failures and two errors.
+Key holds differed in window activation and two disclosure checks hit
+timing failures. All three affected tests passed in isolation with
+unchanged deadlines. All ten offline Firefox tests passed.
+
+## 0.168.0 — Saved accessibility limits
+
+On macOS, legacy and text-only MCP passed the saved settings comparisons
+against pinned Cua. The live window test passed both one-node reads.
+Six other cases initially differed on node visits or element counts.
+
+Ferro omitted the native title bar buttons and applied the saved depth
+to searches and full output. After both fixes, twelve comparisons passed
+against the same warmed window. The first full walk had shown a transient
+one-node difference, so the test opens the tree before comparing it.
+The checks include saved depths of 1 and 25, a one-node default, explicit
+limits, and timeouts of 4500 and 7100 milliseconds.

@@ -93,9 +93,12 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
         }
     }
     let group: bool = role == "AXGroup"
-    if (group && name == "") || role == "AXScrollArea" || subrole == "AXCloseButton" || subrole == "AXZoomButton" || subrole == "AXMinimizeButton" || subrole == "AXFullScreenButton" {
+    if (group && name == "") || role == "AXScrollArea" {
         return branch
     }
+    // CLI snapshots synthesize names for unlabeled title bar controls.
+    // The driver exposes the native label and subrole separately.
+    if role == "AXButton" && identity.title == "" && identity.description == "" { name = "" }
     if group { tree_observation(mut tree, branch, element, role, name, value) }
     let index: u64 = tree.count
     let parent: str = branch.parent

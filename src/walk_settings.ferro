@@ -1,0 +1,92 @@
+namespace desktop;
+
+pub struct SavedWalk {
+    pub nodes: str,
+    pub depth: str,
+    pub timeout: str,
+}
+
+pub fn saved_walk_json(walk: SavedWalk) -> str {
+    let nodes: str = walk.nodes
+    let depth: str = walk.depth
+    let timeout: str = walk.timeout
+    "{\"max_elements\":${nodes},\"max_depth\":${depth},\"timeout_ms\":${timeout}}"
+}
+
+pub fn walk_setting_schema() -> str {
+    let nodes: str = "\"get_window_state.max_elements\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000,\"description\":\"Default node limit for ordinary reads. Zero clears it.\"}"
+    let depth: str = "\"get_window_state.max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":25,\"description\":\"Default depth limit. Zero clears it.\"}"
+    let timeout: str = "\"get_window_state.timeout_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":120000,\"description\":\"Default timeout in milliseconds, at least 100. Zero clears it.\"}"
+    "${nodes},${depth},${timeout}"
+}
+
+pub fn has_walk_settings(args: str) -> bool {
+    member(args,"get_window_state.max_elements") != "" || member(args,"get_window_state.max_depth") != "" ||
+        member(args,"get_window_state.timeout_ms") != ""
+}
+
+pub fn valid_walk_fields(args: str) -> bool {
+    let pos: u64 = whitespace(args,1u64)
+    let seen: u64 = 0u64
+    while pos < args.len() && args.byte(pos) == 34u8 {
+        let end: u64 = string_end(args,pos)
+        let key: str = decode_target(fragment(args,pos,end))
+        let flag: u64 = if key == "get_window_state.max_elements" { 1u64 }
+            else if key == "get_window_state.max_depth" { 2u64 }
+            else if key == "get_window_state.timeout_ms" { 4u64 } else { 0u64 }
+        if flag == 0u64 || (seen & flag) != 0u64 { return false }
+        seen = seen | flag
+        let start: u64 = whitespace(args,whitespace(args,end)+1u64)
+        pos = whitespace(args,value_end(args,start,0u64))
+        if pos < args.len() && args.byte(pos) == 44u8 { pos = whitespace(args,pos+1u64) }
+    }
+    pos == args.len()-1u64
+}
+
+pub struct WalkEdit {
+    pub settings: SavedWalk,
+    pub summary: str,
+    pub error: str,
+}
+
+pub fn walk_limit(args: str, key: str, low: u64, high: u64, mut edit: WalkEdit) -> str {
+    let raw: str = member(args,key)
+    if raw == "" || edit.error != "" { return "" }
+    let value: str = "default"
+    let text: str = if raw.byte(0u64) == 34u8 { exact_trim(decode_target(raw)) } else { raw }
+    if raw != "null" && send_compare(ns_string(text),selector("caseInsensitiveCompare:"),ns_string("default")) != 0i64 {
+        let error: str = "${key} must be a whole number from ${low} to ${high}, or 0 or default to clear it; got ${raw}"
+        if text.len() == 0u64 || text.len() > 10u64 || digits_end(text,0u64) != text.len() {
+            edit.error = error
+            return ""
+        }
+        let n: u64 = decimal_digits(text)
+        if n > high || (n > 0u64 && n < low) {
+            edit.error = error
+            return ""
+        }
+        if n != 0u64 { value = "${n}" }
+    }
+    if edit.summary != "" { edit.summary.push(", ") }
+    edit.summary.push("${key}=${value}")
+    value
+}
+
+pub fn update_walk_settings(request: RequestContext, args: str, config: DriverConfig) -> str {
+    if !valid_walk_fields(args) { return rpc_result(request,session_input_error()) }
+    let edit: WalkEdit = WalkEdit { settings: SavedWalk { nodes:"",depth:"",timeout:"" },summary:"",error:"" }
+    edit.settings.nodes = walk_limit(args,"get_window_state.max_elements",1u64,2000u64,mut edit)
+    edit.settings.depth = walk_limit(args,"get_window_state.max_depth",1u64,25u64,mut edit)
+    edit.settings.timeout = walk_limit(args,"get_window_state.timeout_ms",100u64,120000u64,mut edit)
+    if edit.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",edit.error)) }
+    let db: Ptr = settings_database(true)
+    let committed: bool = !db.is_null() && write_default(db,"max_elements",edit.settings.nodes) &&
+        write_default(db,"max_depth",edit.settings.depth) && write_default(db,"timeout_ms",edit.settings.timeout) &&
+        session_sql(db,"COMMIT")
+    if !db.is_null() { let _ = sqlite3_close(db) }
+    if !committed { return rpc_result(request,sdk_listing_error("tool_invocation_failed","Cannot save window tree limits")) }
+    let updated: DriverConfig = driver_config()
+    updated.maximum = config.maximum
+    let changes: str = edit.summary
+    rpc_result(request,inventory_wire(config_report("{}",updated,true,"Config updated: ${changes} (applies now)")))
+}

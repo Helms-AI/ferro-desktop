@@ -81,6 +81,49 @@ class TreeContract(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             self.check_verbose(Path(directory), fixture.pid, key, limit)
 
+    def test_saved_limits(self) -> None:
+        pinned("deps/cuda-drivers")
+        name = "FerroSavedLimits"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Windows.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        rows = json.loads(run_driver("list-windows", "--app", name))["data"]
+        key = next(int(w["id"][2:]) for w in rows if w["pid"] == fixture.pid)
+        init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "limits", "version": "1.0"}}}
+        ready = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        with tempfile.TemporaryDirectory(dir=BUILD) as first, tempfile.TemporaryDirectory(dir=BUILD) as second:
+            pin = Probe(CUA, Path(first))
+            local = Probe(FERRO, Path(second))
+            # AppKit creates title bar descendants lazily on the first full walk.
+            tree(pin, fixture.pid, key, "--direct", "--no-overlay", full_output=True, timeout_ms=4500)
+            for depth in (25, 1):
+                config = {"get_window_state.max_elements": 1, "get_window_state.max_depth": depth,
+                          "get_window_state.timeout_ms": 4500}
+                set_limits = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                              "params": {"name": "set_config", "arguments": config}}
+                frames = "".join(json.dumps(frame) + "\n" for frame in (init, ready, set_limits))
+                for probe, flags in [(pin, ("--direct", "--no-overlay")), (local, ())]:
+                    probe.run("mcp", *flags, "--legacy-mcp", stdin=frames)
+                for full, query, limit in [(False, "", 0), (True, "", 0), (False, "AXWindow", 0),
+                                           (False, "", 3), (False, "", 50), (True, "", 50)]:
+                    with self.subTest(depth=depth, full=full, query=query, limit=limit):
+                        bounds = {"max_elements": limit, "timeout_ms": 7100} if limit else {}
+                        if full and limit:
+                            bounds["max_depth"] = 1
+                        expected = tree(pin, fixture.pid, key, "--direct", "--no-overlay",
+                                        verbose=True, full_output=full, query=query, **bounds)
+                        actual = tree(local, fixture.pid, key, verbose=True, full_output=full, query=query, **bounds)
+                        for field in ("nodes_visited", "nodes_pending", "element_count", "returned_element_count",
+                                      "truncation_reason", "timeout_ms"):
+                            self.assertEqual(actual.get(field), expected.get(field), field)
+                        if full:
+                            for field in ("subrole", "label", "enabled", "actions", "depth"):
+                                self.assertEqual([e.get(field) for e in actual["elements"]],
+                                                 [e.get(field) for e in expected["elements"]], field)
+                        self.assertEqual(actual["timeout_ms"], 7100 if limit else 4500)
+
     def test_verbose_native(self) -> None:
         self.compare_verbose_fixture("FerroWalkDiagnostics", "tests/fixtures/Windows.swift", "ready", 1)
 
