@@ -219,3 +219,130 @@ pub fn ad_execute_ref_action_exact_with_policy(adapter: Ptr, entry: Ptr, action:
     let _ = copy_bytes(out,buffer_of(ad_action_result_size()).as_cstr(),ad_action_result_size())
     check_exact_request(adapter,entry,action,policy,true)
 }
+
+extern fn CGEventSetFlags(event: Ptr, flags: u64)
+extern fn CGEventSetIntegerValueField(event: Ptr, field: u32, value: i64)
+
+pub struct PointerRequest {
+    pub point: ScreenPoint, pub button: u32, pub clicks: u32, pub flags: u64,
+}
+
+pub fn ad_mouse_event(adapter: Ptr, event: Ptr) -> i32 {
+    ad_mouse_event_with_modifiers(adapter,event,Ptr.null(),0u32)
+}
+
+pub fn ad_mouse_event_with_modifiers(adapter: Ptr, event: Ptr, modifiers: Ptr, count: u32) -> i32 {
+    if event.is_null() || count > 4u32 || (count != 0u32 && modifiers.is_null()) ||
+        access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        return abi_error(-10i32,"Invalid pointer arguments")
+    }
+    let flags: u64 = 0u64
+    for i in 0..count.to_u64() {
+        let key: u64 = abi_field(modifiers,i*4u64,4u64)
+        if key == 0u64 { flags = flags | 1048576u64 }
+        else if key == 1u64 { flags = flags | 262144u64 }
+        else if key == 2u64 { flags = flags | 524288u64 }
+        else if key == 3u64 { flags = flags | 131072u64 }
+        else { return abi_error(-10i32,"Unknown pointer modifier") }
+    }
+    let kind: u64 = abi_field(event,0u64,4u64)
+    let button: u64 = abi_field(event,24u64,4u64)
+    let clicks: u64 = abi_field(event,28u64,4u64)
+    let point: ScreenPoint = ScreenPoint { x:window_number_field(event,8u64),y:window_number_field(event,16u64) }
+    if kind > 3u64 || button > 2u64 || (kind == 3u64 && (clicks == 0u64 || clicks > 100u64)) ||
+        !(point.x >= -1000000.0 && point.x <= 1000000.0 && point.y >= -1000000.0 && point.y <= 1000000.0) {
+        return abi_error(-10i32,"Invalid mouse button, event kind, coordinates or click count")
+    }
+    if kind == 1u64 || kind == 2u64 {
+        return abi_details(-5i32,"Standalone mouse holds are unsupported","Use an atomic mouse click",
+            "{\"raw_input_emitted\":false,\"requires_daemon_owned_transaction\":true}")
+    }
+    if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility access required") }
+    let request: PointerRequest = PointerRequest { point:point,button:button.to_u32(),clicks:if kind == 3u64 { clicks.to_u32() } else { 0u32 },flags:flags }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return abi_error(-12i32,"Cannot open interaction lease") }
+    let status: i32 = if session_sql(lease,"BEGIN IMMEDIATE") { send_pointer_request(request) } else { abi_error(-9i32,"Interaction lease unavailable") }
+    let _ = sqlite3_close(lease)
+    status
+}
+
+pub fn pointer_available() -> bool {
+    if AXIsProcessTrusted() == 0u8 { return false }
+    let button: u32 = 0u32
+    while button < 32u32 {
+        if CGEventSourceButtonState(0i32,button) != 0u8 { return false }
+        button = button+1u32
+    }
+    true
+}
+
+pub fn pointer_at(target: ScreenPoint) -> bool {
+    let event: Ptr = CGEventCreate(Ptr.null())
+    if event.is_null() { return false }
+    let current: ScreenPoint = CGEventGetLocation(event)
+    CFRelease(event)
+    let dx: f64 = current.x-target.x
+    let dy: f64 = current.y-target.y
+    dx >= -0.5 && dx <= 0.5 && dy >= -0.5 && dy <= 0.5
+}
+
+pub fn pointer_interruption() -> i32 {
+    let status: i32 = abi_error(-4i32,"Pointer delivery interrupted. Check the current state before retrying.")
+    put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(8589934594u64))
+    status
+}
+
+pub fn send_pointer_request(request: PointerRequest) -> i32 {
+    let point: ScreenPoint = request.point
+    let order: DisplayOrder = display_order()
+    let visible: bool = false
+    let approach_x: f64 = point.x-1.0
+    let index: u32 = 0u32
+    while index < order.count {
+        let rect: ScreenRect = CGDisplayBounds(display_id(order,index))
+        if point.x >= rect.x && point.y >= rect.y && point.x < rect.x+rect.width && point.y < rect.y+rect.height {
+            visible = true
+            if approach_x < rect.x { approach_x = point.x+1.0 }
+        }
+        index = index+1u32
+    }
+    if !order.storage.is_null() { CFRelease(order.storage) }
+    if !visible { return abi_error(-10i32,"Point is outside active displays") }
+    if !pointer_available() { return abi_error(-4i32,"Release all mouse buttons first") }
+    let button: u32 = request.button
+    let down: u32 = if button == 0u32 { 1u32 } else if button == 1u32 { 3u32 } else { 25u32 }
+    let approach: ScreenPoint = ScreenPoint { x:approach_x,y:point.y }
+    for i in 0..2u64 {
+        if i != 0u64 && (!pointer_available() || !pointer_at(approach)) { return pointer_interruption() }
+        let next: ScreenPoint = if i == 0u64 { approach } else { point }
+        let motion_event: Ptr = CGEventCreateMouseEvent(Ptr.null(),5u32,next,button)
+        if motion_event.is_null() { return pointer_interruption() }
+        CGEventSetFlags(motion_event,request.flags)
+        CGEventPost(0u32,motion_event)
+        CFRelease(motion_event)
+        pause_ms(10u64)
+    }
+    let cutoff: u64 = monotonic_ms()+100u64
+    while !pointer_at(point) {
+        if monotonic_ms() >= cutoff { return pointer_interruption() }
+        pause_ms(5u64)
+    }
+    for i in 0..request.clicks.to_u64() {
+        if i != 0u64 { pause_ms(30u64) }
+        if !pointer_available() || !pointer_at(point) { return pointer_interruption() }
+        let press: Ptr = CGEventCreateMouseEvent(Ptr.null(),down,point,button)
+        if press.is_null() { return pointer_interruption() }
+        let release: Ptr = CGEventCreateMouseEvent(Ptr.null(),down+1u32,point,button)
+        if release.is_null() { CFRelease(press); return pointer_interruption() }
+        CGEventSetFlags(press,request.flags)
+        CGEventSetFlags(release,request.flags)
+        CGEventSetIntegerValueField(press,1u32,i.to_i64()+1i64)
+        CGEventSetIntegerValueField(release,1u32,i.to_i64()+1i64)
+        CGEventPost(0u32,press)
+        pause_ms(10u64)
+        CGEventPost(0u32,release)
+        CFRelease(press)
+        CFRelease(release)
+    }
+    0i32
+}

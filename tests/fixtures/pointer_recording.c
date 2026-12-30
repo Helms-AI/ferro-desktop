@@ -1,0 +1,79 @@
+#include <ApplicationServices/ApplicationServices.h>
+#include "agent_desktop.h"
+#include <assert.h>
+
+static CGPoint position;
+static int posted,deny,held,ignore,takeover;
+static CGEventType types[12];
+static CGEventFlags flags[12];
+static int64_t clicks[12];
+
+bool fixtureTrusted(void) { return !deny; }
+bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
+    (void)source;
+    return held && button==0;
+}
+CGPoint fixtureLocation(CGEventRef event) { (void)event; return position; }
+void fixturePost(CGEventTapLocation tap,CGEventRef event) {
+    assert(tap==kCGHIDEventTap && posted<12);
+    assert(CGEventGetLocation(event).x>=0);
+    types[posted]=CGEventGetType(event);
+    flags[posted]=CGEventGetFlags(event);
+    clicks[posted]=CGEventGetIntegerValueField(event,kCGMouseEventClickState);
+    if (!ignore || !posted) position=CGEventGetLocation(event);
+    ++posted;
+    if (takeover && posted==1) held=1;
+}
+
+int main(void) {
+    assert(ad_init(7)==AD_RESULT_OK);
+    struct AdAdapter *a=ad_adapter_create();
+    assert(a);
+    AdMouseEvent e={.kind=AD_MOUSE_EVENT_KIND_MOVE,.point={40,50}};
+    deny=1;
+    assert(ad_mouse_event(a,&e)==AD_RESULT_ERR_PERM_DENIED && !posted);
+    deny=0;
+    held=1;
+    assert(ad_mouse_event(a,&e)!=AD_RESULT_OK && !posted);
+    held=0;
+    assert(ad_mouse_event(a,&e)==AD_RESULT_OK && posted==2);
+    assert(types[0]==kCGEventMouseMoved && types[1]==kCGEventMouseMoved);
+    assert(position.x==40 && position.y==50);
+    posted=0;
+    e.point.x=0;
+    assert(ad_mouse_event(a,&e)==AD_RESULT_OK && position.x==0);
+    e.point.x=40;
+    int32_t mods[]={AD_MODIFIER_ALT,AD_MODIFIER_SHIFT,AD_MODIFIER_SHIFT};
+    CGEventType down[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown};
+    CGEventType up[]={kCGEventLeftMouseUp,kCGEventRightMouseUp,kCGEventOtherMouseUp};
+    e.kind=AD_MOUSE_EVENT_KIND_CLICK;
+    e.click_count=2;
+    for(int i=0;i<3;i++) {
+        posted=0;
+        e.button=i;
+        assert(ad_mouse_event_with_modifiers(a,&e,mods,3)==AD_RESULT_OK);
+        assert(posted==6);
+        for(int j=0;j<6;j++) {
+            assert(flags[j]==(kCGEventFlagMaskAlternate|kCGEventFlagMaskShift));
+            if(j>=2) {
+                assert(types[j]==(j%2?up[i]:down[i]));
+                assert(clicks[j]==j/2);
+            }
+        }
+    }
+    posted=0;
+    takeover=1;
+    assert(ad_mouse_event(a,&e)==AD_RESULT_ERR_ACTION_FAILED);
+    assert(posted==1);
+    held=0;
+    takeover=0;
+    posted=0;
+    ignore=1;
+    e.point.x=90;
+    assert(ad_mouse_event(a,&e)==AD_RESULT_ERR_ACTION_FAILED);
+    assert(posted==2);
+    AdDeliverySemantics d={0};
+    assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
+    ad_adapter_destroy(a);
+    return 0;
+}

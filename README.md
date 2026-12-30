@@ -1155,3 +1155,12 @@ AdResult check_box(const struct AdAdapter *adapter, const char *ref, char **out)
 ```
 
 Inspect the returned JSON and release every non-null output with `ad_free_string`, including failures. Read `ad_last_error_delivery_semantics` on the calling thread before another error replaces it. Never replay an action with an unsafe retry disposition. The default wait is 5000 ms. Use zero for a single attempt. See [comparison coverage and limits](docs/parity.md#0200--embedded-reference-actions-on-macos-arm64).
+
+### macOS pointer input from C
+
+Prefer accessibility actions for controls with a known target. For a
+screen coordinate, use `ad_mouse_event` or `ad_mouse_event_with_modifiers`
+with a move or a click. These calls move the system pointer and require
+Accessibility permission. Release held buttons first. Use a click count
+from 1 to 100. Standalone button down and up are unsupported.
+If delivery is interrupted, inspect the current state before retrying.
