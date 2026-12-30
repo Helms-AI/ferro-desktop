@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed app launch** — Compare absolute app bundle paths with pinned Cua. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed app launch** — Check packaged launch and embedded API isolation. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -199,7 +199,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Check packed focus permissions and window activation on Windows and Linux.
 - [x] 0.183.0 packed macOS launch — Exact names and bundle IDs reused the running fixture. A fresh bundle opened, a missing identifier failed and a windowless launch left selection empty.
 - [x] 0.183.0 launch regression — All 231 macOS tests passed in 294 seconds.
-- [ ] **Working now · Packed app launch** — Compare delayed windows, ambiguous instances, absolute `.app` paths and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [x] 0.184.0 packed paths — Ferro and pinned Cua launched a disposable bundle with a space and trailing slash. Ferro rejected eight invalid inputs without exiting.
+- [ ] **Working now · Packed app launch** — Compare delayed windows, ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -3622,6 +3623,10 @@ The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a
 
 [The launch tests](../ci/test_launch.py) used a process-local resolver and unique disposable bundles. Both launch tests, all five packed app tests and the paired focus check passed. Selection checks the instance returned by the existing launch implementation. The paired focus check does not establish launch equivalence.
 
-Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and localized app names. The 0.183.0 implementation currently refuses paths. The embedded exact-name API retains its own input restrictions.
+Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and localized app names. The 0.183.0 implementation refused paths. The embedded exact-name API retains its own input restrictions.
 
 [PR #165](https://github.com/Helms-AI/ferro-desktop/pull/165) merged after all five checks passed. Absolute app paths are next.
+
+## 0.184.0 — Packed app bundle paths
+
+[The paired launch test](../ci/test_launch.py) confirmed that pinned Cua accepted a path that Ferro initially rejected. Both now select the launched fixture. The path refusal test exposed an abort on a numeric bundle type. After metadata validation all eight malformed or unavailable inputs returned errors on the same connection.
