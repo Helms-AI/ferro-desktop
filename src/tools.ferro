@@ -14,7 +14,7 @@ pub fn cua_read_tools(legacy: bool) -> str {
 pub fn cua_embedded_catalog() -> str {
     let listing: str = list_sessions_schema()
     let status: str = get_session_schema()
-    let tools: str = cua_read_tools(false)
+    let tools: str = cua_read_tools(true)
     let placement: str = placement_schema()
     "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement},${listing},${status}]}"
 }
