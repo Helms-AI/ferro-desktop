@@ -21,8 +21,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let get: str = property_schema("desktop_get","Read live bounds, states, role, title, text or value by reference")
     let state: str = property_schema("desktop_is","Check visible, enabled, focused, selected, expanded or checked state")
     let version: str = tool_schema("desktop_version", "Show the driver version and Windows architecture", "{}", false)
-    let props: str = "{\"app\":{\"type\":\"string\",\"minLength\":1}}"
-    let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
+    let apps: str = app_list_schema()
     let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
@@ -31,13 +30,13 @@ pub fn tool_catalog(legacy: bool) -> str {
     "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${metadata},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
-pub fn win_window_listing(listing: InventoryRequest) -> str {
+pub fn win_listing(command: str, listing: InventoryRequest) -> str {
     let timeout: u64 = listing.timeout
-    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error("list-windows",timeout,0u64) }
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
     let start: u64 = monotonic_ms()
-    let result: str = observe_until("list-windows",listing.app,start+timeout)
+    let result: str = observe_until(command,listing.app,start+timeout)
     let elapsed: u64 = monotonic_ms()-start
-    if elapsed >= timeout { return inventory_deadline_error("list-windows",timeout,elapsed) }
+    if elapsed >= timeout { return inventory_deadline_error(command,timeout,elapsed) }
     result
 }
 
@@ -106,16 +105,16 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
         return tool_result(request,win_search(search,recording(request.session),mut refs))
     }
-    if name == "desktop_list_windows" {
+    if name == "desktop_list_windows" || name == "desktop_list_apps" {
+        let command: str = if name == "desktop_list_apps" { "list-apps" } else { "list-windows" }
         let listing: InventoryRequest = inventory_defaults()
         if !inventory_options(member(params,"arguments"),mut listing) { return rpc_error(request.id,32602u32,"Invalid inventory arguments") }
-        return tool_result(request,win_window_listing(listing))
+        return tool_result(request,win_listing(command,listing))
     }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
     else if name == "desktop_list_displays" { command = "list-displays" }
     else if name == "desktop_list_surfaces" { command = "list-surfaces" }
-    else if name == "desktop_list_apps" { command = "list-apps" }
     else { return rpc_error(request.id,32602u32,"Unknown tool") }
     let args: str = member(params,"arguments")
     let app: str = ""
@@ -192,10 +191,10 @@ pub fn main() -> u8 {
         let format: str = clipboard_cli_format(start,count-start)
         if !accepts_clipboard_format(format) { return help_error() }
         response = win_clipboard_get(requested_clipboard_format(format))
-    } else if command == "list-windows" {
+    } else if command == "list-windows" || command == "list-apps" {
         let listing: InventoryRequest = inventory_defaults()
         if !window_inventory_args(start,count,mut listing) { return help_error() }
-        response = win_window_listing(listing)
+        response = win_listing(command,listing)
     } else if command == "list-surfaces" {
         response = inventory_cli(start,count)
         if response == "" { return help_error() }
@@ -233,14 +232,8 @@ pub fn main() -> u8 {
         }
         response = win_resolve(session,command,token,key,headed,mut refs)
     } else {
-        if command != "version" && command != "list-displays" && command != "list-apps" { return help_error() }
-        let app: str = ""
-        if count != start {
-            if command == "version" || command == "list-displays" || count != start+2u64 || std.sys.Env.raw_arg(start) != "--app" { return help_error() }
-            app = std.sys.Env.raw_arg(start+1u64)
-            if app == "" { return help_error() }
-        }
-        response = observe(command,app)
+        if (command != "version" && command != "list-displays") || count != start { return help_error() }
+        response = observe(command,"")
     }
     std.sys.Stdio.write_out("${response}\n")
     if member(response,"ok") == "true" { return 0u8 }
