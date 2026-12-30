@@ -354,11 +354,12 @@ class Windows(unittest.TestCase):
         for window in (first,second):
             frame = {"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":"desktop_focus_window",
                      "arguments":{"app":self.app,"title":window["title"]}}}
-            reply = subprocess.check_output([self.binary,"mcp"],input=json.dumps(frame)+"\n",text=True,timeout=10)
+            reply = subprocess.check_output([self.binary,"mcp"],input=json.dumps(frame)+"\n",encoding="utf-8",timeout=10)
             result = json.loads(reply)["result"]["structuredContent"]
             self.assertTrue(result["ok"],result)
             self.foreground = int(window["id"][2:])
             self.assertEqual(self.user.GetForegroundWindow(),self.foreground)
+            self.assertEqual(result["data"]["focused"]["title"],window["title"])
             self.assertEqual(result["data"]["focused"]["id"],window["id"])
             self.assertTrue(result["data"]["focused"]["is_focused"])
         bad = subprocess.run([self.binary,"focus-window","--app",self.app,"--title","missing-98"],
