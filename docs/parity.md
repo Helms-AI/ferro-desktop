@@ -188,8 +188,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.94.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.94.0) carries 0.175.0 via [#198](https://github.com/Helms-AI/ferro-marketplace/pull/198) and [#199](https://github.com/Helms-AI/ferro-marketplace/pull/199). The installed headers and runtimes matched. All eight settings and MCP checks passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#158](https://github.com/Helms-AI/ferro-desktop/pull/158) merged in order after required checks. The newest runtime on main is 0.176.0.
-- **Verification in progress** — [0.176.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52846329208) and macOS regression checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#159](https://github.com/Helms-AI/ferro-desktop/pull/159) merged in order after required checks. The newest runtime on main is 0.177.0.
+- **Verification in progress** — [0.177.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52848120470) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3547,3 +3547,5 @@ The original full-run traces do not identify which identity check failed.
 All 29 WebKit methods passed in the 0.177.0 full run. This single pass does not establish the cause of earlier failures.
 
 Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fixture and MCP server. No stale reference interrupted a valid edit. The old submit reference after navigation was rejected in every round. The cause of the earlier intermittent failures remains unconfirmed.
+
+[PR #159](https://github.com/Helms-AI/ferro-desktop/pull/159) merged after all five required checks passed. The next comparison covers packed MCP app selection.
