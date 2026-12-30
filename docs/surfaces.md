@@ -192,8 +192,8 @@ Options shared across these pages include `-h, --help`.
 | `desktop_get` | `property`, `ref_id*` | — | `860aa36c6f85` | same schema |
 | `desktop_hover` | `duration`, `ref_id`, `timeout_ms`, `xy` | — | `9424765cc79c` | different schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9508eeda2fa0` | same schema |
-| `desktop_key_down` | `combo*`, `force` | — | `b92bbca24e25` | absent |
-| `desktop_key_up` | `combo*`, `force` | — | `b92bbca24e25` | absent |
+| `desktop_key_down` | `combo*`, `force` | — | `b92bbca24e25` | same schema |
+| `desktop_key_up` | `combo*`, `force` | — | `b92bbca24e25` | same schema |
 | `desktop_launch` | `activate`, `app*`, `args`, `cdp`, `cwd`, `env`, `no_attach`, `timeout` | — | `088a0292cff3` | absent |
 | `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-62 advertised tools.
+64 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -401,6 +401,8 @@ Options shared across these pages include `-h, --help`.
 | `desktop_highlight` | `ref_ids*` | — | `fa9459cccdf1` | local schema |
 | `desktop_hover` | `duration`, `timeout_ms`, `xy*` | — | `6e1694c53f42` | local schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9508eeda2fa0` | local schema |
+| `desktop_key_down` | `combo*`, `force` | — | `b92bbca24e25` | local schema |
+| `desktop_key_up` | `combo*`, `force` | — | `b92bbca24e25` | local schema |
 | `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | local schema |
 | `desktop_list_displays` | — | — | `99334726611c` | local schema |
 | `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | local schema |

@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.153.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.154.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -85,6 +85,7 @@ pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: s
     if !headed && command == "trace" { return print_result(trace_show_command(start,limit,trace)) }
     if command == "hover" { return print_result(hover_cli(start,limit,headed)) }
     if command == "drag" { return print_result(drag_cli(start,limit,headed)) }
+    if command == "key-down" || command == "key-up" { return print_result(key_hold_cli(command,start,limit)) }
     if command == "mouse-wheel" || command == "mouse-click" || command == "mouse-down" || command == "mouse-up" { return print_result(pointer_cli(command,start,limit,headed)) }
     if command == "dismiss-all-notifications" { return print_result(bulk_notification_cli(start,limit,headed)) }
     if command == "notification-action" || command == "dismiss-notification" { return print_result(notification_action_cli(command,start,limit,headed)) }

@@ -69,13 +69,15 @@ pub fn tool_catalog(legacy: bool) -> str {
     let drag: str = drag_schema()
     let wheel: str = mouse_wheel_schema()
     let physical_click: str = pointer_schema("desktop_mouse_click")
+    let press_down: str = key_hold_schema("desktop_key_down")
+    let press_up: str = key_hold_schema("desktop_key_up")
     let down: str = pointer_schema("desktop_mouse_down")
     let up: str = pointer_schema("desktop_mouse_up")
     let notifications: str = notification_catalog()
     let dismiss: str = dismiss_schema()
     let bulk: str = bulk_notification_schema()
     let notification_action: str = notification_action_schema()
-    "{\"tools\":[${version},${health},${lifecycle},${hover},${drag},${wheel},${physical_click},${down},${up},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    "{\"tools\":[${version},${health},${lifecycle},${hover},${drag},${wheel},${physical_click},${press_down},${press_up},${down},${up},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -111,6 +113,8 @@ pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, t
     if decode_target(name) == "desktop_drag" { return drag_call(request,member(params,"arguments")) }
     if decode_target(name) == "desktop_mouse_wheel" { return wheel_call(request,member(params,"arguments")) }
     if decode_target(name) == "desktop_mouse_click" { return pointer_call("mouse-click",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_key_down" { return key_hold_call("key-down",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_key_up" { return key_hold_call("key-up",request,member(params,"arguments")) }
     if decode_target(name) == "desktop_mouse_down" { return pointer_call("mouse-down",request,member(params,"arguments")) }
     if decode_target(name) == "desktop_mouse_up" { return pointer_call("mouse-up",request,member(params,"arguments")) }
     if decode_target(name) == "desktop_list_notifications" { return notification_call(request,member(params,"arguments")) }
