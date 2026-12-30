@@ -1944,6 +1944,11 @@ class LinuxDesktop(unittest.TestCase):
                     field = tree["children"][0]["children"][2]
                     self.assertEqual(field["role"],"textfield")
                     self.assertIn("SetValue",field["available_actions"])
+                    identifier = field["ref_id"]
+                    self.assertEqual(json.loads(run("get","--property=value",identifier))["data"]["value"],
+                                     json.loads(run("get",identifier))["data"]["value"])
+                    self.assertTrue(json.loads(run("is","--property","enabled",identifier))["data"]["result"])
+                    self.assertEqual(json.loads(run("get","@smissing:e1","--property=invalid",code=1))["error"]["code"],"INVALID_ARGS")
                     self.assertIn("SetFocus",field["available_actions"])
                     token = field["ref_id"]
                     self.assertEqual(json.loads(run("focus",token,code=1))["error"]["code"],"POLICY_DENIED")

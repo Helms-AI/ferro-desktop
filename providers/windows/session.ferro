@@ -139,6 +139,8 @@ pub fn win_attempt(session: str, command: str, token: str, property: str, headed
 }
 
 pub fn win_resolve(session: str, command: str, args: ControlArgs, headed: bool, mut refs: References) -> str {
+    let invalid: str = property_error(command,args.value,false)
+    if invalid != "" { return invalid }
     let token: str = args.token
     let property: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
     if !disclosure_command(command) && !(waits_for_enablement(command) && args.timeout != "") { return win_attempt(session,command,token,property,headed,mut refs) }

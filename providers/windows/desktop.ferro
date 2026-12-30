@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.107.0" }
+pub fn product_version() -> str { "0.108.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -222,19 +222,10 @@ pub fn main() -> u8 {
         let error: str = if args.piped { read_field_input(buffer,mut args) } else { "" }
         response = if error == "" { win_resolve(session,command,args,headed,mut refs) } else { error }
         if !buffer.is_null() { release_field_buffer(buffer) }
-    } else if command == "get" || command == "is" || win_mutation(command) {
-        if count <= start { return help_error() }
-        let token: str = std.sys.Env.raw_arg(start)
-        if fragment(token,0u64,2u64) != "@s" { return help_error() }
-        let key: str = ""
-        if win_mutation(command) {
-            if count != start+1u64 { return help_error() }
-        } else if count != start+1u64 {
-            if count != start+3u64 || std.sys.Env.raw_arg(start+1u64) != "--property" { return help_error() }
-            key = std.sys.Env.raw_arg(start+2u64)
-            if key == "" { return help_error() }
-        }
-        response = win_resolve(session,command,control_args(token,key),headed,mut refs)
+    } else if command == "get" || command == "is" {
+        let args: ControlArgs = control_args("","")
+        if !property_args(start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
+        response = win_resolve(session,command,args,headed,mut refs)
     } else {
         if (command != "version" && command != "list-displays") || count != start { return help_error() }
         response = observe(command,"")

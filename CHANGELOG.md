@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.108.0
+
+- Support both positions and both spellings of --property in get and is.
+  Publish MCP defaults and reject unknown properties before accessing
+  the snapshot.
+
 ## 0.107.0
 
 - Report current macOS grant scope and Secure Event Input with

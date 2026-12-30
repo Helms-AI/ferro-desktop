@@ -24,6 +24,22 @@ def decode(line: str) -> object:
 
 
 class Interop(unittest.TestCase):
+    def test_property_options(self) -> None:
+        query = {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+        catalog = json.loads(run_driver("mcp",stdin=json.dumps(query)+"\n"))["result"]["tools"]
+        for command,key in (("get","text"),("is","visible")):
+            tool = next(t for t in catalog if t["name"]=="desktop_"+command)
+            self.assertEqual(tool["inputSchema"]["properties"]["property"]["default"],key)
+            for flags,code in ((["--property="+key,"@smissing:e1"],"SNAPSHOT_NOT_FOUND"),
+                               (["--property",key,"@smissing:e1"],"SNAPSHOT_NOT_FOUND"),
+                               (["@smissing:e1","--property=wrong"],"INVALID_ARGS")):
+                result = subprocess.run([BINARY,command,*flags],capture_output=True,timeout=3)
+                self.assertEqual(result.returncode,1)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"],code)
+            for flags in (["--property",key,"--property="+key],["--property="],["--property"]):
+                proc = subprocess.run([BINARY,command,"@smissing:e1",*flags],capture_output=True,timeout=3)
+                self.assertEqual(proc.returncode,2)
+
     def test_inventory_deadlines(self) -> None:
         for timeout,code in ((0,"TIMEOUT"),(86400001,"INVALID_ARGS"),(2**64-1,"INVALID_ARGS")):
             result = subprocess.run([BINARY,"list-windows","--app","MissingFerroFixture",
@@ -60,7 +76,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.107.0",
+                "version": "0.108.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -144,7 +160,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.107.0"})
+                             {"name": "ferro-desktop", "version": "0.108.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
