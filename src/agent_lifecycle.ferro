@@ -6,16 +6,17 @@ pub fn agent_lifecycle_catalog() -> str {
     let end: str = tool_schema("desktop_session_end","End an agent run by ID or server binding","{\"id\":{\"type\":\"string\"}}",false)
     let show: str = tool_schema("desktop_trace_show","Read recent agent events","{\"event\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\",\"default\":500,\"minimum\":0,\"maximum\":2147483647}}",false)
     let save: str = tool_schema("desktop_trace_export","Create a private HTML timeline","{\"out\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\",\"default\":5000,\"minimum\":0,\"maximum\":2147483647}}",false)
-    "${start},${list},${end},${show},${save}"
+    let gc: str = tool_schema("desktop_session_gc","Collect ended agent sessions and their recorded events","{\"ended\":{\"type\":\"boolean\"},\"older_than\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":999999999999}}",false)
+    "${start},${list},${end},${gc},${show},${save}"
 }
 
 pub fn lifecycle_tool(tool: str) -> bool {
-    tool == "desktop_session_start" || tool == "desktop_session_end" || tool == "desktop_session_list" ||
+    tool == "desktop_session_gc" || tool == "desktop_session_start" || tool == "desktop_session_end" || tool == "desktop_session_list" ||
         tool == "desktop_trace_show" || tool == "desktop_trace_export"
 }
 
 pub struct LifecycleOptions {
-    pub text: str, pub limit: u64, pub disabled: bool,
+    pub text: str, pub limit: u64, pub disabled: bool, pub retention: SessionRetention,
 }
 
 pub fn lifecycle_options(tool: str, args: str, mut options: LifecycleOptions) -> bool {
@@ -32,7 +33,13 @@ pub fn lifecycle_options(tool: str, args: str, mut options: LifecycleOptions) ->
         let start: u64 = whitespace(args,whitespace(args,end)+1u64)
         let stop: u64 = value_end(args,start,0u64)
         let value: str = fragment(args,start,stop)
-        if trace && key == "limit" && !bounded && value.len() <= 10u64 && digits_end(value,0u64) == value.len() {
+        if tool == "desktop_session_gc" && key == "older_than" && !bounded && value.len() <= 12u64 && digits_end(value,0u64) == value.len() {
+            options.retention.seconds = decimal_digits(value)
+            bounded = true
+        } else if tool == "desktop_session_gc" && key == "ended" && !configured && (value == "true" || value == "false") {
+            options.retention.ended = value == "true"
+            configured = true
+        } else if trace && key == "limit" && !bounded && value.len() <= 10u64 && digits_end(value,0u64) == value.len() {
             options.limit = decimal_digits(value)
             if options.limit > 2147483647u64 { return false }
             bounded = true
@@ -58,7 +65,7 @@ pub fn lifecycle_options(tool: str, args: str, mut options: LifecycleOptions) ->
 
 pub fn agent_lifecycle_call(request: RequestContext, tool: str, args: str) -> str {
     let exporting: bool = tool == "desktop_trace_export"
-    let options: LifecycleOptions = LifecycleOptions { text:"",limit:if exporting { 5000u64 } else { 500u64 },disabled:false }
+    let options: LifecycleOptions = LifecycleOptions { text:"",limit:if exporting { 5000u64 } else { 500u64 },disabled:false,retention:SessionRetention { ended:false,seconds:0u64 } }
     if !lifecycle_options(tool,args,mut options) { return rpc_error(request.id,32602u32,"Invalid session or trace arguments") }
     let scope: str = request.session
     let reading: bool = exporting || tool == "desktop_trace_show"
@@ -75,6 +82,8 @@ pub fn agent_lifecycle_call(request: RequestContext, tool: str, args: str) -> st
         if trace.segment == "" { response = trace_problem("Select an active session with tracing enabled") }
         else if exporting { response = export_agent_trace(scope,options.text,options.limit) }
         else { response = read_agent_trace(scope,options.text,options.limit) }
+    } else if tool == "desktop_session_gc" {
+        response = collect_sessions(options.retention)
     } else {
         let operation: str = fragment(tool,16u64,tool.len())
         let target: str = if operation == "end" && options.text != "" { options.text } else { scope }

@@ -2593,3 +2593,20 @@ a tracing borrow error when the listener called the library again.
 Ferro separately exercises nested reference actions and unregistering
 inside a callback with recursive delivery suppressed. Other upstream
 diagnostics, levels, unload coordination and platform coverage remain open.
+
+### Ended macOS run cleanup
+
+[Disposable store tests](../ci/test_agent_sessions.py) compare CLI and
+MCP cleanup with the pin. They cover recent event protection, explicit
+ended-only selection, minimum age, invalid flags and repeated calls.
+Eight concurrent Ferro collectors reported one removal. A saved HTML
+report survived and the collected ID could no longer open the run.
+Only the ID is retained to deny stale callers.
+
+Ferro skips active runs even with an age filter, retains default reports
+and does not collect incomplete non-session commands. Recovery of
+interrupted runs, explicit in-flight leases, recent snapshot activity
+and non-macOS cleanup remain open.
+
+Cua HEAD 18f20547 reached 388 commits ahead of the pin with no new
+driver changes since 2492289c. Agent HEAD remained 433a9ca.

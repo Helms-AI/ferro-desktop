@@ -23,6 +23,7 @@ class Session(TypedDict, total=False):
     artifacts: str
     activation: Activation
     sessions: list["Session"]
+    removed: list[str]
 
 class RunStatus(TypedDict):
     tracing: bool
@@ -505,6 +506,74 @@ class AgentSessions(unittest.TestCase):
                 self.assertEqual(run("trace","show","--event","unknown")["events"],[])
                 run("session","end")
                 run("trace","show",status=1)
+
+    def test_collection_race(self) -> None:
+        build = Path(".build").resolve()
+        binary = build/"ferro-desktop"
+        with tempfile.TemporaryDirectory(dir=build) as tmp:
+            env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath}
+            def call(*args: str) -> str:
+                return subprocess.check_output([binary,*args],cwd=tmp,env=env,timeout=10,text=True)
+            sid: str = json.loads(call("session","start"))["data"]["session_id"]
+            report: TraceExport = json.loads(call("--session",sid,"trace","export"))["data"]
+            path = Path(report["path"])
+            previous = path.read_bytes()
+            call("session","end",sid)
+            def collect(_: int) -> list[str]:
+                reply: Reply = json.loads(call("session","gc","--ended"))
+                return reply["data"]["removed"]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as workers:
+                removed = [item for group in workers.map(collect,range(8)) for item in group]
+            self.assertEqual(removed,[sid])
+            self.assertEqual(path.read_bytes(),previous)
+            self.assertEqual(json.loads(call("session","list"))["data"]["sessions"],[])
+
+    def test_collection(self) -> None:
+        build = Path(".build").resolve()
+        for binary in (build/"agent-pin/target/debug/agent-desktop",build/"ferro-desktop"):
+            with self.subTest(binary=binary.name), tempfile.TemporaryDirectory(dir=build) as tmp:
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                def run(*args: str) -> Session:
+                    result = subprocess.run([binary,*args],env=env,cwd=tmp,timeout=10,text=True,capture_output=True)
+                    self.assertEqual(result.returncode,0,result.stdout[:160])
+                    response: Reply = json.loads(result.stdout)
+                    return response["data"]
+                active = run("session","start")["session_id"]
+                recent = run("session","start")["session_id"]
+                quiet = run("session","start","--no-trace")["session_id"]
+                for sid in [recent,quiet]:
+                    run("--session",sid,"session","list")
+                    run("session","end",sid)
+                for args in [("--older-than","1h"),("--older-than","-1"),("--ended","--ended")]:
+                    failure = subprocess.run([binary,"session","gc",*args],env=env,cwd=tmp,timeout=10,
+                                             text=True,capture_output=True)
+                    self.assertNotEqual(failure.returncode,0)
+                self.assertEqual(run("session","gc","--older-than","3600")["removed"],[])
+                self.assertEqual(run("session","gc")["removed"],[quiet])
+                self.assertEqual(run("session","gc","--ended")["removed"],[recent])
+                self.assertEqual(run("session","gc","--ended")["removed"],[])
+                self.assertEqual(run("session","gc","--older-than","0")["removed"],[])
+                other = run("session","start","--no-trace")["session_id"]
+                run("session","end",other)
+                frames = [
+                    {"id":1,"jsonrpc":"2.0","method":"initialize","params":{
+                        "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}},
+                    {"jsonrpc":"2.0","method":"notifications/initialized"},
+                    {"id":2,"jsonrpc":"2.0","method":"tools/call","params":{
+                        "name":"desktop_session_gc","arguments":{"ended":True,"older_than":0}}},
+                ]
+                raw = subprocess.check_output([binary,"mcp"],env=env,cwd=tmp,text=True,timeout=15,
+                                              input="".join(json.dumps(frame)+"\n" for frame in frames))
+                response = next(json.loads(row) for row in raw.splitlines() if json.loads(row).get("id")==2)
+                self.assertEqual(response["result"]["structuredContent"]["data"]["removed"],[other])
+                self.assertEqual([r["session_id"] for r in run("session","list")["sessions"]],[active])
+                if binary.name=="ferro-desktop":
+                    with sqlite3.connect(Path(tmp,"ferro-desktop-runs-v1.sqlite3")) as db:
+                        self.assertEqual(db.execute("SELECT count(*) FROM events WHERE run=?",(recent,)).fetchone(),(0,))
+                    db.close()
+                    refused = subprocess.run([binary,"--session",recent,"status"],env=env,cwd=tmp,
+                                             timeout=10,text=True,capture_output=True)
+                    self.assertEqual(json.loads(refused.stdout)["error"]["code"],"INVALID_ARGS")
 
     def test_lifecycle(self) -> None:
         for binary in (Path(".build/agent-pin/target/debug/agent-desktop").resolve(),

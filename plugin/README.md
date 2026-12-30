@@ -720,6 +720,15 @@ The host must tolerate concurrent calls and keep the callback loaded
 until all callers finish. Pass NULL to clear it. Recursive logging on
 the same thread is suppressed.
 
+Run `ferro-desktop session gc --older-than 86400` to remove ended
+session records and events at least one day after end. This operation
+is permanent. With no age filter, all ended runs are candidates.
+By default, the last five minutes of event activity protect a run.
+Pass `--ended` to include recent activity. MCP offers the same options
+as `desktop_session_gc` with `older_than` in seconds and `ended` as a
+boolean. Active runs, unmatched non-session command starts, exported
+reports and retired IDs are preserved.
+
 A C client can open a CLI session with `ad_adapter_create_with_session`
 and read its trace with `ad_trace_show`. Pass zero for all events, a
 negative limit for the default page or a positive limit for the latest

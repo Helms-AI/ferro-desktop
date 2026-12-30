@@ -144,6 +144,7 @@ pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
     let operation: str = std.sys.Env.raw_arg(start)
     let request: AgentSessionRequest = AgentSessionRequest { operation:operation,scope:scope,label:"",target:scope,trace:false }
     let i: u64 = start + 1u64
+    if operation == "gc" { return session_gc_args(i,limit) }
     if operation == "start" {
         let disabled: bool = false
         while i < limit {
@@ -161,7 +162,7 @@ pub fn agent_session_command(start: u64, limit: u64, scope: str) -> str {
     } else if operation == "end" {
         if i+1u64 == limit { request.target = std.sys.Env.raw_arg(i) }
         if i+1u64 < limit || !valid_session(request.target) { return lifecycle_error("Supply a valid session ID") }
-    } else if operation != "list" || i != limit { return lifecycle_error("Expected start, list or end") }
+    } else if operation != "list" || i != limit { return lifecycle_error("Expected start, list, end or gc") }
     execute_agent_session(request)
 }
 
@@ -206,7 +207,7 @@ pub fn agent_run_scope(id: str) -> AgentRunScope {
     let db: Ptr = agent_session_database()
     if !db.is_null() {
         if initialize_agent_sessions(db) {
-            let stmt: Ptr = prepare(db,"SELECT scope,ended,tracing FROM runs WHERE id=?")
+            let stmt: Ptr = prepare(db,"SELECT scope,ended,tracing FROM runs WHERE id=?1 UNION ALL SELECT '',1,0 FROM retired WHERE id=?1")
             if !stmt.is_null() {
                 if bind_string(stmt,1i32,id) {
                     let status: i32 = sqlite3_step(stmt)
@@ -215,7 +216,7 @@ pub fn agent_run_scope(id: str) -> AgentRunScope {
                         result.key = "agent-${key}"
                         result.trace = sqlite3_column_int(stmt,2i32) == 1i32
                         result.ended = !sqlite3_column_text(stmt,1i32).is_null()
-                        result.available = key.len() == 32u64
+                        result.available = result.ended || key.len() == 32u64
                     } else if status == 101i32 { result.available = true }
                 }
                 let _ = sqlite3_finalize(stmt)

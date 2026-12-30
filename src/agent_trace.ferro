@@ -1,6 +1,7 @@
 namespace desktop;
 
 pub fn ensure_trace_schema(db: Ptr) -> bool {
+    if !session_sql(db,"CREATE TABLE IF NOT EXISTS retired(id TEXT PRIMARY KEY)") { return false }
     let query: str = "SELECT COUNT(*) FROM pragma_table_info('runs') WHERE name='tracing'"
     let probe: Ptr = prepare(db,query)
     if probe.is_null() { return false }
