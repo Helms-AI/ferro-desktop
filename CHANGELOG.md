@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.67.0
+
+- Read Windows Unicode clipboard text through `clipboard-get` and
+  `desktop_clipboard_get`. Invalid formats are refused before access.
+
 ## 0.66.0
 
 - Discover running Linux processes and installed desktop entries with

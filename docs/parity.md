@@ -1406,3 +1406,46 @@ multi-process launchers, overlapping window classes, desktop file
 symlinks, localized entries, missing window providers, race handling,
 restricted process visibility and native Wayland remain open. Never
 use a desktop entry or client-supplied PID to grant control.
+
+### Windows Unicode clipboard read
+
+The Windows provider borrows CF_UNICODETEXT and converts up to one
+million UTF-16 units. The CLI and MCP share format parsing with Linux.
+Only text is enabled on Windows. The hosted Windows.test_clipboard_get
+fixture requires a fresh, empty disposable clipboard. It checks missing
+text, lock contention, recovery, Unicode against the agent-desktop pin,
+invalid MCP input and the clipboard sequence after repeated reads.
+
+In Windows run 52681521793 the pin returned APP_UNRESPONSIVE for
+a stalled window while Ferro reported missing data. A bounded WM_NULL
+probe now precedes format checks. A responsive owner can still stall
+later during delayed rendering. Run 52681764364 distinguished a held
+empty clipboard (missing text) from held Unicode data (TIMEOUT). The
+format is checked before opening and again inside the lock.
+
+Open gaps include sequence changes during reads,
+deadline and cancellation behavior, malformed and oversized payload
+fixtures, image and file formats, writes, clearing and Cua clipboard APIs.
+
+### Upstream comparison on 2026-12-29
+
+The [Cua manifest at 65dd6a8](https://github.com/trycua/cua/blob/65dd6a8d2cc2bd6853362ac2e071e81294e2307f/libs/cua-driver/contract/manifest.json)
+still reports 0.12.0 after 297 repository commits since the pin. Compare
+actual schemas when testing a newer driver. The Windows and core clipboard
+files have identical Git blobs at both revisions. Additional open checks
+on macOS, Linux and Windows include the following.
+
+- [ ] `active_context` reports the frontmost app and window without a tree
+  walk. Verify protected title and document redaction.
+- [ ] `screen_lock` reports session state. Check `after`, `timeout_ms`,
+  cancellation and session isolation on disposable desktops.
+- [ ] Compare `display_id` and `capture_filter` on `get_desktop_state`,
+  `capture_filter` on `get_window_state` and non-primary display IDs in
+  `parse_visual_regions` output.
+- [ ] Exercise updated target schemas on `click`, `drag`, `hover`,
+  `press_key`, `scroll` and `type_text` with valid and empty IDs.
+
+The [agent-desktop Windows reader at 433a9ca](https://github.com/vercel-labs/agent-desktop/blob/433a9ca3624e44ebdd56827e9b5017fb19803a32/crates/windows/src/input/clipboard/mod.rs)
+factors owner responsiveness into a separate decision. The session and
+text conversion files match the pin. Full cross-repository drift remains
+open because both GitHub comparisons reached the 300-file limit.

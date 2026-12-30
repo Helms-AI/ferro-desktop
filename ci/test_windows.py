@@ -1,6 +1,7 @@
 """Run on a disposable Windows x64 runner with a locally owned Tk fixture."""
 import ctypes
 import json
+import os
 from ctypes import wintypes
 from pathlib import Path
 import subprocess
@@ -812,9 +813,92 @@ class Windows(unittest.TestCase):
             invalid = subprocess.run([self.binary,"list-displays",arg,"unused"],capture_output=True,timeout=10)
             self.assertNotEqual(invalid.returncode,0)
 
+    def check_held_clipboard(self, has_text: bool) -> None:
+        holder = tk.Tk()
+        holder.withdraw()
+        try:
+            hwnd = wintypes.HWND(holder.winfo_id())
+            self.assertTrue(self.user.OpenClipboard(hwnd))
+            self.user.GetOpenClipboardWindow.restype = wintypes.HWND
+            try:
+                with tempfile.TemporaryDirectory() as home:
+                    for binary in (self.pin,self.binary):
+                        busy = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
+                                              env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                        self.assertEqual(self.user.GetOpenClipboardWindow(),hwnd.value)
+                        if not has_text:
+                            self.assertEqual(busy.returncode,0)
+                            self.assertEqual(json.loads(busy.stdout)["data"],{"type":"text","found":False})
+                            continue
+                        self.assertNotEqual(busy.returncode,0)
+                        self.assertEqual(json.loads(busy.stdout)["error"]["code"],"TIMEOUT")
+            finally:
+                self.assertTrue(self.user.CloseClipboard())
+        finally:
+            holder.destroy()
+
+    def check_stalled_owner(self, home: str) -> None:
+        # The test thread waits for the child without pumping window messages.
+        owner = tk.Tk()
+        owner.withdraw()
+        try:
+            hwnd = wintypes.HWND(owner.winfo_id())
+            self.assertTrue(self.user.OpenClipboard(hwnd))
+            try:
+                self.assertEqual(self.user.CountClipboardFormats(),0)
+                self.assertTrue(self.user.EmptyClipboard())
+            finally:
+                self.assertTrue(self.user.CloseClipboard())
+            self.user.GetClipboardOwner.restype = wintypes.HWND
+            self.assertEqual(self.user.GetClipboardOwner(),hwnd.value)
+            for binary in (self.pin,self.binary):
+                result = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
+                                        env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                self.assertNotEqual(result.returncode,0,binary.name)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"],"APP_UNRESPONSIVE")
+        finally:
+            owner.destroy()
+
+    @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
+                         os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
+                         "Only a disposable hosted runner may seed a clipboard")
+    def test_clipboard_get(self) -> None:
+        self.assertEqual(self.user.CountClipboardFormats(),0,"A fresh test clipboard is required")
+        empty = json.loads(self.cli(self.binary,"clipboard-get"))
+        self.assertEqual(empty["data"],{"type":"text","found":False})
+        self.assertIn("UTF-16",self.cli(self.binary,"clipboard-get","--help"))
+        with self.subTest(case="held empty clipboard"):
+            self.check_held_clipboard(False)
+        expected = 'Ferro "雪" 🌐'
+        with tempfile.TemporaryDirectory() as home:
+            with self.subTest(case="stalled owner"):
+                self.check_stalled_owner(home)
+            script = ("Add-Type -AssemblyName System.Windows.Forms; "
+                      "[System.Windows.Forms.Clipboard]::SetText($env:FIXTURE_TEXT)")
+            subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
+                           env={**os.environ,"FIXTURE_TEXT":expected},check=True,timeout=15)
+            self.assertTrue(self.user.IsClipboardFormatAvailable(13))
+            sequence = self.user.GetClipboardSequenceNumber()
+            with self.subTest(case="held Unicode text"):
+                self.check_held_clipboard(True)
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            for args in ([],["--format","text"],["--format=plaintext"]):
+                pin = json.loads(subprocess.check_output([self.pin,"clipboard-get",*args],env=env,timeout=12))
+                self.assertEqual(pin["data"],{"type":"text","text":expected})
+                self.assertEqual(json.loads(self.cli(self.binary,"clipboard-get",*args)),pin)
+            frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                 "params":{"name":"desktop_clipboard_get","arguments":arg}})
+                      for i,arg in enumerate(({"text":True},{"format":"image"},{"format":"plain_text"},{}))]
+            replies = list(map(json.loads,subprocess.check_output([self.binary,"mcp"],
+                               input=("\n".join(frames)+"\n").encode(),timeout=12).splitlines()))
+            for invalid in replies[:2]: self.assertEqual(invalid["error"]["code"],-32602)
+            for valid in replies[2:]:
+                self.assertEqual(valid["result"]["structuredContent"]["data"],{"type":"text","text":expected})
+            self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
+
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.66.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.67.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -836,7 +920,7 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])

@@ -118,6 +118,12 @@ Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX1
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
 
+On Windows, request shared clipboard text only with permission. Use
+`clipboard-get` or `desktop_clipboard_get` with the default text format.
+Missing Unicode text returns `found: false`. The limit is one million
+UTF-16 units. Sessions share the clipboard. A delayed owner may block
+the read. Files, images, writes and clearing remain unavailable.
+
 On Windows x64, run `list-displays` or call `desktop_list_displays`
 without arguments. Inspect `data[]` for monitor IDs, primary status,
 physical pixel bounds and scale (effective DPI divided by 96). Origins

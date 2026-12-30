@@ -3,10 +3,6 @@ namespace desktop;
 extern fn g_uri_unescape_string(text: Ptr, illegal: Ptr) -> Ptr
 extern fn g_ascii_strcasecmp(lhs: Ptr, rhs: Ptr) -> i32
 
-pub fn x11_file_format(value: str) -> bool {
-    value == "file_urls" || value == "file-urls" || value == "fileurls"
-}
-
 pub fn x11_file_target(query: SelectionRead, atoms: Ptr, count: u64) -> u64 {
     let uri: u64 = XInternAtom(query.display,"text/uri-list".as_cstr(),0i32)
     let gnome: u64 = XInternAtom(query.display,"x-special/gnome-copied-files".as_cstr(),0i32)
@@ -53,7 +49,7 @@ pub fn x11_file_list(bytes: Ptr, count: u64) -> str {
         paths.push(quoted(Ptr.to_str(decoded)))
         g_free(decoded)
     }
-    if paths.len() == 1u64 { return x11_missing(true) }
+    if paths.len() == 1u64 { return clipboard_missing(true) }
     paths.push("]")
-    x11_clipboard_success("{\"type\":\"file_urls\",\"file_urls\":${paths}}")
+    clipboard_get_success("{\"type\":\"file_urls\",\"file_urls\":${paths}}")
 }

@@ -106,3 +106,48 @@ pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
     }
     true
 }
+
+pub fn clipboard_file_format(value: str) -> bool {
+    value == "file_urls" || value == "file-urls" || value == "fileurls"
+}
+
+pub fn clipboard_text_format(value: str) -> bool {
+    value == "text" || value == "plaintext" || value == "plain_text"
+}
+
+pub fn clipboard_get_args(raw: str, mut files: bool) -> bool {
+    if raw == "" { return true }
+    let first: u64 = whitespace(raw, 0u64)
+    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
+    let end: u64 = value_end(raw, first, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let key: u64 = whitespace(raw, first + 1u64)
+    if key == end - 1u64 { return true }
+    let stop: u64 = string_end(raw, key)
+    if decode_target(fragment(raw, key, stop)) != "format" { return false }
+    let start: u64 = whitespace(raw, whitespace(raw, stop) + 1u64)
+    if raw.byte(start) != 34u8 { return false }
+    let finish: u64 = string_end(raw, start)
+    let value: str = decode_target(fragment(raw,start,finish))
+    files = clipboard_file_format(value)
+    whitespace(raw, finish) == end - 1u64 && (files || clipboard_text_format(value))
+}
+
+pub fn clipboard_get_success(data: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"clipboard-get\",\"data\":${data}}"
+}
+
+pub fn clipboard_missing(files: bool) -> str {
+    if files { return clipboard_get_success("{\"type\":\"file_urls\",\"found\":false}") }
+    clipboard_get_success("{\"type\":\"text\",\"found\":false}")
+}
+
+pub fn clipboard_cli_format(start: u64, remaining: u64) -> str {
+    if remaining == 0u64 { return "text" }
+    let arg: str = std.sys.Env.raw_arg(start)
+    if remaining == 1u64 && arg.len() > 9u64 && fragment(arg,0u64,9u64) == "--format=" {
+        return fragment(arg,9u64,arg.len())
+    }
+    if remaining == 2u64 && arg == "--format" { return std.sys.Env.raw_arg(start + 1u64) }
+    ""
+}
