@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.115.0
+
+- A disabled control gets a five-second default enablement wait for
+  reference clicks, checkbox changes, field edits and clearing.
+  Zero still requests one check. No uncertain write is repeated.
+
 ## 0.114.0
 
 - Report macOS window Space membership, including the current Space

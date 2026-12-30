@@ -845,21 +845,41 @@ class Windows(unittest.TestCase):
         scope = ["--app",self.app,"--window-id",self.target()]
         for binary in (self.pin,self.binary):
             ref = json.loads(self.cli(binary,"find",*scope,"--native-id","101","--first"))["data"]["match"]["ref_id"]
-            for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+            for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT"),("","TIMEOUT")):
                 with self.subTest(driver=binary.name,ms=ms):
-                    result = subprocess.run([binary,"click",ref,"--timeout-ms="+ms],capture_output=True,timeout=10)
+                    options = ["--timeout-ms="+ms] if ms else []
+                    started = time.monotonic()
+                    result = subprocess.run([binary,"click",ref,*options],capture_output=True,timeout=10)
                     self.assertEqual(result.returncode,1)
                     error = json.loads(result.stdout)["error"]
                     self.assertEqual(error["code"],code)
+                    if not ms:
+                        self.assertGreaterEqual(time.monotonic()-started,4.8)
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
         self.assertEqual(self.action_count(),0)
+
+    def test_unavailable_enablement(self) -> None:
+        fixture = Path(".build/unavailable-state.exe").resolve()
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for key,command in (("100","click"),("108","toggle"),("105","clear")):
+            with self.subTest(command=command):
+                target = json.loads(self.cli(fixture,"find",*scope,"--native-id",key,"--first"))["data"]["match"]
+                result = subprocess.run([fixture,command,target["ref_id"],"--timeout-ms=90"],
+                                        capture_output=True,timeout=8)
+                self.assertEqual(result.returncode,1)
+                error = json.loads(result.stdout)["error"]
+                self.assertEqual(error["code"],"STALE_REF")
+                self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertEqual(self.action_count(),0)
+        self.assertEqual(self.native_checked(),0)
+        self.assertEqual(self.native_text(),"Initial")
 
     def test_click_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         def locate(key: str) -> str:
             return str(json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"])
         old = locate("100")
-        for key,code in (("101","ELEMENT_DISABLED"),("105","ACTION_NOT_SUPPORTED"),("old","SNAPSHOT_NOT_FOUND")):
+        for key,code in (("101","TIMEOUT"),("105","ACTION_NOT_SUPPORTED"),("old","SNAPSHOT_NOT_FOUND")):
             result = subprocess.run([self.binary,"click",old if key=="old" else locate(key)],capture_output=True,timeout=10)
             self.assertEqual(result.returncode,1)
             error = json.loads(result.stdout)["error"]
@@ -1009,7 +1029,7 @@ class Windows(unittest.TestCase):
 
     def test_checkbox_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
-        for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","ELEMENT_DISABLED")):
+        for key,code in (("100","ACTION_NOT_SUPPORTED"),("109","TIMEOUT")):
             ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id",key,"--first"))["data"]["match"]["ref_id"]
             result = subprocess.run([self.binary,"toggle",ref],capture_output=True,timeout=10)
             self.assertEqual(result.returncode,1)
@@ -1076,7 +1096,7 @@ class Windows(unittest.TestCase):
             proc = subprocess.run([self.binary,"set-value",ref,"Sensitive"],capture_output=True,timeout=12)
             self.assertEqual(proc.returncode,1)
             self.assertNotIn(b"Sensitive",proc.stdout)
-            self.assertIn(json.loads(proc.stdout)["error"]["code"],("ELEMENT_DISABLED","ACTION_NOT_SUPPORTED"))
+            self.assertEqual(json.loads(proc.stdout)["error"]["code"],"TIMEOUT" if key=="106" else "ACTION_NOT_SUPPORTED")
 
         stale = subprocess.run([self.binary,"clear",old],capture_output=True,timeout=12)
         self.assertEqual(stale.returncode,1)
@@ -1374,7 +1394,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.114.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.115.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

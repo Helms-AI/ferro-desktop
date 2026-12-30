@@ -169,7 +169,7 @@ pub fn win_resolve(session: str, command: str, args: ControlArgs, headed: bool, 
     if invalid != "" { return invalid }
     let token: str = args.token
     let property: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
-    if !disclosure_command(command) && !(waits_for_enablement(command) && args.timeout != "") { return win_attempt(session,command,token,property,headed,mut refs) }
+    if !disclosure_command(command) && !waits_for_enablement(command) { return win_attempt(session,command,token,property,headed,mut refs) }
     let budget: u64 = timed_ref_budget(args.timeout)
     let end: u64 = GetTickCount64()+budget
     loop {
@@ -178,5 +178,6 @@ pub fn win_resolve(session: str, command: str, args: ControlArgs, headed: bool, 
         let now: u64 = GetTickCount64()
         if now >= end { return disabled_deadline(command,budget) }
         let _ = SleepEx(if end-now < 25u64 { (end-now).to_u32() } else { 25u32 },0i32)
+        if GetTickCount64() >= end { return disabled_deadline(command,budget) }
     }
 }

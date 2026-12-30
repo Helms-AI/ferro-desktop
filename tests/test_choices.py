@@ -102,9 +102,9 @@ class Choices(unittest.TestCase):
 
     def test_choice_single_delivery(self) -> None:
         for name, code, delivery in (("Ordinary", "ACTION_NOT_SUPPORTED", "not_delivered"),
-                                     ("Disabled", "ELEMENT_DISABLED", "not_delivered"),
+                                     ("Disabled", "TIMEOUT", "not_delivered"),
                                      ("Revert", "ACTION_FAILED", "delivered_unverified")):
-            result = subprocess.run([BINARY, "check", self.token(name)], capture_output=True, text=True, timeout=3)
+            result = subprocess.run([BINARY, "check", self.token(name)], capture_output=True, text=True, timeout=8)
             self.assertEqual(result.returncode, 1)
             error = json.loads(result.stdout)["error"]
             self.assertEqual(error["code"], code)
