@@ -5,9 +5,12 @@ from pathlib import Path
 import selectors
 import subprocess
 import tempfile
-from typing import TypedDict
+from typing import TypeAlias, TypedDict
 import unittest
 from inventory import BUILD, CUA, FERRO, pinned
+
+
+SessionArguments: TypeAlias = dict[str, str | int | None | list[int] | dict[str, bool | int | None]]
 
 
 class WindowDefaults(TypedDict):
@@ -56,9 +59,9 @@ class DirectSessions(unittest.TestCase):
                 server.stdin.flush()
                 self.assertEqual(json.loads(reply())["id"],1)
                 server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-                a: dict[str,str|int|dict[str,bool|int|None]] = {"session":"A 🌳"}
-                b: dict[str,str|int|dict[str,bool|int|None]] = {"session":"beta"}
-                cases: list[tuple[str,dict[str,str|int|dict[str,bool|int|None]]]] = [("start_session",{"session":"__cua_runtime_reserved"}),
+                a: SessionArguments = {"session":"A 🌳"}
+                b: SessionArguments = {"session":"beta"}
+                cases: list[tuple[str,SessionArguments]] = [("start_session",{"session":"__cua_runtime_reserved"}),
                          ("get_session",{"session":"__cua_runtime_reserved"}),
                          ("list_sessions",{"session":"__cua_runtime_reserved"}),
                          ("end_session",{"session":"__cua_runtime_reserved"}),
@@ -74,7 +77,7 @@ class DirectSessions(unittest.TestCase):
                               ("get_session",{"session":"auto"}),("list_sessions",{}),("end_session",{"session":"auto"})])
                 frame = {"pid":2147483647,"window_id":42,"x":0,"y":-1,"width":8,"height":7}
                 for missing in frame:
-                    incomplete: dict[str,str|int|dict[str,bool|int|None]] = {k:v for k,v in frame.items() if k != missing}
+                    incomplete: SessionArguments = {k:v for k,v in frame.items() if k != missing}
                     cases.append(("set_window_frame",incomplete))
                 for badge in ({},{"show_session_label":False},{"show_session_label":True},
                               {"show_session_label":None},{"wrong":True},{"show_session_label":1}):
@@ -103,6 +106,12 @@ class DirectSessions(unittest.TestCase):
                               ("start_session",{"session":"dim"}),("get_config",{"session":"dim"}),
                               ("set_config",{"session":"dim","max_image_dimension":0}),
                               ("get_config",{"session":"dim"})])
+                cases.extend([("set_config", {"max_image_dimension": 719}),
+                              ("set_config", {"session": "42", "max_image_dimension": 717}),
+                              ("get_config", {"session": None}), ("get_config", {"session": 42}),
+                              ("get_config", {"session": False}), ("get_config", {"session": {}}),
+                              ("get_config", {"session": [42]}), ("get_config", {"session": "42"}),
+                              ("get_config", {})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")

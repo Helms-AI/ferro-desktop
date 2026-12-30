@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.166.0
+
+- Match Cua configuration reads for non-string session labels. Keep
+  named settings isolated and preserve validation for writes.
+- Match the confirmation text for unnamed screenshot limit changes.
+
 ## 0.165.0
 
 - Report invalid macOS process IDs in partial CLI and MCP app lists.

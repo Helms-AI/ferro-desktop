@@ -18,7 +18,7 @@ pub fn config_schema() -> str {
 }
 
 pub fn config_read(raw: str) -> DiscoveryResult {
-    config_report(raw,driver_config(),false,"Driver configuration")
+    config_report(config_read_arguments(raw),driver_config(),false,"Driver configuration")
 }
 
 pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str) -> DiscoveryResult {
@@ -85,6 +85,7 @@ pub fn update_dimension(request: RequestContext, raw: str, binding: StdioBinding
     let _ = sqlite3_finalize(stmt)
     if !ok { return rpc_result(request,session_failure()) }
     let updated: DriverConfig = DriverConfig { limits:config.limits,maximum:dimension }
-    let summary: str = "Config updated: max_image_dimension=${dimension} (session-scoped; persisted default unchanged)"
+    let summary: str = if label == "" { "Config updated: max_image_dimension=${dimension}" }
+        else { "Config updated: max_image_dimension=${dimension} (session-scoped; persisted default unchanged)" }
     rpc_result(request,inventory_wire(config_report("{}",updated,true,summary)))
 }
