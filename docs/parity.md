@@ -100,7 +100,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Controls and text
 
-- [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns passed. The cause remains unknown.
+- [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns and the unchanged second full suite passed. The cause remains unknown.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
@@ -228,7 +228,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Localized app names — Verify the installed package. Compare preferred languages on both drivers and verify suggestion order, duplicate installations and malformed metadata against [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
 - [x] 0.188.0 launch guard — Both [protected host IDs](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L36-L39) were refused by uppercase ID, resolved display name and absolute path in the private probe.
 - [x] 0.188.0 switch validation — Mixed-case remote-debugging pipe and port switches in a name or path were rejected before the launch recorder. An ordinary control reached the recorder.
-- [ ] **Working now · Launch restrictions** — Compare [switch refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) with pinned Cua and verify that the active selection survives.
+- [x] 0.188.0 selection recovery — Pinned Cua and Ferro refused both [debugging switches](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) and kept the original fixture selected on the same connection.
+- [ ] **Working now · Launch restrictions** — Verify the combined launch and packed app suites, platform CI and installed runtime.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -246,7 +247,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.105.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.105.0) carries 0.186.0 via [#220](https://github.com/Helms-AI/ferro-marketplace/pull/220) and [#221](https://github.com/Helms-AI/ferro-marketplace/pull/221). The installed headers and runtimes matched. Eight settings and session checks, six packed app tests and the delayed first-window comparison passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged in order after required checks. The newest runtime on main is 0.187.0.
-- **Verification in progress** — [0.187.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52865500368) and a second full local suite are running after one cursor discrepancy.
+- **Verification in progress** — [0.187.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52865500368) is running. The unchanged second local run passed all 232 tests in 278 seconds.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -309,7 +310,7 @@ published archives separately from development results.
 | 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
-| 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | Selection recovery and installed checks are pending. |
+| 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | Selection recovery passed. Installed checks are pending. |
 
 The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
 
@@ -3693,3 +3694,7 @@ The fixture name is outside the pinned installed-app search roots. Cua reported 
 ## 0.188.0 — Protected launch targets
 
 [The guard tests](../ci/test_launch.py) use inert bundles and [a process-local recorder](../tests/fixtures/PackedLaunch.m) that intercepts Launch Services calls. Before the fix, four blocked cases reached the recorder. Both reserved IDs and both switch types now fail before launch. A control request still reaches the recorder. No browser debugging endpoint or permissions prompt is needed.
+
+The second full 0.187.0 run passed all 232 tests unchanged in 278 seconds. The original WebKit cursor discrepancy remains under controls and text.
+
+[The selection test](../tests/test_packed_apps.py) compared both switch spellings on the same private app. Version 0.187.0 reported an ordinary name miss. Pinned Cua and 0.188.0 both reported a debugging refusal and still listed the original selected PID on the next request.
