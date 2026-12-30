@@ -17,7 +17,7 @@ pub fn placement_cli(command: str, start: u64, limit: u64) -> u8 {
             value = std.sys.Env.raw_arg(i)
             i = i + 1u64
         } else { value = fragment(arg,split+1u64,arg.len()) }
-        if key == "app" || key == "window_id" { value = quoted(value) }
+        if key == "app" || key == "window_id" || (command == "focus-window" && key == "title") { value = quoted(value) }
         else if value == "" || number_end(value,0u64) != value.len() { return help_error() }
         if args.len() > 1u64 { args.push(",") }
         args.push(quoted(key))
@@ -25,6 +25,7 @@ pub fn placement_cli(command: str, start: u64, limit: u64) -> u8 {
         args.push(value)
     }
     args.push("}")
+    if command == "focus-window" { return print_result(focus_request(args)) }
     print_result(agent_placement(command,args))
 }
 
@@ -101,4 +102,191 @@ pub fn window_change_report(command: str, owner: WindowSelection, change: FrameC
     let values: str = if change.position { "\"x\":${first},\"y\":${second}" } else { "\"width\":${first},\"height\":${second}" }
     let details: str = "{\"tolerance\":2.0,\"units\":\"points\",\"verification_scope\":\"${scope}\"}"
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":${details},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[${step}],\"target\":${target},${values}}}"
+}
+
+pub struct FocusSelector {
+    pub app: str,
+    pub window: str,
+    pub title: str,
+}
+
+pub fn focus_selectors(args: str, mut query: FocusSelector) -> bool {
+    let start: u64 = whitespace(args,0u64)
+    if start >= args.len() || args.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(args,start,0u64)
+    if end <= start || whitespace(args,end) != args.len() { return false }
+    let pos: u64 = whitespace(args,start+1u64)
+    while pos < end-1u64 {
+        let name_end: u64 = string_end(args,pos)
+        let key: str = decode_target(fragment(args,pos,name_end))
+        let first: u64 = whitespace(args,whitespace(args,name_end)+1u64)
+        if args.byte(first) != 34u8 { return false }
+        let stop: u64 = string_end(args,first)
+        let value: str = decode_target(fragment(args,first,stop))
+        if value == "" { return false }
+        if key == "app" && query.app == "" { query.app = value }
+        else if key == "window_id" && query.window == "" { query.window = value }
+        else if key == "title" && query.title == "" { query.title = value }
+        else { return false }
+        pos = whitespace(args,stop)
+        if pos == end-1u64 { break }
+        pos = whitespace(args,pos+1u64)
+    }
+    query.app != "" || query.window != "" || query.title != ""
+}
+
+pub fn focus_missing(app: str) -> str {
+    let problem: str = "\"code\":\"WINDOW_NOT_FOUND\",\"message\":\"No matching window found\",\"suggestion\":\"Run 'list-windows' to see available windows and their IDs.\""
+    if app != "" {
+        let message: str = quoted("No running application matches '${app}'")
+        problem = "\"code\":\"APP_NOT_FOUND\",\"message\":${message},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\""
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{${problem},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn focus_request(args: str) -> str {
+    let query: FocusSelector = FocusSelector { app:"",window:"",title:"" }
+    if !focus_selectors(args,mut query) {
+        return reference_error("focus-window","INVALID_ARGS","Provide --window-id, --app, or --title to identify the window")
+    }
+    let scope: InventoryRequest = inventory_defaults()
+    scope.app = query.app
+    let report: str = listing_result("list-windows",scope)
+    if member(report,"ok") != "true" {
+        if member(member(report,"error"),"code") == "\"APP_NOT_FOUND\"" { return focus_missing(query.app) }
+        let error: str = member(report,"error")
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":${error}}"
+    }
+    let candidates: FocusCandidates = select_focus(member(report,"data"),query)
+    if candidates.count == 0u64 { return focus_missing("") }
+    if candidates.count > 1u64 { return focus_ambiguity(candidates) }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let answer: str = focus_candidate(candidates.row)
+    objc_autoreleasePoolPop(pool)
+    answer
+}
+
+pub struct FocusCandidates {
+    pub count: u64,
+    pub row: str,
+    pub summaries: str,
+    pub visible: bool,
+    pub accessible: bool,
+    pub focused: str,
+    pub focused_count: u64,
+}
+
+pub fn focus_candidates() -> FocusCandidates {
+    FocusCandidates { count:0u64,row:"",summaries:"",visible:false,accessible:false,focused:"",focused_count:0u64 }
+}
+
+pub fn consider_focus(row: str, mut result: FocusCandidates) {
+    let visible: str = member(row,"visible")
+    if visible != "true" && result.visible { return }
+    if visible == "true" && !result.visible {
+        result = focus_candidates()
+        result.visible = true
+    }
+    let focused: str = member(row,"is_focused")
+    if focused == "true" {
+        result.focused = row
+        result.focused_count = result.focused_count+1u64
+    }
+    let accessible: bool = member(row,"accessible") == "true"
+    if !accessible && result.accessible { return }
+    if accessible && !result.accessible {
+        result.accessible = true
+        result.count = 0u64
+        result.summaries = ""
+    }
+    result.count = result.count+1u64
+    result.row = row
+    if result.count <= 10u64 {
+        let id: str = member(row,"id")
+        let title: str = member(row,"title")
+        if result.count > 1u64 { result.summaries.push(",") }
+        result.summaries.push("{\"id\":${id},\"title\":${title},\"is_focused\":${focused},\"visible\":${visible}}")
+    }
+}
+
+pub fn select_focus(rows: str, query: FocusSelector) -> FocusCandidates {
+    let result: FocusCandidates = focus_candidates()
+    let pos: u64 = 1u64
+    while pos+1u64 < rows.len() {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos { return focus_candidates() }
+        let row: str = fragment(rows,pos,end)
+        pos = end+1u64
+        if query.window != "" {
+            if query.window != decode_target(member(row,"id")) { continue }
+        } else if query.title != "" && !title_contains(decode_target(member(row,"title")),query.title) { continue }
+        consider_focus(row,mut result)
+    }
+    if result.focused_count == 1u64 {
+        result.count = 1u64
+        result.row = result.focused
+    }
+    result
+}
+
+pub fn focus_ambiguity(matches: FocusCandidates) -> str {
+    let count: u64 = matches.count
+    let list: str = matches.summaries
+    let cut: str = if count > 10u64 { "true" } else { "false" }
+    let details: str = "{\"candidate_count\":${count},\"candidate_summaries_truncated\":${cut},\"candidates\":[${list}]}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"AMBIGUOUS_TARGET\",\"message\":\"More than one window matches the focus target\",\"suggestion\":\"Run 'list-windows' and retry with --window-id <id>.\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn focus_candidate(row: str) -> str {
+    let owner: WindowSelection = no_selection()
+    owner.app = decode_target(member(row,"app_name"))
+    owner.window = decode_target(member(row,"id"))
+    owner.pid = decimal_digits(member(row,"pid")).to_i32()
+    owner.instance = decode_target(member(row,"process_instance"))
+    if owner.instance == "" || owner.pid <= 0i32 || owner.app == "" || saved_window_id(owner.window) == 0u32 {
+        return reference_error("focus-window","ACTION_NOT_SUPPORTED","Incomplete window identity")
+    }
+    if AXIsProcessTrusted() == 0u8 { return reference_error("focus-window","PERM_DENIED","Accessibility permission required") }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return reference_error("focus-window","INTERNAL","Cannot open the interaction lease") }
+    let status: i32 = sqlite3_exec(lease,"BEGIN IMMEDIATE".as_cstr(),Ptr.null(),Ptr.null(),Ptr.null())
+    let response: str = if status == 0i32 { confirm_focus(owner) }
+        else if status == 5i32 || status == 6i32 { reference_error("focus-window","TIMEOUT","Another interaction is still running") }
+        else { reference_error("focus-window","INTERNAL","Cannot acquire the interaction lease") }
+    let _ = sqlite3_close(lease)
+    response
+}
+
+pub fn focus_unverified(message: str, changed: bool) -> str {
+    let text: str = quoted(message)
+    let delivery: str = if changed { "delivered_unverified" } else { "delivery_uncertain" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":${text},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn confirm_focus(owner: WindowSelection) -> str {
+    let outcome: FrameResult = focus_selected_window(owner)
+    if outcome.code != 0i32 {
+        if outcome.attempted { return focus_unverified(outcome.message,outcome.changed) }
+        let code: str = if outcome.code == -7i32 { "WINDOW_NOT_FOUND" } else if outcome.code == -16i32 { "APP_UNRESPONSIVE" } else { "ACTION_FAILED" }
+        return reference_error("focus-window",code,outcome.message)
+    }
+    let selector: FocusSelector = FocusSelector { app:owner.app,window:owner.window,title:"" }
+    let deadline: u64 = monotonic_ms()+750u64
+    let confirmed: bool = false
+    while monotonic_ms() < deadline {
+        let sink: InventorySink = text_inventory()
+        let unused: WindowSelection = no_selection()
+        let rows: str = collect_window_scope(owner.app,false,"",WindowScope.AppInventory,deadline,mut unused,mut sink)
+        let current: FocusCandidates = select_focus(rows,selector)
+        let row: str = current.row
+        if !sink.failed && current.count == 1u64 && member(row,"is_focused") == "true" &&
+           decimal_digits(member(row,"pid")).to_i32() == owner.pid && decode_target(member(row,"process_instance")) == owner.instance {
+            if confirmed && monotonic_ms() < deadline {
+                return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus-window\",\"data\":{\"focused\":${row}}}"
+            }
+            confirmed = true
+        } else { confirmed = false }
+        pause_ms(50u64)
+    }
+    focus_unverified("Window focus did not settle on the requested window",true)
 }

@@ -188,7 +188,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `surface`, `text`, `timeout_ms`, `value`, `window_id` | — | `64a208c5273c` | different schema |
 | `desktop_focus` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
-| `desktop_focus_window` | `app`, `title`, `window_id` | — | `9b2012812e99` | absent |
+| `desktop_focus_window` | `app`, `title`, `window_id` | — | `9b2012812e99` | same schema |
 | `desktop_get` | `property`, `ref_id*` | — | `860aa36c6f85` | different schema |
 | `desktop_hover` | `duration`, `ref_id`, `timeout_ms`, `xy` | — | `9424765cc79c` | absent |
 | `desktop_is` | `property`, `ref_id*` | — | `9508eeda2fa0` | different schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-43 advertised tools.
+44 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -391,6 +391,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `surface`, `text`, `timeout_ms`, `value`, `window_id` | — | `23c602f2e126` | same schema |
 | `desktop_focus` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
+| `desktop_focus_window` | `app`, `title`, `window_id` | — | `9b2012812e99` | same schema |
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_highlight` | `ref_ids*` | — | `fa9459cccdf1` | same schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |

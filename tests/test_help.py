@@ -82,7 +82,7 @@ class Help(unittest.TestCase):
         self.assertEqual({k for k, row in entries.items() if row["mutates_ui"]},
                          {"highlight", "scroll", "scroll-to", "expand", "collapse", "mouse-move", "click", "focus", "clear", "set-value", "toggle", "check", "uncheck",
                           "clipboard-set", "clipboard-clear", "call clipboard_write",
-                          "call click", "call set_value", "call set_window_frame", "move-window", "resize-window", "minimize", "maximize", "restore", "call", "mcp"})
+                          "call click", "call set_value", "call set_window_frame", "focus-window", "move-window", "resize-window", "minimize", "maximize", "restore", "call", "mcp"})
         self.assertEqual(json.loads(entries["call get_window_state"]["example_argv"][-1])["include_screenshot"], False)
         self.assertEqual(entries["set-value"]["example_argv"][-1], "Example query")
         self.assertEqual(entries["call click"]["mcp_tool"], "click")

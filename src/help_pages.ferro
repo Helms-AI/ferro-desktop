@@ -335,6 +335,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects: "Sends one background accessibility press. Verify the effect before any retry. No coordinate fallback.",
         }
     }
+    if tool == "desktop_focus_window" {
+        return HelpPage {
+            path:"focus-window",usage:"ferro-desktop focus-window [--window-id ID] [--app NAME] [--title TEXT]",
+            options:"Supply at least one selector. An ID takes precedence over a partial, case-sensitive title. Use --app to constrain the process.",
+            argv:"[\"ferro-desktop\",\"focus-window\",\"--window-id\",\"w-123\"]",
+            output:"The confirmed window in data.focused.",
+            effects:"Brings an application to the front and changes keyboard focus.",
+        }
+    }
     if tool == "desktop_minimize" || tool == "desktop_maximize" || tool == "desktop_restore" {
         let action: str = fragment(tool,8u64,tool.len())
         return HelpPage {
@@ -384,7 +393,7 @@ pub fn session_guide() -> str {
 
 pub fn help_mutation(tool: str) -> str {
     let gateway: bool = tool == "call" || tool == "mcp"
-    let mutation: str = if gateway || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
+    let mutation: str = if gateway || tool == "desktop_focus_window" || tool == "desktop_minimize" || tool == "desktop_restore" || tool == "desktop_maximize" || tool == "desktop_clipboard_set" || tool == "desktop_clipboard_clear" || tool == "clipboard_write" || tool == "desktop_scroll" || tool == "desktop_highlight" || tool == "desktop_mouse_move" || tool == "click" || tool == "set_value" || tool == "set_window_frame" || tool == "desktop_move_window" || tool == "desktop_resize_window" || (control_command(quoted(tool)) != "" && tool != "desktop_get" && tool != "desktop_is") { "true" } else { "false" }
     mutation
 }
 

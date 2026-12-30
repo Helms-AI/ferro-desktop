@@ -12,6 +12,31 @@ from test_interop import BINARY, run_driver
 
 
 class Placement(unittest.TestCase):
+    def test_focus_window_protocol(self) -> None:
+        app = "FerroNoSuchWindow97"
+        request = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_focus_window"}}
+        for args,code in (({"app":app},"APP_NOT_FOUND"),({"window_id":"w-4294967294"},"WINDOW_NOT_FOUND"),
+                          ({"app":app,"title":"Example"},"APP_NOT_FOUND"),({},"INVALID_ARGS")):
+            with self.subTest(args=args):
+                flags = [part for key,value in args.items() for part in ("--"+key.replace("_","-"),value)]
+                proc = subprocess.run([BINARY,"focus-window",*flags],capture_output=True,text=True,timeout=10)
+                self.assertEqual(proc.returncode,1)
+                cli = json.loads(proc.stdout)
+                self.assertEqual(cli["command"],"focus-window")
+                self.assertEqual(cli["error"]["code"],code)
+                request["params"]["arguments"] = args
+                reply = json.loads(run_driver("mcp",stdin=json.dumps(request)+"\n"))["result"]
+                self.assertEqual(reply["structuredContent"],cli)
+        for params in ({"app":app,"title":42},{"app":app,"window_id":""},{"app":app,"pid":1}):
+            request["params"]["arguments"] = params
+            answer = json.loads(run_driver("mcp",stdin=json.dumps(request)+"\n"))["result"]["structuredContent"]
+            self.assertEqual(answer["error"]["code"],"INVALID_ARGS")
+        duplicate = subprocess.run([BINARY,"focus-window","--app",app,"--app",app],capture_output=True,timeout=10)
+        self.assertEqual(json.loads(duplicate.stdout)["error"]["code"],"INVALID_ARGS")
+        page = json.loads(run_driver("help","focus-window","--json"))["commands"][0]
+        self.assertIn("--title",page["usage"])
+        self.assertEqual(set(page["input_schema"]["properties"]),{"app","window_id","title"})
+
     def test_agent_catalog(self) -> None:
         request = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list"})
         tools = json.loads(run_driver("mcp",stdin=request+"\n"))["result"]["tools"]

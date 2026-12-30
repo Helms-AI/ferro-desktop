@@ -49,6 +49,58 @@ def invoke(probe: Probe, pid: int, window: int, frame: Bounds, *flags: str) -> s
 
 
 class LivePlacement(unittest.TestCase):
+    def test_focus_window(self) -> None:
+        pinned("deps/agent-desktop")
+        name = "FerroFocusComparison"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                "capabilities":{},"clientInfo":{"name":"ferro-fixture","version":"1.0.0"}}}
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            home = Path(directory)
+            pin = Probe(AGENT,home)
+            rows = json.loads(pin.run("list-windows","--app",name))["data"]
+            self.assertEqual(len(rows),2)
+            one = next(row["id"] for row in rows if "One" in row["title"])
+            two = next(row["id"] for row in rows if "Two" in row["title"])
+            ambiguity: list[str] = []
+            for binary in (AGENT,FERRO):
+                result = subprocess.run([binary,"focus-window","--app",name],cwd=home,
+                    env={"PATH":os.defpath,"HOME":directory,"DO_NOT_TRACK":"1"},
+                    capture_output=True,text=True,timeout=10)
+                self.assertEqual(result.returncode,1)
+                problem = json.loads(result.stdout)
+                self.assertEqual(problem["error"]["code"],"AMBIGUOUS_TARGET")
+                ambiguity.append(json.dumps(problem,sort_keys=True))
+            self.assertEqual(ambiguity[0],ambiguity[1])
+            baseline: list[str] = []
+            for binary in (AGENT,FERRO):
+                probe = Probe(binary,home)
+                replies: list[str] = []
+                for use_mcp in (False,True):
+                    for args,expected in (({"app":name,"title":"One"},one),
+                                          ({"window_id":two,"title":"One"},two),
+                                          ({"app":name},two)):
+                        if use_mcp:
+                            call = {"jsonrpc":"2.0","method":"tools/call","id":2,"params":{
+                                "name":"desktop_focus_window","arguments":args}}
+                            lines = [json.dumps(init),'{"jsonrpc":"2.0","method":"notifications/initialized"}',json.dumps(call)]
+                            frames = probe.run("mcp",stdin="\n".join(lines)+"\n")
+                            payload = next(json.loads(row) for row in frames.splitlines() if json.loads(row).get("id")==2)
+                            response = payload["result"]["structuredContent"]
+                        else:
+                            flags = [part for key,value in args.items() for part in ("--"+key.replace("_","-"),value)]
+                            response = json.loads(probe.run("focus-window",*flags))
+                        self.assertEqual(response["data"]["focused"]["id"],expected)
+                        current = json.loads(pin.run("list-windows","--app",name))["data"]
+                        self.assertEqual([row["id"] for row in current if row["is_focused"]],[expected])
+                        replies.append(json.dumps(response,sort_keys=True))
+                if binary == AGENT:
+                    baseline = replies
+                else:
+                    self.assertEqual(replies,baseline)
+
     def test_agent_commands(self) -> None:
         pinned("deps/agent-desktop")
         name = "FerroAgentPlacement"
