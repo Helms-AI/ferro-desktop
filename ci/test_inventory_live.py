@@ -15,6 +15,9 @@ class PinnedInventory(unittest.TestCase):
                      "Cua text-only MCP", "Ferro MCP", "desktop_check", "desktop_wait"):
             with self.subTest(text=text):
                 self.assertIn(text, result.stdout, "Missing upstream contract")
+        for name in ("desktop_get","desktop_is"):
+            row = next(line for line in result.stdout.splitlines() if line.startswith("| `"+name+"` |"))
+            self.assertIn("same schema",row)
         legacy = result.stdout.split("## Cua legacy MCP",1)[1].split("## Cua text-only MCP",1)[0]
         for name in ("start_session","list_sessions","get_session","end_session"):
             row = next(line for line in legacy.splitlines() if line.startswith("| `"+name+"` |"))

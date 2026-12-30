@@ -199,6 +199,8 @@ pub fn linux_attempt(session: str, refs: References, command: str, token: str, i
 }
 
 pub fn linux_dispatch(session: str, refs: References, command: str, args: ControlArgs, headed: bool) -> str {
+    let invalid: str = property_error(command,args.value,true)
+    if invalid != "" { return invalid }
     let token: str = args.token
     let input: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
     if !disclosure_command(command) && !(waits_for_enablement(command) && args.timeout != "") { return linux_attempt(session,refs,command,token,input,headed) }

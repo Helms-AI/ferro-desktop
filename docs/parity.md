@@ -2179,3 +2179,15 @@ when the upstream driver ignores an unused probe option.
 [Drift](https://github.com/trycua/cua/compare/29ec1086c480faa2c56ad57d3b34c3749d579f50...f3d32d8f9114e356d5411b2e64bdcb3cad8774c3)
 on 2026-12-30 brought Cua to 358 commits ahead. Only the Rust lockfile
 changed under libs/cua-driver. agent-desktop remains at 433a9ca.
+
+### Reference property options (0.108.0)
+
+The desktop_get and desktop_is schema fingerprints match the pin,
+including the text and visible defaults. The shared parser accepts
+a separate or attached property argument before or after a reference,
+rejects duplicates and validates names before snapshot access.
+Linux retains the additional editable state. The GTK comparison
+checks field content, enabled state and invalid property precedence
+against the pinned CLI. Windows compares the two valid option forms
+on its edit fixture. Property-specific applicability, live bounds and
+content across all roles remain separate behavioral checks.

@@ -189,6 +189,8 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
 }
 
 pub fn control_result(refs: References, command: str, args: ControlArgs) -> str {
+    let invalid: str = property_error(command,args.value,false)
+    if invalid != "" { return invalid }
     let token: str = args.token
     let input: str = args.value
     if command == "scroll" {
