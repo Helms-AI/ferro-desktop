@@ -843,27 +843,29 @@ class Windows(unittest.TestCase):
         empty = json.loads(self.cli(self.binary,"clipboard-get"))
         self.assertEqual(empty["data"],{"type":"text","found":False})
         self.assertIn("UTF-16",self.cli(self.binary,"clipboard-get","--help"))
-        holder = tk.Tk()
-        holder.withdraw()
-        try:
-            hwnd = wintypes.HWND(holder.winfo_id())
-            self.assertTrue(self.user.OpenClipboard(hwnd))
-            self.user.GetOpenClipboardWindow.restype = wintypes.HWND
+        with self.subTest(case="held clipboard"):
+            holder = tk.Tk()
+            holder.withdraw()
             try:
-                with tempfile.TemporaryDirectory() as home:
-                    for binary in (self.pin,self.binary):
-                        busy = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
-                                              env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
-                        self.assertEqual(self.user.GetOpenClipboardWindow(),hwnd.value)
-                        self.assertNotEqual(busy.returncode,0)
-                        self.assertEqual(json.loads(busy.stdout)["error"]["code"],"TIMEOUT")
+                hwnd = wintypes.HWND(holder.winfo_id())
+                self.assertTrue(self.user.OpenClipboard(hwnd))
+                self.user.GetOpenClipboardWindow.restype = wintypes.HWND
+                try:
+                    with tempfile.TemporaryDirectory() as home:
+                        for binary in (self.pin,self.binary):
+                            busy = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
+                                                  env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                            self.assertEqual(self.user.GetOpenClipboardWindow(),hwnd.value)
+                            self.assertNotEqual(busy.returncode,0)
+                            self.assertEqual(json.loads(busy.stdout)["error"]["code"],"TIMEOUT")
+                finally:
+                    self.assertTrue(self.user.CloseClipboard())
             finally:
-                self.assertTrue(self.user.CloseClipboard())
-        finally:
-            holder.destroy()
+                holder.destroy()
         expected = 'Ferro "雪" 🌐'
         with tempfile.TemporaryDirectory() as home:
-            self.check_stalled_owner(home)
+            with self.subTest(case="stalled owner"):
+                self.check_stalled_owner(home)
             script = ("Add-Type -AssemblyName System.Windows.Forms; "
                       "[System.Windows.Forms.Clipboard]::SetText($env:FIXTURE_TEXT)")
             subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
