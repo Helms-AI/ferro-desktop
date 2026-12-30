@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.188.0
+
+- Reject remote-debugging port and pipe switches and protected permission
+  hosts in macOS packed launch before handing the request to Launch Services.
+
 ## 0.187.0
 
 - Match installed macOS apps in packed MCP by localized names and unique

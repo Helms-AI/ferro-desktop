@@ -206,7 +206,11 @@ pub fn focus_packed_window(pid: i32, id: i64, instance: str) -> str {
 pub fn packed_launch(request: RequestContext, name: str, focus: bool, mut selection: PackedSelection) -> str {
     let check_pool: Ptr = objc_autoreleasePoolPush()
     let blank: bool = exact_trim(name) == ""
+    let debugging: bool = debugging_switch(name)
+    let host: bool = permission_host(ns_string(name))
     objc_autoreleasePoolPop(check_pool)
+    if debugging { return packed_message(request,"launch refused: remote-debugging switches are not allowed",true) }
+    if host { return packed_message(request,"launch refused: protected host",true) }
     if blank { return packed_message(request,"empty app name",true) }
     let path: bool = name.byte(0u64) == 47u8
     if !path && !launch_identifier(name) { return packed_message(request,"launch failed: expected an app name or bundle identifier",true) }
@@ -224,6 +228,7 @@ pub fn packed_launch(request: RequestContext, name: str, focus: bool, mut select
         }
         objc_autoreleasePoolPop(pool)
         if status == -7i32 { return packed_message(request,"No process to select yet. Call apps to list apps.",false) }
+        if status == -14i32 { return packed_message(request,"launch refused: protected host",true) }
         if status == -15i32 { return packed_message(request,"launch failed: multiple instances match",true) }
         return packed_message(request,"launch failed: unable to verify application",true)
     }

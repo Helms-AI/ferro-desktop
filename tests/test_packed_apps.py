@@ -116,6 +116,30 @@ class PackedApps(unittest.TestCase):
                 properties = replies[2]["result"]["tools"][0]["inputSchema"]["properties"]
                 self.assertEqual(properties["launch"]["minLength"],1)
 
+    def test_debugging_refusal_retains_selection(self) -> None:
+        name = "FerroPolicy"+uuid.uuid4().hex[:12]
+        bundle = build_fixture(name,"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        app = Fixture(bundle)
+        self.addCleanup(app.close)
+        with selectors.DefaultSelector() as selector:
+            selector.register(app.stdout,selectors.EVENT_READ)
+            self.assertTrue(selector.select(5))
+            self.assertEqual(app.stdout.readline().strip(),"ready")
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            for switch in ("--REMOTE-DEBUGGING-PIPE","--remote-debugging-port=0"):
+                with self.subTest(driver=driver.name,switch=switch):
+                    lines = exchange(driver,app.pid,launch=name+" "+switch,preselect=True)
+                    results = {json.loads(line)["id"]:json.loads(line)["result"] for line in lines
+                               if "id" in json.loads(line)}
+                    self.assertIn(f"(pid {app.pid})",results[3]["content"][0]["text"])
+                    self.assertTrue(results[4]["isError"])
+                    self.assertIn("remote-debugging",results[4]["content"][0]["text"].lower())
+                    self.assertTrue(results[5]["isError"])
+                    self.assertTrue(f"Selected: {app.pid}." in results[6]["content"][0]["text"])
+
     def test_duplicate_bundle(self) -> None:
         name = "FerroTwin"+uuid.uuid4().hex[:12]
         bundle = build_fixture(name,"tests/fixtures/Windows.swift")
