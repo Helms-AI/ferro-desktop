@@ -34,6 +34,7 @@ pub fn wait_result(q: WaitQuery, mut refs: References, session: str, persist: bo
     let observed: str = ""
     let query: SnapshotQuery = default_query()
     query.app = q.app
+    query.deadline = start + timeout
     query.filter.active = true
     query.filter.selection = "wait"
     query.filter.text = normalized_wait_text(q.text)
@@ -60,6 +61,12 @@ pub fn wait_result(q: WaitQuery, mut refs: References, session: str, persist: bo
                     return reference_error("wait", code, decode_target(member(last, "message")))
                 }
             } else {
+                // The last native call can finish after the traversal budget.
+                // Never publish its partial references or report a late match.
+                if monotonic_ms() >= query.deadline {
+                    discard(mut candidate)
+                    break
+                }
                 let found: bool = if q.count == "" { matches.total > 0u64 } else { matches.complete && matches.total == decimal_digits(q.count) }
                 if found {
                     if persist && !remember(candidate, session, query.depth) {

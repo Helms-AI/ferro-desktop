@@ -1,5 +1,14 @@
 # Ferro Desktop releases
 
+## 0.172.0
+
+- Read macOS accessibility structure in batches for fresh snapshots,
+  filtered searches and text waits. Fall back to individual reads on incomplete batches.
+- Skip rendering control states during searches and text waits. Preserve
+  state predicates, reference registration and secure-field checks.
+- Apply the macOS text wait deadline during traversal. Discard late
+  matches before they can replace session references.
+
 ## 0.171.0
 
 - Save and reset macOS packed image preferences across connections.
