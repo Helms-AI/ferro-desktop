@@ -9,6 +9,7 @@ pub struct CaptureQuery {
     pub instance: str,
     pub maximum: u64,
     pub frame_only: bool,
+    pub jpeg_quality: u64,
 }
 
 pub struct Captured {
@@ -23,7 +24,7 @@ pub struct Captured {
 }
 
 pub fn new_capture() -> CaptureQuery {
-    CaptureQuery { app: "", window: "", screen: "", path: "", pid: 0i32, instance: "", maximum: 0u64, frame_only: false }
+    CaptureQuery { app: "", window: "", screen: "", path: "", pid: 0i32, instance: "", maximum: 0u64, frame_only: false, jpeg_quality: 0u64 }
 }
 
 pub fn empty_capture() -> Captured {
@@ -135,14 +136,14 @@ pub fn screenshot_mcp(request: RequestContext, raw: str) -> str {
     let text: str = quoted(result)
     let prefix: str = "{\"type\":\"text\",\"text\":${text}},"
     let tail: str = "],\"structuredContent\":${result},\"isError\":false}"
-    image_response(request, image, prefix, tail)
+    image_response(request, image, prefix, tail, "image/png")
 }
 
 // Stdio is serialized. Write the large, already base64-safe payload once,
 // then let the regular frame writer finish this same JSON-RPC line.
-pub fn image_response(request: RequestContext, encoded: Ptr, before: str, tail: str) -> str {
+pub fn image_response(request: RequestContext, encoded: Ptr, before: str, tail: str, mime: str) -> str {
     let start: str = rpc_open(request)
-    std.sys.Stdio.write_out("${start}\"content\":[${before}{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"")
+    std.sys.Stdio.write_out("${start}\"content\":[${before}{\"type\":\"image\",\"mimeType\":\"${mime}\",\"data\":\"")
     stream_image(encoded)
     CFRelease(encoded)
     "\"}${tail}}"

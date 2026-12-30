@@ -1,4 +1,4 @@
-"""Capture only the named disposable fixture and compare decoded PNGs."""
+"""Capture only the named disposable fixture and compare decoded PNG and JPEG output."""
 import base64
 import json
 from pathlib import Path
@@ -40,9 +40,12 @@ class CaptureContract(unittest.TestCase):
         init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                 "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                            "clientInfo": {"name": "fixture", "version": "1.0"}}}
-        for limit in (0, 160):
-            args = {"pid": self.row["pid"], "window_id": int(self.row["id"][2:]),
-                    "include_accessibility_tree": False, "screenshot_format": "png", "max_image_dimension": limit}
+        for limit, encoding, quality in ((0, "png", None), (160, "png", None),
+                                         (0, "jpeg", None), (160, "jpeg", 1), (160, "jpeg", 95)):
+            args: dict[str, str | int] = {"pid": self.row["pid"], "window_id": int(self.row["id"][2:]),
+                    "include_accessibility_tree": False, "screenshot_format": encoding, "max_image_dimension": limit}
+            if quality is not None:
+                args["screenshot_quality"] = quality
             call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                     "params": {"name": "get_window_state", "arguments": args}}
             frames = [json.dumps(init), '{"jsonrpc":"2.0","method":"notifications/initialized"}', json.dumps(call)]
@@ -56,11 +59,17 @@ class CaptureContract(unittest.TestCase):
                 raw = Probe(binary, self.temp).run("mcp", *flags, "--legacy-mcp", stdin=stream)
                 response = next(m["result"] for m in map(json.loads, raw.splitlines()) if m.get("id") == 2)
                 data = response["structuredContent"]
+                self.assertEqual([block["type"] for block in response["content"]], ["image", "text"],
+                                 (binary.name, encoding, quality, limit, data.get("code")))
                 image, text = response["content"]
-                self.assertEqual(image["mimeType"], "image/png")
+                self.assertEqual(image["mimeType"], f"image/{encoding}")
                 self.assertEqual(sample(self.bundle, base64.b64decode(image["data"], validate=True)),
                                  (data["screenshot_width"], data["screenshot_height"], "Blue"))
-                self.assertIn(data["capture_id"], text["text"])
+                if encoding == "png":
+                    self.assertIn(data["capture_id"], text["text"])
+                else:
+                    self.assertNotIn("capture_id", data)
+                    self.assertNotIn("capture_id=", text["text"])
                 observations.append([data.get(key) for key in fields])
             self.assertEqual(observations[0], observations[1])
 

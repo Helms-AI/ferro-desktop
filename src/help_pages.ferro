@@ -493,9 +493,9 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "get_window_state" {
         return HelpPage {
             path: "call get_window_state", usage: "ferro-desktop call get_window_state JSON [--text] [--screenshot-out-file PATH]",
-            options: "Required numeric pid and window_id from list_windows. include_accessibility_tree and include_screenshot default to true. tree_format is markdown (default), elements or both. query filters rendered rows, with | for alternatives. max_elements defaults to 2000. max_depth bounds the projected hierarchy. timeout_ms defaults to 1000 (100–120000).\nUse screenshot_format png, max_image_dimension 1366 (default) or 0 for native size. Choose screenshot_out_file or --screenshot-out-file, never both. Alias get_window_state.",
+            options: "Required numeric pid and window_id from list_windows. include_accessibility_tree and include_screenshot default to true. tree_format is markdown (default), elements or both. query filters rendered rows, with | for alternatives. max_elements defaults to 2000. max_depth bounds the projected hierarchy. timeout_ms defaults to 1000 (100–120000).\nUse screenshot_format png (default) or jpeg. Only JPEG accepts screenshot_quality from 1 to 95 (default 85). Set max_image_dimension 1366 (default) or 0 for native size. Choose screenshot_out_file or --screenshot-out-file, never both. Alias get_window_state.",
             argv: "[\"ferro-desktop\",\"call\",\"get_window_state\",\"{\\\"pid\\\":123,\\\"window_id\\\":456,\\\"tree_format\\\":\\\"both\\\",\\\"include_screenshot\\\":false,\\\"query\\\":\\\"Search | Open\\\"}\"]",
-            output: "Check truncated, elements_complete and tree_markdown or elements[]. Keep element_token and ui_tree_revision together. Images use screenshot_png_b64 on the CLI.",
+            output: "Check truncated, elements_complete and tree_markdown or elements[]. Keep element_token and ui_tree_revision together. Read screenshot_mime_type before decoding screenshot_png_b64 on the CLI.",
             effects: "Reads Accessibility and captures a PNG by default. For tree only disable include_screenshot and omit file destinations. A path can overwrite a file. Refresh retires prior tokens for this window and session.",
         }
     }

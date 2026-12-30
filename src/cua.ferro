@@ -75,7 +75,8 @@ pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope
         let data: str = result.structured
         let text: str = quoted(result.content)
         let tail: str = ",{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}}"
-        return image_response(request, image, "", tail)
+        let mime: str = if decode_target(member(data,"screenshot_mime_type")) == "image/jpeg" { "image/jpeg" } else { "image/png" }
+        return image_response(request, image, "", tail, mime)
     }
     rpc_result(request, inventory_wire(result))
 }

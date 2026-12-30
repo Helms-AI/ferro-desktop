@@ -161,6 +161,46 @@ class Capture(unittest.TestCase):
             else:
                 self.assertEqual(max(width,height),expected)
 
+    def test_window_jpeg(self) -> None:
+        args: dict[str, str | int] = {"pid": self.owner.pid, "window_id": int(self.red[2:]),
+                                      "include_accessibility_tree": False, "max_image_dimension": 160,
+                                      "screenshot_format": "jpeg"}
+        def quantization(image: bytes) -> bytes:
+            self.assertTrue(image.startswith(b"\xff\xd8"))
+            self.assertTrue(image.endswith(b"\xff\xd9"))
+            start = image.index(b"\xff\xdb") + 2
+            return image[start:start + int.from_bytes(image[start:start + 2], "big")]
+
+        result = json.loads(run_driver("call", "get_window_state", json.dumps(args)))
+        self.assertEqual(result["screenshot_mime_type"], "image/jpeg")
+        self.assertNotIn("capture_id", result)
+        default = base64.b64decode(result["screenshot_png_b64"], validate=True)
+        width, height, color = sample(self.bundle, default)
+        self.assertEqual((max(width, height), color), (160, "Red"))
+        self.assertEqual((result["screenshot_width"], result["screenshot_height"]), (width, height))
+        for flags in ((), ("--legacy-mcp",)):
+            reply = json.loads(rpc("get_window_state", {"screenshot_quality": 85, **args}, *flags))["result"]
+            image, _ = reply["content"]
+            self.assertEqual(image["mimeType"], "image/jpeg")
+            self.assertEqual(reply["structuredContent"]["screenshot_mime_type"], "image/jpeg")
+            self.assertEqual(quantization(base64.b64decode(image["data"], validate=True)), quantization(default))
+        path = self.directory / "window.jpg"
+        reply = json.loads(rpc("get_window_state", {**args, "screenshot_quality": 15,
+                               "screenshot_out_file": str(path), "include_screenshot": False}))["result"]
+        self.assertEqual([item["type"] for item in reply["content"]], ["text"])
+        self.assertEqual(reply["structuredContent"]["screenshot_file_path"], str(path))
+        self.assertNotEqual(quantization(path.read_bytes()), quantization(default))
+        self.assertEqual(sample(self.bundle, path.read_bytes())[2], "Red")
+
+    def test_window_encoding_errors(self) -> None:
+        path = self.directory / "rejected.jpg"
+        for options in ({"screenshot_quality": 50}, {"screenshot_format": "png", "screenshot_quality": 85},
+                        *({"screenshot_format": "jpeg", "screenshot_quality": q} for q in (0, 96, True, "85"))):
+            result = json.loads(rpc("get_window_state", {**options, "pid": self.owner.pid,
+                                "window_id": int(self.red[2:]), "screenshot_out_file": str(path)}))["result"]
+            self.assertTrue(result["isError"])
+            self.assertFalse(path.exists())
+
     def test_capture_cua_window(self) -> None:
         key = int(self.red[2:])
         args = {"pid": self.owner.pid, "window_id": key, "include_accessibility_tree": False,
