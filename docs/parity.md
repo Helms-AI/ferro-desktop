@@ -127,7 +127,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `drag`
 - [ ] `end_session`
 - [ ] `get_agent_cursor_state`
-- [ ] `get_desktop_state` — display and pointer metadata on macOS.
+- [ ] `get_desktop_state` — display and pointer metadata on macOS and X11.
 - [ ] `get_session`
 - [ ] `get_window_state`
 - [ ] `hover`
@@ -1576,3 +1576,24 @@ nine additional filters. These included the window class, a title-only
 substring, the interpreter name, an absent name, empty and whitespace
 names, Unicode padding and PID and visibility combinations. All 52
 decoded responses and exit statuses matched on Linux arm64.
+
+## 0.76.0 · X11 desktop metadata
+
+The Linux provider reuses the macOS metadata schema and parser. A private
+Xvfb test checks the default screen against display inventory, reads a
+known pointer position, and exercises both modes over MCP after malformed
+requests. Missing displays and simulated Wayland fail closed. Neither
+path captures pixels or needs XTEST. The test uses XTEST only to set up
+the pointer position. Optional session labels do not select another display.
+Independent screens, fractional scaling, live display changes, native
+Wayland, screenshots, annotation and session routing remain open.
+
+Eight metadata readings matched Cua Driver 0.87.0 on Linux arm64.
+Each private X server returned 1280 × 1024 and scale 1. With Openbox
+the pointer moved from (640, 512) to (87, 201). Without a manager it
+returned to the center between clients, so only the managed case
+demonstrates a second position.
+
+The [next six upstream commits](https://github.com/trycua/cua/compare/65dd6a8d2cc2bd6853362ac2e071e81294e2307f...44e318e0f5009c9c853479b1e76f2ffdbb8d9ba1)
+changed only rust/Cargo.lock under libs/cua-driver. The agent-desktop
+head remained 433a9ca. This comparison leaves both source pins in place.

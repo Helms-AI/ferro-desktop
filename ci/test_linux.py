@@ -913,6 +913,32 @@ class LinuxDesktop(unittest.TestCase):
     def test_scroll_pin(self) -> None:
         self.scroll_fixture(os.environ["AGENT_DESKTOP_LINUX"])
 
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
+    def test_desktop_metadata(self) -> None:
+        bounds = json.loads(self.cli("list-displays"))["data"][0]["bounds"]
+        display = {"width":bounds["width"],"height":bounds["height"],"scale_factor":1.0}
+        self.assertEqual(json.loads(self.cli("call","get_desktop_state",'{"metadata_only":"display"}')),display)
+        self.cli("--headed","mouse-move","--xy","221,314")
+        point = {"source":"x11","x":221,"y":314}
+        self.assertEqual(json.loads(self.cli("get_desktop_state",'{"metadata_only":"pointer"}')),point)
+        args = [{},{"metadata_only":"screen"},{"metadata_only":False},{"metadata_only":"display","include_screenshot":True},
+                {"metadata_only":"pointer","session":"probe"},{"metadata_only":"display"}]
+        frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                             "params":{"name":"get_desktop_state","arguments":a}}) for i,a in enumerate(args)]
+        replies = list(map(json.loads,subprocess.check_output([self.bin,"mcp"],input="\n".join(frames)+"\n",
+                                                           text=True,timeout=10).splitlines()))
+        self.assertEqual([r["id"] for r in replies],list(range(len(args))))
+        for failure in replies[:-2]: self.assertEqual(failure["error"]["code"],-32602)
+        for reply,expected in zip(replies[-2:],(point,display),strict=True):
+            self.assertFalse(reply["result"]["isError"])
+            self.assertEqual(reply["result"]["structuredContent"],expected)
+            self.assertEqual([c["type"] for c in reply["result"]["content"]],["text"])
+        for values in ({"DISPLAY":""},{"WAYLAND_DISPLAY":"wayland-test"},{"XDG_SESSION_TYPE":"wayland"}):
+            result = subprocess.run([self.bin,"get_desktop_state",'{"metadata_only":"pointer"}'],
+                                    env={**os.environ,**values},capture_output=True,timeout=4)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stdout)["code"],"unavailable")
+
     def test_display_inventory(self) -> None:
         response = json.loads(self.cli("list-displays"))
         self.assertTrue(response["ok"],response)
@@ -1496,7 +1522,10 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),27)
+        self.assertEqual(len(pages),28)
+        self.assertEqual(live["get_desktop_state"]["required"],["metadata_only"])
+        self.assertEqual(live["get_desktop_state"]["properties"]["metadata_only"]["enum"],["display","pointer"])
+        self.assertFalse(pages["get_desktop_state"]["mutates_ui"])
         self.assertEqual(live["list_apps"]["properties"],{})
         self.assertEqual(set(live["list_windows"]["properties"]),{"pid","app","on_screen_only"})
         read = next(t for t in json.loads(reply)["result"]["tools"] if t["name"]=="clipboard_read")

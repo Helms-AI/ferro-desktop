@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.75.0" }
+pub fn product_version() -> str { "0.76.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -22,6 +22,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let applications: str = tool_schema("list_apps","List Linux processes, client windows and desktop entries","{}",false)
+    let metadata: str = desktop_metadata_schema("Read X11 screen dimensions or pointer coordinates in pixels without image capture.")
     let inventory: str = tool_schema("list_windows","List X11 client windows in stacking order when available","{\"app\":{\"type\":\"string\"},\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"on_screen_only\":{\"type\":\"boolean\"}}",false)
     let read: str = cua_clipboard_read_schema()
     let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
@@ -40,7 +41,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${displays},${clipboard},${read},${applications},${inventory},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${displays},${clipboard},${read},${applications},${inventory},${metadata},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -48,11 +49,14 @@ pub fn linux_version() -> str {
 }
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params, "name"))
-    if name == "list_windows" || name == "list_apps" {
+    if name == "list_windows" || name == "list_apps" || name == "get_desktop_state" {
         let args: str = member(params,"arguments")
         if name == "list_apps" && args != "" && args != "{}" { return rpc_error(request.id,32602u32,"list_apps takes no arguments") }
-        let output: str = if name == "list_apps" { linux_app_catalog() } else { x_list_windows(args) }
-        if output == "" { return rpc_error(request.id,32602u32,"Expected optional app, pid and on_screen_only") }
+        let output: str = x_inventory(name,args)
+        if output == "" {
+            let message: str = if name == "get_desktop_state" { "Specify metadata_only as display or pointer" } else { "Expected optional app, pid and on_screen_only" }
+            return rpc_error(request.id,32602u32,message)
+        }
         let failed: str = if member(output,"code") == "" { "false" } else { "true" }
         let summary: str = if failed == "true" { "Inventory unavailable." } else { "Inventory returned." }
         return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
@@ -205,13 +209,13 @@ pub fn main() -> u8 {
         return serve(session,false,false)
     }
     let tool: str = if command == "call" && first + 1u64 < limit { std.sys.Env.raw_arg(first+1u64) } else { command }
-    if tool == "clipboard_read" || tool == "list_windows" || tool == "list_apps" {
+    if tool == "clipboard_read" || tool == "list_windows" || tool == "list_apps" || tool == "get_desktop_state" {
         let index: u64 = if command == "call" { first + 2u64 } else { first + 1u64 }
         let raw: str = if index < limit { std.sys.Env.raw_arg(index) } else { "{}" }
-        if tool == "list_windows" || tool == "list_apps" {
+        if tool == "list_windows" || tool == "list_apps" || tool == "get_desktop_state" {
             if index + 1u64 < limit || raw == "" { return help_error() }
             if tool == "list_apps" && raw != "{}" { return help_error() }
-            let result: str = if tool == "list_apps" { linux_app_catalog() } else { x_list_windows(raw) }
+            let result: str = x_inventory(tool,raw)
             if result == "" { return help_error() }
             std.sys.Stdio.write_out("${result}\n")
             if member(result,"code") != "" { return 1u8 }

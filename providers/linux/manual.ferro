@@ -29,6 +29,15 @@ pub fn help_page(tool: str) -> HelpPage {
             effects:"Discloses process names, window titles and launcher metadata. Does not execute desktop files."
         }
     }
+    if tool == "get_desktop_state" {
+        return HelpPage {
+            path:"get_desktop_state", usage:"ferro-desktop call get_desktop_state '{\"metadata_only\":\"display\"}'",
+            options:"Choose display or pointer for metadata_only. Optional session label.",
+            argv:"[\"ferro-desktop\",\"call\",\"get_desktop_state\",\"{\\\"metadata_only\\\":\\\"display\\\"}\"]",
+            output:"Screen dimensions and scale or pointer coordinates in X11 pixels.",
+            effects:"Reads display or pointer metadata without capturing an image."
+        }
+    }
     if tool == "list_windows" {
         return HelpPage {
             path:"list_windows", usage:"ferro-desktop call list_windows '{}'",

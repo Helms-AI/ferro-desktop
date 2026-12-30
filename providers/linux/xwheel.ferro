@@ -72,19 +72,27 @@ pub struct Pixel { pub x: i32, pub y: i32 }
 pub struct ScreenPoint { pub x: f64, pub y: f64 }
 pub struct MotionState { pub sent: u64, pub shown: u64 }
 
-pub fn read_pixel(display: Ptr, root: u64, mut pixel: Pixel) -> bool {
+pub fn query_pointer(display: Ptr, root: u64, mut pixel: Pixel, mut mask: u32) -> bool {
     let child: u64 = 0u64
     let screen: u64 = 0u64
     let x: i32 = 0i32
     let y: i32 = 0i32
     let local_x: i32 = 0i32
     let local_y: i32 = 0i32
-    let mask: u32 = 0u32
     if XQueryPointer(display,root,mut screen,mut child,mut x,mut y,mut local_x,mut local_y,mut mask) == 0i32 || screen != root { return false }
-    // Preserve Caps Lock and Num Lock. Never turn a wheel into a modified gesture.
-    if (mask & 8173u32) != 0u32 { return false }
     pixel.x = x
     pixel.y = y
+    true
+}
+
+pub fn read_pixel(display: Ptr, root: u64, mut pixel: Pixel) -> bool {
+    let mask: u32 = 0u32
+    let sample: Pixel = Pixel { x:0i32,y:0i32 }
+    if !query_pointer(display,root,mut sample,mut mask) { return false }
+    // Preserve Caps Lock and Num Lock. Never turn a wheel into a modified gesture.
+    if (mask & 8173u32) != 0u32 { return false }
+    pixel.x = sample.x
+    pixel.y = sample.y
     true
 }
 
