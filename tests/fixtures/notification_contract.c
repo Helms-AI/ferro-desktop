@@ -51,6 +51,14 @@ int main(void) {
     r.identity.title=fixture;
     r.index=0;
     assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_INVALID_ARGS);
+    AdWaitArgs wait={0};
+    wait.mode.surfaces.notification=true;
+    wait.mode.text="synthetic";
+    wait.scope.app=fixture;
+    wait.scope.timeout_ms=0;
+    char *json=NULL;
+    assert(ad_wait(a,&wait,&json)==AD_RESULT_ERR_TIMEOUT);
+    if (json) ad_free_string(json);
     ad_adapter_destroy(a);
     return 0;
 }

@@ -7,6 +7,11 @@ pub fn notification_catalog() -> str {
 
 pub fn notification_record(item: Ptr) -> str {
     let index: u64 = abi_field(item,0u64,4u64)
+    let fields: str = notification_fields(item)
+    "{\"index\":${index},${fields}}"
+}
+
+pub fn notification_fields(item: Ptr) -> str {
     let app: str = quoted(Ptr.to_str(Ptr.from_u64(abi_field(item,8u64,8u64))))
     let title: str = quoted(Ptr.to_str(Ptr.from_u64(abi_field(item,16u64,8u64))))
     let body: str = quoted(Ptr.to_str(Ptr.from_u64(abi_field(item,24u64,8u64))))
@@ -21,7 +26,7 @@ pub fn notification_record(item: Ptr) -> str {
         }
         extra.push("]")
     }
-    "{\"index\":${index},\"app_name\":${app},\"title\":${title},\"body\":${body}${extra}}"
+    "\"app_name\":${app},\"title\":${title},\"body\":${body}${extra}"
 }
 
 pub fn notification_report(app: str, text: str, limit: u32) -> str {
@@ -94,4 +99,46 @@ pub fn notification_call(request: RequestContext, raw: str) -> str {
     }
     if i+1u64 != args.len() || args.byte(i) != 125u8 { return rpc_error(request.id,32602u32,"Invalid notification filters") }
     tool_result(request,notification_report(options.app,options.text,options.limit))
+}
+
+// Row positions can change between scans. Count equal content, including
+// the ordered action names, so a second identical alert is still new.
+pub fn notification_change(records: Ptr, baseline: Ptr, first: bool) -> str {
+    let seen: Ptr = if first { baseline } else { class_call("NSMutableDictionary","dictionary") }
+    for i in 0..inventory_count(records).to_u64() {
+        let item: Ptr = inventory_item(records,i.to_u32())
+        let key: str = notification_fields(item)
+        let count: u64 = sdk_uint(seen,key)+1u64
+        if !first && count > sdk_uint(baseline,key) { return notification_record(item) }
+        put(seen,key,sdk_number(count))
+    }
+    ""
+}
+
+pub fn await_notification(q: WaitQuery, timeout: u64) -> str {
+    let start: u64 = monotonic_ms()
+    let baseline: Ptr = class_call("NSMutableDictionary","dictionary")
+    let first: bool = true
+    while monotonic_ms()-start < timeout {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let scan: NotificationScan = NotificationScan { app:q.app,text:q.text,limit:4294967295u32,index:0u32,
+            deadline:start+timeout,records:class_call("NSMutableArray","array"),status:0i32,target:0u32,row:Ptr.null() }
+        let status: i32 = list_visible_notifications(mut scan)
+        let change: str = if status == 0i32 { notification_change(scan.records,baseline,first) } else { "" }
+        objc_autoreleasePoolPop(pool)
+        if status == -9i32 { break }
+        if status == -14i32 { return reference_error("wait","POLICY_DENIED","Open Notification Center before waiting") }
+        if status != 0i32 { return reference_error("wait","INTERNAL","Cannot read notifications") }
+        let elapsed: u64 = monotonic_ms()-start
+        if change != "" {
+            return wait_success("{\"condition\":\"notification\",\"matched\":true,\"notification\":${change},\"elapsed_ms\":${elapsed}}")
+        }
+        first = false
+        wait_pause(start,timeout)
+    }
+    let app: str = if q.app == "" { "null" } else { quoted(q.app) }
+    let length: u64 = scalar_count(q.text)
+    let chars: str = if q.text == "" { "null" } else { "${length}" }
+    timed_out_wait("No new notification within ${timeout}ms",
+        "{\"kind\":\"wait_timeout\",\"predicate\":\"notification\",\"timeout_ms\":${timeout},\"app\":${app},\"text_chars\":${chars}}")
 }

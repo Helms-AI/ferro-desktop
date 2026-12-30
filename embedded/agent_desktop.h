@@ -317,7 +317,7 @@ typedef struct AdWaitArgs {
 size_t ad_wait_args_size(void);
 /* Zero-initialize args. Set timeout_ms explicitly for condition waits.
  * Release any non-null output, even on command failure, with ad_free_string.
- * Notification waits are not available on this provider. */
+ * Notification waits compare against the initial visible rows. */
 AdResult ad_wait(const struct AdAdapter *adapter, const struct AdWaitArgs *args, char **out);
 AdResult ad_version(char **out);
 /* Read returns an owned UTF-8 string, empty for missing text. Release it

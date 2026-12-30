@@ -1197,3 +1197,8 @@ Use `list-notifications --app Calendar --limit 2` or call the MCP tool
 `desktop_list_notifications` with `app`, `text` and `limit` filters.
 Only request notifications you are authorized to read. The command
 returns private content to the caller and leaves Notification Center open.
+
+Use `wait --notification --app Calendar --timeout 5000` for a new alert
+within five seconds. The MCP tool `desktop_wait` accepts `notification`
+as a boolean. In C, set `mode.surfaces.notification` and `scope.timeout_ms`.
+Leave Notification Center open. Existing alerts form the baseline.

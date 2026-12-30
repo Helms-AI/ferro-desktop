@@ -3,7 +3,7 @@
 #include "recording_cache.h"
 #include <assert.h>
 static bool closed;
-static int presses;
+static int presses, polls;
 static bool changed, fail_press;
 static int descriptions;
 int32_t fixturePress(NSDictionary *node,NSString *action) {
@@ -25,6 +25,14 @@ CFArrayRef fixtureWindows(uint64_t deadline) {
         row(@"Calendar, Meeting",@"Meeting"),
         @{@"AXRole":@"AXGroup",@"AXChildren":@[row(@"Mail, Hello, Réview today",@"Hello")]},
         row(@"Unparseable",@"Missing")]}];
+    if (getenv("FIXTURE_WAIT") || polls) {
+        if (!polls) polls=1;
+        ++polls;
+        NSDictionary *mail=row(@"Mail, Hello, Réview today",@"Hello");
+        NSDictionary *cal=row(@"Calendar, Meeting",@"Meeting");
+        NSArray *rows=polls==2 ? @[cal,mail] : polls==3 ? @[mail,cal] : @[mail,cal,mail];
+        windows=@[@{@"AXChildren":rows}];
+    }
     return (CFArrayRef)CFRetain((CFArrayRef)windows);
 }
 int32_t fixtureTimeout(void *node,double seconds) {
@@ -83,6 +91,14 @@ int main(void) {
         assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_ACTION_FAILED && presses==2);
         AdDeliverySemantics d={0};
         assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
+        polls=1;
+        AdWaitArgs wait={0};
+        wait.mode.surfaces.notification=true;
+        wait.scope.timeout_ms=1000;
+        char *json=NULL;
+        assert(ad_wait(a,&wait,&json)==AD_RESULT_OK && json && polls==4);
+        assert(strstr(json,"\"index\":3") && strstr(json,"Meeting")==NULL);
+        ad_free_string(json);
         closed=true;
         assert(ad_list_notifications(a,NULL,&selected)==AD_RESULT_ERR_POLICY_DENIED && !selected);
         ad_adapter_destroy(a);

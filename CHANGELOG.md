@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.142.0
+
+- Wait for new visible notifications from the macOS CLI, MCP and C.
+  Existing alerts and row reordering do not satisfy the wait.
+
+
 ## 0.141.0
 
 - Read visible macOS notifications with list-notifications or

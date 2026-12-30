@@ -72,19 +72,31 @@ class NotificationABI(unittest.TestCase):
                                    capture_output=True,text=True,timeout=10)
             self.assertNotEqual(ended.returncode,0)
             self.assertNotIn("Meeting",ended.stdout)
+            env["FIXTURE_WAIT"]="1"
+            event=json.loads(invoke("wait","--notification","--app","Mail","--timeout","1200"))["data"]
+            self.assertEqual(event["condition"],"notification")
+            self.assertEqual(event["notification"]["index"],3)
+            del env["FIXTURE_WAIT"]
             frames = [{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
                        "capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}},
                       {"jsonrpc":"2.0","method":"notifications/initialized"}]
             for i,args in enumerate(({"app":"Mail"},{"limit":0},{"limit":-1},{"text":False},{"unknown":1}),2):
                 frames.append({"jsonrpc":"2.0","id":i,"method":"tools/call","params":{
                     "name":"desktop_list_notifications","arguments":args}})
+            frames.append({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{
+                "name":"desktop_wait","arguments":{"notification":True,"text":"private secret","timeout":75}}})
             response = subprocess.run([desktop,"mcp"],input="".join(json.dumps(f)+"\n" for f in frames),
                                       capture_output=True,text=True,timeout=10,cwd=stage,env=env,check=True)
             replies = [json.loads(line) for line in response.stdout.splitlines()]
             self.assertEqual(replies[1]["result"]["structuredContent"]["data"],expected)
             self.assertEqual(replies[2]["result"]["structuredContent"]["data"],{"count":0,"notifications":[]})
-            self.assertEqual([r["error"]["code"] for r in replies[3:]],[-32602]*3)
+            self.assertEqual([r["error"]["code"] for r in replies[3:6]],[-32602]*3)
 
+
+            timeout=replies[6]["result"]["structuredContent"]["error"]
+            self.assertEqual(timeout["code"],"TIMEOUT")
+            self.assertEqual(timeout["details"]["text_chars"],14)
+            self.assertNotIn("private secret",response.stdout)
 
 if __name__ == "__main__":
     unittest.main()
