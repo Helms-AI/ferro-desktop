@@ -15,14 +15,15 @@ can ship together. Each release still needs platform and failure checks.
 | [0.123.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.123.0) | Published via 0.71.0. Installed focus, choice and disclosure tests passed. | Pinned window minimization failed twice before passing on a fresh fixture. |
 | [0.129.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.129.0) | Published via 0.72.0. Includes 0.124.0–0.128.0. Installed CLI, C and MCP session checks passed. | An initial focus comparison chose the other fixture window. All 13 placement tests passed on a new fixture. Cause remains open. |
 | [0.130.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.130.0) | Published via marketplace 0.73.0. Installed session, foreground and SDK checks passed. MCP lifecycle and trace tools merged in [#111](https://github.com/Helms-AI/ferro-desktop/pull/111). Hosted checks passed. | Global cursor changes affected AppKit, WebKit and pointer metadata tests. All five scroll tests passed with system posting disabled. The last full run passed 199 of 200. All six affected checks passed on the unchanged release binary in a separate run. Installed placement had foreground failures in both products, then pinned minimize and focus errors. All four affected tests passed on fresh windows. |
-| 0.131.0 | Cached reference errors merged in [#112](https://github.com/Helms-AI/ferro-desktop/pull/112). All 200 macOS tests and hosted checks passed. Marketplace 0.74.0 shipped via [#146](https://github.com/Helms-AI/ferro-marketplace/pull/146). Installed discovery returned 51 tools. [#145](https://github.com/Helms-AI/ferro-marketplace/pull/145) matches both hosted binaries. | An initial pinned SDK field focus observation disagreed with its receipt. All six embedded inventory tests passed on fresh fixtures. The pinned Linux 90 ms click test omitted last_report once and passed on a fresh X11 display. Installed macOS checks pending. |
+| 0.131.0 | Cached reference errors merged in [#112](https://github.com/Helms-AI/ferro-desktop/pull/112). All 200 macOS tests and hosted checks passed. Marketplace 0.74.0 shipped via [#146](https://github.com/Helms-AI/ferro-marketplace/pull/146). Installed discovery returned 51 tools. [#145](https://github.com/Helms-AI/ferro-marketplace/pull/145) matches both hosted binaries. | An initial pinned SDK field focus observation disagreed with its receipt. All six embedded inventory tests passed on fresh fixtures. The pinned Linux 90 ms click test omitted last_report once and passed on a fresh X11 display. The installed traversal deadline comparison observed 2 ms on the pin and 0 ms on Ferro, then passed unchanged. Remaining macOS checks pending. |
 | 0.132.0 | Snapshot logging callbacks merged in [#113](https://github.com/Helms-AI/ferro-desktop/pull/113). Hosted PR checks passed. | The macOS run passed 198 of 200. Browser set-value timed out and a navigation click returned STALE_REF. All 27 browser tests passed on fresh fixtures. Installed checks pending. |
 | 0.133.0–0.134.0 | Cleanup tests cover ended runs and live commands without tracing. | Ship the 0.133.0 cleanup changes with the 0.134.0 liveness fix. Verify installed behavior. |
 | 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
-| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.143.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally. Hosted checks and a Windows menu timeout need verification. Live alerts and focus restoration remain open. |
+| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.144.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and on 0.142.0 in CI. Hosted checks and a Windows menu timeout need verification. Live alerts and focus restoration remain open. |
 | [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
 | [0.148.0](https://github.com/Helms-AI/ferro-desktop/pull/129) | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
+| 0.149.0 | The wheel schema matches the pin. CLI and MCP default vertical and modified horizontal sequences passed in the recorder. | Verify real application scroll response and other platforms. |
 
 The [two latest Cua commits](https://github.com/trycua/cua/compare/d7b3434713468806618c3951b4773a44bc38b7e3...3c90423c5763eb5fe45cdb028deb8a2bfafca423)
 through 3c90423c left the driver unchanged on December 30.
@@ -124,7 +125,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. 0.148.0 adds recorded CLI and MCP clicks. Physical delivery remains open.
 - [ ] `mouse-down` — 0.147.0 covers macOS CLI and MCP stateless refusal. Other platforms remain open.
 - [ ] `mouse-up` — 0.147.0 covers macOS CLI and MCP stateless refusal. Other platforms remain open.
-- [ ] `mouse-wheel` — 0.136.0 covers the macOS C recorder. Physical routing and application response remain open.
+- [ ] `mouse-wheel` — 0.136.0 covers the macOS C recorder. 0.149.0 adds CLI and MCP wheel recording. Physical routing and application response remain open.
 
 ### Notifications
 
@@ -2834,3 +2835,13 @@ produced two pointer moves and two right button press and release pairs
 with Shift held and click states 1 and 2. The response marks delivery
 unverified and automatic retries unsafe. The recorder does not prove
 the effect on a real application.
+
+## 0.149.0 — macOS coordinate scrolling
+
+The CLI initially exited with status 2. The headless command now
+matches the pinned policy denial. CLI and MCP tests recorded a default
+vertical delta of −3. A horizontal request of 11.5 with Command held
+sent chunks of 10 and 2 with no vertical movement. Responses preserve
+requested deltas and mark application effects unverified. Tests also
+reject zero motion, nonfinite values and deltas beyond the line limit.
+No system event posting symbol was present in the recording executable.
