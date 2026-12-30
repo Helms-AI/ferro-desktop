@@ -2,6 +2,8 @@
 
 [Latest development evidence](https://github.com/Helms-AI/ferro-desktop/blob/parity-progress/docs/parity.md) · [Merged evidence](https://github.com/Helms-AI/ferro-desktop/blob/main/docs/parity.md) · [Published packages](https://github.com/Helms-AI/ferro-desktop/releases)
 
+[agent-desktop CLI](#agent-desktop-cli) · [Cua Driver SDK](#cua-driver-portable-sdk) · [Additional Cua surfaces](#additional-cua-surfaces-to-qualify) · [Package checksums](#package-verification)
+
 ## Current evidence
 
 **Functional parity remains open for both products.** The table distinguishes
@@ -9,7 +11,7 @@ a published package from changes tested on a development branch. Version
 headings below identify when a behavior was introduced. Several changes
 can ship together. Each release still needs platform and failure checks.
 
-| Version | Evidence | Remaining work |
+| Version | Verified behavior and release status | Open checks and retests |
 | --- | --- | --- |
 | [0.122.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.122.0) | Published via marketplace 0.70.0. Installed macOS native handle, field and foreground checks passed. | Broader application and permission coverage |
 | [0.123.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.123.0) | Published via 0.71.0. Installed focus, choice and disclosure tests passed. | Pinned window minimization failed twice before passing on a fresh fixture. |
@@ -21,7 +23,7 @@ can ship together. Each release still needs platform and failure checks.
 | 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
 | 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.147.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and through 0.146.0 in CI. The Windows menu timeout passed on the updated branch. Recheck dependent branch merges against the latest main revision before shipping. Live alerts and focus restoration remain open. |
-| [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
+| [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Linux X11 follows in 0.152.0. Windows and real Wayland checks remain open. |
 | [0.148.0](https://github.com/Helms-AI/ferro-desktop/pull/129) | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
 | [0.149.0](https://github.com/Helms-AI/ferro-desktop/pull/130) | The wheel schema matches the pin. CLI and MCP default vertical and modified horizontal sequences passed in the recorder. | The pinned Windows Edge client reported a field readback mismatch on the first run. The same commit passed the Windows job on retry. Verify real application scroll response and other platforms. |
 | [0.150.0](https://github.com/Helms-AI/ferro-desktop/pull/131) | CLI and MCP coordinate drags, timing refusals and interrupted release passed in the macOS recorder. | Element references, wait scope, live delivery and other platforms remain open. |
