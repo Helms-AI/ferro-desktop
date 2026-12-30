@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.59.0
+
+- Launch or attach to a macOS app from the embedded API. Return one
+  window tied to the process instance. The window fields remain valid
+  after adapter destruction until the caller releases them.
+
 ## 0.58.0
 
 - Write PNG images on macOS through the CLI and both MCP protocols.

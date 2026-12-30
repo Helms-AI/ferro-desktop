@@ -25,6 +25,8 @@ EXPORTS: dict[str, str] = {
     "cua_driver_list_tools_json_v1": "i32 (ptr, ptr, ptr)",
     "ad_abi_version": "i32 ()",
     "ad_init": "i32 (i32)",
+    "ad_launch_app_exact": "i32 (ptr, ptr, i64, ptr)",
+    "ad_release_exact_window_fields": "void (ptr)",
     "ad_list_apps": "i32 (ptr, ptr)",
     "ad_app_list_count": "i32 (ptr)",
     "ad_app_list_get": "ptr (ptr, i32)",
