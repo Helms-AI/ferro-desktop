@@ -25,3 +25,10 @@ if ($LASTEXITCODE) { throw "Windows link failed" }
 if ($LASTEXITCODE) { throw "Cursor fixture compilation failed" }
 & link.exe .build/negative_cursor.obj @desktopLink /out:.build/negative-cursor.exe
 if ($LASTEXITCODE) { throw "Cursor fixture link failed" }
+
+# The production executable above contains only the ordinary UIA adapter.
+& cl.exe /nologo /c /W4 /WX /O2 /MT /Fo.build/unavailable.obj tests/fixtures/UnavailableState.cpp
+if ($LASTEXITCODE) { throw "Unavailable-state fixture compilation failed" }
+[string[]]$unavailableLink = $desktopLink -replace '^\.build/uia\.obj$', '.build/unavailable.obj'
+& link.exe @unavailableLink /out:.build/unavailable-state.exe
+if ($LASTEXITCODE) { throw "Unavailable-state fixture link failed" }

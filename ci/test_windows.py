@@ -858,6 +858,22 @@ class Windows(unittest.TestCase):
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
         self.assertEqual(self.action_count(),0)
 
+    def test_unavailable_enablement(self) -> None:
+        fixture = Path(".build/unavailable-state.exe").resolve()
+        scope = ["--app",self.app,"--window-id",self.target()]
+        for key,command in (("100","click"),("108","toggle"),("105","clear")):
+            with self.subTest(command=command):
+                target = json.loads(self.cli(fixture,"find",*scope,"--native-id",key,"--first"))["data"]["match"]
+                result = subprocess.run([fixture,command,target["ref_id"],"--timeout-ms=90"],
+                                        capture_output=True,timeout=8)
+                self.assertEqual(result.returncode,1)
+                error = json.loads(result.stdout)["error"]
+                self.assertEqual(error["code"],"STALE_REF")
+                self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertEqual(self.action_count(),0)
+        self.assertEqual(self.native_checked(),0)
+        self.assertEqual(self.native_text(),"Initial")
+
     def test_click_rejections(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         def locate(key: str) -> str:
