@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Verify explicit focus permission and exact window selection without changing input permissions. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed MCP `apps`** — Run the full suite for focus-only app selection. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -192,7 +192,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.178.0 macOS regression — All 228 tests passed together in 293 seconds, including both packed app cases.
 - [x] 0.179.0 synthetic macOS Spaces — All six combinations passed. An on-screen window took priority. Unconfirmed and hidden windows stayed out. Multiple unranked windows had no front ID.
 - [x] 0.179.0 live macOS windows — The two-window app comparison, invalid packed requests and ordinary Cua window inventory passed together.
-- [ ] **Working now · Packed app focus** — Packed MCP `apps` must require explicit permission and verify the exact window.
+- [x] 0.182.0 packed app focus — Pinned Cua and Ferro focused the expected window with an explicit grant. Default denial, invalid flags and rejection of physical input passed.
+- [ ] **Working now · Packed app focus** — Verify the full suite and permission boundaries on other platforms.
 - [ ] Packed MCP `apps` — Verify live Space changes, launch, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -3602,3 +3603,7 @@ The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or err
 The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a zero-budget focus request without attempting it. The corrected build permits one attempt with immediate verification and no further polling. CLI search and all eight instrumented focus cases passed.
 
 [PR #163](https://github.com/Helms-AI/ferro-desktop/pull/163) merged with all five checks passing. The corrected build passed all 228 macOS tests in 288 seconds, including the three WebKit disclosure tests and the feedback test. Intermittent behavior under load remains open.
+
+## 0.182.0 — Packed app focus
+
+[The placement comparison](../ci/test_placement_live.py) used two disposable windows and an independent agent-desktop witness. Both drivers focused the window identified in their listings. [Four packed tests](../tests/test_packed_apps.py) and the simulated Space inventory passed. The grant is opt-in and specific to macOS packed mode.
