@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Saved tree limits** — Trace the live macOS node and element count differences. [Current checks](#configuration-and-permissions)
+> **Working now · Settings regression checks** — Check macOS window trees, session persistence and packaged configuration after the saved limit fixes. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -111,7 +111,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
 - [x] `set_config` — 0.167.0 saves the unnamed macOS screenshot limit across connections. Named overrides stay isolated. A one-call override produced PNGs with longest edges of 144, 192 and 144 pixels.
 - [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
-- [ ] **Working now · Saved walk limits** — Both MCP profiles passed configuration, reset and rejection checks. Two of eight live macOS comparisons passed. Full output, query and explicit limits still differ.
+- [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
+- [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
+- [ ] **Working now · Settings regression checks** — Verify packaging, session persistence and the complete window tree suite.
+- [ ] Compare mixed screenshot and tree changes in one request, including failure and session isolation.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -177,7 +180,7 @@ published archives separately from development results.
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
 | 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests passed. Installed package verification is pending. |
-| 0.168.0 | Saved node, depth and timeout values passed both MCP profiles on macOS. | Six live comparisons disagree on visited nodes or element counts. |
+| 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | Broader regression checks are running. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
@@ -3293,4 +3296,11 @@ unchanged deadlines. All ten offline Firefox tests passed.
 
 On macOS, legacy and text-only MCP passed the saved settings comparisons
 against pinned Cua. The live window test passed both one-node reads.
-Six other cases differed on node visits or element counts. Investigation continues.
+Six other cases initially differed on node visits or element counts.
+
+Ferro omitted the native title bar buttons and applied the saved depth
+to searches and full output. After both fixes, twelve comparisons passed
+against the same warmed window. The first full walk had shown a transient
+one-node difference, so the test opens the tree before comparing it.
+The checks include saved depths of 1 and 25, a one-node default, explicit
+limits, and timeouts of 4500 and 7100 milliseconds.
