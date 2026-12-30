@@ -34,3 +34,174 @@ pub fn pointer_argument(start: u64, count: u64, mut xy: str) -> bool {
     }
     false
 }
+
+pub struct PointerRequest {
+    pub point: ScreenPoint, pub button: u32, pub clicks: u32, pub flags: u64,
+    pub horizontal: i32, pub vertical: i32,
+}
+
+pub fn pointer_schema(name: str) -> str {
+    let count: str = if name == "desktop_mouse_click" { "{\"count\":{\"default\":1,\"description\":\"Number of clicks\",\"type\":\"integer\"}," } else { "{" }
+    let fields: str = "${count}\"xy\":{\"type\":\"string\",\"description\":\"Absolute coordinates as x,y; requires --headed; write a negative value with = (--xy=-100,50)\"},\"button\":{\"type\":\"string\",\"default\":\"left\",\"description\":\"Mouse button: left, right, middle\"},\"modifiers\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Held modifiers: shift, meta, ctrl, alt (repeatable; cmd is accepted)\"}}"
+    let description: str = if name == "desktop_mouse_click" { "Click at a screen point with --headed. Check the result before retrying." }
+        else { "Stateless pointer holds are unavailable. Use an atomic click or drag." }
+    "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"required\":[\"xy\"],\"additionalProperties\":false}}"
+}
+
+pub fn coordinate_valid(raw: str) -> bool {
+    let s: str = exact_trim(raw)
+    let i: u64 = 0u64
+    if s.len() == 0u64 { return false }
+    if s.byte(i) == 43u8 || s.byte(i) == 45u8 { i = i+1u64 }
+    let start: u64 = i
+    while i < s.len() && digit(s.byte(i)) { i = i+1u64 }
+    if i < s.len() && s.byte(i) == 46u8 {
+        i = i+1u64
+        while i < s.len() && digit(s.byte(i)) { i = i+1u64 }
+        if i == start+1u64 { return false }
+    }
+    if i == start { return false }
+    if i < s.len() && (s.byte(i) == 101u8 || s.byte(i) == 69u8) {
+        i = i+1u64
+        if i < s.len() && (s.byte(i) == 43u8 || s.byte(i) == 45u8) { i = i+1u64 }
+        i = digits_end(s,i)
+    }
+    if i != s.len() { return false }
+    let value: f64 = placement_number(s)
+    value-value == 0.0
+}
+
+pub fn parse_pointer_xy(xy: str, mut input: PointerRequest) -> bool {
+    for i in 0..xy.len() {
+        if xy.byte(i) == 44u8 {
+            let x: str = exact_trim(fragment(xy,0u64,i))
+            let y: str = exact_trim(fragment(xy,i+1u64,xy.len()))
+            if !coordinate_valid(x) || !coordinate_valid(y) { return false }
+            input.point = ScreenPoint { x:placement_number(x), y:placement_number(y) }
+            return true
+        }
+    }
+    false
+}
+
+pub fn pointer_modifier(raw: str) -> u64 {
+    let key: str = ""
+    for i in 0..raw.len() {
+        let b: u8 = raw.byte(i)
+        key.push_byte(if b >= 65u8 && b <= 90u8 { b+32u8 } else { b })
+    }
+    if key == "shift" { return 8u64 }
+    if key == "meta" || key == "cmd" || key == "command" || key == "super" || key == "win" { return 1u64 }
+    if key == "ctrl" || key == "control" { return 2u64 }
+    if key == "alt" || key == "option" { return 4u64 }
+    0u64
+}
+
+pub fn pointer_options(args: str, click: bool, mut input: PointerRequest) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let i: u64 = whitespace(args,1u64)
+    let counted: bool = false
+    let xy: bool = false
+    let button: bool = false
+    let modifiers: bool = false
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        i = whitespace(args,whitespace(args,end)+1u64)
+        if i >= args.len() { return false }
+        if key == "count" && click && !counted {
+            let stop: u64 = digits_end(args,i)
+            if stop > args.len() || stop-i > 10u64 { return false }
+            let count: u64 = decimal_digits(fragment(args,i,stop))
+            if count > 4294967295u64 { return false }
+            input.clicks = count.to_u32()
+            counted = true
+            i = stop
+        } else if key == "modifiers" && !modifiers && args.byte(i) == 91u8 {
+            modifiers = true
+            let flags: u64 = 0u64
+            if !read_pointer_modifiers(args,mut i,mut flags) { return false }
+            input.flags = flags
+        } else {
+            if args.byte(i) != 34u8 { return false }
+            let stop: u64 = string_end(args,i)
+            let value: str = decode_target(fragment(args,i,stop))
+            if key == "xy" && !xy && parse_pointer_xy(value,mut input) { xy = true }
+            else if key == "button" && !button && (value == "left" || value == "right" || value == "middle") {
+                input.button = if value == "left" { 0u32 } else if value == "right" { 1u32 } else { 2u32 }
+                button = true
+            }
+            else { return false }
+            i = stop
+        }
+        i = whitespace(args,i)
+        if i >= args.len() || args.byte(i) != 44u8 { break }
+        i = whitespace(args,i+1u64)
+    }
+    xy && i+1u64 == args.len() && args.byte(i) == 125u8
+}
+
+pub fn default_pointer() -> PointerRequest {
+    PointerRequest { point:ScreenPoint { x:0.0,y:0.0 },button:0u32,clicks:1u32,flags:0u64,horizontal:0i32,vertical:0i32 }
+}
+
+pub fn read_pointer_modifiers(args: str, mut i: u64, mut flags: u64) -> bool {
+    let mask: u64 = 0u64
+    i = whitespace(args,i+1u64)
+    while i < args.len() && args.byte(i) == 34u8 {
+        let stop: u64 = string_end(args,i)
+        let flag: u64 = pointer_modifier(decode_target(fragment(args,i,stop)))
+        if flag == 0u64 || mask/flag%2u64 != 0u64 { return false }
+        mask = mask+flag
+        i = whitespace(args,stop)
+        if i >= args.len() || args.byte(i) != 44u8 { break }
+        i = whitespace(args,i+1u64)
+    }
+    flags = pointer_flags(mask.to_u32())
+    if i >= args.len() || args.byte(i) != 93u8 { return false }
+    i = i+1u64
+    true
+}
+
+pub fn pointer_fields(command: str, start: u64, end: u64) -> str {
+    let fields: str = "{"
+    let mods: str = ""
+    let i: u64 = start
+    while i < end {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i+1u64
+        let split: u64 = 0u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split+1u64 }
+        let flag: str = fragment(arg,0u64,split)
+        let value: str = ""
+        if split < arg.len() { value = fragment(arg,split+1u64,arg.len()) }
+        else {
+            if i >= end { return "" }
+            value = std.sys.Env.raw_arg(i)
+            i = i+1u64
+        }
+        if command == "mouse-wheel" && flag != "--modifiers" {
+            if flag != "--x" && flag != "--y" && flag != "--dx" && flag != "--dy" { return "" }
+            if !coordinate_valid(value) { return "" }
+            fields.push(quoted(fragment(flag,2u64,flag.len())))
+            fields.push(":")
+            fields.push(pointer_decimal(value))
+            fields.push(",")
+        } else if flag == "--count" && command == "mouse-click" {
+            if value.len() == 0u64 || value.len() > 10u64 || digits_end(value,0u64) != value.len() { return "" }
+            let count: u64 = decimal_digits(value)
+            fields.push("\"count\":${count},")
+        } else if flag == "--modifiers" {
+            if mods.len() > 0u64 { mods.push(",") }
+            mods.push(quoted(value))
+        } else {
+            if flag != "--xy" && flag != "--button" { return "" }
+            fields.push(quoted(fragment(flag,2u64,flag.len())))
+            fields.push(":")
+            fields.push(quoted(value))
+            fields.push(",")
+        }
+    }
+    fields.push("\"modifiers\":[${mods}]}")
+    fields
+}

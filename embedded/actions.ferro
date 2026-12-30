@@ -223,11 +223,6 @@ pub fn ad_execute_ref_action_exact_with_policy(adapter: Ptr, entry: Ptr, action:
 extern fn CGEventSetFlags(event: Ptr, flags: u64)
 extern fn CGEventSetIntegerValueField(event: Ptr, field: u32, value: i64)
 
-pub struct PointerRequest {
-    pub point: ScreenPoint, pub button: u32, pub clicks: u32, pub flags: u64,
-    pub horizontal: i32, pub vertical: i32,
-}
-
 pub fn ad_mouse_event(adapter: Ptr, event: Ptr) -> i32 {
     ad_mouse_event_with_modifiers(adapter,event,Ptr.null(),0u32)
 }

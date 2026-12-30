@@ -16,7 +16,7 @@ pub fn close_connection(mut refs: References) {
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db); refs.sessions.db = Ptr.null() }
     close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.151.0" }
+pub fn product_version() -> str { "0.152.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -45,6 +45,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
     let choices: str = checkbox_schemas()
     let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 5000)\"},\"window_id\":{\"type\":\"string\"},"), true)
+    let down: str = pointer_schema("desktop_mouse_down")
+    let up: str = pointer_schema("desktop_mouse_up")
     let mouse: str = linux_pointer_schema()
     let wheel: str = wheel_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced control via AT-SPI without moving the pointer. Verify delivery before continuing.")
@@ -54,7 +56,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = timed_ref_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${activation},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${window_focus},${displays},${clipboard},${read},${applications},${inventory},${placement},${activation},${metadata},${capture},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${down},${up},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -97,6 +99,12 @@ pub fn linux_tool(request: RequestContext, params: str, mut refs: References) ->
         if !x11_output_rpc(member(params,"arguments"),mut requested) { return rpc_error(request.id,32602u32,"Choose text, image, file_urls or auto. Optional out requires an absolute path.") }
         requested.session = request.session
         return tool_result(request,linux_clipboard("clipboard-get",requested))
+    }
+    if name == "desktop_mouse_down" || name == "desktop_mouse_up" {
+        let input: PointerRequest = default_pointer()
+        if !pointer_options(member(params,"arguments"),false,mut input) { return rpc_error(request.id,32602u32,"Expected xy, optional button and distinct modifiers") }
+        let command: str = if name == "desktop_mouse_down" { "mouse-down" } else { "mouse-up" }
+        return tool_result(request,linux_hold(command,request.headed))
     }
     if name == "desktop_mouse_move" {
         let raw: str = pointer_value(member(params,"arguments"))
@@ -159,6 +167,13 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
     if (command == "version" || command == "--version") && count == 1u64 { return linux_version() }
     let start: u64 = first + 1u64
     if command == "screenshot" { return shot_cli(start,first+count) }
+    if command == "mouse-down" || command == "mouse-up" {
+        let input: PointerRequest = default_pointer()
+        if !pointer_options(pointer_fields(command,start,first+count),false,mut input) {
+            return linux_failure(command,"INVALID_ARGS","Expected --xy X,Y, an optional button and distinct modifiers")
+        }
+        return linux_hold(command,headed)
+    }
     if command == "mouse-move" {
         let xy: str = ""
         if !pointer_argument(start,count,mut xy) { return "" }
