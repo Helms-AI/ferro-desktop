@@ -41,7 +41,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
 - [x] 0.168.0 fresh macOS fixtures — Focus, front window selection and the embedded action comparison passed on retry. The 11 clipboard checks passed.
 - [x] 0.171.0 macOS window state — AppKit reported the expected state through three minimize and restore cycles per driver. The sibling stayed visible. The minimized inventory and embedded window tests passed on fresh fixtures.
-- [x] 0.171.0 macOS size — Four maximize and resize cycles per driver produced the same settled width with the sibling unchanged.
+- [x] 0.171.0 macOS size — Four CLI cycles and four MCP cycles per driver produced the same width after maximize and resize. The sibling remained unchanged.
 - [ ] **Working now · Window stability** — Trace the one-point difference in the paired MCP maximize result. The pinned driver also timed out reading `AXMinimized` (−25204) after a successful minimize.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
@@ -3380,3 +3380,8 @@ a timeout despite the window being minimized. The paired MCP sequence
 also reported widths of 1687 and 1686 points. Four direct CLI cycles
 per driver settled at 1686 points on the same 1687-point work area.
 The exact paired geometry assertion remains in place.
+
+Four additional MCP cycles per driver matched at both samples after
+each call. Both reported 1686 points after maximize and 340 after
+resize. The combined sequence remains open. Its next run stopped at
+a pinned restore timeout before reaching maximize.
