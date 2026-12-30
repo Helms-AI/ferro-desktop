@@ -11,6 +11,7 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
     std.sys.Stdio.write_out("Ferro Desktop ${version}  ·  Windows x64\n\nUsage\n  ferro-desktop [--session NAME] [--headed] COMMAND [ARGS]\n  ferro-desktop help [COMMAND] [--json]\n  ferro-desktop help --all\n\nCommands\n${body}\n${sessions}\nRead ok and data on stdout. For MCP check result.isError and structuredContent. Exit codes are 0 for success, 1 for operation failure and 2 for invalid usage.\n")
 }
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_mouse_down" || tool == "desktop_mouse_up" { return hold_help(tool) }
     if tool == "desktop_wait" { return wait_help() }
     let command: str = control_command(quoted(tool))
     if tool == "desktop_scroll" {

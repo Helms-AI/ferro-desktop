@@ -16,7 +16,7 @@ pub fn close_connection(mut refs: References) {
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db); refs.sessions.db = Ptr.null() }
     close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.152.0" }
+pub fn product_version() -> str { "0.153.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -104,7 +104,7 @@ pub fn linux_tool(request: RequestContext, params: str, mut refs: References) ->
         let input: PointerRequest = default_pointer()
         if !pointer_options(member(params,"arguments"),false,mut input) { return rpc_error(request.id,32602u32,"Expected xy, optional button and distinct modifiers") }
         let command: str = if name == "desktop_mouse_down" { "mouse-down" } else { "mouse-up" }
-        return tool_result(request,linux_hold(command,request.headed))
+        return tool_result(request,stateless_hold(command,request.headed))
     }
     if name == "desktop_mouse_move" {
         let raw: str = pointer_value(member(params,"arguments"))
@@ -172,7 +172,7 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
         if !pointer_options(pointer_fields(command,start,first+count),false,mut input) {
             return linux_failure(command,"INVALID_ARGS","Expected --xy X,Y, an optional button and distinct modifiers")
         }
-        return linux_hold(command,headed)
+        return stateless_hold(command,headed)
     }
     if command == "mouse-move" {
         let xy: str = ""

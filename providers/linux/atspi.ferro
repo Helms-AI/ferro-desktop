@@ -73,7 +73,7 @@ pub fn app_match(name: str, query: str, exact: bool) -> bool {
 }
 
 pub fn linux_failure(command: str, code: str, message: str) -> str {
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    undelivered_error(command,code,message)
 }
 
 pub fn linux_observe(command: str, query: str, mut refs: References) -> str {

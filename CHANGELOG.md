@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.153.0
+
+- Add Windows mouse-down and mouse-up validation and refusal through
+  the CLI and MCP. Share the stateless button policy with Linux.
+
 ## 0.152.0
 
 - Validate Linux X11 mouse-down and mouse-up requests through CLI and
