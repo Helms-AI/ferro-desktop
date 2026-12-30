@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.137.0
+
+- Add macOS C drag input with bounded pickup, movement, destination
+  dwell and an attempted release on interruption.
+
+
 ## 0.136.0
 
 - Add two-axis wheel input to the macOS C API with signed line

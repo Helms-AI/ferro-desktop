@@ -3,6 +3,7 @@
 #include <assert.h>
 
 static CGPoint position;
+static int revoke_at, right_after;
 static int64_t vertical[12],horizontal[12];
 static int posted,deny,held,ignore,takeover;
 static CGEventType types[12];
@@ -12,7 +13,7 @@ static int64_t clicks[12];
 bool fixtureTrusted(void) { return !deny; }
 bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
     (void)source;
-    return held && button==0;
+    return (held && button==0) || (right_after && posted>=right_after && button==1);
 }
 CGPoint fixtureLocation(CGEventRef event) { (void)event; return position; }
 void fixturePost(CGEventTapLocation tap,CGEventRef event) {
@@ -28,6 +29,7 @@ void fixturePost(CGEventTapLocation tap,CGEventRef event) {
         assert(position.x==90 && position.y==50);
     }
     ++posted;
+    if (posted==revoke_at) deny=1;
     if (takeover && posted==takeover) held=1;
 }
 
@@ -98,6 +100,22 @@ int main(void) {
     assert(ad_mouse_wheel(a,e.point,0,22,0)==AD_RESULT_ERR_ACTION_FAILED);
     assert(posted==3 && vertical[2]==10);
     assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
+    posted=held=takeover=0;
+    AdDragParams drag={.from={20,30},.to={80,50},.duration_ms=32,.drop_delay_ms=16};
+    assert(ad_drag(a,&drag)==AD_RESULT_OK);
+    assert(posted==5 && types[0]==kCGEventLeftMouseDown && types[4]==kCGEventLeftMouseUp);
+    for(int j=1;j<=3;j++) assert(types[j]==kCGEventLeftMouseDragged);
+    assert(position.x==80 && position.y==50);
+    posted=0;
+    revoke_at=2;
+    assert(ad_drag(a,&drag)==AD_RESULT_ERR_ACTION_FAILED);
+    assert(posted==4 && types[2]==kCGEventLeftMouseDragged && types[3]==kCGEventLeftMouseUp);
+    assert(position.x==20 && position.y==30);
+    assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
+    deny=posted=revoke_at=0;
+    right_after=2;
+    assert(ad_drag(a,&drag)==AD_RESULT_ERR_ACTION_FAILED);
+    assert(posted==4 && types[3]==kCGEventLeftMouseUp);
     ad_adapter_destroy(a);
     return 0;
 }

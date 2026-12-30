@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-80 of 89 declared names exported.
+81 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_display_list_count` | `uint32_t (const struct AdDisplayList *)` | same spelling | exported |
 | `ad_display_list_free` | `void (struct AdDisplayList *)` | same spelling | exported |
 | `ad_display_list_get` | `const struct AdDisplayInfo *(const struct AdDisplayList *, uint32_t)` | `const AdDisplayInfo *(const struct AdDisplayList *, uint32_t)` | exported |
-| `ad_drag` | `AdResult (const struct AdAdapter *, const struct AdDragParams *)` | absent | absent |
+| `ad_drag` | `AdResult (const struct AdAdapter *, const struct AdDragParams *)` | same spelling | exported |
 | `ad_drag_params_size` | `size_t (void)` | same spelling | exported |
 | `ad_element_state_size` | `size_t (void)` | same spelling | exported |
 | `ad_exact_ref_entry_size` | `size_t (void)` | same spelling | exported |

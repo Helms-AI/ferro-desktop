@@ -83,6 +83,7 @@ EXPORTS: dict[str, str] = {
     "ad_snapshot": "i32 (ptr, ptr, i32, i8, i1, i1, ptr)",
     "ad_trace_export": "i32 (ptr, i32, ptr, ptr)",
     "ad_mouse_wheel": "i32 (ptr, double, double, double, double, i32)",
+    "ad_drag": "i32 (ptr, ptr)",
     "ad_mouse_event": "i32 (ptr, ptr)",
     "ad_mouse_event_with_modifiers": "i32 (ptr, ptr, ptr, i32)",
     "ad_set_log_callback": "i32 (ptr)",
