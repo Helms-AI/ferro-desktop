@@ -14,13 +14,13 @@ can ship together. Each release still needs platform and failure checks.
 | [0.122.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.122.0) | Published via marketplace 0.70.0. Installed macOS native handle, field and foreground checks passed. | Broader application and permission coverage |
 | [0.123.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.123.0) | Published via 0.71.0. Installed focus, choice and disclosure tests passed. | Pinned window minimization failed twice before passing on a fresh fixture. |
 | [0.129.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.129.0) | Published via 0.72.0. Includes 0.124.0–0.128.0. Installed CLI, C and MCP session checks passed. | An initial focus comparison chose the other fixture window. All 13 placement tests passed on a new fixture. Cause remains open. |
-| 0.130.0 | MCP lifecycle and trace tools merged in [#111](https://github.com/Helms-AI/ferro-desktop/pull/111). Hosted checks passed. | Global cursor changes affected AppKit, WebKit and pointer metadata tests. All five scroll tests passed with system posting disabled. The last full run passed 199 of 200. All six affected checks passed on the unchanged release binary in a separate run. Installed placement had foreground failures in both products, then pinned minimize and focus errors. All four affected tests passed on fresh windows. Other installed checks pending. |
-| 0.131.0 | Cached reference errors merged in [#112](https://github.com/Helms-AI/ferro-desktop/pull/112). All 200 macOS tests and hosted PR checks passed. | An initial pinned SDK field focus observation disagreed with its receipt. All six embedded inventory tests passed on fresh fixtures. Publication pending. |
+| [0.130.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.130.0) | Published via marketplace 0.73.0. Installed session, foreground and SDK checks passed. MCP lifecycle and trace tools merged in [#111](https://github.com/Helms-AI/ferro-desktop/pull/111). Hosted checks passed. | Global cursor changes affected AppKit, WebKit and pointer metadata tests. All five scroll tests passed with system posting disabled. The last full run passed 199 of 200. All six affected checks passed on the unchanged release binary in a separate run. Installed placement had foreground failures in both products, then pinned minimize and focus errors. All four affected tests passed on fresh windows. |
+| 0.131.0 | Cached reference errors merged in [#112](https://github.com/Helms-AI/ferro-desktop/pull/112). All 200 macOS tests and hosted checks passed. Marketplace [#145](https://github.com/Helms-AI/ferro-marketplace/pull/145) matches both hosted binaries. | An initial pinned SDK field focus observation disagreed with its receipt. All six embedded inventory tests passed on fresh fixtures. Publication pending. |
 | 0.132.0–0.134.0 | Development tests cover callbacks and cleanup of ended runs. The 0.134.0 checks include live commands without tracing. | Ship the 0.133.0 cleanup changes with the 0.134.0 liveness fix. Verify installed behavior. |
 | 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
 | 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. | Live alerts, automatic opening and focus restoration, Windows and Linux equivalents |
-| 0.147.0 | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
+| [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
 
 ### Package verification
 
@@ -34,6 +34,7 @@ fixtures. macOS live checks used disposable applications.
 | 0.122.0 | `41b36d3` | `6a975bd58c61dd77612076a9c50914561b9f600a3ecebe9e181c50555f363b7f` |
 | 0.123.0 | `ed93059` | `4e8bd44caaf81a10f2fce39c089781734ffdfff498bd488abf473cec20266863` |
 | 0.129.0 | `bc1c850` | `9fc91f92970a4a8ec183c4b22522df127359d118e3710ab98bc15916b5d20481` |
+| 0.130.0 | `d834fa9` | `dc99deeebd2447c8a777e6ef8bf89ea3ed20d72f93af42148fb5a34eb4beb92b` |
 
 ## Parity inventory
 
