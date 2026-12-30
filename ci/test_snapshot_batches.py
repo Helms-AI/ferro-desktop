@@ -31,7 +31,8 @@ class SnapshotReads(unittest.TestCase):
         subprocess.run([BUILD / "release/ferro", "build", "--plugger", "plugger.lock", "src",
                         "--emit-llvm", module, "-o", cls.stage / "unused"], cwd=ROOT, check=True)
         code = module.read_text()
-        for symbol, replacement in (("AXUIElementSetAttributeValue", "fixtureSet"),
+        for symbol, replacement in (("AXUIElementPerformAction", "fixtureAction"),
+                                    ("AXUIElementSetAttributeValue", "fixtureSet"),
                                     ("AXUIElementCopyAttributeValue", "fixtureScalar"),
                                     ("AXUIElementCopyMultipleAttributeValues", "fixtureBatch")):
             if f"@{symbol}(" not in code:
@@ -76,6 +77,28 @@ class SnapshotReads(unittest.TestCase):
         self.assertEqual(normal.tree, self.observe(name, "short").tree)
         self.assertLess(normal.scalars + normal.batches, fallback.scalars)
         print(name, normal.scalars, "scalar +", normal.batches, "batch vs", fallback.scalars, "scalar")
+
+    def test_choice_recovery(self) -> None:
+        name = "FerroChoiceRead"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Choices.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        env = {"HOME":str(self.stage),"PATH":"/usr/bin:/bin"}
+        snap = subprocess.check_output([self.binary,"snapshot","--app",name],env=env,text=True,timeout=5)
+        token = reference(json.loads(snap)["data"]["tree"],"checkbox","Subscribe")
+        self.assertTrue(token)
+        for mode, reads in (("choice-invalid",1),("choice-busy",2),("choice-once",3)):
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary,"check",token],env={**env,"FIXTURE_READS":mode},
+                                        capture_output=True,text=True,timeout=5)
+                reply = json.loads(result.stdout)
+                if mode == "choice-once":
+                    self.assertTrue(reply["ok"],reply)
+                    self.assertEqual(read_event(fixture),"Subscribe 1 active=false")
+                else:
+                    self.assertEqual(reply["error"]["disposition"]["delivery"],"not_delivered")
+                self.assertEqual(result.stderr.count("press attempt\n"),int(mode == "choice-once"))
+                self.assertEqual(result.stderr.count("choice read\n"),reads)
 
     def test_parent_recovery(self) -> None:
         name = "FerroParentRead"

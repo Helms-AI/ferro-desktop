@@ -21,13 +21,20 @@ pub fn choice_role(role: str) -> bool {
 }
 
 pub fn choice_value(element: Ptr) -> str {
-    let number: Ptr = ax_copy(element, "AXValue", CFNumberGetTypeID())
-    if number.is_null() {
-        let flag: i32 = ax_flag(element, "AXValue")
-        if flag == 1i32 { return "1" }
-        if flag == 0i32 { return "0" }
-        return ""
+    let status: i32 = 0i32
+    read_choice_value(element,mut status)
+}
+
+pub fn read_choice_value(element: Ptr, mut status: i32) -> str {
+    let number: Ptr = copy_native_attribute(element,"AXValue",mut status)
+    if number.is_null() { return "" }
+    let kind: u64 = CFGetTypeID(number)
+    if kind == CFBooleanGetTypeID() {
+        let checked: bool = CFBooleanGetValue(number) != 0u8
+        CFRelease(number)
+        return if checked { "1" } else { "0" }
     }
+    if kind != CFNumberGetTypeID() { CFRelease(number); return "" }
     let text: str = native_text(send_object(number, selector("stringValue")))
     CFRelease(number)
     if text == "1" || text == "0" || text == "2" { return text }
@@ -44,7 +51,10 @@ pub fn control_post_state(element: Ptr, role: str, value: str) -> str {
 }
 
 pub fn apply_choice(element: Ptr, role: str, command: str) -> str {
-    let before: str = choice_value(element)
+    let read_status: i32 = 0i32
+    let before: str = read_choice_value(element,mut read_status)
+    // Retry only kAXErrorCannotComplete, before any AXPress.
+    if read_status == -25204i32 { before = choice_value(element) }
     if before == "" { return reference_error(command, "ACTION_NOT_SUPPORTED", "Unable to read the current checked state") }
     let desired: str = choice_desired(command, before)
     let after: str = before

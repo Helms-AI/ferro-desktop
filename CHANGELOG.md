@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.180.0
+
+- Read macOS checkbox state as either a Boolean or a number. Retry one
+  temporarily unavailable read before pressing. Persistent failures
+  leave the control untouched.
+
 ## 0.179.0
 
 - Include apps on other macOS Spaces in packed app discovery when they
