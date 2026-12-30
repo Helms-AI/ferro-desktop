@@ -1202,3 +1202,8 @@ Use `wait --notification --app Calendar --timeout 5000` for a new alert
 within five seconds. The MCP tool `desktop_wait` accepts `notification`
 as a boolean. In C, set `mode.surfaces.notification` and `scope.timeout_ms`.
 Leave Notification Center open. Existing alerts form the baseline.
+
+Use `--headed notification-action INDEX ACTION --expected-app APP`
+or `desktop_notification_action` on a headed MCP server. Supply the
+observed app and title together when possible. A successful press
+does not confirm the outcome. Check the app before retrying.

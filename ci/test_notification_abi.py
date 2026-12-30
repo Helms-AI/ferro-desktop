@@ -72,6 +72,14 @@ class NotificationABI(unittest.TestCase):
                                    capture_output=True,text=True,timeout=10)
             self.assertNotEqual(ended.returncode,0)
             self.assertNotIn("Meeting",ended.stdout)
+            action=["notification-action","2","Open","--expected-app","Mail"]
+            for args,code in [(action,"POLICY_DENIED"),(action[:3],"INVALID_ARGS"),
+                              (["--headed",*action,"--expected-title","Wrong"],"NOTIFICATION_NOT_FOUND")]:
+                denied=subprocess.run([desktop,*args],env=env,cwd=stage,timeout=10,capture_output=True,text=True)
+                self.assertEqual(denied.returncode,1,denied.stdout[:180])
+                self.assertEqual(json.loads(denied.stdout)["error"]["code"],code)
+            delivered={"action":"Open","disposition":{"delivery":"delivered_unverified","retry":"unsafe"}}
+            self.assertEqual(json.loads(invoke("--headed",*action))["data"],delivered)
             env["FIXTURE_WAIT"]="1"
             event=json.loads(invoke("wait","--notification","--app","Mail","--timeout","1200"))["data"]
             self.assertEqual(event["condition"],"notification")
@@ -97,6 +105,17 @@ class NotificationABI(unittest.TestCase):
             self.assertEqual(timeout["code"],"TIMEOUT")
             self.assertEqual(timeout["details"]["text_chars"],14)
             self.assertNotIn("private secret",response.stdout)
+
+            frames=frames[:2]+[{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+                "name":"desktop_notification_action","arguments":{"index":2,"action":"Open","expected_title":"Hello"}}}]
+            for prefix in ([],["--headed"]):
+                lines=subprocess.check_output([desktop,*prefix,"mcp"],input="".join(json.dumps(f)+"\n" for f in frames),
+                                              text=True,timeout=10,cwd=stage,env=env)
+                report=json.loads(lines.splitlines()[-1])["result"]["structuredContent"]
+                if prefix:
+                    self.assertEqual(report["data"],delivered)
+                else:
+                    self.assertEqual(report["error"]["code"],"POLICY_DENIED")
 
 if __name__ == "__main__":
     unittest.main()
