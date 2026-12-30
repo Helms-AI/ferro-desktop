@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Checkbox search** — Reduce repeated macOS reads during filtered searches and rerun the CLI and MCP state checks. [Current checks](#screens-and-browsers)
+> **Working now · WebKit snapshot deadlines** — Recheck initial reads before delayed links and compare fallback paths. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -66,7 +66,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
 - [x] 0.172.0 WebKit — CLI search, Cua tree output, protected fields, text and window waits and delayed cross-process links passed in the production build.
-- [ ] **Working now · Checkbox search** — MCP timed out during state filtering. A separate CLI retry exceeded five seconds. Verify both paths with the original deadlines.
+- [x] 0.172.0 checkbox search — CLI and MCP state counts agreed after batching. Check and uncheck both changed the next search result. The native fixture also passed with rejected and short batches.
+- [ ] **Working now · WebKit snapshot deadlines** — The delayed-link retry timed out in the initial snapshot before clicking. A separate comparison failed at its first native snapshot after readiness.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
@@ -211,7 +212,7 @@ published archives separately from development results.
 | 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | 51 interoperability and lifecycle tests and six local launcher checks passed. |
 | 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
-| 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | Production browser and regression checks are in progress. |
+| 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | CLI and MCP checkbox state checks passed. Initial WebKit reads remain intermittent. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
@@ -3419,3 +3420,10 @@ snapshot IDs and retained reference positions, states and text.
 The first WebKit read after navigation sometimes lacked the document.
 The comparison waits for the fixture label before measuring the three
 paths. Cold-start reliability and full-run stability remain open.
+
+
+Filtered searches previously used only scalar reads. The AppKit test now
+observes batches and verifies the count through both fallback paths.
+In the production browser run, checkbox state filters and subsequent
+mutations passed. A second run reproduced an intermittent timeout in
+the snapshot preceding the delayed link. Keep cold reads open.
