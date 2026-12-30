@@ -327,11 +327,11 @@ pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs
     ""
 }
 
-pub fn cached_action(command: str, token: str, value: str, session: str) -> str {
+pub fn cached_action(command: str, args: ControlArgs, session: str) -> str {
     let refs: References = empty_refs()
-    let error: str = load_refs(command, token, session, mut refs)
+    let error: str = load_refs(command, args.token, session, mut refs)
     if error != "" { return error }
-    let result: str = control_result(refs, command, token, value)
+    let result: str = control_result(refs, command, args)
     discard(mut refs)
     result
 }

@@ -225,6 +225,11 @@ class Browser(unittest.TestCase):
         self.call("desktop_clear", ref_id=field)
         self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")
 
+        self.call("desktop_set_value", timeout_ms=500, ref_id=field, value="--timeout-ms=10")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "--timeout-ms=10")
+        self.call("desktop_clear", ref_id=field, timeout_ms=90)
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")
+
     def test_wait_for_text_and_window(self) -> None:
         app = "FerroBrowserFixture"
         window = json.loads(run_driver("wait", "--app", app, "--window", "local browser", "--timeout", "2000"))["data"]

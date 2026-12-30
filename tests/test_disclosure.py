@@ -110,9 +110,18 @@ class Disclosures(unittest.TestCase):
 
 
 class DisclosureProtocol(unittest.TestCase):
+    def test_field_arguments(self) -> None:
+        token = "@smissing:e1"
+        for args in (["--timeout-ms=10"], ["hello","--timeout-ms=10","--timeout-ms=20"],
+                     ["hello","--timeout-ms=-1"], ["hello","trailing"]):
+            self.assertEqual(subprocess.run([BINARY,"set-value",token,*args],capture_output=True).returncode,2)
+        literal = subprocess.run([BINARY,"set-value",token,"--","--timeout-ms=10"],capture_output=True)
+        self.assertEqual(literal.returncode,1)
+        self.assertEqual(json.loads(literal.stdout)["command"],"set-value")
+
     def test_disclosure_timeout_schema(self) -> None:
         response = run_driver("mcp", stdin=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list"})+"\n")
-        for name in ("desktop_expand","desktop_collapse","desktop_focus","desktop_check","desktop_uncheck","desktop_toggle","desktop_click"):
+        for name in ("desktop_expand","desktop_collapse","desktop_focus","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_clear","desktop_set_value"):
             tool = next(t for t in json.loads(response)["result"]["tools"] if t["name"] == name)
             self.assertEqual(tool["inputSchema"]["properties"]["timeout_ms"]["default"], 5000)
             for bad in (-1, True, 1.2, "50", None):

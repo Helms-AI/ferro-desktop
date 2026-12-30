@@ -970,6 +970,13 @@ class Windows(unittest.TestCase):
                         # The pinned driver's native edit activates the fixture.
                         self.foreground = self.user.GetForegroundWindow()
 
+                for args,expected in ((["set-value",ref,"Timed Δ","--timeout-ms=500"],"Timed Δ"),
+                                      (["clear","--timeout-ms","500",ref],"")):
+                    result = json.loads(self.cli(binary,*args))["data"]
+                    self.assertEqual(result["disposition"]["delivery"],"delivered_verified")
+                    self.assertEqual(self.native_text(),expected)
+                self.foreground = self.user.GetForegroundWindow()
+
     def test_protected_fields(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         old = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
@@ -1276,7 +1283,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.104.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.105.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

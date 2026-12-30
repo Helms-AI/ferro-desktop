@@ -54,7 +54,7 @@ pub fn wheel_request(options: ScrollOptions, session: str, refs: References, hea
     let deadline: u64 = monotonic_ms()+timed_ref_budget(options.timeout)
     let input: str = "{\"direction\":\"${direction}\",\"amount\":${amount},\"deadline\":${deadline}}"
     // Named sessions already hold the exclusive interaction lock during restore and dispatch.
-    if session != "" { return linux_dispatch(session,refs,"scroll",options.token,input,headed) }
+    if session != "" { return linux_dispatch(session,refs,"scroll",control_args(options.token,input),headed) }
     let fd: i32 = linux_lease(true)
     if fd < 0i32 { return linux_failure("scroll","TIMEOUT","Could not acquire the interaction lease") }
     let result: str = linux_control(refs,"scroll",options.token,input,headed)

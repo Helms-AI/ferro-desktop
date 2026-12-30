@@ -2132,3 +2132,17 @@ As with checkboxes, omitted budgets still refuse immediately. The
 explicit budget covers disabled preflight retries. In-flight native
 calls, visibility, detailed stability checks, focus fallback, time
 spent resolving stale references and cancellation need further work.
+
+### Timed field editing (0.105.0)
+
+Both field schemas match the agent-desktop pin. The private GTK
+comparison exercises timed Unicode entry, the CLI option terminator
+and timed clearing, with a separate read after every edit. MCP tests
+on GTK and WebKit distinguish timeout-shaped text from the actual
+budget. Windows uses native edit readback. These paths never use
+the clipboard or synthesize keystrokes.
+
+The pin returns an INVALID_ARGS tool result for an omitted value.
+Ferro retains its JSON-RPC invalid parameters response. Both refuse
+delivery. Default waits, stdin, focus policy, transient failures
+and interruption during native writes remain open.
