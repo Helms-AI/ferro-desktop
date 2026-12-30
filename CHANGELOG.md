@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.138.0
+
+- List visible macOS notifications through the C API. Filter by app
+  and text while preserving the original one-based row number.
+
+
 ## 0.137.0
 
 - Add macOS C drag input with bounded pickup, movement, destination
