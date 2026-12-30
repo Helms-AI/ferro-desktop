@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Driver configuration** — Compare how the two drivers handle invalid session labels on configuration reads. [Current checks](#configuration-and-permissions)
+> **Working now · Configuration read isolation** — Verify `get_config` behavior after a session ends and on fresh connections. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -104,11 +104,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Configuration and permissions
 
 - [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
-- [ ] **Working now · `get_config`** — Compare invalid session labels in CLI and MCP reads.
+- [x] `get_config` — 0.166.0 treats non-string labels as unnamed reads. CLI tests and paired legacy and text-only MCP comparisons passed. Numeric 42 and the string "42" select different settings.
+- [ ] **Working now · `get_config`** — Verify ended sessions and connection isolation for reads with invalid labels.
 - [ ] Verify saved walk limits, cursor settings, persistence and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
-- [ ] Verify concurrent Open and Save dialog detection and process ID reuse.
+- [ ] Verify concurrent Open and Save dialog detection, responsible process scope, connection cache expiry and process ID reuse against [11488](https://github.com/trycua/cua/pull/11488).
 
 ### Interfaces and runtime
 
@@ -126,8 +127,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.83.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.83.0) carries 0.164.0 via [#175](https://github.com/Helms-AI/ferro-marketplace/pull/175) and [#176](https://github.com/Helms-AI/ferro-marketplace/pull/176). A fresh Codex install matched headers and platform runtimes and reported 65 tools.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#146](https://github.com/Helms-AI/ferro-desktop/pull/146) merged in order after required checks. The newest runtime is 0.164.0.
-- **Verification in progress** — 0.165.0 partial inventory reporting and outstanding macOS regression checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#147](https://github.com/Helms-AI/ferro-desktop/pull/147) merged in order after required checks. The newest runtime on main is 0.165.0.
+- **Verification in progress** — 0.166.0 configuration read isolation, 0.165.0 package checks and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -168,10 +169,11 @@ published archives separately from development results.
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
+| 0.166.0 | Configuration read label comparisons passed on macOS. | Verify ended and fresh connections. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
-417 commits ahead of the pin. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
+420 commits ahead of the pin. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
@@ -3213,3 +3215,13 @@ stages. The sibling stayed unminimized. The original reference-driven
 sequence and embedded test remain open.
 
 The 0.165.0 offline suite passed through Windows object compilation.
+
+## 0.166.0 — Configuration read labels
+
+The CLI rejected all five non-string labels. Legacy and text-only MCP
+also rejected them, while pinned Cua returned the unnamed configuration.
+The paired comparison now passes for null, a number, a boolean, an object
+and an array. A string label still selects its own setting. Unknown and
+duplicate fields remain invalid. The comparison also caught a difference
+in the unnamed dimension confirmation, now corrected. The direct CLI
+tests exercise Ferro locally. The reference CLI requires a daemon.
