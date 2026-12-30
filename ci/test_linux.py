@@ -1205,6 +1205,26 @@ class LinuxDesktop(unittest.TestCase):
     def test_choice_reference(self) -> None:
         self.choice_run(os.environ["AGENT_DESKTOP_LINUX"])
 
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_choice_state_filter(self) -> None:
+        app = "FerroLinuxFixture"
+        for states in (["checked"],["disabled","checked=true"],["checked=0"],["checked=1","checked=false"],
+                       ["disabled=false","checked"],["enabled"],["checked=yes"]):
+            flags = [part for state in states for part in ("--state",state)]
+            expected = ""
+            for binary in (os.environ["AGENT_DESKTOP_LINUX"],self.bin):
+                result = subprocess.run([binary,"find","--app",app,"--role","checkbox","--count",*flags],
+                                        text=True,capture_output=True,timeout=8)
+                self.assertEqual(result.returncode,int(states[0] in ("enabled","checked=yes")),(binary,states))
+                value = json.dumps(json.loads(result.stdout),sort_keys=True)
+                if expected:
+                    self.assertEqual(value,expected)
+                expected = value
+            frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                     "params":{"name":"desktop_find","arguments":{"app":app,"role":"checkbox","states":states,"count":True}}}
+            reply = json.loads(subprocess.check_output([self.bin,"mcp"],text=True,input=json.dumps(frame)+"\n",timeout=8))
+            self.assertEqual(json.dumps(reply["result"]["structuredContent"],sort_keys=True),expected)
+
     def test_choice_cli(self) -> None:
         self.choice_run(str(self.bin))
 

@@ -199,7 +199,7 @@ pub fn append_state(mut flags: str, name: str) {
     flags.push(quoted(name))
 }
 
-pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -> str {
+pub fn accessibility_flags(element: Ptr, subrole: str, value: str, walk: WalkState) -> str {
     let flags: str = ""
     if (!walk.focused.is_null() && CFEqual(element, walk.focused) != 0u8) || ax_flag(element, "AXFocused") == 1i32 { append_state(mut flags, "focused") }
     if ax_flag(element, "AXEnabled") == 0i32 { append_state(mut flags, "disabled") }
@@ -220,8 +220,7 @@ pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -
             }
         }
     }
-    if flags == "" { return "" }
-    ",\"states\":[${flags}]"
+    flags
 }
 
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
@@ -290,14 +289,17 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             if rect != "null" { output.push(",\"bounds\":${rect}") }
         }
         output.push(fields)
-        if walk.view.surface != "" { output.push(surface_states(element, subrole, value, walk)) }
+        if walk.view.surface != "" {
+            let flags: str = accessibility_flags(element,subrole,value,walk)
+            if flags != "" { output.push(",\"states\":[${flags}]") }
+        }
     }
     let child_path: str = ""
     if matches.options.active {
         let id: str = walk.id
         let n: u64 = walk.refs
         let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
-        visit_match(mut matches, element, role, name, value, ref, path)
+        visit_match(mut matches, element, role, name, value, ref, path, subrole, walk)
         if matches.options.selection != "wait" && matches.options.selection != "count" {
             // Each branch owns its buffer, since growing a shared string can invalidate sibling paths.
             if path != "" { child_path.push(path); child_path.push(",") }

@@ -130,7 +130,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_find" {
         return HelpPage {
             path: "find", usage: "ferro-desktop find (--app NAME [--window-id ID] | --root REF) [FILTERS] [SELECTION]",
-            options: "Combine --role ROLE, --name NAME, --value VALUE, --description TEXT, --native-id ID and --text TEXT. Role is case-insensitive and exact. --exact tightens name, value and description. --text searches name, value and description by substring.\nChoose one of --count, --first, --last, --nth N (zero-based) or --limit N (default 50, 0 removes the result cap). --root excludes --app and --window-id.",
+            options: "Repeat --state TOKEN or --state TOKEN=false to require all conditions. Combine --role ROLE, --name NAME, --value VALUE, --description TEXT, --native-id ID and --text TEXT. Role is case-insensitive and exact. --exact tightens name, value and description. --text searches name, value and description by substring.\nChoose one of --count, --first, --last, --nth N (zero-based) or --limit N (default 50, 0 removes the result cap). --root excludes --app and --window-id.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"find\",\"--app\",\"\$APP\",\"--window-id\",\"\$WINDOW\",\"--role\",\"link\",\"--name\",\"Open edition\",\"--exact\"]",
             output: "data.matches[] with total_matches and truncated, data.match or null for one selection, or data.count. Use ref_id from the chosen row.",
             effects: "Requires Accessibility. --count preserves the active references. Other selections replace them. Verify ambiguous results before acting.",

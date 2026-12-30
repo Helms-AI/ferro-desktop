@@ -92,7 +92,7 @@ class Help(unittest.TestCase):
 
     def test_help_guidance(self) -> None:
         for topic, expected in {
-            "find": ("--text", "--value", "--role", "--exact", "--description", "--native-id", "--root",
+            "find": ("--state", "--text", "--value", "--role", "--exact", "--description", "--native-id", "--root",
                      "--count", "--nth", "zero-based", "--first", "--last", "--limit", "50"),
             "snapshot": ("--max-depth", "--include-bounds", "2048", "10", "24"),
             "screenshot": ("--screen", "primary display", "--window-id", "PNG", "overwrite"),

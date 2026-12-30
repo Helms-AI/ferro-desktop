@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.91.0
+
+- Filter accessibility searches with repeated `find --state` conditions or
+  the `states` array in `desktop_find`. Combine conditions with role, name,
+  count and selection options.
+
 ## 0.90.0
 
 - On unmanaged X11, refuse app and window listings when a visible

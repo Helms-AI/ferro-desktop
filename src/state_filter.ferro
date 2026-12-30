@@ -1,0 +1,80 @@
+namespace desktop;
+
+pub fn find_vocabulary() -> str {
+    "focused, disabled, secure, expanded, checked, selected, hidden, busy, modal, required, indeterminate, pressed, readonly, offscreen, invalid, multiselectable, haspopup"
+}
+
+pub fn state_bit(token: str) -> u64 {
+    let names: str = find_vocabulary()
+    let start: u64 = 0u64
+    let bit: u64 = 1u64
+    while start < names.len() {
+        let end: u64 = start
+        while end < names.len() && names.byte(end) != 44u8 { end = end+1u64 }
+        if end-start == token.len() && fragment(names,start,end) == token { return bit }
+        bit = bit*2u64
+        start = end+2u64
+    }
+    0u64
+}
+
+pub fn state_problem(message: str, suggestion: str) -> str {
+    let text: str = quoted(message)
+    let hint: str = quoted(suggestion)
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"find\",\"error\":{\"code\":\"INVALID_ARGS\",\"message\":${text},\"suggestion\":${hint},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn state_predicate(raw: str, mut filter: StateFilter) {
+    if filter.error != "" { return }
+    let split: u64 = 0u64
+    while split < raw.len() && raw.byte(split) != 61u8 { split = split+1u64 }
+    let token: str = fragment(raw,0u64,split)
+    let value: str = if split == raw.len() { "true" } else { fragment(raw,split+1u64,raw.len()) }
+    let bit: u64 = state_bit(token)
+    if value != "true" && value != "false" && value != "1" && value != "0" {
+        filter.error = state_problem("Invalid state flag value '${value}' in '${raw}'","Use TOKEN, TOKEN=true, or TOKEN=false.")
+    } else if bit == 0u64 {
+        let names: str = find_vocabulary()
+        filter.error = state_problem("Unknown state token '${token}'","Use one of: ${names}")
+    } else if value == "false" || value == "0" {
+        filter.excluded = filter.excluded | bit
+    } else {
+        filter.required = filter.required | bit
+    }
+}
+
+pub fn state_predicates(raw: str, mut filter: StateFilter) -> bool {
+    if filter.supplied || raw.len() < 2u64 { return false }
+    filter.supplied = true
+    if raw.byte(0u64) == 34u8 {
+        state_predicate(decode_target(raw),mut filter)
+        return true
+    }
+    if raw.byte(0u64) != 91u8 { return false }
+    let at: u64 = whitespace(raw,1u64)
+    while at < raw.len()-1u64 {
+        let stop: u64 = value_end(raw,at,0u64)
+        let token: str = fragment(raw,at,stop)
+        if raw.byte(at) == 34u8 { token = decode_target(token) }
+        else if token != "true" && token != "false" { return false }
+        state_predicate(token,mut filter)
+        at = whitespace(raw,stop)
+        if at == raw.len()-1u64 { break }
+        at = whitespace(raw,at+1u64)
+    }
+    true
+}
+
+pub fn states_match(filter: StateFilter, flags: str) -> bool {
+    if filter.required == 0u64 && filter.excluded == 0u64 { return true }
+    let seen: u64 = 0u64
+    let index: u64 = 0u64
+    while index < flags.len() {
+        if flags.byte(index) == 34u8 {
+            let end: u64 = string_end(flags,index)
+            seen = seen | state_bit(fragment(flags,index+1u64,end-1u64))
+            index = end
+        } else { index = index+1u64 }
+    }
+    (seen & filter.required) == filter.required && (seen & filter.excluded) == 0u64
+}

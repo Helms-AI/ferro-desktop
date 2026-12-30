@@ -54,7 +54,7 @@ class Browser(unittest.TestCase):
         if process.stdout:
             process.stdout.close()
 
-    def call(self, tool: str, **args: str | int) -> str:
+    def call(self, tool: str, **args: str | int | list[str]) -> str:
         self.sequence += 1
         assert self.server.stdin
         req = {"jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
@@ -310,6 +310,26 @@ class Browser(unittest.TestCase):
             self.assertEqual(match["path"], paths[match["name"]])
         self.assertIsNone(matches[1]["ref_id"])
         self.assertIsNone(matches[1]["value"])
+
+    def test_find_checkbox_states(self) -> None:
+        self.observe("Include archived")
+        app = "FerroBrowserFixture"
+        for states,count in ((["checked"],0),(["disabled=false","checked=0"],1),
+                             (["checked=false","checked=1"],0),(["focused=0"],1)):
+            args = [part for flag in states for part in ("--state",flag)]
+            cli = json.loads(run_driver("find","--app",app,"--role","checkbox","--count",*args))
+            self.assertEqual(cli["data"],{"count":count})
+            mcp = json.loads(self.call("desktop_find",app=app,role="checkbox",count=True,states=states))
+            self.assertEqual(mcp,cli)
+        match = json.loads(self.call("desktop_find",app=app,role="checkbox",first=True,
+                                     states=["checked=false","disabled=0"]))["data"]["match"]
+        self.assertEqual(match["name"],"Include archived")
+        self.call("desktop_check",ref_id=match["ref_id"])
+        fresh = json.loads(self.call("desktop_find",app=app,role="checkbox",count=True,states=["checked"]))
+        self.assertEqual(fresh["data"]["count"],1)
+        self.call("desktop_uncheck",ref_id=match["ref_id"])
+        cleared = json.loads(self.call("desktop_find",app=app,role="checkbox",count=True,states=["checked"]))
+        self.assertEqual(cleared["data"]["count"],0)
 
     def test_choice_web_form(self) -> None:
         tree = json.loads(self.observe("Include archived"))["data"]["tree"]
