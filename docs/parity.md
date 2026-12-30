@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Installed window reads** — Compare the 0.164.0 marketplace installation with Cua on native and WebKit windows. [Current checks](#window-accessibility)
+> **Working now · Driver configuration** — Compare how the two drivers handle invalid session labels on configuration reads. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -16,7 +16,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Window accessibility
 
 - [x] 0.164.0 package contents and discovery matched a clean marketplace install.
-- [ ] **Working now · `get_window_state`** — Verify installed 0.164.0 verbose reads.
+- [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
@@ -32,7 +32,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
-- [ ] Recheck minimized inventory and window state after two failures of the pinned minimize command.
+- [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
+- [ ] Verify the full reference-driven sequence and embedded window operations. The pin timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -103,7 +104,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Configuration and permissions
 
 - [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
-- [ ] Verify saved walk limits, cursor settings, persistence, invalid session labels and other platforms.
+- [ ] **Working now · `get_config`** — Compare invalid session labels in CLI and MCP reads.
+- [ ] Verify saved walk limits, cursor settings, persistence and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
 - [ ] Verify concurrent Open and Save dialog detection and process ID reuse.
@@ -3196,3 +3198,18 @@ Ferro now refreshes a partial result once within the original deadline.
 The fixture passed, followed by the live agent-desktop CLI and MCP
 deadline comparison and 31 interop tests. Full inventory stabilization
 across repeated changes is still open.
+
+The installed 0.164.0 marketplace runtime passed both verbose comparisons
+on fresh native and WebKit fixtures. The 0.165.0 clean checkout passed
+inventory and MCP session checks. [PR #147](https://github.com/Helms-AI/ferro-desktop/pull/147) covers partial app inventories.
+
+### Follow-up on 0.164.0 macOS regressions
+
+Of 215 tests, the window and surface event tests errored. Both passed
+on individual reruns. The reference repeatedly timed out reading
+`AXMinimized`. On a fresh fixture, Ferro minimized and restored the
+target. Both CLIs and Ferro MCP agreed on both windows at all three
+stages. The sibling stayed unminimized. The original reference-driven
+sequence and embedded test remain open.
+
+The 0.165.0 offline suite passed through Windows object compilation.
