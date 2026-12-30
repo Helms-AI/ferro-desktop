@@ -70,7 +70,11 @@ pub fn sdk_pointer(task: Ptr, key: str) -> Ptr {
     Ptr.from_u64(send_integer(dictionary_value(task, key), selector("longLongValue")).to_u64())
 }
 
-pub fn sdk_inventory(name: str, raw: str) -> str {
+pub fn sdk_execute(name: str, raw: str) -> str {
+    if name == "set_window_frame" {
+        if !sdk_standard_environment() { return sdk_refused("Unsupported host permission policy") }
+        return inventory_wire(set_window_frame(raw))
+    }
     if name != "list_apps" && name != "list_windows" && name != "get_desktop_state" {
         return inventory_wire(discovery_failure("invoke", "unknown_tool", "Unsupported inventory tool"))
     }

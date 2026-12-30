@@ -114,7 +114,7 @@ pub fn help_page(tool: str) -> HelpPage {
             path: "list-windows", usage: "ferro-desktop list-windows --app NAME",
             options: "--app is required. Use the exact app name or bundle ID.",
             argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"\$APP\"]",
-            output: "data[] lists visible windows with id (w-N), pid, title and bounds. Use a returned id for --window-id.",
+            output: "data[] lists app windows with id (w-N), pid, title, bounds and visibility. Use a returned id for --window-id.",
             effects: "Reads window metadata. Screen Recording can affect title availability.",
         }
     }

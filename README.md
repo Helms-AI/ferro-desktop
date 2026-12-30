@@ -589,9 +589,10 @@ checks the focused application. It refuses ambiguous matches. Use
 `--x=-100` for a negative coordinate. The equivalent MCP tools are
 `desktop_move_window` and `desktop_resize_window`.
 
-On macOS, save the string window ID before running `minimize`. Use that
-ID with `restore` to bring the window back even after it leaves the
-visible list. `maximize` fits a window to the usable area of its display.
+On macOS, `list-windows --app NAME` includes minimized windows. Read
+`visible` and `minimized` separately. An off-screen window can still
+have an accessibility record. Use the string ID with `restore` to
+bring a minimized window back. `maximize` fits a window to the usable area of its display.
 Save the original bounds if you want to undo that resize. The MCP tools
 are `desktop_minimize`, `desktop_restore` and `desktop_maximize`.
 
@@ -669,7 +670,7 @@ request. Passing true skips graceful shutdown and may discard unsaved
 work. A timeout leaves the outcome uncertain. Inspect the process
 before deciding whether to try again.
 
-Use `ad_list_apps` and `ad_list_windows_exact` to discover running applications and visible windows. Pass an exact app name or bundle ID to limit window metadata. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
+Use `ad_list_apps` and `ad_list_windows_exact` to discover applications and their windows. An exact app name or bundle ID includes minimized windows with accessibility state. A null or empty C filter requests all owners. Each list owns its UTF-8 strings and survives adapter destruction. Release it with `ad_app_list_free` or `ad_exact_window_list_free`. An exact record can be passed directly to `ad_screenshot_window_exact` while the list is alive. The [inventory client](tests/fixtures/inventory.c) exercises this handoff.
 
 ### Take a snapshot from C
 
@@ -814,7 +815,7 @@ before continuing. Never repeat an uncertain delivery automatically.
 
 ### Cua Driver inventory client
 
-Use [cua_driver_abi.h](embedded/cua_driver_abi.h) with the same macOS arm64 library. See the [driver lifecycle](tests/fixtures/cua_sdk.c) and [asynchronous caller](tests/fixtures/cua_async.c). Create a driver with empty options. The embedded catalog offers `list_apps`, `list_windows` and `get_desktop_state` with explicit `metadata_only` set to `display` or `pointer`. An accepted request copies its inputs. Keep the callback context alive until completion, free both returned buffers and release the operation handle separately. Cancellation is best effort. Wait for shutdown completion before unloading the library and drain all outstanding callbacks first.
+Use [cua_driver_abi.h](embedded/cua_driver_abi.h) with the same macOS arm64 library. See the [driver lifecycle](tests/fixtures/cua_sdk.c) and [asynchronous caller](tests/fixtures/cua_async.c). Create a driver with empty options. The embedded catalog offers `list_apps`, `list_windows` and `get_desktop_state` with explicit `metadata_only` set to `display` or `pointer`. For placement, pass `set_window_frame` the numeric PID, window ID and bounds. See the [C placement client](tests/fixtures/cua_frame.c). The process needs Accessibility permission. An accepted request copies its inputs. Keep the callback context alive until completion, free both returned buffers and release the operation handle separately. Cancellation is best effort. Wait for shutdown completion before unloading the library and drain all outstanding callbacks first.
 
 The library exports all 15 pinned Cua function names on macOS arm64. The [session client](tests/fixtures/cua_session.c) demonstrates standard-mode bindings. To enable delegation, pass driver options such as the following.
 
@@ -828,7 +829,7 @@ Pass the following options to `cua_driver_session_create_v1`, then use the retur
 {"public_session":"inventory","mode":"standard","ttl_seconds":45,"idle_ttl_seconds":15}
 ```
 
-The label cannot authorize a call. Keep the session handle private to the host. Expiry denies further work and keeps the label reserved until `cua_driver_session_destroy_v1`. Sessions support the three inventory queries only. Explicit policy files, capability manifests, bounded and unrestricted modes remain unsupported here.
+The label cannot authorize a call. Keep the session handle private to the host. Expiry denies further work and keeps the label reserved until `cua_driver_session_destroy_v1`. Direct and standard session calls support the inventory queries and `set_window_frame`. Explicit policy files, capability manifests, bounded and unrestricted modes remain unsupported here.
 
 ### Observe transient accessibility surfaces
 

@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.86.0
+
+- Inspect minimized macOS windows by app through the CLI, MCP or embedded
+  agent-desktop interface. Window actions keep their existing target rules.
+- Use `set_window_frame` through the macOS embedded Cua interface with
+  direct or standard session calls. A mismatched owner now returns
+  `window_pid_mismatch` with a hint to refresh the window list.
+
 ## 0.85.0
 
 - Minimize, restore and maximize macOS windows through the CLI, MCP and

@@ -13,13 +13,15 @@ UPSTREAM = BUILD / "cua-pin/libs/cua-driver/rust/target/debug/libcua_driver_sdk.
 LIBRARY = BUILD / "libferro_desktop.dylib"
 
 
-def client(source: str, include: Path, library: Path, args: tuple[str, ...] = ()) -> list[str]:
+def client(source: str, include: Path, library: Path, args: tuple[str, ...] = (), *, bounded: bool = False) -> list[str]:
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         binary = Path(tmp, "caller")
         subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", include,
                         ROOT / "tests/fixtures" / source, library, "-Wl,-rpath," + str(library.parent),
                         "-o", binary], check=True)
         env = {"HOME":tmp,"CUA_HOME":tmp,"PATH":os.defpath,"CUA_TELEMETRY":"0","DO_NOT_TRACK":"1"}
+        if bounded:
+            env["CUA_DRIVER_PERMISSION_MODE"] = "bounded"
         return subprocess.check_output([binary,*args], text=True, cwd=tmp, env=env, timeout=30).splitlines()
 
 
@@ -77,7 +79,7 @@ class Sdk(unittest.TestCase):
                 self.assertEqual(len(names),len(set(names)))
                 self.assertIn("list_windows",names)
                 if library == LIBRARY:
-                    self.assertEqual(set(names),{"list_apps","list_windows","get_desktop_state"})
+                    self.assertEqual(set(names),{"list_apps","list_windows","get_desktop_state","set_window_frame"})
                     frame = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
                     result = json.loads(subprocess.check_output([BUILD/"ferro-desktop","mcp","--legacy-mcp"],
                                                                  input=frame,text=True))["result"]

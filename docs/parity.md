@@ -25,7 +25,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `launch`
 - [ ] `close-app`
 - [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline and alias behavior remain open.
-- [ ] `list-windows` — macOS scoped visible-window listing tested. Global inventory, minimized windows and ambiguous titles remain open.
+- [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global inventory and ambiguous titles remain open.
 - [ ] `focus-window`
 - [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
 - [ ] `move-window` — macOS exact visible window tested in 0.83.0.
@@ -1729,7 +1729,7 @@ under the interaction lock and avoids repeating an uncertain write.
 Still open are constrained windows, failed or partial writes, mismatched
 refusal payloads, minimized or hidden windows, virtual displays, screen
 changes, concurrent target replacement, cancellation and non-AppKit
-controls. The embedded Cua SDK still needs placement support. See 0.84.0 for
+controls. See 0.86.0 for embedded Cua placement. See 0.84.0 for
 Windows and X11 comparisons.
 
 The same live test compares agent-desktop move-window and resize-window
@@ -1801,3 +1801,28 @@ after restore and maximize. The same test runs against the pinned library
 and both headers. Mixed displays, application constraints, minimized
 inventory, active application selection, permissions, cancellation and
 replacement races still need dedicated comparisons.
+
+### 0.86.0 · App-scoped inventory and embedded placement on macOS arm64
+
+[Window comparison](../ci/test_placement_live.py) checks scoped CLI and
+MCP results against the pinned agent-desktop list, including row order,
+before minimization, while minimized, after restoration and after hiding
+one of two disposable AppKit windows. The [C client](../tests/fixtures/window_ops.c)
+checks that a minimized window retains its exact ID. Selection for actions,
+launch and events keeps its existing visibility rules. Background owners
+without accessibility state, unfiltered inventory, title fallback and
+application replacement during a read still need separate comparisons.
+
+[SDK placement](../tests/fixtures/cua_frame.c) checks direct and standard
+session calls with the pinned library and with Ferro through both headers.
+It releases each operation before the callback, requires a single completion
+off the main thread and frees the result and error buffers. The Python
+comparison checks bounds and the full responses for success, session
+substitution and PID mismatch. A separate Ferro check covers unsupported
+bounded mode. Verify cancellation after dispatch, revocation during
+readback, user-denied accessibility, malformed input and reuse of window
+IDs before declaring placement parity.
+
+Upstream drift check on 2026-12-30. [Four more Cua commits](https://github.com/trycua/cua/compare/9fc468d9178718adf6d1c0513e552d8f7108917b...4d1b360de3b70dca0f005f0a88e12163df21195f)
+bring the difference to 323 commits ahead of the source pin without
+changing libs/cua-driver. agent-desktop remains at 433a9ca.

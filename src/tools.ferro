@@ -11,9 +11,10 @@ pub fn cua_read_tools() -> str {
     "${windows_tool},${apps_tool},${metadata}"
 }
 
-pub fn cua_read_catalog() -> str {
+pub fn cua_embedded_catalog() -> str {
     let tools: str = cua_read_tools()
-    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools}]}"
+    let placement: str = placement_schema()
+    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement}]}"
 }
 
 pub fn tool_catalog(legacy: bool) -> str {
@@ -37,7 +38,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let restore: str = state_schema("restore","Restore minimized or maximized window")
     let maximize: str = state_schema("maximize","Maximize or zoom application window")
     let geometry: str = "{\"description\":\"Resize application window using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"height\":{\"description\":\"New window height in pixels\",\"type\":\"number\"},\"width\":{\"description\":\"New window width in pixels\",\"type\":\"number\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"}},\"required\":[\"width\",\"height\"],\"type\":\"object\"},\"name\":\"desktop_resize_window\"},{\"description\":\"Move application window to new position using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"},\"x\":{\"description\":\"New window X position; write a negative value with = (--x=-100)\",\"type\":\"number\"},\"y\":{\"description\":\"New window Y position; write a negative value with = (--y=-100)\",\"type\":\"number\"}},\"required\":[\"x\",\"y\"],\"type\":\"object\"},\"name\":\"desktop_move_window\"}"
-    let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
+    let windows: str = tool_schema("desktop_list_windows", "List visible and minimized windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
     let wait: str = wait_schema()
     let find: str = find_schema()
     let capture: str = tool_schema("desktop_screenshot", "Capture a window or display as PNG. Omitting all selectors captures the primary display.", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"output_path\":{\"type\":\"string\"},\"screen\":{\"type\":\"integer\"}}", false)

@@ -101,6 +101,12 @@ int main(int argc,char **argv) {
     check_minimized(pid,false);
     assert(ad_window_op_exact(adapter,one,op)==AD_RESULT_OK);
     check_minimized(pid,true);
+    struct AdExactWindowList *minimized = NULL;
+    assert(ad_list_windows_exact(adapter,app,false,&minimized)==AD_RESULT_OK);
+    const AdExactWindowInfo *saved = lookup(minimized,pid,"One");
+    assert(saved && !strcmp(saved->window.id,one->window.id));
+    assert(lookup(minimized,pid,"Two"));
+    ad_exact_window_list_free(minimized);
     op.kind = AD_WINDOW_OP_KIND_RESTORE;
     assert(ad_window_op_exact(adapter,one,op)==AD_RESULT_OK);
     check_minimized(pid,false);

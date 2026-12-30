@@ -69,6 +69,16 @@ pub fn sdk_standard_modes(raw: str) -> bool {
 
 pub fn sdk_optional_null(value: str) -> bool { value == "" || value == "null" }
 
+pub fn sdk_standard_environment() -> bool {
+    let env: Ptr = send_object(class_call("NSProcessInfo", "processInfo"), selector("environment"))
+    let mode: Ptr = dictionary_value(env, "CUA_DRIVER_PERMISSION_MODE")
+    if (!mode.is_null() && native_text(mode) != "standard") ||
+        !dictionary_value(env, "CUA_DRIVER_CAPABILITY_MANIFEST_FILE").is_null() ||
+        !dictionary_value(env, "CUA_DRIVER_POLICY_FILE").is_null() ||
+        !dictionary_value(env, "CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS").is_null() { return false }
+    true
+}
+
 pub fn sdk_configure(driver: Ptr, raw: str) -> bool {
     if !sdk_fields(raw, SdkRecord.Driver) { return false }
     let auth: str = member(raw, "authorization")
@@ -78,12 +88,7 @@ pub fn sdk_configure(driver: Ptr, raw: str) -> bool {
         !sdk_optional_null(member(auth, "compatibility_capability_manifest_path")) { return false }
     let ack: str = member(auth, "unrestricted_acknowledged")
     if ack != "false" && ack != "true" { return false }
-    let env: Ptr = send_object(class_call("NSProcessInfo", "processInfo"), selector("environment"))
-    let mode: Ptr = dictionary_value(env, "CUA_DRIVER_PERMISSION_MODE")
-    if (!mode.is_null() && native_text(mode) != "standard") ||
-        !dictionary_value(env, "CUA_DRIVER_CAPABILITY_MANIFEST_FILE").is_null() ||
-        !dictionary_value(env, "CUA_DRIVER_POLICY_FILE").is_null() ||
-        !dictionary_value(env, "CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS").is_null() { return false }
+    if !sdk_standard_environment() { return false }
     let ttl: u64 = sdk_seconds(member(auth, "max_session_ttl_seconds"))
     let idle: u64 = sdk_seconds(member(auth, "max_idle_ttl_seconds"))
     if idle == 0u64 || idle > ttl { return false }
@@ -234,7 +239,7 @@ pub fn sdk_arguments(raw: str, label: str) -> str {
 }
 
 pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
-    if session.is_null() { return sdk_inventory(name, raw) }
+    if session.is_null() { return sdk_execute(name, raw) }
     let label: str = native_text(dictionary_value(session, "label"))
     let args: str = sdk_arguments(raw, label)
     if args == "" {
@@ -244,5 +249,5 @@ pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
     let now: u64 = monotonic_ms()
     if sdk_expired(state, now) { return sdk_refused("session authorization expired or revoked") }
     put(state, "last", sdk_number(now))
-    sdk_inventory(name, args)
+    sdk_execute(name, args)
 }

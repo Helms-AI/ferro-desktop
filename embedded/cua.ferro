@@ -174,7 +174,7 @@ pub fn sdk_read(token: Ptr, out: Ptr, error: Ptr, tools: bool) -> i32 {
     if driver.is_null() { return sdk_write(error, "driver handle must not be null", 2i32) }
     if !sdk_running(driver) { return sdk_write(error, "the Cua Driver SDK has been shut down", 4i32) }
     if out.is_null() { return sdk_write(error, "out_json must not be null", 2i32) }
-    let result: str = if tools { cua_read_catalog() } else { sdk_metadata() }
+    let result: str = if tools { cua_embedded_catalog() } else { sdk_metadata() }
     sdk_write(out, result, 0i32)
 }
 

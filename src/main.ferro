@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.85.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.86.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -22,7 +22,7 @@ pub fn operation_result(operation: Operation, query: str) -> str {
         .Version => { return version_envelope() },
         .Permissions => permission_data(),
         .ListApps => apps_data(query),
-        .ListWindows => windows_data(query),
+        .ListWindows => app_inventory(query),
         .ListDisplays => displays_data(),
     }
     if data == "" && command == "list-displays" { return reference_error(command, "APP_UNRESPONSIVE", "Cannot read active display modes") }

@@ -59,7 +59,7 @@ pub fn apply_placement(command: str, query: PlacementQuery, change: FrameChange,
     if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
     if rows == "" && query.window == "" { return reference_error(command,"APP_NOT_FOUND","No matching application") }
     if owner.matches == 0u64 && query.window != "" && (command == "restore" || command == "minimize") {
-        let _ = collect_window_scope(app,true,query.window,true,mut owner,mut sink)
+        let _ = collect_window_scope(app,true,query.window,WindowScope.MinimizedTarget,mut owner,mut sink)
         if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
     }
     if owner.matches == 0u64 || (front > 0i32 && front != owner.pid) { return reference_error(command,"WINDOW_NOT_FOUND","No matching window") }
