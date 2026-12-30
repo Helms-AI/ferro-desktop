@@ -2658,3 +2658,13 @@ attempt to return to the origin and release. These checks verify event
 construction and order. They cannot confirm that macOS permits cleanup
 after permission loss. Compare physical drop outcomes, path timing,
 process interruption and interactions with real button state separately.
+
+## 0.138.0 — Embedded macOS notification listing
+
+Run `python3 -B ci/test_embedded_inventory.py -k notification_contract`
+for null output, null handles, layout and invalid UTF-8 comparisons.
+Run `python3 -B ci/test_notification_abi.py` for an isolated synthetic
+accessibility tree. Tests check row parsing, nested groups, malformed
+rows, Unicode matching, action names, limits, index gaps, independent
+list storage and a closed center. Real Notification Center access,
+localized layouts and timing still require an isolated account.

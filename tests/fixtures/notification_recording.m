@@ -1,0 +1,58 @@
+#import <Foundation/Foundation.h>
+#include "agent_desktop.h"
+#include <assert.h>
+static bool closed;
+static NSDictionary *row(NSString *name,NSString *field) {
+    return @{@"AXRole":@"AXGroup",@"AXSubrole":@"AXNotificationCenterBanner",
+        @"AXDescription":name,@"AXChildren":@[
+        @{@"AXRole":@"AXStaticText",@"AXValue":field},
+        @{@"AXRole":@"AXButton",@"AXIdentifier":@"action_button",@"AXTitle":@"Open"},
+        @{@"AXRole":@"AXButton",@"AXTitle":@"Options"}]};
+}
+CFArrayRef fixtureWindows(uint64_t deadline) {
+    assert(deadline);
+    if (closed) return NULL;
+    NSArray *windows=@[@{@"AXChildren":@[
+        row(@"Calendar, Meeting",@"Meeting"),
+        @{@"AXRole":@"AXGroup",@"AXChildren":@[row(@"Mail, Hello, Réview today",@"Hello")]},
+        row(@"Unparseable",@"Missing")]}];
+    return (CFArrayRef)CFRetain((CFArrayRef)windows);
+}
+int32_t fixtureTimeout(void *node,double seconds) {
+    assert(node && seconds>0);
+    return 0;
+}
+int32_t fixtureRead(NSDictionary *node,NSString *key,CFTypeRef *out) {
+    id value=[node objectForKey:key];
+    if(!value) return -25205;
+    *out=CFRetain((CFTypeRef)value);
+    return 0;
+}
+int main(void) {
+    @autoreleasepool {
+        assert(ad_init(7)==AD_RESULT_OK);
+        struct AdAdapter *a=ad_adapter_create();
+        struct AdNotificationList *all=NULL,*selected=NULL;
+        assert(a && ad_list_notifications(a,NULL,&all)==AD_RESULT_OK);
+        assert(ad_notification_list_count(all)==2 && !ad_notification_list_get(all,2));
+        const AdNotificationInfo *first=ad_notification_list_get(all,0);
+        assert(first && first->index==1 && !strcmp(first->app_name,"Calendar"));
+        assert(!strcmp(first->title,"Calendar") && !strcmp(first->body,"Meeting"));
+        AdNotificationFilter f={.app="AIL",.text="RÉV",.limit=0};
+        assert(ad_list_notifications(a,&f,&selected)==AD_RESULT_OK);
+        assert(ad_notification_list_count(selected)==1);
+        const AdNotificationInfo *item=ad_notification_list_get(selected,0);
+        assert(item && item->index==2 && !strcmp(item->title,"Hello"));
+        assert(!strcmp(item->body,"Réview today") && item->action_count==1 && !strcmp(item->actions[0],"Open"));
+        ad_notification_list_free(selected);
+        f.has_limit=true;
+        assert(ad_list_notifications(a,&f,&selected)==AD_RESULT_OK && selected);
+        assert(!ad_notification_list_count(selected));
+        ad_notification_list_free(selected);
+        closed=true;
+        assert(ad_list_notifications(a,NULL,&selected)==AD_RESULT_ERR_POLICY_DENIED && !selected);
+        ad_adapter_destroy(a);
+        assert(!strcmp(first->body,"Meeting"));
+        ad_notification_list_free(all);
+    }
+}
