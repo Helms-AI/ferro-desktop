@@ -901,16 +901,16 @@ class Windows(unittest.TestCase):
                        env={**env,"FIRST_PATH":files[0],"SECOND_PATH":files[1]},check=True,timeout=15)
         self.assertTrue(self.user.IsClipboardFormatAvailable(15))
         sequence = self.user.GetClipboardSequenceNumber()
-        for args in (["--format","file-urls"],["--format=fileurls"]):
+        for args in (["--format","file-urls"],["--format=fileurls"],["--format","auto"]):
             pin = json.loads(subprocess.check_output([self.pin,"clipboard-get",*args],env=env,timeout=10))
             self.assertEqual(pin["data"],{"type":"file_urls","file_urls":files})
             self.assertEqual(json.loads(self.cli(self.binary,"clipboard-get",*args)),pin)
         calls = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
                              "params":{"name":"desktop_clipboard_get","arguments":{"format":fmt}}})
-                 for i,fmt in enumerate(("file_urls","text","file-urls"))]
+                 for i,fmt in enumerate(("file_urls","text","file-urls","auto"))]
         output = subprocess.check_output([self.binary,"mcp"],input=("\n".join(calls)+"\n").encode(),timeout=10)
         data = [json.loads(line)["result"]["structuredContent"]["data"] for line in output.splitlines()]
-        self.assertEqual(data,[pin["data"],{"type":"text","found":False},pin["data"]])
+        self.assertEqual(data,[pin["data"],{"type":"text","found":False},pin["data"],pin["data"]])
         self.assertEqual(self.user.GetClipboardSequenceNumber(),sequence)
         self.assertTrue(all(not Path(name).exists() for name in files))
         oversized = ("Add-Type -AssemblyName System.Windows.Forms; "
@@ -1002,6 +1002,9 @@ class Windows(unittest.TestCase):
                          "Only a disposable hosted runner may seed a clipboard")
     def test_clipboard_get(self) -> None:
         self.assertEqual(self.user.CountClipboardFormats(),0,"A fresh test clipboard is required")
+        for binary in (self.pin,self.binary):
+            empty_auto = json.loads(self.cli(binary,"clipboard-get","--format=auto"))
+            self.assertEqual(empty_auto["data"],{"type":"auto","found":False})
         empty = json.loads(self.cli(self.binary,"clipboard-get"))
         self.assertEqual(empty["data"],{"type":"text","found":False})
         self.assertIn("UTF-16",self.cli(self.binary,"clipboard-get","--help"))
@@ -1021,7 +1024,7 @@ class Windows(unittest.TestCase):
             with self.subTest(case="held Unicode text"):
                 self.check_held_clipboard(True)
             env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
-            for args in ([],["--format","text"],["--format=plaintext"]):
+            for args in ([],["--format","text"],["--format=plaintext"],["--format=auto"]):
                 pin = json.loads(subprocess.check_output([self.pin,"clipboard-get",*args],env=env,timeout=12))
                 self.assertEqual(pin["data"],{"type":"text","text":expected})
                 self.assertEqual(json.loads(self.cli(self.binary,"clipboard-get",*args)),pin)
