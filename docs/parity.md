@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Duplicate app instances** — Compare two running copies with the same name and bundle ID. Check which process is selected and whether a refusal preserves the previous selection. [Current checks](#interfaces-and-runtime)
+> **Working now · Duplicate app instances** — Verify selection recovery in the complete launch, embedded API and macOS regression suites. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -207,7 +207,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.185.0 packed macOS launch — A running fixture exposed its first window after two seconds. Pinned Cua and Ferro selected the original PID by bundle ID.
 - [x] 0.185.0 focused checks — Five launch tests, five packed app tests and 53 interoperability and session tests passed.
 - [x] 0.185.0 regression — All 231 macOS tests passed together in 303 seconds. Linux and Windows passed in PR CI.
-- [ ] **Working now · Duplicate app instances** — Compare launch by name and bundle ID with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [x] 0.186.0 shared bundle ID — Pinned Cua and Ferro selected an existing process from two running instances of one private bundle. The test accepts either PID.
+- [x] 0.186.0 refusal recovery — Both drivers preserved selection after refusing the fixture name. With a third instance at another path, Ferro refused the shared ID and retained the selected PID.
+- [ ] **Working now · Duplicate app instances** — Verify regression and embedded launch behavior. Compare duplicate installed names separately.
 - [ ] Packed launch by localized name — Compare localized display names and equally ranked matches.
 - [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
@@ -288,6 +290,7 @@ published archives separately from development results.
 | 0.183.0 | Packed launch by name and bundle ID. | Absolute paths, localized names and delayed windows remain open. |
 | 0.184.0 | Packed macOS launch by absolute bundle path and recovery after invalid metadata. | Delayed windows, ambiguous instances and localized names remain open. |
 | 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
+| 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
@@ -3649,3 +3652,9 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 [The paired test](../ci/test_launch.py) starts a private app and waits for its readiness signal. The app displays a window after two seconds. Pinned Cua selected its PID. Ferro initially returned “No process to select yet.” With the same 3.75-second allowance as a new process, Ferro selected the original PID and retained it on the next list call. The embedded launch path keeps its immediate check for running applications.
 
 [PR #167](https://github.com/Helms-AI/ferro-desktop/pull/167) merged after all five checks passed. Duplicate instance selection is next.
+
+## 0.186.0 — Duplicate app instances
+
+[The paired test](../tests/test_packed_apps.py) starts two copies of a unique private bundle. Pinned Cua selected an existing PID by ID. Ferro first refused all duplicates. It now checks that every matching app shares the requested ID and URL, verifies the bundle metadata and uses the process returned by Launch Services. The test checks membership and retained selection. It does not establish a deterministic order between instances.
+
+The fixture name is outside the pinned installed-app search roots. Cua reported it as uninstalled and Ferro refused the ambiguous name. Neither changed selection. A different-path third instance was tested only with Ferro. The embedded API still rejects multiple matches.
