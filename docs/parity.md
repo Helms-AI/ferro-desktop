@@ -2,7 +2,113 @@
 
 [Latest development evidence](https://github.com/Helms-AI/ferro-desktop/blob/parity-progress/docs/parity.md) · [Merged evidence](https://github.com/Helms-AI/ferro-desktop/blob/main/docs/parity.md) · [Published packages](https://github.com/Helms-AI/ferro-desktop/releases)
 
-[agent-desktop CLI](#agent-desktop-cli) · [Cua Driver SDK](#cua-driver-portable-sdk) · [Additional Cua surfaces](#additional-cua-surfaces-to-qualify) · [Package checksums](#package-verification)
+## Combined functionality checklist
+
+> [!IMPORTANT]
+> **Working now · Window accessibility** — Run regression and package checks for `get_window_state` verbose diagnostics in 0.164.0. [PR #145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged · [Test results](#01640--verbose-cua-tree-reads)
+
+[Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
+
+A check covers the named behavior on the listed platforms. Open rows show what remains. Shared features appear once, with both products’ names where they differ. Versions point to the evidence below. [CLI index](#agent-desktop-cli) · [SDK index](#cua-driver-portable-sdk) · [Additional Cua work](#additional-cua-surfaces-to-qualify)
+
+### Window accessibility
+
+- [ ] **Working now · `get_window_state`** — Complete 0.164.0 regression and package checks for verbose reads.
+- [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
+- [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
+- [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
+- [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
+- [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
+- [x] `get` and `is` — Live property and state checks on native controls. 0.28.0, 0.31.0, 0.80.0, 0.108.0
+- [ ] Complete anchor selection, identity after replacement, full state reporting, inaccessible elements and stalled traversal.
+- [x] `list-surfaces` — macOS menus, alerts, sheets, popovers and recovery. Linux and Windows inventory examples. 0.16.0, 0.40.0
+- [ ] Verify `open-system-surface`, `invoke_menu`, nested menus and protected surfaces.
+
+### Apps and windows
+
+- [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
+- [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
+- [x] `list-apps` / `list_apps` — macOS GUI inventory, X11 discovery and filters, Windows inventory and deadline checks. 0.4.0, 0.29.0, 0.66.0, 0.75.0, 0.89.0
+- [ ] Compare aliases, helper processes and partial inventories.
+- [x] `list-windows` / `list_windows` — Visible, minimized and hidden macOS windows, inventory deadlines on three platforms, unmanaged X11 and macOS Spaces. 0.86.0–0.88.0, 0.90.0, 0.114.0
+- [ ] Verify ambiguous titles, stalled native calls, overlays and window diagnostics.
+- [x] `focus-window` and `bring_to_front` — Exact focus and activation cases on macOS, managed X11 and Windows. 0.96.0–0.98.0, 0.118.0–0.121.0
+- [x] `move-window`, `resize-window` / `set_window_frame` — Exact macOS window and frame requests on X11 and Windows. 0.83.0–0.84.0
+- [x] `minimize`, `maximize`, `restore` — Exact macOS window IDs. 0.85.0
+- [ ] Verify additional selection modes, foreground refusal, replacement, mixed displays, virtual displays and off-screen placement.
+
+### Screens and browsers
+
+- [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
+- [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
+- [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
+- [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
+- [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
+- [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
+
+### Controls and text
+
+- [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
+- [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
+- [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
+- [x] `set-value` — Piped field input. 0.106.0
+- [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment.
+- [x] `focus` — Element focus budgets. 0.99.0
+- [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
+- [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
+- [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
+- [x] `scroll-to` and directional `scroll` — Accessibility cases on Linux, Windows and macOS. 0.43.0–0.45.0, 0.47.0, 0.50.0–0.51.0
+- [ ] Compare Cua scroll targeting, nested containers and end-of-range behavior.
+
+### Keyboard and pointer
+
+- [x] `key-down`, `key-up`, `mouse-down` and `mouse-up` — Stateless refusal on macOS, X11 and Windows. 0.147.0, 0.152.0–0.156.0
+- [ ] Compare `press` / `press_key`, held input, shortcut policy, release on interruption and live Wayland behavior.
+- [x] `mouse-move`, `mouse-click`, `mouse-wheel`, `drag` and `hover` — macOS event construction in recorders. 0.135.0–0.137.0, 0.148.0–0.151.0
+- [ ] Verify physical routing, reference endpoints, application response, Cua target IDs and Linux parallel pointers.
+- [ ] Compare Wayland focus gating [11477](https://github.com/trycua/cua/pull/11477) and paint wakeups and press verification [11448](https://github.com/trycua/cua/pull/11448).
+- [ ] Compare `cursor-overlay`, `get_agent_cursor_state` and `set_agent_cursor` across sessions and displays.
+
+### Notifications and waits
+
+- [x] `list-notifications` and `notification-action` — Synthetic macOS rows, named actions and headless refusals. 0.138.0–0.143.0
+- [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
+- [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
+- [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
+- [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
+
+### Clipboard
+
+- [x] `clipboard-get` / `clipboard_read` — Text, file and PNG examples, format selection and X11 privacy checks. 0.55.0–0.58.0, 0.61.0–0.64.0, 0.68.0–0.74.0
+- [x] `clipboard-set` / `clipboard_write` — Private macOS text, file and image cases. [Fixture](../ci/test_clipboard.py)
+- [x] `clipboard-clear` — X11 clearing. 0.61.0
+- [ ] Compare ownership changes, large transfers, cross-format errors and platform-specific writing and clearing.
+
+### Sessions and traces
+
+- [x] `start_session`, `get_session`, `list_sessions` and `end_session` — Cua stdio lifecycle on macOS, Linux and Windows. 0.100.0–0.101.0, 0.110.0–0.111.0, 0.113.0
+- [x] `session` — macOS CLI, MCP and embedded lifecycle, isolation and cleanup. 0.124.0, 0.128.0–0.130.0, 0.133.0–0.134.0
+- [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
+- [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
+- [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
+
+### Configuration and permissions
+
+- [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
+- [ ] Verify saved walk limits, cursor settings, persistence, invalid session labels and other platforms.
+- [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
+- [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
+- [ ] Verify concurrent Open and Save dialog detection and process ID reuse.
+
+### Interfaces and runtime
+
+- [x] `version` — macOS CLI and MCP identity. [Interop tests](../tests/test_interop.py)
+- [x] MCP — 4 MiB request boundary and recovery on macOS, Linux X11 and Windows. 0.157.0
+- [x] MCP — Eight concurrent duration waits and overload refusal on macOS. 0.158.0
+- [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
+- [ ] Verify global flags, cross-platform identity, packed and legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
+- [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
+- [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
 
 ## Current evidence
 
@@ -10,8 +116,8 @@
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.82.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.82.0) carries 0.163.0 via [#172](https://github.com/Helms-AI/ferro-marketplace/pull/172) and [#173](https://github.com/Helms-AI/ferro-marketplace/pull/173). A fresh Codex install matched the headers and platform runtimes, reported 65 tools and passed private clipboard checks. Marketplace main CI passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#144](https://github.com/Helms-AI/ferro-desktop/pull/144) merged in order after required checks passed, through 0.163.0. Package verification is tracked separately.
-- **Verification in progress** — 0.163.0 passed hosted checks and matched eight Cua walk budgets. Local live regressions under load remain open. A repeat missed fixture content or responses on all five browser checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged in order after required checks passed, through 0.164.0. Package verification is tracked separately.
+- **Verification in progress** — [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) passed paired native and WebKit tree comparisons on a fresh run. All five related CLI checks passed across runs. Full macOS regression testing is underway.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -50,7 +156,7 @@ published archives separately from development results.
 | [0.161.0](https://github.com/Helms-AI/ferro-desktop/pull/142) | macOS CLI and paired MCP query limits passed. A one-match search found button 275 and a separate CLI process resolved its reference. Hosted checks passed. | Initial default-timeout comparisons returned partial trees under load. The unchanged baseline passed on retest. Cross-platform parity remains open. |
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
-| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. The broader browser test timed out waiting for fixture text. |
+| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
@@ -88,7 +194,7 @@ fixtures. macOS live checks used disposable applications.
 
 ## Parity inventory
 
-Unchecked entries are incomplete. These are discovery lists from the pinned sources. Expand each entry into test cases per platform, transport, option and failure mode before claiming support. Count shared behavior once while retaining each interface mapping.
+The [combined checklist](#combined-functionality-checklist) is the progress record. When a behavior passes, check its specific case, include the version and keep other platforms or failure modes open. Move the **Working now** marker and the opening callout together. The indexes below map both pinned products to the same checklist.
 
 The [generated interface inventory](surfaces.md) records command usage, flags, top-level MCP fields, schema fingerprints and risk metadata for macOS arm64. It separates Cua’s packed, legacy and text-only discovery results from its portable contract. Matching a schema does not establish runtime equivalence.
 
@@ -108,143 +214,41 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 
 [Command index at v1.3.1](https://github.com/vercel-labs/agent-desktop/blob/v1.3.1/apps/docs/content/docs/commands/index.mdx). Also compare global flags, MCP exposure and the C library separately.
 
-### App and window
-
-- [ ] `launch`
-- [ ] `close-app`
-- [ ] `list-apps` — macOS GUI inventory and filtering tested. Deadline checks in 0.89.0. Alias handling and partial inventories remain open.
-- [ ] `list-windows` — macOS app-scoped visible, minimized and hidden windows compared in 0.86.0. Global fixture checks and deadlines in 0.87.0. Windows and Linux deadline checks in 0.88.0. Ambiguous titles and stalled native calls remain open.
-- [ ] `focus-window`
-- [ ] `resize-window` — macOS exact visible window tested in 0.83.0.
-- [ ] `move-window` — macOS exact visible window tested in 0.83.0.
-- [ ] `minimize` — macOS exact-ID comparison in 0.85.0. Other platforms and selection modes remain open.
-- [ ] `maximize` — macOS exact-ID comparison in 0.85.0. Other platforms and selection modes remain open.
-- [ ] `restore` — macOS exact-ID comparison in 0.85.0. Other platforms and selection modes remain open.
-
-### Observation
-
-- [ ] `snapshot` — AppKit and WebKit filtering tested on macOS arm64. Full anchor selection, identity evidence, platform and surface coverage remain open.
-- [ ] `find` — state predicates in 0.91.0. Full state reporting, surface targeting and traversal deadlines remain open.
-- [ ] `get`
-- [ ] `is`
-- [ ] `screenshot`
-- [ ] `list-displays` — single-display macOS CLI, MCP and C evidence below.
-- [ ] `list-surfaces` — named macOS app, context menu, selected menu, alert, sheet, popover, empty results and recovery tested. See 0.16.0 below.
-- [ ] `open-system-surface`
-
-### Interaction
-
-- [ ] `click`
-- [ ] `double-click`
-- [ ] `triple-click`
-- [ ] `right-click`
-- [ ] `type`
-- [ ] `set-value`
-- [ ] `clear`
-- [ ] `focus`
-- [ ] `select`
-- [ ] `toggle`
-- [ ] `check`
-- [ ] `uncheck`
-- [ ] `expand`
-- [ ] `collapse`
-
-### Scroll
-
-- [ ] `scroll`
-- [ ] `scroll-to`
-
-### Keyboard
-
-- [ ] `press`
-- [ ] `key-down` — 0.154.0 covers macOS CLI and MCP refusal, shortcut policy and retry guidance. 0.155.0 covers X11. 0.156.0 covers Windows. Wayland remains open.
-- [ ] `key-up` — 0.154.0 covers macOS CLI and MCP refusal, shortcut policy and retry guidance. 0.155.0 covers X11. 0.156.0 covers Windows. Wayland remains open.
-
-### Mouse
-
-- [ ] `hover` — 0.151.0 covers macOS coordinate hover in the recorder. Reference targets and live routing remain open.
-- [ ] `drag` — 0.137.0 covers C event construction. 0.150.0 adds recorded CLI and MCP coordinate drags. Reference endpoints and physical delivery remain open.
-- [ ] `mouse-move` — 0.135.0 covers macOS C moves and interruption in a recorder. Physical delivery remains open.
-- [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. 0.148.0 adds recorded CLI and MCP clicks. Physical delivery remains open.
-- [ ] `mouse-down` — 0.147.0 covers macOS CLI and MCP stateless refusal. 0.152.0 covers X11. 0.153.0 passed on Windows. Live Wayland remains open.
-- [ ] `mouse-up` — 0.147.0 covers macOS CLI and MCP stateless refusal. 0.152.0 covers X11. 0.153.0 passed on Windows. Live Wayland remains open.
-- [ ] `mouse-wheel` — 0.136.0 covers the macOS C recorder. 0.149.0 adds CLI and MCP wheel recording. Physical routing and application response remain open.
-
-### Notifications
-
-- [ ] `list-notifications` — 0.138.0 C and 0.141.0 CLI and MCP pass synthetic macOS reads. Live layouts remain open.
-- [ ] `dismiss-notification` — 0.139.0 matches macOS C headless denial. 0.144.0 and 0.146.0 cover direct and fallback dismissal on synthetic rows. Live dismissal remains open.
-- [ ] `dismiss-all-notifications` — 0.139.0 covers C filter validation and headless denial. 0.145.0 checks partial failures in headed synthetic runs. Live outcomes remain open.
-- [ ] `notification-action` — 0.140.0 C and 0.143.0 CLI and MCP cover visible synthetic rows. Automatic opening and live effects remain open.
-
-### Clipboard
-
-- [ ] `clipboard-get`
-- [ ] `clipboard-set`
-- [ ] `clipboard-clear`
-
-### Wait
-
-- [ ] `wait` — 0.142.0 covers synthetic notifications. 0.158.0 adds concurrent unnamed MCP timers. Transient alerts, cancellation and live timing remain open.
-
-### System
-
-- [ ] `status` — macOS CLI, MCP and C share session metadata. Trace and artifact state remain open.
-- [ ] `permissions` — macOS read-only probes tested. Request and guide flows remain open.
-- [ ] `version` — initial macOS arm64 CLI and MCP payloads tested in `tests/test_interop.py`. Cross-platform identity remains open.
-- [ ] `skills`
-- [ ] `session` — 0.129.0 includes the macOS CLI lifecycle and cross-process scope checks. See 0.130.0 and 0.134.0 for management and cleanup.
-- [ ] `cursor-overlay`
-- [ ] `trace` — 0.129.0 includes recording, reading and HTML export. See 0.131.0 for cached reference failures.
-
-### Sandboxes
-
-- [ ] `sandbox`
-
-### Batch
-
-- [ ] `batch`
+| Progress by function | Upstream names |
+| --- | --- |
+| [Apps and windows](#apps-and-windows) | `launch`, `close-app`, `list-apps`, `list-windows`, `focus-window`, `resize-window`, `move-window`, `minimize`, `maximize`, `restore` |
+| [Window accessibility](#window-accessibility) | `snapshot`, `find`, `get`, `is`, `list-surfaces`, `open-system-surface` |
+| [Screens and browsers](#screens-and-browsers) | `screenshot`, `list-displays` |
+| [Controls and text](#controls-and-text) | `click`, `double-click`, `triple-click`, `right-click`, `type`, `set-value`, `clear`, `focus`, `select`, `toggle`, `check`, `uncheck`, `expand`, `collapse`, `scroll`, `scroll-to` |
+| [Keyboard and pointer](#keyboard-and-pointer) | `press`, `key-down`, `key-up`, `hover`, `drag`, `mouse-move`, `mouse-click`, `mouse-down`, `mouse-up`, `mouse-wheel`, `cursor-overlay` |
+| [Notifications and waits](#notifications-and-waits) | `list-notifications`, `dismiss-notification`, `dismiss-all-notifications`, `notification-action`, `wait` |
+| [Clipboard](#clipboard) | `clipboard-get`, `clipboard-set`, `clipboard-clear` |
+| [Sessions and traces](#sessions-and-traces) | `status`, `session`, `trace` |
+| [Configuration and permissions](#configuration-and-permissions) | `permissions` |
+| [Interfaces and runtime](#interfaces-and-runtime) | `version`, `skills`, `sandbox`, `batch` |
 
 ## Cua Driver portable SDK
 
 [Experimental contract manifest](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/contract/manifest.json). Check the Rust contract and live tools on each platform for drift.
 
-- [ ] `click`
-- [ ] `clipboard_read`
-- [ ] `clipboard_write`
-- [ ] `drag`
-- [ ] `end_session`
-- [ ] `get_agent_cursor_state`
-- [ ] `get_desktop_state` — display and pointer metadata on macOS and X11.
-- [ ] `get_session`
-- [ ] `get_window_state` — macOS tree searches and cross-process references in 0.161.0, full tree formats in 0.162.0 and partial walk diagnostics in 0.163.0 and verbose parsing in 0.164.0. Verify timeouts, stale references, incremental reads, background input metadata and other platforms.
-- [ ] `hover`
-- [ ] `invoke_menu`
-- [ ] `list_apps` — macOS inventory and lifecycle examples below.
-- [ ] `list_sessions`
-- [ ] `list_windows` — partial macOS, Windows and X11 CLI and MCP evidence below.
-- [ ] `parse_visual_regions`
-- [ ] `press_key`
-- [ ] `scroll`
-- [ ] `set_agent_cursor`
-- [ ] `set_window_frame` — macOS AppKit in 0.83.0, X11 and Windows in 0.84.0. Refusals, mixed displays and window replacement still need comparison.
-- [ ] `start_session`
-- [ ] `type_text`
+| Progress by function | Upstream names |
+| --- | --- |
+| [Controls and text](#controls-and-text) | `click`, `scroll`, `type_text` |
+| [Clipboard](#clipboard) | `clipboard_read`, `clipboard_write` |
+| [Keyboard and pointer](#keyboard-and-pointer) | `drag`, `get_agent_cursor_state`, `hover`, `press_key`, `set_agent_cursor` |
+| [Sessions and traces](#sessions-and-traces) | `end_session`, `get_session`, `list_sessions`, `start_session` |
+| [Screens and browsers](#screens-and-browsers) | `get_desktop_state`, `parse_visual_regions` |
+| [Window accessibility](#window-accessibility) | `get_window_state`, `invoke_menu` |
+| [Apps and windows](#apps-and-windows) | `list_apps`, `list_windows`, `set_window_frame` |
 
 ## Additional Cua surfaces to qualify
 
 Reconcile the [MCP catalog](https://cua.ai/docs/cua-driver/reference/mcp-tools) with a runtime tools listing at the pin. Track availability by OS and permission mode. The following groups are provisional.
 
-- [ ] Driver configuration — 0.159.0 compares macOS `get_config`. 0.160.0 adds session image limits. Verify saved overrides, cursor state, persistence and other platforms.
-- [ ] Browser state, browser preparation and tab-bound CDP
-- [ ] Virtual displays and off-screen window placement
-- [ ] Application launch, termination, foreground activation and window diagnostics
-- [ ] Direct value assignment and multi-step execution
-- [ ] Linux parallel pointer operations
-- [ ] Check reuse of the active input gate for focused Wayland clicks against [11477](https://github.com/trycua/cua/pull/11477).
-- [ ] Check paint-triggered wakeups and native press verification against [11448](https://github.com/trycua/cua/pull/11448).
-- [ ] Check stale skill detection, update behavior and CLI reporting against [11483](https://github.com/trycua/cua/pull/11483).
-- [ ] Daemon lifecycle, embedded host, permission manifests and session recovery
+Follow [browser and capture](#screens-and-browsers), [window management](#apps-and-windows),
+[direct edits](#controls-and-text), [Linux input](#keyboard-and-pointer),
+[configuration and privacy](#configuration-and-permissions), [session recovery](#sessions-and-traces)
+and [runtime changes](#interfaces-and-runtime) in the combined checklist.
 
 ## Evidence required per case
 
@@ -1527,21 +1531,21 @@ actual schemas when testing a newer driver. The Windows and core clipboard
 files have identical Git blobs at both revisions. Additional open checks
 on macOS, Linux and Windows include the following.
 
-- [ ] `active_context` reports the frontmost app and window without a tree
+- Open — `active_context` reports the frontmost app and window without a tree
   walk. Verify protected title and document redaction.
-- [ ] Compare macOS screen-lock probes under contention with [8fbb395b](https://github.com/trycua/cua/commit/8fbb395b).
+- Open — Compare macOS screen-lock probes under contention with [8fbb395b](https://github.com/trycua/cua/commit/8fbb395b).
   Verify that an unknown result blocks delivery, a late response cannot
   override a newer lock signal, and a short client deadline does not
   prevent a later reader from recovering.
-- [ ] Compare concurrent Open/Save panel detection and shared-display
+- Open — Compare concurrent Open/Save panel detection and shared-display
   cropping after a window change or process ID reuse. Exercise the
   250 ms lifetime and timeout behavior without using private documents.
-- [ ] `screen_lock` reports session state. Check `after`, `timeout_ms`,
+- Open — `screen_lock` reports session state. Check `after`, `timeout_ms`,
   cancellation and session isolation on disposable desktops.
-- [ ] Compare `display_id` and `capture_filter` on `get_desktop_state`,
+- Open — Compare `display_id` and `capture_filter` on `get_desktop_state`,
   `capture_filter` on `get_window_state` and non-primary display IDs in
   `parse_visual_regions` output.
-- [ ] Exercise updated target schemas on `click`, `drag`, `hover`,
+- Open — Exercise updated target schemas on `click`, `drag`, `hover`,
   `press_key`, `scroll` and `type_text` with valid and empty IDs.
 
 The [agent-desktop Windows reader at 433a9ca](https://github.com/vercel-labs/agent-desktop/blob/433a9ca3624e44ebdd56827e9b5017fb19803a32/crates/windows/src/input/clipboard/mod.rs)
@@ -2961,7 +2965,7 @@ results across 13 combinations, both force settings and two commands.
 The MCP comparison used batches of six after the pin rejected calls over
 its concurrency limit. Discovery lists 64 macOS tools.
 
-- [ ] Compare MCP overload responses, cancellation and recovery at the
+- Initial comparison of MCP overload responses, cancellation and recovery at the
   eight-call limit. In a macOS stdio comparison with 120 ms waits, the pin
   accepted eight calls and rejected one of nine and four of twelve. Ferro
   processed every request serially. The batch of twelve took 1.46 seconds
@@ -2989,7 +2993,7 @@ passed, including 24 CLI and MCP comparisons with the Windows pin.
 
 ## 0.157.0 — MCP message boundaries
 
-- [x] Verify the 4 MiB message limit on macOS, Linux X11 and Windows.
+- Verified the 4 MiB message limit on macOS, Linux X11 and Windows.
   A macOS ping comparison accepted 4,194,304 bytes in both drivers. At
   4,194,305 bytes the pin returned -32600 with a null ID and Ferro
   accepted the ping. The pin ignored a whitespace-only line and Ferro
@@ -3021,7 +3025,7 @@ paired test caught this. Named waits now enter the existing synchronous
 session and trace path. Both executables refused the ended wait and
 all five timer checks passed. Concurrent named waits remain open.
 
-- [ ] Compare cancellation during desktop actions, mixed blocking calls,
+- Open — Compare cancellation during desktop actions, mixed blocking calls,
   desktop reference ownership and recovery when clients disconnect.
 
 ## 0.159.0 — Cua configuration reads and the default tree budget
@@ -3137,3 +3141,11 @@ The broader browser test twice timed out waiting for Search catalog.
 CLI limits, tree output and full formats passed. The partial reference
 and default budget cases timed out. Response notes,
 background input metadata and incremental reads still need verification.
+
+On a later run the default WebKit read lacked three observations.
+A fresh run passed all three paired tests, including the full browser
+comparison. Both outstanding CLI cases passed with unchanged deadlines.
+The pinned agent-desktop adapter returned -9 instead of -3 and session
+start timed out during the first regression run. All 15 session tests
+passed on rerun. Inventory, help, ABI checks, MCP sessions and Windows
+object compilation passed. Both upstream heads were unchanged.
