@@ -84,15 +84,15 @@ pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQu
     linux_query_until(command,query,requested,options,0u64,mut refs)
 }
 
-pub fn linux_window_inventory(listing: InventoryRequest, mut refs: References) -> str {
+pub fn linux_listing(command: str, listing: InventoryRequest, mut refs: References) -> str {
     let timeout: u64 = listing.timeout
-    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(timeout,0u64) }
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
     let start: u64 = monotonic_ms()
-    let result: str = linux_query_until("list-windows",listing.app,"",default_query(),start+timeout,mut refs)
+    let result: str = linux_query_until(command,listing.app,"",default_query(),start+timeout,mut refs)
     // AT-SPI timeouts are process-wide. Restore normal values before serving another call.
     if !refs.root.is_null() { atspi_set_timeout(1000i32,2000i32) }
     let elapsed: u64 = monotonic_ms()-start
-    if elapsed >= timeout { return inventory_deadline_error(timeout,elapsed) }
+    if elapsed >= timeout { return inventory_deadline_error(command,timeout,elapsed) }
     result
 }
 

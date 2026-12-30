@@ -102,8 +102,8 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_list_apps" {
         return HelpPage {
-            path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]",
-            options: "--app narrows the running app list. Omit only for an authorized full inventory.",
+            path: "list-apps", usage: "ferro-desktop list-apps [--app NAME] [--timeout-ms MS]",
+            options: "--app narrows the running app list. Omit only for an authorized full inventory. Default timeout is 5000 ms.",
             argv: "[\"ferro-desktop\",\"list-apps\",\"--app\",\"\$APP\"]",
             output: "data.apps[] includes name, pid and process_instance. Empty results indicate no matches.",
             effects: "Reads running app metadata. Scope results to the intended process.",

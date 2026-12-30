@@ -195,7 +195,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_key_down` | `combo*`, `force` | — | `b92bbca24e25` | absent |
 | `desktop_key_up` | `combo*`, `force` | — | `b92bbca24e25` | absent |
 | `desktop_launch` | `activate`, `app*`, `args`, `cdp`, `cwd`, `env`, `no_attach`, `timeout` | — | `088a0292cff3` | absent |
-| `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | different schema |
+| `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_notifications` | `app`, `limit`, `text` | — | `fc9cc4e4ec8d` | absent |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
@@ -394,7 +394,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_get` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
 | `desktop_highlight` | `ref_ids*` | — | `fa9459cccdf1` | same schema |
 | `desktop_is` | `property`, `ref_id*` | — | `9ad7f565dcc6` | same schema |
-| `desktop_list_apps` | `app` | — | `3b5023abf9aa` | same schema |
+| `desktop_list_apps` | `app`, `timeout_ms` | — | `ed2cf52ba99f` | same schema |
 | `desktop_list_displays` | — | — | `99334726611c` | same schema |
 | `desktop_list_surfaces` | `app` | — | `0f55919f846e` | same schema |
 | `desktop_list_windows` | `app`, `timeout_ms` | — | `a3407c844313` | same schema |

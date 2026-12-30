@@ -115,7 +115,7 @@ pub fn help_page(tool: str) -> HelpPage {
         return HelpPage { path: "version", usage: "ferro-desktop version", options: "Also accepts --version.", argv: "[\"ferro-desktop\",\"version\"]", output: "Read data.version, data.os and data.target.", effects: "Offline. No desktop access." }
     }
     if tool == "desktop_list_apps" {
-        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Optional case-insensitive substring. Omit to list registered applications.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "data.apps lists names, PIDs, process instances and presentation.", effects: "Reads the current AT-SPI registry and process metadata. No input." }
+        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME] [--timeout-ms MS]", options: "Optional case-insensitive substring. Omit to list registered applications. Default timeout is 5000 ms.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "data.apps lists names, PIDs, process instances and presentation.", effects: "Reads the current AT-SPI registry and process metadata. No input." }
     }
     if tool == "desktop_list_displays" {
         return HelpPage { path: "list-displays", usage: "ferro-desktop list-displays", options: "No arguments. Requires X11 with RandR 1.5. Native Wayland is unsupported.", argv: "[\"ferro-desktop\",\"list-displays\"]", output: "data[] lists id, is_primary, bounds in virtual desktop pixels and scale (default 1). Primary first, then ID. Refresh after display changes.", effects: "Reads monitor geometry without capturing pixels or changing focus." }

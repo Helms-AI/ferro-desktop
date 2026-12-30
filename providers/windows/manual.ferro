@@ -39,7 +39,7 @@ pub fn help_page(tool: str) -> HelpPage {
         return HelpPage { path: "version", usage: "ferro-desktop version", options: "Also accepts --version.", argv: "[\"ferro-desktop\",\"version\"]", output: "Read data.version, data.os and data.target.", effects: "Offline. No desktop access." }
     }
     if tool == "desktop_list_apps" {
-        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Supply the executable name or omit to enumerate visible apps.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
+        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME] [--timeout-ms MS]", options: "Supply the executable name or omit to enumerate visible apps. Default timeout is 5000 ms.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
     }
     if tool == "get_desktop_state" {
         return HelpPage {

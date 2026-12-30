@@ -425,16 +425,31 @@ class Windows(unittest.TestCase):
                                             capture_output=True,timeout=8).returncode,2)
 
     def test_window_deadlines(self) -> None:
+        self.compare_deadlines("list-windows")
+
+    def test_app_deadlines(self) -> None:
+        self.compare_deadlines("list-apps")
+
+    def compare_deadlines(self, command: str) -> None:
         for timeout,code in ((5000,""),(0,"TIMEOUT"),(86400001,"INVALID_ARGS")):
             expected: list[Window] = []
+            expected_apps: list[App] = []
             for binary in (self.pin,self.binary):
-                result = subprocess.run([binary,"list-windows","--app",self.app,"--timeout-ms",str(timeout)],
+                result = subprocess.run([binary,command,"--app",self.app,"--timeout-ms",str(timeout)],
                                         encoding="utf-8",capture_output=True,timeout=10)
                 self.assertEqual(result.returncode,1 if code else 0,(binary.name,timeout))
                 payload = json.loads(result.stdout)
                 if code:
                     self.assertEqual(payload["error"]["code"],code)
                     self.assertEqual(payload["error"]["details"]["timeout_ms"],timeout)
+                elif command == "list-apps":
+                    apps: list[App] = [app for app in payload["data"]["apps"] if app["pid"]==self.fixture.pid]
+                    self.assertEqual(len(apps),1)
+                    self.assertEqual(apps[0]["name"],self.app)
+                    if binary==self.pin:
+                        expected_apps = apps
+                    else:
+                        self.assertEqual(apps,expected_apps)
                 else:
                     owned: list[Window] = [row for row in payload["data"] if row["pid"]==self.fixture.pid]
                     self.assertEqual({row["title"] for row in owned},set(self.names))
@@ -443,7 +458,7 @@ class Windows(unittest.TestCase):
                     else:
                         self.assertEqual(owned,expected)
         frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
-                 "params":{"name":"desktop_list_windows","arguments":{"app":self.app,"timeout_ms":0}}}
+                 "params":{"name":"desktop_"+command.replace("-","_"),"arguments":{"app":self.app,"timeout_ms":0}}}
         reply = json.loads(subprocess.check_output([self.binary,"mcp"],encoding="utf-8",input=json.dumps(frame)+"\n",timeout=8))
         self.assertEqual(reply["result"]["structuredContent"]["error"]["code"],"TIMEOUT")
 
@@ -1163,7 +1178,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.88.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.89.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
