@@ -1,0 +1,27 @@
+namespace desktop;
+
+pub fn frame_error(code: str, message: str) -> str {
+    "{\"status\":\"refused\",\"refusal\":{\"code\":\"${code}\",\"message\":\"${message}\"}}"
+}
+
+pub fn frame_reply(effect: str, source: str) -> str {
+    let confirmed: bool = effect == "confirmed"
+    let detail: str = if confirmed { "${source} matched the requested frame" } else { "${source} did not match the requested frame" }
+    let summary: str = if confirmed { "Set and verified the requested window frame." } else { "The window frame did not settle at the requested geometry." }
+    "{\"delivery\":{\"mode\":\"not_applicable\"},\"effect\":\"${effect}\",\"evidence\":[{\"detail\":\"${detail}\",\"kind\":\"value_readback\"}],\"route\":\"system_api\",\"summary\":\"${summary}\"}"
+}
+
+pub fn round_pixel(value: f64) -> i32 {
+    let rounded: f64 = if value < 0.0 { value - 0.5 } else { value + 0.5 }
+    rounded.to_i64().to_i32()
+}
+
+pub fn read_pixel_frame(raw: str, mut query: PlacementQuery) -> str {
+    if !parse_placement(raw,"set_window_frame",mut query) { return frame_error("invalid_arguments","Expected one complete window frame") }
+    let frame: ScreenRect = query.frame
+    if !(frame.x > -2147483648.5 && frame.x < 2147483647.5 && frame.y > -2147483648.5 && frame.y < 2147483647.5 &&
+         frame.width >= 1.0 && frame.width < 2147483647.5 && frame.height >= 1.0 && frame.height < 2147483647.5) {
+        return frame_error("invalid_arguments","Frame outside the window system range")
+    }
+    ""
+}

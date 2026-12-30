@@ -139,7 +139,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `press_key`
 - [ ] `scroll`
 - [ ] `set_agent_cursor`
-- [ ] `set_window_frame` — visible macOS AppKit and X11 checks in 0.83.0 and 0.84.0. Windows and refusal parity remain open.
+- [ ] `set_window_frame` — macOS AppKit in 0.83.0, X11 and Windows in 0.84.0. Refusals, mixed displays and window replacement still need comparison.
 - [ ] `start_session`
 - [ ] `type_text`
 
@@ -1762,3 +1762,18 @@ generation before dispatch and at readback. An advertised X11 PID is
 client-supplied. X-Resource fallback, adversarial or recycled IDs, remote
 X servers, mixed scale, constrained sizes, partial application, cancellation,
 other window managers and Wayland still need work.
+
+### Capture masking follow-up · 2026-12-30
+
+The [Cua comparison](https://github.com/trycua/cua/compare/115f42f8a318c9f2099fc21a4037084bbefe83aa...9fc468d9178718adf6d1c0513e552d8f7108917b)
+adds seven commits, bringing the difference from the source pin to 319.
+agent-desktop remains at 433a9ca. Neither reference pin changed.
+
+[Capture ordering](https://github.com/trycua/cua/commit/e50092d1)
+changes fallback masking for include_window_ids. Verification remains open
+on macOS, Windows and X11. Overlay two disposable windows with distinct
+pixel patterns, include only the lower window, and verify that no pixel of
+the excluded upper window survives. Reverse the order and check that visible
+included pixels remain. Repeat with unavailable stacking order, a disappearing
+window and multiple displays. Require a safe refusal or masking whenever
+ownership cannot be established.

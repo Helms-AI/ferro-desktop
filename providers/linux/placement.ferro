@@ -17,15 +17,8 @@ extern fn xcb_send_event_checked(connection: Ptr, propagate: u8, destination: u3
 extern fn xcb_request_check(connection: Ptr, sequence: u32) -> Ptr
 pub fn placement_number(raw: str) -> f64 { g_ascii_strtod(raw.as_cstr(),Ptr.null()) }
 
-pub fn x_placement_error(code: str, message: str) -> str {
-    "{\"status\":\"refused\",\"refusal\":{\"code\":\"${code}\",\"message\":\"${message}\"}}"
-}
-
 pub fn x_placement_reply(effect: str) -> str {
-    let confirmed: bool = effect == "confirmed"
-    let detail: str = if confirmed { "X11 geometry readback matched the requested frame" } else { "X11 geometry readback did not match the requested frame" }
-    let summary: str = if confirmed { "Set and verified the requested window frame." } else { "The window frame did not settle at the requested geometry." }
-    "{\"delivery\":{\"mode\":\"not_applicable\"},\"effect\":\"${effect}\",\"evidence\":[{\"detail\":\"${detail}\",\"kind\":\"value_readback\"}],\"route\":\"system_api\",\"summary\":\"${summary}\"}"
+    frame_reply(effect,"X11 geometry readback")
 }
 
 pub fn x_frame_sample(display: Ptr, connection: Ptr, query: PlacementQuery, generation: str) -> str {
@@ -35,31 +28,26 @@ pub fn x_frame_sample(display: Ptr, connection: Ptr, query: PlacementQuery, gene
     member(row,"bounds")
 }
 
-pub fn x_round_pixel(value: f64) -> i32 {
-    let rounded: f64 = if value < 0.0 { value - 0.5 } else { value + 0.5 }
-    rounded.to_i64().to_i32()
-}
-
 pub fn x_apply_placement(display: Ptr, connection: Ptr, query: PlacementQuery) -> str {
     let generation: str = linux_instance(query.pid.to_u32())
-    if generation == "" { return x_placement_error("window_not_found","Missing process identity") }
+    if generation == "" { return frame_error("window_not_found","Missing process identity") }
     let root: u32 = XDefaultRootWindow(display).to_u32()
     let atom: u32 = XInternAtom(display,"_NET_MOVERESIZE_WINDOW".as_cstr(),0i32).to_u32()
-    if root == 0u32 || atom == 0u32 { return x_placement_error("operation_failed","X11 frame request unavailable") }
-    let x: i32 = x_round_pixel(query.frame.x)
-    let y: i32 = x_round_pixel(query.frame.y)
-    let width: i32 = x_round_pixel(query.frame.width)
-    let height: i32 = x_round_pixel(query.frame.height)
+    if root == 0u32 || atom == 0u32 { return frame_error("operation_failed","X11 frame request unavailable") }
+    let x: i32 = round_pixel(query.frame.x)
+    let y: i32 = round_pixel(query.frame.y)
+    let width: i32 = round_pixel(query.frame.width)
+    let height: i32 = round_pixel(query.frame.height)
     let target: str = "{\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}}"
     // StaticGravity, all four fields present and normal application source.
     let event: XFrameMessage = XFrameMessage { header:8225u32,window:query.id,atom:atom,flags:7946u32,x:x,y:y,width:width,height:height }
     let before: str = x_frame_sample(display,connection,query,generation)
-    if before == "" { return x_placement_error("window_not_found","No matching visible X11 client") }
+    if before == "" { return frame_error("window_not_found","No matching visible X11 client") }
     let sequence: u32 = xcb_send_event_checked(connection,0u8,root,1572864u32,mut event)
     let error: Ptr = xcb_request_check(connection,sequence)
     if !error.is_null() {
         g_free(error)
-        return x_placement_error("operation_failed","The X11 server rejected the frame request")
+        return frame_error("operation_failed","The X11 server rejected the frame request")
     }
     let deadline: u64 = monotonic_ms() + 320u64
     while true {
@@ -78,19 +66,15 @@ pub fn x_apply_placement(display: Ptr, connection: Ptr, query: PlacementQuery) -
 
 pub fn x_placement(raw: str) -> str {
     let query: PlacementQuery = empty_placement()
-    if !parse_placement(raw,"set_window_frame",mut query) { return x_placement_error("invalid_arguments","Expected one complete window frame") }
-    let frame: ScreenRect = query.frame
-    if !(frame.x > -2147483648.5 && frame.x < 2147483647.5 && frame.y > -2147483648.5 && frame.y < 2147483647.5 &&
-         frame.width >= 1.0 && frame.width < 2147483647.5 && frame.height >= 1.0 && frame.height < 2147483647.5) {
-        return x_placement_error("invalid_arguments","Frame outside the window system range")
-    }
+    let invalid: str = read_pixel_frame(raw,mut query)
+    if invalid != "" { return invalid }
     if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" {
-        return x_placement_error("operation_failed","Window placement is unavailable on Wayland")
+        return frame_error("operation_failed","Window placement is unavailable on Wayland")
     }
     let lease: i32 = linux_lease(true)
-    if lease < 0i32 { return x_placement_error("operation_failed","Cannot acquire the interaction lock") }
+    if lease < 0i32 { return frame_error("operation_failed","Cannot acquire the interaction lock") }
     let display: Ptr = XOpenDisplay(Ptr.null())
-    let result: str = x_placement_error("operation_failed","Cannot connect to X11")
+    let result: str = frame_error("operation_failed","Cannot connect to X11")
     if !display.is_null() {
         let connection: Ptr = xcb_connect(Ptr.null(),Ptr.null())
         if !connection.is_null() {

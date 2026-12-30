@@ -297,6 +297,12 @@ an `AdWindowOp` of kind `AD_WINDOW_OP_KIND_MOVE` or
 `AD_WINDOW_OP_KIND_RESIZE`. Minimize, maximize and restore return
 `AD_RESULT_ERR_ACTION_NOT_SUPPORTED`.
 
+On Windows, use `call set_window_frame` or MCP `set_window_frame` with
+the numeric `pid` and `window_id` from `list_windows`. Supply `x`, `y`,
+`width` and `height` for the visible frame in desktop pixels. Restore
+minimized or maximized windows first. Check `effect` and refresh
+`list_windows` before retrying an uncertain result.
+
 For X11 window placement, pass the numeric `pid` and `window_id`
 from `list_windows` plus `x`, `y`, `width` and `height` to
 `call set_window_frame` or the `set_window_frame` MCP tool.
