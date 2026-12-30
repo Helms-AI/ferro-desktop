@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Investigate WebKit form and clear-field failures in the full macOS run. [Current checks](#window-accessibility)
+> **Working now · Packed MCP `apps`** — Reproduce a transient checked-state read failure before pressing a checkbox. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -32,6 +32,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.177.0 macOS production checks — All ten passed together, including cross-process CLI references, MCP lookup, WebKit field edits and refusal of unsafe targets.
 - [x] 0.177.0 macOS regression — All 226 tests passed together in 286 seconds on the PR build, including MCP image delivery.
 - [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
+- [x] 0.179.0 WebKit retest — All nine affected methods passed together in 18.6 seconds without changing deadlines.
 - [ ] **Working now · WebKit field edits under load** — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -3569,3 +3570,5 @@ Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fix
 ## 0.179.0 — Packed apps on other Spaces
 
 [The two-display fixture](../ci/test_window_spaces.py) reproduced a missing app with a window on another Space. All six combinations passed after filtering by membership and preferring on-screen windows. These cases simulate WindowServer replies. No active Space was switched.
+
+The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or errors, all in WebKit. Reports included missing tree content, deadline failures, unreadable checkbox state and unverified focus. All nine passed in a fresh run. The cause remains unconfirmed.
