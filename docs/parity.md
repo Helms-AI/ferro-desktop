@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Run the macOS regression suite and check the protected builds for the new app catalog. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed MCP `apps`** — Compare windows on other Spaces and distinguish them from hidden windows. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -176,7 +176,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
 - [x] 0.178.0 macOS packed apps — Pinned Cua and Ferro listed both fixture windows, identified the front window, selected the app and preserved selection after an invalid PID. Both refused focus by default. A separate Ferro connection started unselected.
 - [x] 0.178.0 packed discovery and refusals — The isolated catalog advertised only `apps`. Seven malformed requests and one default-only tool call returned invalid parameters. [Interface inventory](surfaces.md#ferro-packed-mcp)
-- [ ] **Working now · Packed MCP `apps`** — Verify the regression suite, other Spaces, focus, launch, browser hints and other operating systems.
+- [x] 0.178.0 macOS regression — All 228 tests passed together in 293 seconds, including both packed app cases.
+- [ ] **Working now · Packed MCP `apps`** — Verify other Spaces, focus, launch, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
