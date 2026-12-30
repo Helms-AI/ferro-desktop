@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.55.0
+
+- Read, replace and clear plain text through the embedded macOS clipboard
+  API. Detect ownership changes and report when a retry could overwrite
+  someone else's clipboard.
+
 ## 0.54.0
 
 - Ignore null and unregistered pointers in macOS `ad_free_string` so
