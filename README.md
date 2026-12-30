@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 24 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 25 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -314,7 +314,12 @@ Wayland clipboard access remain unsupported. With permission, use
 `clipboard-clear` or `desktop_clipboard_clear` to remove all CLIPBOARD
 formats. PRIMARY remains separate. Check the selection before retrying.
 
-The Linux runtime has no screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
+On X11, `ferro-desktop call clipboard_read '{}'` lists available formats
+without requesting their contents. Use `{"include_text":true}` only when
+authorized. The MCP summary omits text even when the structured result
+includes it. Session labels do not create private clipboard selections.
+
+The Linux runtime has no screen capture or embedded API yet. The commands below describe macOS unless stated otherwise.
 
 For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests. Run `sh ci/test-firefox.sh` next for an isolated Firefox ESR profile with a local test page.
 

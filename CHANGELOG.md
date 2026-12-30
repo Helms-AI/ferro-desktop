@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.64.0
+
+- List X11 selection formats with `clipboard_read` through Linux CLI
+  and MCP. Request text only when explicitly enabled. Share the tool
+  schema and privacy annotations with macOS.
+
 ## 0.63.0
 
 - Read local file references on X11 from URI lists or GNOME copied

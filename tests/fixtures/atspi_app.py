@@ -212,6 +212,7 @@ if "--clipboard" in sys.argv:
         target = sys.argv[sys.argv.index("--target")+1]
         atom = Gdk.Atom.intern(target,False)
         def transfer(widget: Gtk.Widget, data: Gtk.SelectionData, info: int, timestamp: int) -> None:
+            if "--trace-selection" in sys.argv: print("text requested",flush=True)
             raw = "café".encode("latin1" if target == "STRING" else "utf8")
             if target in ("text/uri-list","x-special/gnome-copied-files"):
                 raw = (b"# local\r\nfile:///tmp/caf%C3%A9%20%23.txt\r\nfile://remote/tmp/private\n"

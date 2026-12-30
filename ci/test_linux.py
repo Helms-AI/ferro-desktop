@@ -32,6 +32,8 @@ class LinuxDesktop(unittest.TestCase):
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
+        if self._testMethodName.startswith("test_clipboard_cua"):
+            flags.extend(["--target","UTF8_STRING","--trace-selection"])
         if self._testMethodName.startswith("test_clipboard_files"):
             mode = self._testMethodName.split("_")[-1]
             flags.extend(["--target","x-special/gnome-copied-files" if mode=="gnome" else "text/uri-list"])
@@ -66,6 +68,48 @@ class LinuxDesktop(unittest.TestCase):
 
     def cli(self,*args: str) -> str:
         return subprocess.check_output([self.bin,*args],text=True,timeout=8)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_cua(self) -> None:
+        args = ({},{"include_text":False},{"include_text":"true"},{"session":"bad/path"},{"file":True})
+        def frame(data: str) -> str:
+            return '{"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":"clipboard_read","arguments":'+data+'}}\n'
+        replies = subprocess.check_output([self.bin,"mcp"],text=True,timeout=8,
+                                          input="".join(frame(json.dumps(item)) for item in args))
+        self.assertNotIn("café",replies)
+        first, second, *invalid = map(json.loads,replies.splitlines())
+        self.assertEqual(first,second)
+        for error in invalid: self.assertEqual(error["error"]["code"],-32602)
+        result = first["result"]["structuredContent"]
+        self.assertTrue(result["supported"])
+        self.assertTrue(result["privacy_sensitive"])
+        self.assertTrue(result["content_redacted_from_telemetry"])
+        self.assertIsNone(result["text"])
+        self.assertEqual(result["types"],["UTF8_STRING"])
+        self.assertEqual(result["types"],sorted(set(result["types"])))
+        assert self.app.stdout
+        with selectors.DefaultSelector() as check:
+            check.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertFalse(check.select(.1))
+        response = json.loads(subprocess.check_output([self.bin,"mcp"],text=True,timeout=8,
+                              input=frame('{"session":"public","include_text":true}')))["result"]
+        self.assertEqual(response["structuredContent"]["text"],"café")
+        self.assertNotIn("café",response["content"][0]["text"])
+        self.assertEqual(json.loads(self.cli("call","clipboard_read","{}")),result)
+        self.assertEqual(json.loads(self.cli("clipboard_read",'{"include_text":true}'))["text"],"café")
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_cua_failure(self) -> None:
+        request = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"clipboard_read","arguments":{"include_text":true}}}\n'
+        listing = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'
+        failed, recovered = map(json.loads,subprocess.check_output([self.bin,"mcp"],text=True,timeout=8,
+                                env={**os.environ,"WAYLAND_DISPLAY":"test"},input=request+listing).splitlines())
+        self.assertTrue(failed["result"]["isError"])
+        detail = failed["result"]["structuredContent"]
+        self.assertEqual(detail["error_code"],"clipboard_unavailable")
+        self.assertFalse(detail["supported"])
+        self.assertNotIn("text",detail)
+        self.assertTrue(recovered["result"]["tools"])
 
     def check_files(self, mode: str) -> None:
         for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
@@ -116,6 +160,9 @@ class LinuxDesktop(unittest.TestCase):
         self.check_files("malformed")
 
     def check_text_target(self) -> None:
+        cua = json.loads(self.cli("call","clipboard_read",'{"include_text":true}'))
+        self.assertIsNone(cua["text"])
+        self.assertEqual(len(cua["types"]),1)
         for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
             if not binary: continue
             with tempfile.TemporaryDirectory() as home:
@@ -138,6 +185,10 @@ class LinuxDesktop(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_clipboard_text(self) -> None:
+        formats = json.loads(self.cli("call","clipboard_read","{}"))
+        self.assertEqual(formats["types"],["COMPOUND_TEXT","STRING","TEXT","UTF8_STRING",
+                                          "text/plain","text/plain;charset=utf-8"])
+        self.assertIsNone(formats["text"])
         expected = {"type":"text","text":'private "雪" 🌐\n'}
         for args in ([],["--format=text"],["--format","plain_text"]):
             self.assertEqual(json.loads(self.cli("clipboard-get",*args))["data"],expected)
@@ -188,6 +239,7 @@ class LinuxDesktop(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_clipboard_empty(self) -> None:
+        self.assertEqual(json.loads(self.cli("clipboard_read",'{"include_text":true}'))["text"],"")
         self.assertEqual(json.loads(self.cli("clipboard-get"))["data"],{"type":"text","text":""})
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
@@ -239,6 +291,12 @@ class LinuxDesktop(unittest.TestCase):
                          {"delivery":"delivered_unverified","retry":"unsafe"})
         self.assertEqual(json.loads(self.cli("clipboard-get"))["data"],{"type":"text","found":False})
         self.assertTrue(json.loads(self.cli("clipboard-clear"))["ok"])
+        for args in ("{}",'{"include_text":true}'):
+            missing = subprocess.run([self.bin,"call","clipboard_read",args],capture_output=True,text=True,timeout=8)
+            self.assertEqual(missing.returncode,1)
+            self.assertEqual(json.loads(missing.stdout),{"supported":False,"capability":"clipboard.read",
+                             "status":"unavailable","error_code":"clipboard_unavailable",
+                             "privacy_sensitive":True,"content_redacted_from_telemetry":True})
 
     def disclosure_run(self,binary: str) -> None:
         with tempfile.TemporaryDirectory() as home:
@@ -1226,7 +1284,13 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),24)
+        self.assertEqual(len(pages),25)
+        read = next(t for t in json.loads(reply)["result"]["tools"] if t["name"]=="clipboard_read")
+        self.assertEqual(read["capabilities"],["clipboard.read","clipboard.types"])
+        self.assertTrue(read["annotations"]["readOnlyHint"])
+        self.assertTrue(read["risk"]["operation_sensitive"])
+        self.assertEqual(set(live["clipboard_read"]["properties"]),{"include_text","session"})
+        self.assertFalse(pages["clipboard_read"]["mutates_ui"])
         self.assertTrue(pages["desktop_clipboard_clear"]["mutates_ui"])
         self.assertFalse(pages["desktop_clipboard_get"]["mutates_ui"])
         self.assertIn("file_urls",live["desktop_clipboard_get"]["properties"]["format"]["enum"])
