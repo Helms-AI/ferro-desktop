@@ -130,6 +130,23 @@ class Browser(unittest.TestCase):
         self.assertIn("Record 275",expanded["tree_markdown"])
         late = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "Record 275"})))
         self.assertIn("Record 275", late["tree_markdown"])
+        single = {**args, "query": "Record 275", "max_elements": 1}
+        result = json.loads(run_driver("call", "get_window_state", json.dumps(single)))
+        self.assertIn("Record 275", result["tree_markdown"])
+        self.assertEqual(result["tree_markdown"], late["tree_markdown"])
+        self.assertEqual(result["elements"][-1]["element_index"], late["elements"][-1]["element_index"])
+        ref = result["elements"][-1]["ref_id"]
+        readback = json.loads(run_driver("get", ref, "--property", "role"))
+        self.assertEqual(readback["data"]["value"], "button")
+        first_two = {**args, "query": "Record 27", "max_elements": 2}
+        matches = json.loads(run_driver("call", "get_window_state", json.dumps(first_two)))
+        self.assertTrue(matches["truncated"])
+        self.assertIn("max_elements=2", matches["truncation_hint"])
+        self.assertEqual([e["label"] for e in matches["elements"] if e["role"] == "AXButton"],
+                         ["Record 27", "Record 270"])
+        blank = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "  "})))
+        self.assertTrue(blank["truncated"])
+        self.assertIn("max_elements=250", blank["truncation_hint"])
 
     def test_cua_tree_limits(self) -> None:
         window = json.loads(self.observe("Search catalog"))["data"]["window"]

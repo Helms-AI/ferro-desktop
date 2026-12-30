@@ -66,6 +66,17 @@ class TreeContract(unittest.TestCase):
                     self.assertEqual(tested["truncated"], reference["truncated"])
                     self.assertEqual(tested["elements_complete"], reference["elements_complete"])
                     self.assertEqual([e["role"] for e in tested["elements"]], [e["role"] for e in reference["elements"]])
+            for term, limit in (("AXButton", 1), ("AXButton", 2), ("edition", 1), ("missing-button", 1)):
+                with self.subTest(term=term, limit=limit):
+                    reference = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay",
+                                     query=term, max_elements=limit, timeout_ms=10000)
+                    tested = tree(Probe(FERRO, Path(directory)), browser.pid, key, query=term, max_elements=limit, timeout_ms=10000)
+                    self.assertEqual(tested["tree_markdown"], reference["tree_markdown"])
+                    self.assertEqual([e["element_index"] for e in tested["elements"]],
+                                     [e["element_index"] for e in reference["elements"]])
+                    self.assertEqual(tested["truncated"], reference["truncated"])
+                    self.assertEqual(tested["element_count"], reference["element_count"])
+                    self.assertEqual(tested["returned_element_count"], reference["returned_element_count"])
             for q in ("search | CURRENT", "edition", "no such fixture", "AXButton", "|||"):
                 with self.subTest(query=q):
                     left_tree = tree(Probe(FERRO, Path(directory)), browser.pid, key, query=q)

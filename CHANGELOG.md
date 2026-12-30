@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.161.0
+
+- Count matching rows when filtering a macOS Cua window tree. Keep
+  ancestors visible and apply the ordinary node limit to blank searches.
+
 ## 0.160.0
 
 - Add session-scoped screenshot sizing to the macOS Cua legacy and
