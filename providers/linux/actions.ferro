@@ -96,11 +96,11 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     if command == "wait" { return linux_probe(obj,raw,input,enabled,visible,editable) }
     if linux_group(raw) { return linux_failure(command, "ACTION_NOT_SUPPORTED", "A snapshot group is read-only") }
     if disclosure_command(command) && !expandable { return linux_failure(command,"ACTION_NOT_SUPPORTED","The control is not expandable") }
+    if command == "focus" && visible { return linux_focus(obj,headed,focused,timed_ref_budget(input)) }
     if !enabled { return linux_failure(command, "ELEMENT_DISABLED", "The control is disabled") }
     if !visible { return linux_failure(command, "ACTION_FAILED", "The control is not visible") }
     if disclosure_command(command) { return linux_disclose(obj,refs.window,command,raw,title,expanded) }
     if choice_command(command) { return linux_choice(obj, command, checked) }
-    if command == "focus" { return linux_focus(obj, headed, focused) }
     if command == "set-value" || command == "clear" {
         if !editable { return linux_failure(command, "ACTION_NOT_SUPPORTED", "An editable field is required") }
         return linux_write(obj, command, input)

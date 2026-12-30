@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.98.0" }
+pub fn product_version() -> str { "0.99.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -11,7 +11,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
     let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
-    let focus: str = control_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
+    let focus: str = timed_ref_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
     let delay: str = wait_schema()
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
@@ -215,7 +215,7 @@ pub fn main() -> u8 {
         let options: ScrollOptions = scroll_options()
         if !parse_scroll_cli(start,count,mut options) || fragment(options.token,0u64,2u64) != "@s" { return help_error() }
         response = win_scroll_request(options,session,headed,mut refs)
-    } else if disclosure_command(command) || command == "scroll-to" {
+    } else if timed_reference(command) {
         let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
         if !timed_ref_args(start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
         response = win_resolve(session,command,args.token,args.value,headed,mut refs)

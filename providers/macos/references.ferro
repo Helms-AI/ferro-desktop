@@ -165,8 +165,9 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, r
     if enabled.is_null() { return reference_error(command, "STALE_REF", "Cannot confirm control state") }
     let ready: bool = CFBooleanGetValue(enabled) != 0u8
     CFRelease(enabled)
+    if !ready && command == "focus" { return reference_error(command,"ACTION_NOT_SUPPORTED","The disabled control does not support focus") }
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
-    if require_visible && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
+    if require_visible && command != "focus" && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
     let panel: Ptr = control_feedback(refs.owner, element)
     let result: str = deliver_control(element, role, command, input, editing)
     finish_feedback(panel)
@@ -193,6 +194,10 @@ pub fn control_result(refs: References, command: str, token: str, input: str) ->
     if command == "scroll-to" {
         let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(input) }
         return execute_semantic(refs,request,command)
+    }
+    if command == "focus" {
+        let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(input),conflicts:0u64,held:0u64 }
+        return measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)
     }
     if disclosure_command(command) {
         let pool: Ptr = objc_autoreleasePoolPush()

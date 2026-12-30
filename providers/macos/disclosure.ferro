@@ -95,6 +95,6 @@ pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -
         pause_ms(if end - now < 25u64 { end - now } else { 25u64 })
         enabled = ax_flag(element, "AXEnabled")
     }
-    if enabled < 0i32 { return reference_error(command, "STALE_REF", "Cannot confirm disclosure state") }
+    if enabled < 0i32 { return reference_error(command, "STALE_REF", "Cannot confirm control state") }
     ""
 }

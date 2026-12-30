@@ -1925,6 +1925,12 @@ class LinuxDesktop(unittest.TestCase):
                         self.assertEqual(action["disposition"]["delivery"],"delivered_verified")
                         self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],text)
                         self.assertFalse(json.loads(run("is",token,"--property","focused"))["data"]["result"])
+                    disabled = tree["children"][0]["children"][1]["ref_id"]
+                    for ms in ("0","90"):
+                        attempt = json.loads(run("--headed","focus",disabled,"--timeout-ms="+ms))["data"]
+                        self.assertEqual(attempt["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+                        self.assertEqual(attempt["steps"][0]["label"],"Component.GrabFocus")
+                        self.assertFalse(json.loads(run("is",disabled,"--property","focused"))["data"]["result"])
                     self.assertTrue(json.loads(run("--headed","focus",token,"--timeout-ms=0"))["ok"])
                     self.assertTrue(json.loads(run("is",token,"--property","focused"))["data"]["result"])
                     button = tree["children"][0]["children"][0]["ref_id"]

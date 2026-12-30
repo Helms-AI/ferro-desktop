@@ -125,7 +125,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext, Cairo and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 27 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libxcb, libXrandr, libXtst, libXext, Cairo and zlib. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server include verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -532,7 +532,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `wait MS` or `wait --app NAME` with a condition | `desktop_wait` | Pause or observe text, window titles, menu state, element predicates and lifecycle events |
 | `get REF [--property KEY]` | `desktop_get` | Read text (default), value, title, role, states or bounds |
 | `is REF [--property KEY]` | `desktop_is` | Check visible (default), enabled, focused, selected, expanded or checked when applicable |
-| `focus REF` | `desktop_focus` | Set accessibility focus and verify the focused flag |
+| `focus REF [--timeout-ms MS]` | `desktop_focus` | Set accessibility focus and verify the focused flag |
 | `set-value REF VALUE` | `desktop_set_value` | Set and verify a nonsecure text field |
 | `clear REF` | `desktop_clear` | Empty a field and verify its value |
 | `check REF` | `desktop_check` | Check a checkbox or switch once if needed and verify |
@@ -628,6 +628,14 @@ From C, pass the record from `ad_list_windows_exact` and the matching
 `AdWindowOp` to `ad_window_op_exact`. Keep the list alive until the
 operation returns. Retain the original record for restoring a minimized
 window and release the list with `ad_exact_window_list_free`.
+
+For an element, use `focus REF --timeout-ms 150` or
+`desktop_focus` with `ref_id` and `timeout_ms`. Start with `--headed` on
+Linux and Windows. The default is 5000 ms. Zero requests a single
+attempt. Native calls and verification may outlast the budget. On Linux
+an accepted focus request can leave the control unfocused. Check
+`data.disposition.delivery` and read `is REF --property focused` before
+typing. Never replay an unverified request automatically.
 
 On macOS, Windows and managed X11, run `focus-window --app "$APP" --title "$TITLE"` or pass
 `app` and `title` to `desktop_focus_window`. A title is a case-sensitive
