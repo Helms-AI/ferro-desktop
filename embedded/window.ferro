@@ -38,7 +38,10 @@ pub fn apply_window_op(adapter: Ptr, win: Ptr, op: Ptr) -> i32 {
         else if kind == 4u64 { WindowChange.Restore }
         else { WindowChange.Geometry }
     let request: FrameChange = FrameChange { action:action,tolerance:2.0,size_threshold:0.0,position:kind == 1u64,size:kind == 0u64,frame:frame }
-    let result: FrameResult = place_window(wanted,request)
+    window_status(place_window(wanted,request))
+}
+
+pub fn window_status(result: FrameResult) -> i32 {
     if result.code == 0i32 { return 0i32 }
     let error: i32 = abi_error(result.code,result.message)
     if result.attempted {
@@ -46,4 +49,32 @@ pub fn apply_window_op(adapter: Ptr, win: Ptr, op: Ptr) -> i32 {
         put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(disposition))
     }
     error
+}
+
+pub fn ad_focus_window_exact(adapter: Ptr, win: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() { return abi_error(-10i32,"Missing window arguments") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = focus_descriptor(adapter,win)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn focus_descriptor(adapter: Ptr, win: Ptr) -> i32 {
+    let wanted: WindowSelection = no_selection()
+    let invalid: i32 = read_window_identity(win,mut wanted)
+    if invalid != 0i32 { return invalid }
+    if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
+    let token: str = wanted.instance
+    let prefix: str = "macos-proc-v1:"
+    if token.len() <= prefix.len() || fragment(token,0u64,prefix.len()) != prefix { return abi_error(-10i32,"Invalid process token") }
+    let split: u64 = digits_end(token,prefix.len())
+    let value: u64 = 0u64
+    if split >= token.len() || token.byte(split) != 58u8 ||
+       !parse_read_timeout(fragment(token,prefix.len(),split),mut value) ||
+       !parse_read_timeout(fragment(token,split+1u64,token.len()),mut value) {
+        return abi_error(-10i32,"Invalid process token")
+    }
+    let frame: ScreenRect = ScreenRect { x:0.0,y:0.0,width:0.0,height:0.0 }
+    let request: FrameChange = FrameChange { action:WindowChange.Focus,tolerance:0.0,size_threshold:0.0,position:false,size:false,frame:frame }
+    window_status(place_window(wanted,request))
 }

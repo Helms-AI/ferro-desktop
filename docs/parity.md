@@ -1964,3 +1964,19 @@ table compares against the MCP catalog, which has a separate lifecycle.
 Session inspection over MCP, host administration, other authorization
 modes, expiry during queued work, exact schema descriptions and output
 schemas, and Windows and Linux SDKs remain open.
+
+### Exact window focus on macOS arm64 (0.96.0)
+
+The [native client](../tests/fixtures/window_ops.c) switches between two
+windows in a disposable app and checks fresh focus flags for both after
+every switch. It rejects null pointers, an invalid record size, malformed
+and stale process generations, a missing window and a closed window.
+The same fixture runs against the pinned library and both public headers.
+Applications without AXRaise support, minimized targets, denied access,
+focus contention during activation and multi-Space behavior need further
+coverage. This export does not establish CLI or MCP focus parity.
+
+The [next five upstream Cua commits](https://github.com/trycua/cua/compare/abd063bfc1bab35bd52d8d76e760bc66746fb4f7...b10011c87adeb0f1ac1b88f3222a5005c923b644)
+changed only the driver lockfile under libs/cua-driver. The checkout
+remains pinned. Cua was 344 commits ahead on 2026-12-30 and agent-desktop
+remained at 433a9ca.

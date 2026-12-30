@@ -2,7 +2,7 @@ namespace desktop;
 
 extern fn AXValueCreate(kind: u32, mut point: ScreenPoint) -> Ptr
 
-pub enum WindowChange { Geometry, Minimize, Restore, Maximize }
+pub enum WindowChange { Geometry, Minimize, Restore, Maximize, Focus }
 
 pub struct FrameChange {
     pub action: WindowChange,
@@ -85,6 +85,7 @@ pub fn set_frame_pair(window: Ptr, position: bool, target: ScreenRect, mut resul
 }
 
 pub fn place_under_lease(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    if change.action == WindowChange.Focus { return focus_selected_window(wanted) }
     if change.action == WindowChange.Maximize { return maximize_window(wanted) }
     if change.action != WindowChange.Geometry { return change_minimized(wanted,change.action == WindowChange.Minimize) }
     apply_geometry(wanted,change)
@@ -210,4 +211,53 @@ pub fn maximize_window(wanted: WindowSelection) -> FrameResult {
         return apply_geometry(wanted,change)
     }
     frame_failure(-4i32,"Window display changed")
+}
+
+@link_name("objc_msgSend")
+extern fn activate_window_owner(app: Ptr, operation: Ptr, options: u64) -> u8
+
+pub fn focus_selected_window(wanted: WindowSelection) -> FrameResult {
+    if process_instance(wanted.pid) != wanted.instance { return frame_failure(-16i32,"Window owner changed") }
+    let window: Ptr = placement_target(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window unavailable") }
+    let app: Ptr = live_application(wanted.pid)
+    if app.is_null() || process_instance(wanted.pid) != wanted.instance { return frame_failure(-16i32,"Window owner changed") }
+    let target: Ptr = AXUIElementCreateApplication(wanted.pid)
+    if target.is_null() { return frame_failure(-16i32,"Cannot inspect the window owner") }
+    let _ = CFAutorelease(target)
+    let result: FrameResult = frame_failure(-4i32,"The application could not be activated")
+    let activation_limit: u64 = monotonic_ms()+500u64
+    if !limit_ax_read(target,activation_limit) { return result }
+    let active: i32 = ax_flag(target,"AXFrontmost")
+    if active < 0i32 || process_instance(wanted.pid) != wanted.instance { return result }
+    if active == 0i32 {
+        result.attempted = true
+        if activate_window_owner(app,selector("activateWithOptions:"),0u64) == 0u8 { return result }
+        result.changed = true
+        result.message = "The application did not become frontmost"
+        while ax_flag(target,"AXFrontmost") != 1i32 {
+            if !limit_ax_read(target,activation_limit) || process_instance(wanted.pid) != wanted.instance { return result }
+            pause_ms(15u64)
+        }
+    }
+    result.message = "Window identity changed before focus"
+    let current: Ptr = placement_target(wanted)
+    if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+    let deadline: u64 = monotonic_ms()+500u64
+    if !limit_ax_read(window,deadline) { return result }
+    result.attempted = true
+    result.message = "The window rejected the raise operation"
+    if AXUIElementPerformAction(window,ns_string("AXRaise")) != 0i32 { return result }
+    result.changed = true
+    result.message = "The window did not become main and focused"
+    while limit_ax_read(window,deadline) && limit_ax_read(target,deadline) {
+        if process_instance(wanted.pid) != wanted.instance { return result }
+        if ax_flag(window,"AXMain") == 1i32 && ax_flag(window,"AXFocused") == 1i32 && ax_flag(target,"AXFrontmost") == 1i32 {
+            let verified: Ptr = placement_target(wanted)
+            if verified.is_null() || CFEqual(verified,window) == 0u8 { return result }
+            return frame_failure(0i32,"")
+        }
+        pause_ms(15u64)
+    }
+    result
 }

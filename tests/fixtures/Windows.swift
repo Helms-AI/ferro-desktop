@@ -76,7 +76,12 @@ struct Windows {
             guard FileManager.default.fileExists(atPath: hide) else { return }
             timer.invalidate()
             MainActor.assumeIsolated {
-                windows[0].orderOut(nil)
+                if CommandLine.arguments.contains("--close-first") {
+                    windows[0].isReleasedWhenClosed = false
+                    windows[0].close()
+                } else {
+                    windows[0].orderOut(nil)
+                }
                 FileHandle.standardOutput.write(Data("hidden\n".utf8))
             }
         }
