@@ -5,6 +5,12 @@
 #include <string.h>
 
 static int wrote = 0;
+static int choiceReady = 0;
+
+AXError fixtureAction(AXUIElementRef node, CFStringRef action) {
+    if (CFEqual(action,kAXPressAction)) fputs("press attempt\n",stderr);
+    return AXUIElementPerformAction(node,action);
+}
 
 AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
     const char *mode = getenv("FIXTURE_READS");
@@ -19,6 +25,14 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     const char *mode = getenv("FIXTURE_READS");
+    if (CFEqual(key,kAXEnabledAttribute)) choiceReady = 1;
+    if (choiceReady && mode && strncmp(mode, "choice-", 7) == 0 && CFEqual(key,kAXValueAttribute)) {
+        static unsigned reads = 0;
+        ++reads;
+        fputs("choice read\n",stderr);
+        if (strcmp(mode,"choice-invalid") == 0) return kAXErrorInvalidUIElement;
+        if (strcmp(mode,"choice-busy") == 0 || reads == 1) return kAXErrorCannotComplete;
+    }
     if (mode && strncmp(mode, "parent-", 7) == 0 && CFEqual(key, kAXWindowAttribute)) {
         static unsigned attempts = 0;
         ++attempts;
