@@ -31,8 +31,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     let config: str = config_schema()
     let permissions_tool: str = permission_probe_schema()
     if legacy {
+        let update: str = dimension_schema()
         let lifecycle: str = mcp_session_catalog()
-        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config}]}" }
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config},${update}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
@@ -237,12 +238,19 @@ pub fn connection_label() -> str {
 }
 
 pub fn legacy_tool(tool: str) -> bool {
-    tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
+    tool == "set_config" || tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
         tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
 }
 
 pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
     let sessions: StdioSessions = refs.sessions
+    let config: DriverConfig = driver_config()
+    if binding.dimension != "" { config.maximum = decimal_digits(binding.dimension) }
+    if tool == "set_config" { return update_dimension(request,raw,binding,sessions.db,config) }
+    if tool == "get_config" { return rpc_result(request,inventory_wire(config_report(raw,config,false,"Driver configuration"))) }
+    if tool == "get_window_state" && binding.generation == "" {
+        return cua_scoped_request(request,params,tool,request.session,true,config,mut refs)
+    }
     if tool == "list_windows" { return rpc_result(request,inventory_wire(discover_windows(session_payload(raw)))) }
     if tool == "check_permissions" { return rpc_result(request,inventory_wire(permission_probe(raw))) }
     if tool == "set_window_frame" {
@@ -259,7 +267,7 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     let private_refs: References = empty_refs()
     private_refs.history = sessions.db
     private_refs.text_only = refs.text_only
-    let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,mut private_refs)
+    let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,config,mut private_refs)
     // Keep only the bounded snapshot history between calls. Re-resolve native
     // elements against the current session generation on every action.
     discard(mut private_refs)

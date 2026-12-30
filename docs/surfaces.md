@@ -320,7 +320,7 @@ Options shared across these pages include `-h, --help`.
 | `run_steps` | `delay_ms`, `delivery_mode`, `foreground_fallback`, `observe`, `pid`, `session`, `steps*`, `window_id` | r1 | `5b3385577a46` | absent |
 | `scroll` | `amount`, `by`, `capture_id`, `coordinate_space`, `delivery_mode`, `direction*`, `element_token`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `044d5804d406` | absent |
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | r1 | `297407e07e65` | absent |
-| `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | absent |
+| `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | different schema |
 | `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | different schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | same schema |
 | `start_recording` | `include_accessibility_tree`, `output_dir*`, `record_video`, `redact_values`, `session`, `state_timeout_ms` | r2 | `51defe56d274` | absent |
@@ -364,7 +364,7 @@ Options shared across these pages include `-h, --help`.
 | `run_steps` | `delay_ms`, `delivery_mode`, `foreground_fallback`, `observe`, `pid`, `session`, `steps*`, `window_id` | r1 | `5b3385577a46` | absent |
 | `scroll` | `amount`, `by`, `capture_id`, `coordinate_space`, `delivery_mode`, `direction*`, `element_token`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `044d5804d406` | absent |
 | `set_agent_cursor` | `badge`, `enabled`, `session*` | r1 | `297407e07e65` | absent |
-| `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | absent |
+| `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `image.format`, `image.quality`, `max_image_dimension`, `session` | r2 | `04dc837747a4` | different schema |
 | `set_value` | `element_token`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `361a9b8a0bd4` | different schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | same schema |
 | `start_recording` | `include_accessibility_tree`, `output_dir*`, `record_video`, `redact_values`, `session`, `state_timeout_ms` | r2 | `51defe56d274` | absent |
@@ -446,7 +446,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro legacy MCP
 
-16 advertised tools.
+17 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -463,13 +463,14 @@ Options shared across these pages include `-h, --help`.
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | local schema |
+| `set_config` | `max_image_dimension`, `session` | r2 | `320c82d1eb2d` | local schema |
 | `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | local schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | local schema |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | local schema |
 
 ## Ferro text-only MCP
 
-16 advertised tools.
+17 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -486,6 +487,7 @@ Options shared across these pages include `-h, --help`.
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | local schema |
+| `set_config` | `max_image_dimension`, `session` | r2 | `320c82d1eb2d` | local schema |
 | `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | local schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | local schema |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | local schema |

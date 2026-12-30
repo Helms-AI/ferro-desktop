@@ -122,6 +122,26 @@ class Capture(unittest.TestCase):
         for bad in ({"window_id": self.red, "screen": 0}, {"screen": "0"}, {"app": ""}, {"extra": "test"}):
             self.assertIn("error", json.loads(rpc("desktop_screenshot", bad)))
 
+    def test_session_image_limit(self) -> None:
+        target={"pid":self.owner.pid,"window_id":int(self.red[2:]),
+                "include_accessibility_tree":False,"include_screenshot":True}
+        calls=[("set_config",{"session":"small","max_image_dimension":128}),
+               ("get_window_state",{**target,"session":"small"}),
+               ("get_window_state",{**target,"session":"small","max_image_dimension":160}),
+               ("get_window_state",{**target,"session":"other"})]
+        frames="".join(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                "params":{"name":name,"arguments":args}})+"\n" for i,(name,args) in enumerate(calls))
+        results=[json.loads(line)["result"] for line in run_driver("mcp","--legacy-mcp",stdin=frames).splitlines()]
+        self.assertEqual(results[0]["structuredContent"]["max_image_dimension"],128)
+        for row,expected in zip(results[1:],(128,160,None),strict=True):
+            width,height,color=sample(self.bundle,base64.b64decode(row["content"][0]["data"],validate=True))
+            self.assertEqual(color,"Red")
+            self.assertEqual(row["structuredContent"]["screenshot_width"],width)
+            if expected is None:
+                self.assertGreater(width,160)
+            else:
+                self.assertEqual(max(width,height),expected)
+
     def test_capture_cua_window(self) -> None:
         key = int(self.red[2:])
         args = {"pid": self.owner.pid, "window_id": key, "include_accessibility_tree": False,
