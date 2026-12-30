@@ -63,7 +63,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
 - [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
-- [ ] **Working now · WebKit regressions** — Investigate 26 browser failure and error reports. Check missing content and references, search, navigation and waits.
+- [ ] **Working now · WebKit regressions** — Two isolated 0.171.0 checks reproduced the issue. The CLI snapshot exceeded five seconds and the Cua tree test could not find “Search catalog”. Check fixture readiness and traversal time before changing behavior.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
