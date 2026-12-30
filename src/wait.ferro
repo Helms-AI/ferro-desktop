@@ -3,8 +3,8 @@ namespace desktop;
 pub fn wait_schema() -> str {
     let number: str = "{\"type\":\"integer\",\"minimum\":0,\"maximum\":999999999}"
     let text: str = "{\"type\":\"string\",\"minLength\":1}"
-    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text},\"element\":${text},\"predicate\":{\"type\":\"string\",\"enum\":[\"exists\",\"enabled\",\"visible\",\"actionable\",\"value\"]},\"value\":{\"type\":\"string\"},\"action\":{\"type\":\"string\",\"enum\":[\"click\",\"type\",\"set-value\",\"clear\"]},\"menu\":{\"type\":\"boolean\"},\"menu_closed\":{\"type\":\"boolean\"},\"event\":{\"type\":\"string\",\"enum\":[\"window-opened\",\"window-closed\",\"app-launched\",\"app-terminated\",\"focus-changed\",\"surface-appeared\",\"surface-dismissed\"]},\"window_id\":${text}}"
-    tool_schema("desktop_wait", "Wait for a duration, text count, window title, menu state, lifecycle event or live element predicate without sending input", props, false)
+    let props: str = "{\"ms\":${number},\"timeout\":${number},\"count\":${number},\"app\":${text},\"window\":${text},\"text\":${text},\"element\":${text},\"predicate\":{\"type\":\"string\",\"enum\":[\"exists\",\"enabled\",\"visible\",\"actionable\",\"value\"]},\"value\":{\"type\":\"string\"},\"action\":{\"type\":\"string\",\"enum\":[\"click\",\"type\",\"set-value\",\"clear\"]},\"menu\":{\"type\":\"boolean\"},\"notification\":{\"type\":\"boolean\"},\"menu_closed\":{\"type\":\"boolean\"},\"event\":{\"type\":\"string\",\"enum\":[\"window-opened\",\"window-closed\",\"app-launched\",\"app-terminated\",\"focus-changed\",\"surface-appeared\",\"surface-dismissed\"]},\"window_id\":${text}}"
+    tool_schema("desktop_wait", "Wait for a duration, text count, window title, new notification, menu state, lifecycle event or live element predicate without sending input", props, false)
 }
 
 pub fn wait_cli(start: u64, limit: u64, session: str) -> u8 {
@@ -25,6 +25,7 @@ pub fn wait_result(q: WaitQuery, mut refs: References, session: str, persist: bo
         return wait_success("{\"waited_ms\":${duration}}")
     }
     let timeout: u64 = if q.timeout == "" { 30000u64 } else { decimal_digits(q.timeout) }
+    if q.notification == "true" { return await_notification(q,timeout) }
     if q.event.kind != "" { return await_event(q, timeout) }
     if q.element.token != "" { return await_element(q.element, timeout, refs, session, persist) }
     if q.menu == "true" || q.closed == "true" { return await_menu(q.app, q.menu == "true", timeout) }

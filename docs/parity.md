@@ -2713,3 +2713,13 @@ The notification and pointer recorders redirect the Darwin cache path
 to their temporary working directories and assert local creation of
 the interaction database. A prior concurrent run failed one identity
 assertion while using the shared lock. The isolated suite passed.
+
+## 0.142.0 — macOS notification waits
+
+The C contract compares a zero deadline against the pinned SDK.
+The isolated notification client exercises a reordered baseline,
+a new duplicate, app filtering and MCP timeout redaction. Matching
+uses the app name, title, body and ordered actions. The original row
+number stays in the result. Polling can miss transient alerts between
+reads. Long waits, wakeups, cancellation, denial and resource usage
+still need comparisons against a live isolated account.

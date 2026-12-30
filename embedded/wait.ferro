@@ -48,12 +48,7 @@ pub fn wait_from_record(args: Ptr) -> WaitQuery {
 
 pub fn wait_command(args: Ptr, session: str) -> str {
     let q: WaitQuery = wait_from_record(args)
-    if abi_field(args, 42u64, 1u64) != 0u64 {
-        if q.menu == "true" || q.closed == "true" || q.duration != "" || q.window != "" || q.element.token != "" || q.count != "" {
-            return reference_error("wait", "INVALID_ARGS", "Choose one wait mode")
-        }
-        return reference_error("wait", "PLATFORM_NOT_SUPPORTED", "Notification waits are unavailable")
-    }
+    if abi_field(args, 42u64, 1u64) != 0u64 { q.notification = "true" }
     if !valid_wait(q) || q.duration.len() > 9u64 || q.timeout.len() > 9u64 {
         return reference_error("wait", "INVALID_ARGS", "Choose one valid wait mode and a supported time budget")
     }

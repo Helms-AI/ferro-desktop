@@ -424,7 +424,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_trace_show` | `event`, `limit` | — | `83081a6bd048` | local schema |
 | `desktop_uncheck` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_version` | — | — | `99334726611c` | local schema |
-| `desktop_wait` | `action`, `app`, `count`, `element`, `event`, `menu`, `menu_closed`, `ms`, `predicate`, `text`, `timeout`, `value`, `window`, `window_id` | — | `3400e037256a` | local schema |
+| `desktop_wait` | `action`, `app`, `count`, `element`, `event`, `menu`, `menu_closed`, `ms`, `notification`, `predicate`, `text`, `timeout`, `value`, `window`, `window_id` | — | `0ab1a944bc13` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_window_state` | `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `b8c3e543f305` | local schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
