@@ -1,0 +1,54 @@
+namespace desktop;
+
+pub struct SessionRetention { pub ended: bool, pub seconds: u64 }
+
+pub fn session_gc_args(start: u64, limit: u64) -> str {
+    let policy: SessionRetention = SessionRetention { ended:false,seconds:0u64 }
+    let bounded: bool = false
+    let i: u64 = start
+    while i < limit {
+        let option: str = std.sys.Env.raw_arg(i)
+        if option == "--ended" && !policy.ended { policy.ended = true }
+        else if option == "--older-than" && !bounded && i+1u64 < limit {
+            i = i+1u64
+            let value: str = std.sys.Env.raw_arg(i)
+            if value == "" || value.len() > 12u64 || digits_end(value,0u64) != value.len() {
+                return lifecycle_error("Supply a nonnegative age in seconds")
+            }
+            policy.seconds = decimal_digits(value)
+            bounded = true
+        } else { return lifecycle_error("Invalid session gc options") }
+        i = i+1u64
+    }
+    collect_sessions(policy)
+}
+
+pub fn collect_sessions(policy: SessionRetention) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let db: Ptr = trace_database()
+    let result: str = lifecycle_storage_error()
+    if !db.is_null() {
+        if session_sql(db,"BEGIN IMMEDIATE") { result = retire_sessions(db,policy) }
+        let _ = sqlite3_close(db)
+    }
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+// Materialize eligibility once under the write lock. Retain only an ID
+// tombstone so a caller cannot reopen a collected run as a named cache.
+pub fn retire_sessions(db: Ptr, policy: SessionRetention) -> str {
+    let age: u64 = policy.seconds * 1000u64
+    let now: u64 = trace_now()
+    let query: str = "CREATE TEMP TABLE candidates AS SELECT id,created FROM runs WHERE ended IS NOT NULL AND ended <= ${now} - ${age}"
+    if !policy.ended {
+        query.push(" AND NOT EXISTS(SELECT 1 FROM events WHERE run=runs.id AND coalesce(json_extract(payload,'$.ts_ms'),${now}) >= ${now} - 300000)")
+    }
+    if !session_sql(db,query) || !session_sql(db,"CREATE TEMP TABLE eligible(id TEXT PRIMARY KEY,created INTEGER)") || !unleased_runs(db) { return lifecycle_storage_error() }
+    let stmt: Ptr = prepare(db,"SELECT json_group_array(id) FROM (SELECT id FROM eligible ORDER BY created,id)")
+    if stmt.is_null() { return lifecycle_storage_error() }
+    let rows: str = if sqlite3_step(stmt) == 100i32 { Ptr.to_str(sqlite3_column_text(stmt,0i32)) } else { "" }
+    let _ = sqlite3_finalize(stmt)
+    if rows == "" || !session_sql(db,"INSERT INTO retired SELECT id FROM eligible; DELETE FROM events WHERE run IN (SELECT id FROM eligible); DELETE FROM runs WHERE id IN (SELECT id FROM eligible); COMMIT") { return lifecycle_storage_error() }
+    lifecycle_success("{\"removed\":${rows}}")
+}

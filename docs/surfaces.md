@@ -228,7 +228,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_select` | `ref_id*`, `timeout_ms`, `value*` | — | `498a80a93a31` | absent |
 | `desktop_session_end` | `id` | — | `403e3b47c1e0` | different schema |
-| `desktop_session_gc` | `ended`, `older_than` | — | `498e36fa13a5` | absent |
+| `desktop_session_gc` | `ended`, `older_than` | — | `498e36fa13a5` | different schema |
 | `desktop_session_list` | — | — | `99334726611c` | same schema |
 | `desktop_session_start` | `cursor`, `multi_agent`, `name`, `no_trace`, `screenshots` | — | `efa7bda7da7a` | different schema |
 | `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-51 advertised tools.
+52 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -412,6 +412,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | local schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_session_end` | `id` | — | `edd8801ebbe0` | local schema |
+| `desktop_session_gc` | `ended`, `older_than` | — | `9e8f2ccce81a` | local schema |
 | `desktop_session_list` | — | — | `99334726611c` | local schema |
 | `desktop_session_start` | `name`, `no_trace` | — | `908432f1765f` | local schema |
 | `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | local schema |

@@ -1,6 +1,15 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_session_gc" {
+        return HelpPage {
+            path: "session gc", usage: "ferro-desktop session gc [--ended] [--older-than SECONDS]",
+            options: "Only ended runs are eligible. Use --ended to include recent activity. Age is measured since end.",
+            argv: "[\"ferro-desktop\",\"session\",\"gc\",\"--older-than\",\"86400\"]",
+            output: "Review removed for the collected run IDs.",
+            effects: "Deletes ended session metadata and recorded events. Preserves exported files and retired IDs.",
+        }
+    }
     if tool == "desktop_session_start" {
         return HelpPage {
             path: "session start", usage: "ferro-desktop session start [--name NAME] [--no-trace]",
@@ -57,7 +66,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "session" {
         return HelpPage {
-            path: "session", usage: "ferro-desktop session start [--no-trace] [--name NAME] | list | end [ID]",
+            path: "session", usage: "ferro-desktop session start [--no-trace] [--name NAME] | list | end [ID] | gc",
             options: "Set AGENT_DESKTOP_SESSION or pass --session ID to select a session. Use --no-trace to omit command events.",
             argv: "[\"ferro-desktop\",\"session\",\"list\"]",
             output: "Use the generated session_id. A display name does not select a session.",

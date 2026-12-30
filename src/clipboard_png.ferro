@@ -7,7 +7,7 @@ extern fn CGImageSourceGetStatusAtIndex(source: Ptr, index: u64) -> i32
 extern fn CGImageSourceCreateImageAtIndex(source: Ptr, index: u64, options: Ptr) -> Ptr
 extern fn pread(fd: i32, buffer: Ptr, count: u64, offset: i64) -> i64
 @link_name("open")
-extern fn png_open(path: Ptr, flags: i32) -> i32
+extern fn open_existing_path(path: Ptr, flags: i32) -> i32
 
 pub fn valid_png(data: Ptr) -> bool {
     if data.is_null() || !png_chunks(CFDataGetBytePtr(data), CFDataGetLength(data).to_u64()) { return false }
@@ -44,7 +44,7 @@ pub fn load_clipboard_png(path: str, canonical: bool) -> Ptr {
     let size: i64 = send_integer(attrs, selector("fileSize"))
     if size < 45i64 || size > 67108864i64 { return Ptr.null() }
     // Darwin O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC.
-    let fd: i32 = png_open(send_object(file, selector("fileSystemRepresentation")), 16777476i32)
+    let fd: i32 = open_existing_path(send_object(file, selector("fileSystemRepresentation")), 16777476i32)
     if fd < 0i32 { return Ptr.null() }
     let bytes: Ptr = CFDataCreateMutable(Ptr.null(), size + 1i64)
     let offset: i64 = 0i64

@@ -1,0 +1,48 @@
+namespace desktop;
+
+pub fn close_run_lease(fd: i32) {
+    let alloc: Ptr = send_object(objc_getClass("NSFileHandle".as_cstr()),selector("alloc"))
+    let handle: Ptr = file_handle(alloc,selector("initWithFileDescriptor:closeOnDealloc:"),fd,1u8)
+    let _ = close_handle(handle,selector("closeAndReturnError:"),Ptr.null())
+    if !handle.is_null() { CFRelease(handle) }
+}
+
+// Take these locks inside the session store's write transaction, so a
+// collector cannot race a command between validation and admission.
+pub fn run_lease(id: str, exclusive: bool) -> i32 {
+    if !valid_session(id) { return -1i32 }
+    let root: str = std.sys.Env.var("AGENT_DESKTOP_HOME")
+    if root == "" { root = cache_root() }
+    if root == "" { return -1i32 }
+    let directory: str = "${root}/sessions/${id}"
+    if !private_trace_directory("${root}/sessions") || !private_trace_directory(directory) { return -1i32 }
+    // Darwin O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK,
+    // plus O_SHLOCK for callers or O_EXLOCK for the collector.
+    let flags: i32 = if exclusive { 17826084i32 } else { 17826068i32 }
+    open_existing_path(directory.as_cstr(),flags)
+}
+
+pub fn release_agent_run(trace: AgentTrace) {
+    if trace.lease >= 0i32 { close_run_lease(trace.lease) }
+}
+
+pub fn unleased_runs(db: Ptr) -> bool {
+    let stmt: Ptr = prepare(db,"SELECT id FROM candidates")
+    if stmt.is_null() { return false }
+    let status: i32 = sqlite3_step(stmt)
+    while status == 100i32 {
+        let id: str = Ptr.to_str(sqlite3_column_text(stmt,0i32))
+        let lock: i32 = run_lease(id,true)
+        if lock >= 0i32 {
+            close_run_lease(lock)
+            let insert: Ptr = prepare(db,"INSERT INTO eligible SELECT * FROM candidates WHERE id=?")
+            if insert.is_null() { break }
+            let ok: bool = bind_string(insert,1i32,id) && sqlite3_step(insert) == 101i32
+            let _ = sqlite3_finalize(insert)
+            if !ok { break }
+        }
+        status = sqlite3_step(stmt)
+    }
+    let _ = sqlite3_finalize(stmt)
+    status == 101i32
+}

@@ -1,5 +1,15 @@
 # Ferro Desktop releases
 
+## 0.134.0
+
+- Protect macOS runs during command execution, including commands
+  without tracing. Process exit releases the cleanup lock.
+
+## 0.133.0
+
+- Collect ended macOS session records and events using `session gc`
+  or `desktop_session_gc`. Exports and active runs remain intact.
+
 ## 0.132.0
 
 - Register a macOS C log callback for snapshot requests and missing

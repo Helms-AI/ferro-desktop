@@ -2593,3 +2593,34 @@ a tracing borrow error when the listener called the library again.
 Ferro separately exercises nested reference actions and unregistering
 inside a callback with recursive delivery suppressed. Other upstream
 diagnostics, levels, unload coordination and platform coverage remain open.
+
+### Ended macOS run cleanup
+
+[Disposable store tests](../ci/test_agent_sessions.py) compare CLI and
+MCP cleanup with the pin. They cover recent event protection, explicit
+ended-only selection, minimum age, invalid flags and repeated calls.
+Eight concurrent Ferro collectors reported one removal. A saved HTML
+report survived and the collected ID could no longer open the run.
+Only the ID is retained to deny stale callers.
+
+Ferro skips active runs even with an age filter, retains default reports
+and does not collect incomplete non-session commands. Recovery of
+interrupted runs, explicit in-flight leases, recent snapshot activity
+and non-macOS cleanup remain open.
+
+Cua HEAD 18f20547 reached 388 commits ahead of the pin with no new
+driver changes since 2492289c. Agent HEAD remained 433a9ca.
+
+### Session cleanup during command execution
+
+A [paired wait and cleanup test](../ci/test_agent_sessions.py) starts
+a 12-second wait and ends its run from another process. Explicit cleanup
+skips the live command, then collects the run after the test terminates
+the waiting process. The same comparison runs with tracing on and off.
+This supersedes using incomplete event sequences to infer liveness.
+
+A shared directory lock protects an admitted command. The collector
+checks exclusive access under the same database transaction that
+selects and retires runs. The directory and reports stay in place.
+Embedded and MCP process termination during cleanup, long-lived idle
+sessions and snapshot recency still need separate comparisons.
