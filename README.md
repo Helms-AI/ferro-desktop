@@ -127,7 +127,7 @@ front. Use `list-windows` for the accessibility IDs used by snapshot.
 
 On Windows and X11, `clipboard-get --format auto` or MCP
 `{"format":"auto"}` selects file references first, then images, then
-text. These platforms refuse images before reading lower-priority text.
+text. Windows refuses images. X11 requires an explicit destination for images.
 Request text explicitly if that is the only content you need.
 
 On Windows, use `ferro-desktop call clipboard_read '{}'` or the MCP tool
@@ -345,6 +345,13 @@ title disclosure. The PID is client-reported and cannot authorize actions.
 Use `desktop_list_windows` or `list-windows` for the accessibility IDs
 accepted by snapshot and find.
 
+On X11, use `clipboard-get --format image --out /absolute/path.png`
+or `desktop_clipboard_get` with `format` set to `image` and an absolute
+`out` path. Choose a new file. Ferro validates PNG chunks and compressed
+scanline length before publishing a private file. It refuses path
+symlinks and existing destinations. The directory must support unnamed
+temporary files. With `auto`, a text or file result leaves the path unused.
+
 On X11, `clipboard-get` and `desktop_clipboard_get` read shared
 UTF-8 or Latin-1 STRING text from the CLIPBOARD selection. A missing owner returns
 `found: false`. Empty text returns an empty string. The read waits up
@@ -352,7 +359,7 @@ to five seconds for the owner across the entire transfer and accepts
 up to 64 MiB, including incremental replies. Choose `--format file-urls`
 or MCP `{"format":"file_urls"}` for paths from URI lists or GNOME copied
 files. This skips remote hosts and returns local paths without opening them.
-A malformed local escape fails the entire read. Images, setting text and
+A malformed local escape fails the entire read. Setting text and
 Wayland clipboard access remain unsupported. With permission, use
 `clipboard-clear` or `desktop_clipboard_clear` to remove all CLIPBOARD
 formats. PRIMARY remains separate. Check the selection before retrying.

@@ -118,10 +118,11 @@ pub fn clipboard_text_format(value: str) -> bool {
 pub struct ClipboardFormat {
     pub files: bool,
     pub automatic: bool,
+    pub output: str,
 }
 
 pub fn requested_clipboard_format(value: str) -> ClipboardFormat {
-    ClipboardFormat { files:clipboard_file_format(value), automatic:value == "auto" }
+    ClipboardFormat { files:clipboard_file_format(value), automatic:value == "auto", output:"" }
 }
 
 pub fn accepts_clipboard_format(value: str) -> bool {

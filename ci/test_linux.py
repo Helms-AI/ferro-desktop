@@ -1,5 +1,6 @@
 """Run only in a private D-Bus and Xvfb session with no host desktop mounts."""
 from pathlib import Path
+import base64
 import json
 import os
 import selectors
@@ -34,6 +35,9 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
         if self._testMethodName.startswith("test_clipboard_cua"):
             flags.extend(["--target","UTF8_STRING","--trace-selection"])
+        if self._testMethodName.startswith("test_clipboard_png"):
+            flags.extend(["--target","image/png"])
+            if self._testMethodName.endswith("_bad"): flags.append("--bad-png")
         if self._testMethodName == "test_clipboard_auto_pending_image":
             flags.extend(["--target","image/png","--trace-selection"])
         if self._testMethodName.startswith("test_clipboard_files"):
@@ -123,6 +127,48 @@ class LinuxDesktop(unittest.TestCase):
         with selectors.DefaultSelector() as check:
             check.register(self.app.stdout,selectors.EVENT_READ)
             self.assertFalse(check.select(.1))
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_png(self) -> None:
+        expected = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home)
+            for index,binary in enumerate((os.environ.get("AGENT_DESKTOP_LINUX"),self.bin)):
+                if not binary: continue
+                for fmt in ("image","png","auto"):
+                    target = root/f"雪 {index} {fmt}.png"
+                    reply = subprocess.check_output([binary,"clipboard-get","--format",fmt,"--out",target],
+                                env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"},timeout=8)
+                    self.assertEqual(json.loads(reply)["data"],{"type":"image","width":1,"height":1,"path":str(target)})
+                    self.assertEqual(target.read_bytes(),expected)
+                    if index: self.assertEqual(target.stat().st_mode & 0o777,0o600)
+            original = root/"original.png"
+            original.write_bytes(b"keep")
+            link = root/"link.png"
+            link.symlink_to(original)
+            alias = root/"alias"
+            alias.symlink_to(root,target_is_directory=True)
+            output = root/"output.png"
+            frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                "params":{"name":"desktop_clipboard_get","arguments":{"format":"auto","out":str(path)}}})
+                      for i,path in enumerate((original,link,alias/"escape.png",output))]
+            responses = subprocess.check_output([self.bin,"mcp"],input="\n".join(frames)+"\n",text=True,timeout=10)
+            replies = [json.loads(line)["result"]["structuredContent"] for line in responses.splitlines()]
+            self.assertEqual([r["ok"] for r in replies],[False,False,False,True])
+            self.assertEqual(original.read_bytes(),b"keep")
+            self.assertFalse((root/"escape.png").exists())
+            self.assertEqual(output.read_bytes(),expected)
+            self.assertEqual(output.stat().st_mode & 0o777,0o600)
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_png_bad(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            target = Path(home)/"bad.png"
+            result = subprocess.run([self.bin,"clipboard-get","--format=png","--out",target],
+                                    capture_output=True,timeout=8)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],"ACTION_FAILED")
+            self.assertEqual(list(Path(home).iterdir()),[])
 
     def check_auto(self, expected: str) -> None:
         with tempfile.TemporaryDirectory() as home:

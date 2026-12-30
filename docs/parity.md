@@ -1526,3 +1526,20 @@ checks CF_HDROP before PNG and DIB availability. The 17 focused X11
 cases include GNOME file references, URI lists, empty ownership, and a
 trace proving an unsupported PNG was never requested. Image handling,
 mixed empty file lists, mixed image offers and Wayland remain open.
+
+### 0.73.0 X11 PNG export
+
+The private X11 pin fixture exported a one-pixel PNG with image, png
+and auto. Ferro originally rejected all three CLI forms. The paired
+test now checks bytes, dimensions, Unicode paths, private file mode
+and MCP recovery after existing, symlink and linked-parent destinations.
+A damaged final CRC must leave no file. The export checks bounded chunks,
+CRCs, dimensions and zlib scanline size. It preserves the original PNG
+without re-encoding or rendering pixels.
+
+The current implementation accepts a new absolute path only. It walks
+directories with O_NOFOLLOW and links a complete unnamed file in the
+target directory. Filesystems without O_TMPFILE or AT_EMPTY_PATH support
+fail closed. Default paths, lifetime cleanup, relative output paths,
+Windows images and Wayland remain open. The validator is stricter than
+the upstream header check. It does not fully decode pixel filters.
