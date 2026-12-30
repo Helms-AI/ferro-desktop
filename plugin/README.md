@@ -892,6 +892,15 @@ To remove matching visible alerts, use
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
 
+### Wheel scrolling on macOS
+
+Use `--headed mouse-wheel --x X --y Y` with explicit consent or call
+`desktop_mouse_wheel` on a headed MCP host. Omit the deltas to scroll
+down three lines. Positive `--dx` scrolls right and positive `--dy`
+scrolls up. A nonzero horizontal delta alone sends no vertical motion.
+The response reports requested line deltas. Check the application for
+the actual scroll position before deciding whether to repeat the action.
+
 ### Physical clicks on macOS
 
 Prefer a reference-based click when an accessible control is available.

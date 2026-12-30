@@ -21,6 +21,19 @@ __attribute__((destructor)) static void verify_cli_click(void) {
     }
 }
 
+__attribute__((destructor)) static void verify_cli_wheel(void) {
+    const char *mode=getenv("CHECK_WHEEL");
+    if (!mode) return;
+    assert(types[2]==kCGEventScrollWheel);
+    if (strcmp(mode,"default")==0) {
+        assert(posted==3 && vertical[2]==-3 && !horizontal[2] && !flags[2]);
+    } else {
+        assert(posted==4 && types[3]==kCGEventScrollWheel);
+        assert(horizontal[2]==10 && horizontal[3]==2 && !vertical[2] && !vertical[3]);
+        assert(flags[2]==kCGEventFlagMaskCommand && flags[3]==kCGEventFlagMaskCommand);
+    }
+}
+
 bool fixtureTrusted(void) { return !deny; }
 bool fixtureButton(CGEventSourceStateID source,CGMouseButton button) {
     (void)source;
