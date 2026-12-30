@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Compare windows on other Spaces and distinguish them from hidden windows. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed MCP `apps`** — Recheck the live two-window fixture after adding Space membership checks. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -177,7 +177,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.178.0 macOS packed apps — Pinned Cua and Ferro listed both fixture windows, identified the front window, selected the app and preserved selection after an invalid PID. Both refused focus by default. A separate Ferro connection started unselected.
 - [x] 0.178.0 packed discovery and refusals — The isolated catalog advertised only `apps`. Seven malformed requests and one default-only tool call returned invalid parameters. [Interface inventory](surfaces.md#ferro-packed-mcp)
 - [x] 0.178.0 macOS regression — All 228 tests passed together in 293 seconds, including both packed app cases.
-- [ ] **Working now · Packed MCP `apps`** — Verify other Spaces, focus, launch, browser hints and other operating systems.
+- [x] 0.179.0 synthetic macOS Spaces — All six combinations passed. An on-screen window took priority. Unconfirmed and hidden windows stayed out. Multiple unranked windows had no front ID.
+- [ ] **Working now · Packed MCP `apps`** — Verify live Space changes, focus, launch, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -3561,3 +3562,7 @@ Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fix
 [The paired test](../tests/test_packed_apps.py) passed against pinned Cua and failed on Ferro before implementation. Both now pass with a two-window fixture. Ferro exposes the preview through `mcp --packed-mcp`. The default catalog stays separate.
 
 [PR #160](https://github.com/Helms-AI/ferro-desktop/pull/160) merged after all five checks passed. The next cases distinguish other Spaces from hidden windows.
+
+## 0.179.0 — Packed apps on other Spaces
+
+[The two-display fixture](../ci/test_window_spaces.py) reproduced a missing app with a window on another Space. All six combinations passed after filtering by membership and preferring on-screen windows. These cases simulate WindowServer replies. No active Space was switched.
