@@ -1007,6 +1007,32 @@ class Windows(unittest.TestCase):
                 self.assertEqual(error["disposition"]["delivery"],"not_delivered")
             self.assertIn("Stateless",self.cli(self.binary,command,"--help"))
 
+    def test_stateless_key_holds(self) -> None:
+        cases=(("shift",False,"ACTION_NOT_SUPPORTED"),("bad+x",True,"INVALID_ARGS"),
+               ("alt+f4",False,"POLICY_DENIED"),("option+tab",False,"POLICY_DENIED"),
+               ("control+shift+escape",False,"POLICY_DENIED"),("cmd+x",False,"POLICY_DENIED"),
+               ("win+e",False,"POLICY_DENIED"),("super+r",False,"POLICY_DENIED"),
+               ("meta+d",False,"POLICY_DENIED"),("shift+win+l",False,"POLICY_DENIED"),
+               ("ctrl+shift+esc",True,"ACTION_NOT_SUPPORTED"),("cmd+q",False,"ACTION_NOT_SUPPORTED"))
+        for command in ("key-down","key-up"):
+            tool="desktop_"+command.replace("-","_")
+            for combo,force,code in cases:
+                with self.subTest(command=command,combo=combo,force=force):
+                    args=[command,combo,*(["--force"] if force else [])]
+                    pin=subprocess.run([self.pin,*args],text=True,capture_output=True,timeout=8)
+                    self.assertEqual(pin.returncode,1)
+                    expected=json.loads(pin.stdout)
+                    self.assertEqual(expected["error"]["code"],code)
+                    result=subprocess.run([self.binary,*args],text=True,capture_output=True,timeout=8)
+                    self.assertEqual(result.returncode,1)
+                    self.assertEqual(json.loads(result.stdout),expected)
+                    request={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                        "name":tool,"arguments":{"combo":combo,"force":force}}}
+                    payload=subprocess.check_output([self.binary,"mcp"],text=True,timeout=10,
+                                                    input=json.dumps(request)+"\n")
+                    self.assertEqual(json.loads(payload)["result"]["structuredContent"],expected)
+            self.assertIn("Stateless",self.cli(self.binary,command,"--help"))
+
     def test_headed_mcp(self) -> None:
         session = ["--session","focusCase"]
         ref = json.loads(self.cli(self.binary,*session,"find","--app",self.app,"--window-id",self.target(),
@@ -1515,7 +1541,7 @@ class Windows(unittest.TestCase):
                 for bad in ({"include_text":1},{"extra":True},{"session":"../invalid"}):
                     invalid = json.dumps({"name":"clipboard_read","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
-                self.assertEqual({t["name"] for t in tools},{"desktop_mouse_down","desktop_mouse_up","desktop_version","desktop_focus_window","list_windows","set_window_frame","bring_to_front","get_desktop_state","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_key_down","desktop_key_up","desktop_mouse_down","desktop_mouse_up","desktop_version","desktop_focus_window","list_windows","set_window_frame","bring_to_front","get_desktop_state","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
