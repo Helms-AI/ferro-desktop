@@ -37,7 +37,7 @@ can ship together. Each release still needs platform and failure checks.
 | [0.156.0](https://github.com/Helms-AI/ferro-desktop/pull/137) | The Windows runner reproduced both missing keyboard tools, CLI exit 2 and unavailable help. The Windows object now compiles. | All hosted checks passed, including 24 paired keyboard cases. Live Wayland remains open. |
 | [0.157.0](https://github.com/Helms-AI/ferro-desktop/pull/138) | macOS and X11 passed standard MCP framing checks. The macOS comparison matched the pin at 4 MiB, one byte over and a final unterminated ping. | Hosted checks passed on all three platforms. Cua profiles are separate. |
 | [0.158.0](https://github.com/Helms-AI/ferro-desktop/pull/139) | Unnamed standard MCP duration waits matched the pinned eight-call limit on macOS. Six focused Linux tests passed. | Hosted Windows passed. Other long-running calls can still block the reader. |
-| 0.159.0 | Cua configuration reads passed on macOS. The 275-button WebKit fixture now stops at 250 nodes by default and exposes the final button with an explicit 2,000-node budget. | Cursor settings differ. Saved settings and other platforms remain open. |
+| 0.159.0 | Cua configuration reads passed on macOS. The 275-button WebKit fixture now stops at 250 nodes by default and exposes the final button with an explicit 2,000-node budget. A filtered query also reached button 275 after fixing the default search limit. | Cursor settings differ. Saved settings and other platforms remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [d9c36bb5](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...d9c36bb5b75c2dfc445279a01200805df27bcf35),
