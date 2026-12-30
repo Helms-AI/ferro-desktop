@@ -47,6 +47,41 @@ class Interop(unittest.TestCase):
                 self.assertEqual(error["code"],"POLICY_DENIED")
                 self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
+    @unittest.skipUnless(platform.system()=="Darwin","macOS shortcuts")
+    def test_key_holds(self) -> None:
+        for command in ("key-down","key-up"):
+            tool="desktop_"+command.replace("-","_")
+            for combo,force,code in (("shift",False,"ACTION_NOT_SUPPORTED"),
+                                     ("ctrl+",False,"INVALID_ARGS"),
+                                     ("other+v",True,"INVALID_ARGS"),
+                                     ("cmd+q",False,"POLICY_DENIED"),
+                                     ("shift + COMMAND + Backspace",False,"POLICY_DENIED"),
+                                     ("option+win+control+escape",False,"POLICY_DENIED"),
+                                     ("cmd+q",True,"ACTION_NOT_SUPPORTED"),
+                                     ("ctrl+q",False,"ACTION_NOT_SUPPORTED")):
+                with self.subTest(command=command,combo=combo,force=force):
+                    result=subprocess.run([BINARY,command,combo,*(["--force"] if force else [])],
+                                          text=True,capture_output=True,timeout=3)
+                    self.assertEqual(result.returncode,1)
+                    self.assertEqual(json.loads(result.stdout)["error"]["code"],code)
+                    call={"jsonrpc":"2.0","method":"tools/call","id":1,"params":{
+                        "name":tool,"arguments":{"combo":combo,"force":force}}}
+                    error=json.loads(run_driver("mcp",stdin=json.dumps(call)+"\n"))["result"]["structuredContent"]["error"]
+                    self.assertEqual(error["code"],code)
+                    self.assertEqual(error,json.loads(result.stdout)["error"])
+                    if code=="ACTION_NOT_SUPPORTED":
+                        self.assertEqual(error["disposition"],{"delivery":"unknown","retry":"unknown"})
+                        self.assertIn("press",error["suggestion"])
+                    else:
+                        self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+                    if code=="POLICY_DENIED":
+                        self.assertEqual(error["recovery"],{"retryable":True,"requires_fresh_snapshot":False,
+                                         "strategy":"request_explicit_policy_then_retry_original"})
+            for args in ({},{"combo":1},{"combo":"shift","force":"yes"},{"combo":"a","other":True}):
+                call={"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":tool,"arguments":args}}
+                self.assertEqual(json.loads(run_driver("mcp",stdin=json.dumps(call)+"\n"))["error"]["code"],-32602)
+            self.assertIn("Stateless",run_driver(command,"--help"))
+
     def test_property_options(self) -> None:
         query = {"jsonrpc":"2.0","id":1,"method":"tools/list"}
         catalog = json.loads(run_driver("mcp",stdin=json.dumps(query)+"\n"))["result"]["tools"]
@@ -99,7 +134,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.153.0",
+                "version": "0.154.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -183,7 +218,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.153.0"})
+                             {"name": "ferro-desktop", "version": "0.154.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 

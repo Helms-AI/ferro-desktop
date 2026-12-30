@@ -37,6 +37,7 @@ pub fn help_page(tool: str) -> HelpPage {
             effects:"Moves the physical pointer and clicks the screen point. Requires --headed.",
         }
     }
+    if tool == "desktop_key_down" || tool == "desktop_key_up" { return key_hold_help(tool) }
     if tool == "desktop_mouse_down" || tool == "desktop_mouse_up" {
         let command: str = if tool == "desktop_mouse_down" { "mouse-down" } else { "mouse-up" }
         return HelpPage {

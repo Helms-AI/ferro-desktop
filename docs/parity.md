@@ -22,17 +22,19 @@ can ship together. Each release still needs platform and failure checks.
 | 0.133.0–0.134.0 | Merged [#114](https://github.com/Helms-AI/ferro-desktop/pull/114) with [#115](https://github.com/Helms-AI/ferro-desktop/pull/115). Cleanup tests cover ended runs and live commands without tracing. The pinned library failed minimization once. A fresh comparison passed. The full macOS run passed 199 of 200. The AppKit scroll test observed a changed global pointer. | All six unchanged scroll and metadata checks passed with an idle cursor. Marketplace 0.76.0 shipped via [#150](https://github.com/Helms-AI/ferro-marketplace/pull/150). Installed discovery returned 52 tools and all 32 Linux checks passed. Installed MCP cleanup protected an ended session with a running CLI wait, removed its inactive sibling and removed the first session exactly once after normal completion. Both tracing modes passed. Installed SDK checks passed. See the deadline comparison below. Installed CLI, window scope, C snapshot, action and wait session checks passed. [0.134.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.134.0) includes 0.133.0. The downloaded release matched the verified archive. |
 | 0.135.0–0.137.0 | Moves and clicks merged in [#116](https://github.com/Helms-AI/ferro-desktop/pull/116) after 200 macOS tests and hosted checks passed. Marketplace [#151](https://github.com/Helms-AI/ferro-marketplace/pull/151) merged after both hosted binaries matched. Marketplace 0.77.0 shipped via [#152](https://github.com/Helms-AI/ferro-marketplace/pull/152). Installed discovery returned 52 tools. All 32 Linux tests and display, filter, app and placement checks passed. Recorded wheel and drag sequences passed separately. | In 0.136.0 the pinned field focus receipt disagreed with readback. All eight inventory tests passed on fresh windows. Physical delivery, cancellation and recovery on isolated desktops remain open. |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
-| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.149.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and through 0.146.0 in CI. The Windows menu timeout passed on the updated branch. Recheck dependent branch merges against the latest main revision before shipping. Live alerts and focus restoration remain open. |
-| [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Linux X11 follows in 0.152.0. Windows and real Wayland checks remain open. |
+| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.150.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and through 0.146.0 in CI. The Windows menu timeout passed on the updated branch. Recheck dependent branch merges against the latest main revision before shipping. Live alerts and focus restoration remain open. |
+| [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Linux X11 follows in 0.152.0. Windows follows in 0.153.0. Real Wayland checks remain open. |
 | [0.148.0](https://github.com/Helms-AI/ferro-desktop/pull/129) | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
 | [0.149.0](https://github.com/Helms-AI/ferro-desktop/pull/130) | The wheel schema matches the pin. CLI and MCP default vertical and modified horizontal sequences passed in the recorder. | The pinned Windows Edge client reported a field readback mismatch on the first run. The same commit passed the Windows job on retry. Verify real application scroll response and other platforms. |
 | [0.150.0](https://github.com/Helms-AI/ferro-desktop/pull/131) | CLI and MCP coordinate drags, timing refusals and interrupted release passed in the macOS recorder. | Element references, wait scope, live delivery and other platforms remain open. |
 | [0.151.0](https://github.com/Helms-AI/ferro-desktop/pull/132) | Coordinate hover passed five headless policy cases and verified final position in the CLI and MCP recorder. | Reference targets, live application effects and other platforms remain open. |
-| [0.152.0](https://github.com/Helms-AI/ferro-desktop/pull/133) | Linux X11 mouse hold refusals passed for CLI and MCP. The fixture state remained unchanged, including with a stale Wayland socket. | Live Wayland and Windows behavior remain open. |
-| [0.153.0](https://github.com/Helms-AI/ferro-desktop/pull/134) | The Windows regression reproduced missing MCP tools and CLI exit 2 instead of 1 in [CI](https://github.com/Helms-AI/ferro-desktop/actions/runs/52780515335). | The shared policy passed three Linux tests. Paired Windows checks pending. |
+| [0.152.0](https://github.com/Helms-AI/ferro-desktop/pull/133) | Linux X11 mouse hold refusals passed for CLI and MCP. The fixture state remained unchanged, including with a stale Wayland socket. | Windows follows in 0.153.0. Live Wayland remains open. |
+| [0.153.0](https://github.com/Helms-AI/ferro-desktop/pull/134) | The Windows regression reproduced missing MCP tools and CLI exit 2 instead of 1 in [CI](https://github.com/Helms-AI/ferro-desktop/actions/runs/52780515335). | Three Linux tests and the hosted [Windows job](https://github.com/Helms-AI/ferro-desktop/actions/runs/52782240725) passed on 46b7e9f. Full release verification remains open. |
+| 0.154.0 | On macOS, 52 CLI and 52 MCP keyboard hold refusals matched the pin, including disposition and recovery. Both input schemas match. | Verify Windows, Linux and package behavior separately. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[dbb7ba28](https://github.com/trycua/cua/compare/3c90423c5763eb5fe45cdb028deb8a2bfafca423...dbb7ba28b065361fc632233f033b5603dd0210d9).
+[d9c36bb5](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...d9c36bb5b75c2dfc445279a01200805df27bcf35),
+405 commits ahead of the pin. The last commit only changes Cua Spaces release metadata.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
 from the pinned comparisons.
@@ -131,8 +133,8 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 ### Keyboard
 
 - [ ] `press`
-- [ ] `key-down`
-- [ ] `key-up`
+- [ ] `key-down` — 0.154.0 covers macOS CLI and MCP refusal, shortcut policy and retry guidance. Windows and Linux remain open.
+- [ ] `key-up` — 0.154.0 covers macOS CLI and MCP refusal, shortcut policy and retry guidance. Windows and Linux remain open.
 
 ### Mouse
 
@@ -140,8 +142,8 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `drag` — 0.137.0 covers C event construction. 0.150.0 adds recorded CLI and MCP coordinate drags. Reference endpoints and physical delivery remain open.
 - [ ] `mouse-move` — 0.135.0 covers macOS C moves and interruption in a recorder. Physical delivery remains open.
 - [ ] `mouse-click` — 0.135.0 covers C click sequences and modifiers in a macOS recorder. 0.148.0 adds recorded CLI and MCP clicks. Physical delivery remains open.
-- [ ] `mouse-down` — 0.147.0 covers macOS CLI and MCP stateless refusal. 0.152.0 covers X11. 0.153.0 awaits Windows verification. Live Wayland remains open.
-- [ ] `mouse-up` — 0.147.0 covers macOS CLI and MCP stateless refusal. 0.152.0 covers X11. 0.153.0 awaits Windows verification. Live Wayland remains open.
+- [ ] `mouse-down` — 0.147.0 covers macOS CLI and MCP stateless refusal. 0.152.0 covers X11. 0.153.0 passed on Windows. Live Wayland remains open.
+- [ ] `mouse-up` — 0.147.0 covers macOS CLI and MCP stateless refusal. 0.152.0 covers X11. 0.153.0 passed on Windows. Live Wayland remains open.
 - [ ] `mouse-wheel` — 0.136.0 covers the macOS C recorder. 0.149.0 adds CLI and MCP wheel recording. Physical routing and application response remain open.
 
 ### Notifications
@@ -2915,5 +2917,21 @@ Windows shares Linux’s argument validation and button policy. A valid
 request without --headed returns POLICY_DENIED. With --headed it returns
 ACTION_NOT_SUPPORTED because a stateless caller cannot guarantee release.
 The Windows comparison checks both CLI binaries, Ferro MCP, discovery and
-offline help. The initial run found both tools missing. Windows verification
-of the implementation is pending.
+offline help. The initial run found both tools missing. The hosted Windows job passed with both commands in both modes,
+including 30 advertised tools and non-delivery checks for Ferro MCP.
+
+## 0.154.0 — Stateless keyboard holds on macOS
+
+Both commands initially exited 2. After implementation, exit status
+and error codes matched in 52 CLI cases. Comparing the complete error
+found a difference in delivery and retry. Both now report unknown for
+unsupported holds. Invalid input and blocked shortcuts report safe retry
+and no delivery. The policy recovery fields match. No key events are sent.
+
+The final comparison matched all 52 CLI error objects and 52 MCP structured
+results across 13 combinations, both force settings and two commands.
+The MCP comparison used batches of six after the pin rejected calls over
+its concurrency limit. Discovery lists 64 macOS tools.
+
+- [ ] Compare MCP overload responses, cancellation and recovery at the
+  eight-call limit. The keyboard comparison does not establish concurrency parity.

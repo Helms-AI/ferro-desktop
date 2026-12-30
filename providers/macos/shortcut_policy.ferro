@@ -1,0 +1,7 @@
+namespace desktop;
+
+pub fn blocked_shortcut(mask: u64, key: str) -> bool {
+    if (mask & 1u64) == 0u64 { return false }
+    key == "q" || ((mask & 4u64) != 0u64 && (key == "escape" || key == "esc")) ||
+        ((mask & 8u64) != 0u64 && (key == "backspace" || key == "delete"))
+}

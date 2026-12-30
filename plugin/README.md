@@ -938,3 +938,11 @@ and repeatable `--modifiers`. The MCP tools are `desktop_mouse_down` and
 `desktop_mouse_up`. Both refuse headless input. Even with `--headed`,
 these commands refuse to hold a button because they cannot guarantee
 release. No pointer event is sent.
+
+### Stateless key holds on macOS
+
+`key-down COMBO` and `key-up COMBO` check shortcut syntax and macOS policy.
+The MCP tools are `desktop_key_down` and `desktop_key_up`. A blocked shortcut
+returns `POLICY_DENIED`. Even with `--force`, a valid request returns
+`ACTION_NOT_SUPPORTED` because a stateless process cannot guarantee release.
+Neither command sends keyboard events.

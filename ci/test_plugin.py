@@ -91,11 +91,11 @@ class Package(unittest.TestCase):
                 stdout = subprocess.check_output(argv, input=frames, text=True,
                                                  cwd=root.parent, timeout=8, env={"PATH": "/usr/bin:/bin"})
                 tools, result = [json.loads(line)["result"] for line in stdout.splitlines()]
-                self.assertEqual(len(tools["tools"]), 62)
+                self.assertEqual(len(tools["tools"]), 64)
                 names = {tool["name"] for tool in tools["tools"]}
                 self.assertEqual(len(names),len(tools["tools"]))
                 self.assertTrue({"desktop_session_start","desktop_session_list","desktop_session_end",
-                                 "desktop_hover","desktop_drag","desktop_mouse_wheel","desktop_mouse_click","desktop_mouse_down","desktop_mouse_up","desktop_dismiss_all_notifications","desktop_dismiss_notification","desktop_notification_action","desktop_list_notifications","desktop_session_gc","desktop_trace_show","desktop_trace_export"} <= names)
+                                 "desktop_hover","desktop_drag","desktop_mouse_wheel","desktop_mouse_click","desktop_mouse_down","desktop_mouse_up","desktop_key_down","desktop_key_up","desktop_dismiss_all_notifications","desktop_dismiss_notification","desktop_notification_action","desktop_list_notifications","desktop_session_gc","desktop_trace_show","desktop_trace_export"} <= names)
                 self.assertTrue({"bring_to_front","desktop_focus_window","desktop_minimize","desktop_restore","desktop_maximize"} <= names)
                 self.assertIn("desktop_status", {tool["name"] for tool in tools["tools"]})
                 self.assertEqual(result["structuredContent"]["data"]["version"], version)

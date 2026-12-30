@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.154.0
+
+- Validate macOS key-down and key-up through CLI and MCP. Report blocked
+  shortcuts and stateless refusals with the pinned recovery guidance.
+
 ## 0.153.0
 
 - Add Windows mouse-down and mouse-up validation and refusal through
