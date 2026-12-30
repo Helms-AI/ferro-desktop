@@ -63,6 +63,14 @@ struct Windows {
                 FileHandle.standardOutput.write(Data("replaced\n".utf8))
             }
         }
+        let busy = CommandLine.arguments[2] + ".busy"
+        Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { timer in
+            guard FileManager.default.fileExists(atPath: busy) else { return }
+            timer.invalidate()
+            FileHandle.standardOutput.write(Data("busy\n".utf8))
+            Thread.sleep(forTimeInterval: 2)
+            FileHandle.standardOutput.write(Data("available\n".utf8))
+        }
         let hide = CommandLine.arguments[2] + ".hide"
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
             guard FileManager.default.fileExists(atPath: hide) else { return }

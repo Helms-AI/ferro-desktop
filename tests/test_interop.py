@@ -24,6 +24,21 @@ def decode(line: str) -> object:
 
 
 class Interop(unittest.TestCase):
+    def test_inventory_deadlines(self) -> None:
+        for timeout,code in ((0,"TIMEOUT"),(86400001,"INVALID_ARGS"),(2**64-1,"INVALID_ARGS")):
+            result = subprocess.run([BINARY,"list-windows","--app","MissingFerroFixture",
+                                     f"--timeout-ms={timeout}"],capture_output=True,text=True,timeout=5)
+            self.assertEqual(result.returncode,1)
+            failure = json.loads(result.stdout)["error"]
+            self.assertEqual(failure["code"],code)
+            self.assertEqual(failure["details"]["timeout_ms"],timeout)
+            self.assertEqual(failure["disposition"],{"delivery":"not_delivered","retry":"safe"})
+        for raw in ('{"timeout_ms":null}','{"timeout_ms":1.2}','{"timeout_ms":18446744073709551616}',
+                    '{"timeout_ms":-1}','{"timeout_ms":0,"timeout_ms":5000}','{"app":""}','{"unexpected":1}'):
+            frame = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_list_windows","arguments":'+raw+'}}'
+            reply = json.loads(run_driver("mcp",stdin=frame+"\n"))
+            self.assertEqual(reply["error"]["code"],-32602)
+
     def test_empty_window_scope(self) -> None:
         result = subprocess.run([BINARY, "list-windows", "--app", ""], stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE, timeout=5)
@@ -45,7 +60,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.86.0",
+                "version": "0.87.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -129,7 +144,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.86.0"})
+                             {"name": "ferro-desktop", "version": "0.87.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 

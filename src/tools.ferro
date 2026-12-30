@@ -38,7 +38,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let restore: str = state_schema("restore","Restore minimized or maximized window")
     let maximize: str = state_schema("maximize","Maximize or zoom application window")
     let geometry: str = "{\"description\":\"Resize application window using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"height\":{\"description\":\"New window height in pixels\",\"type\":\"number\"},\"width\":{\"description\":\"New window width in pixels\",\"type\":\"number\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"}},\"required\":[\"width\",\"height\"],\"type\":\"object\"},\"name\":\"desktop_resize_window\"},{\"description\":\"Move application window to new position using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"},\"x\":{\"description\":\"New window X position; write a negative value with = (--x=-100)\",\"type\":\"number\"},\"y\":{\"description\":\"New window Y position; write a negative value with = (--y=-100)\",\"type\":\"number\"}},\"required\":[\"x\",\"y\"],\"type\":\"object\"},\"name\":\"desktop_move_window\"}"
-    let windows: str = tool_schema("desktop_list_windows", "List visible and minimized windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
+    let windows: str = "{\"name\":\"desktop_list_windows\",\"description\":\"List desktop windows, optionally filtered by application\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by exact case-insensitive name\",\"type\":\"string\"},\"timeout_ms\":{\"description\":\"Inventory deadline in milliseconds (default 5000)\",\"type\":\"integer\"}},\"type\":\"object\"}}"
     let wait: str = wait_schema()
     let find: str = find_schema()
     let capture: str = tool_schema("desktop_screenshot", "Capture a window or display as PNG. Omitting all selectors captures the primary display.", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"output_path\":{\"type\":\"string\"},\"screen\":{\"type\":\"integer\"}}", false)
@@ -123,7 +123,11 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     if name == "\"desktop_permissions\"" { operation = Operation.Permissions }
     else if name == "\"desktop_list_displays\"" { operation = Operation.ListDisplays }
     else if name == "\"desktop_list_apps\"" { operation = Operation.ListApps }
-    else if name == "\"desktop_list_windows\"" { operation = Operation.ListWindows }
+    else if name == "\"desktop_list_windows\"" {
+        let inventory: InventoryRequest = inventory_defaults()
+        if !inventory_options(member(params,"arguments"),mut inventory) { return rpc_error(request.id,32602u32,"Invalid inventory arguments") }
+        return tool_result(request,window_inventory_result(inventory))
+    }
     else if !surfaces_requested && name != "\"desktop_version\"" { return rpc_error(request.id, 32602u32, "Unknown tool") }
     let args: str = member(params, "arguments")
     let query: str = ""
@@ -133,14 +137,13 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if first != args.len() - 1u64 {
             let app: str = member(args, "app")
             let start: u64 = whitespace(args, whitespace(args, string_end(args, first)) + 1u64)
-            if (!surfaces_requested && name != "\"desktop_list_apps\"" && name != "\"desktop_list_windows\"") || app.len() < 2u64 || app.byte(0u64) != 34u8 || whitespace(args, start + app.len()) != args.len() - 1u64 {
+            if (!surfaces_requested && name != "\"desktop_list_apps\"") || app.len() < 2u64 || app.byte(0u64) != 34u8 || whitespace(args, start + app.len()) != args.len() - 1u64 {
                 return rpc_error(request.id, 32602u32, "Invalid arguments")
             }
             query = decode_target(app)
             if query == "" { return rpc_error(request.id, 32602u32, "Invalid app filter") }
         }
     }
-    if name == "\"desktop_list_windows\"" && query == "" { return rpc_error(request.id, 32602u32, "App required") }
     if surfaces_requested { return tool_result(request, surface_report(query)) }
     tool_result(request, operation_result(operation, query))
 }

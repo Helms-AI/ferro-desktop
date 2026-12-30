@@ -37,10 +37,23 @@ pub fn ax_copy(element: Ptr, key: str, expected: u64) -> Ptr {
     value
 }
 
-pub fn window_elements(pid: i32) -> Ptr {
+pub fn inventory_expired(deadline: u64) -> bool { deadline != 0u64 && monotonic_ms() >= deadline }
+
+pub fn limit_ax_read(element: Ptr, deadline: u64) -> bool {
+    if deadline == 0u64 { return true }
+    let now: u64 = monotonic_ms()
+    if now >= deadline { return false }
+    let remaining: u64 = deadline-now
+    fd_ax_timeout(element,remaining.to_f64()/1000.0) == 0i32
+}
+
+pub fn window_elements(pid: i32) -> Ptr { timed_elements(pid,0u64) }
+
+pub fn timed_elements(pid: i32, deadline: u64) -> Ptr {
     if AXIsProcessTrusted() == 0u8 { return Ptr.null() }
     let app: Ptr = AXUIElementCreateApplication(pid)
     if app.is_null() { return Ptr.null() }
+    if !limit_ax_read(app,deadline) { CFRelease(app); return Ptr.null() }
     let elements: Ptr = ax_copy(app, "AXWindows", CFArrayGetTypeID())
     CFRelease(app)
     elements
@@ -84,14 +97,16 @@ pub fn float_json(text: str) -> str {
     "${text}.0"
 }
 
-pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance: str, active: bool, mut sink: InventorySink) -> str {
+pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance: str, active: bool, global_view: bool, deadline: u64, mut sink: InventorySink) -> str {
     let number: i64 = send_integer(dictionary_value(info, "kCGWindowNumber"), selector("integerValue"))
     let title: str = native_text(dictionary_value(info, "kCGWindowName"))
+    if global_view && dictionary_value(info,"kCGWindowName").is_null() { title = app_name }
     let element: Ptr = unique_window(elements, "w-${number}")
     let accessible: bool = !element.is_null()
+    if accessible && !limit_ax_read(element,deadline) { sink.failed = true; return "" }
     let visible: bool = send_flag(dictionary_value(info,"kCGWindowIsOnscreen"),selector("boolValue")) != 0u8
     let minimized: i32 = minimized_state(element)
-    if !visible && minimized < 0i32 { return "" }
+    if !global_view && !visible && minimized < 0i32 { return "" }
     let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
     let focused: bool = false
     if !focus.is_null() {
@@ -106,7 +121,7 @@ pub fn window_record(info: Ptr, elements: Ptr, pid: i32, app_name: str, instance
         return ""
     }
     let app_label: str = quoted(app_name)
-    let access_flag: str = if accessible { "true" } else { "false" }
+    let access_flag: str = if global_view || accessible { "true" } else { "false" }
     let focus_flag: str = if focused { "true" } else { "false" }
     let rect: str = window_bounds(info)
     let label: str = quoted(title)
@@ -130,15 +145,6 @@ pub fn no_selection() -> WindowSelection {
 
 pub enum WindowScope { Visible, MinimizedTarget, AppInventory }
 
-pub fn app_inventory(query: str) -> str {
-    if query == "" { return "" }
-    let selection: WindowSelection = no_selection()
-    let sink: InventorySink = text_inventory()
-    let rows: str = collect_window_scope(query,false,"",WindowScope.AppInventory,mut selection,mut sink)
-    if sink.failed { return "" }
-    rows
-}
-
 pub fn windows_data(query: str) -> str {
     let selection: WindowSelection = no_selection()
     scan_windows(query, false, "", mut selection)
@@ -151,10 +157,10 @@ pub fn scan_windows(query: str, selecting: bool, requested: str, mut selection: 
 }
 
 pub fn collect_windows(query: str, selecting: bool, requested: str, mut selection: WindowSelection, mut sink: InventorySink) -> str {
-    collect_window_scope(query,selecting,requested,WindowScope.Visible,mut selection,mut sink)
+    collect_window_scope(query,selecting,requested,WindowScope.Visible,0u64,mut selection,mut sink)
 }
 
-pub fn collect_window_scope(query: str, selecting: bool, requested: str, scope: WindowScope, mut selection: WindowSelection, mut sink: InventorySink) -> str {
+pub fn collect_window_scope(query: str, selecting: bool, requested: str, scope: WindowScope, deadline: u64, mut selection: WindowSelection, mut sink: InventorySink) -> str {
     let minimized_only: bool = scope == WindowScope.MinimizedTarget
     if minimized_only && (!selecting || saved_window_id(requested) == 0u32) { return "" }
     let pool: Ptr = objc_autoreleasePoolPush()
@@ -166,6 +172,7 @@ pub fn collect_window_scope(query: str, selecting: bool, requested: str, scope: 
     let count: i64 = CFArrayGetCount(apps)
     let info: Ptr = Ptr.null()
     while index < count {
+        if inventory_expired(deadline) { sink.failed = true; break }
         let app: Ptr = CFArrayGetValueAtIndex(apps, index)
         index = index + 1i64
         let name: Ptr = send_object(app, selector("localizedName"))
@@ -185,6 +192,7 @@ pub fn collect_window_scope(query: str, selecting: bool, requested: str, scope: 
         let total: i64 = CFArrayGetCount(info)
         let pos: i64 = 0i64
         while pos < total {
+            if inventory_expired(deadline) { sink.failed = true; break }
             let entry: Ptr = CFArrayGetValueAtIndex(info, pos)
             pos = pos + 1i64
             if send_pid(dictionary_value(entry, "kCGWindowOwnerPID"), selector("intValue")) != pid { continue }
@@ -194,7 +202,7 @@ pub fn collect_window_scope(query: str, selecting: bool, requested: str, scope: 
                 let id: str = "w-${number}"
                 if requested != "" && requested != id { continue }
                 if minimized_only {
-                    elements = window_elements(pid)
+                    elements = timed_elements(pid,deadline)
                     let candidate: Ptr = unique_window(elements,id)
                     if candidate.is_null() || minimized_state(candidate) != 1i32 { continue }
                 }
@@ -207,10 +215,10 @@ pub fn collect_window_scope(query: str, selecting: bool, requested: str, scope: 
                 continue
             }
             if !inspected {
-                elements = window_elements(pid)
+                elements = timed_elements(pid,deadline)
                 inspected = true
             }
-            let record: str = window_record(entry, elements, pid, native_text(name), instance, send_flag(app, selector("isActive")) != 0u8, mut sink)
+            let record: str = window_record(entry, elements, pid, native_text(name), instance, send_flag(app, selector("isActive")) != 0u8, false, deadline, mut sink)
             if record != "" {
                 if rows.len() > 1u64 { rows.push(",") }
                 rows.push(record)
@@ -268,4 +276,47 @@ pub fn owned_window(pid: i32, name: str, window: str) -> WindowSelection {
     }
     CFRelease(rows)
     result
+}
+
+// Global enumeration keeps the WindowServer order. Only the frontmost
+// application is queried through accessibility for this read.
+pub fn global_inventory(deadline: u64, mut sink: InventorySink) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let front: Ptr = send_object(refreshed_workspace(),selector("frontmostApplication"))
+    let active: i32 = send_pid(front,selector("processIdentifier"))
+    let list: Ptr = CGWindowListCopyWindowInfo(16u32,0u32)
+    let rows: str = "["
+    if list.is_null() { sink.failed = true }
+    else {
+        let elements: Ptr = Ptr.null()
+        let inspected: bool = false
+        let index: i64 = 0i64
+        while index < CFArrayGetCount(list) {
+            if inventory_expired(deadline) { sink.failed = true; break }
+            let item: Ptr = CFArrayGetValueAtIndex(list,index)
+            index = index + 1i64
+            if send_integer(dictionary_value(item,"kCGWindowLayer"),selector("integerValue")) != 0i64 || window_number(item) <= 0i64 { continue }
+            let pid: i32 = send_pid(dictionary_value(item,"kCGWindowOwnerPID"),selector("intValue"))
+            let name: str = native_text(dictionary_value(item,"kCGWindowOwnerName"))
+            if pid <= 0i32 || name == "" || live_application(pid).is_null() { continue }
+            let instance: str = process_instance(pid)
+            if instance == "" { continue }
+            if pid == active && !inspected {
+                elements = timed_elements(pid,deadline)
+                inspected = true
+            }
+            let owned: Ptr = if pid == active { elements } else { Ptr.null() }
+            let record: str = window_record(item,owned,pid,name,instance,pid == active,true,deadline,mut sink)
+            if sink.failed || process_instance(pid) != instance { sink.failed = true; break }
+            if record != "" {
+                if rows.len() > 1u64 { rows.push(",") }
+                rows.push(record)
+            }
+        }
+        if !elements.is_null() { CFRelease(elements) }
+        CFRelease(list)
+    }
+    objc_autoreleasePoolPop(pool)
+    rows.push("]")
+    rows
 }
