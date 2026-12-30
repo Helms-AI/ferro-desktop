@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Mixed configuration updates** — Check screenshot and window tree changes in a single call. [Current checks](#configuration-and-permissions)
+> **Working now · Mixed settings verification** — Verify configuration in the packaged runtime and embedded interfaces. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -114,7 +114,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
 - [x] 0.168.0 settings checks — Offline tests, both MCP profiles, inventory checks in a clean clone and all four window tree tests passed across runs. WebKit required a separate retry.
-- [ ] **Working now · Mixed configuration updates** — Pinned Cua shares depth across sessions, keeps a named screenshot size private and preserves both values on overflow. Match this in Ferro.
+- [x] 0.169.0 mixed settings — Both MCP profiles matched Cua for shared depth, private screenshot overrides, out-of-range values, resets and ignored nonnumeric sizes. All 20 lifecycle tests passed, including rollback on storage refusal.
+- [ ] **Working now · Mixed settings verification** — Verify package inventory and persistence with the built runtime.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
@@ -136,8 +137,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.86.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.86.0) carries 0.167.0 via [#181](https://github.com/Helms-AI/ferro-marketplace/pull/181) and [#182](https://github.com/Helms-AI/ferro-marketplace/pull/182). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard checks.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#149](https://github.com/Helms-AI/ferro-desktop/pull/149) merged in order after required checks. The newest runtime on main is 0.167.0.
-- **Verification in progress** — 0.168.0 saved tree limits and outstanding macOS regressions.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#150](https://github.com/Helms-AI/ferro-desktop/pull/150) merged in order after required checks. The newest runtime on main is 0.168.0.
+- **Verification in progress** — 0.169.0 package and interoperability tests, 0.168.0 marketplace and macOS checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -181,6 +182,7 @@ published archives separately from development results.
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
 | 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests and a clean marketplace 0.86.0 install passed. |
 | 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | WebKit passed in isolation. Cold reads and mixed changes remain open. |
+| 0.169.0 | Mixed macOS settings passed both MCP profiles and lifecycle tests. | Package and interoperability checks are running. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
@@ -3316,3 +3318,15 @@ All nine embedded inventory checks passed. Of 13 placement tests,
 three had failures or errors. The reference failed to minimize or
 focus its test windows. Ferro missed the front window in three
 assertions. The stability item stays open.
+
+The pinned embedded window operation assertion failed. Both embedded
+action clients had errors. The snapshot and wait clients passed.
+
+## 0.169.0 — Mixed configuration updates
+
+Ferro initially rejected combined screenshot and window tree changes
+in 18 comparisons across two macOS MCP profiles. After the fix, a
+shared screenshot size of 420 survived a named override of 100, while
+the depth of 4 applied to both sessions. An oversized value rejected
+the group. A failed write preserved a private override of 220 and
+left the unrelated file untouched.
