@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Full-suite stability** — Recheck all macOS tests on 0.174.0 with bounded field verification and a synchronized menu fixture. [Current checks](#window-accessibility)
+> **Working now · Window JPEG output** — Add per-request image encoding to Cua window state and verify decoded pixels and quality. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] **Working now · Full-suite stability** — Review the browser and text-only file capture failures in the 0.174.0 macOS run. The previous run passed 222 of 224, with errors in unfocused field delivery and menu dismissal.
+- [ ] Verify full-suite stability. The 0.174.0 macOS suite ran 224 tests and reported 10 failures and three errors. Investigate browser readiness, explicit text-only file output and profile feedback.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -162,7 +162,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
-- [ ] Cua `get_window_state` — Implement request-level JPEG at quality 1–95, default 85. Verify bytes, MIME type, resizing, explicit file output, rejection of quality without JPEG, and unchanged PNG defaults. [Pinned decoder](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/rust/crates/cua-driver-core/src/wire/decode.rs#L335-L354)
+- [ ] **Working now · Window JPEG output** — Implement request-level JPEG in Cua `get_window_state` at quality 1–95, default 85. Verify bytes, MIME type, resizing, explicit file output, rejection of quality without JPEG, and unchanged PNG defaults. [Pinned decoder](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/rust/crates/cua-driver-core/src/wire/decode.rs#L335-L354)
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -174,8 +174,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.92.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.92.0) carries 0.173.0 via [#193](https://github.com/Helms-AI/ferro-marketplace/pull/193) and [#194](https://github.com/Helms-AI/ferro-marketplace/pull/194). The installed headers and runtimes matched. All eight settings and MCP checks passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#155](https://github.com/Helms-AI/ferro-desktop/pull/155) merged in order after required checks. The newest runtime on main is 0.173.0.
-- **Verification in progress** — [#156](https://github.com/Helms-AI/ferro-desktop/pull/156) and macOS full-suite stability. Browser failures remain open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#156](https://github.com/Helms-AI/ferro-desktop/pull/156) merged in order after required checks. The newest runtime on main is 0.174.0.
+- **Verification in progress** — [0.174.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52841367870) and macOS regression follow-up.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3476,3 +3476,5 @@ All six provider tests passed. The production build passed unfocused
 delivery, clear, stdin, readable text, secure fields and surface dismissal.
 
 The surface fixture previously closed after 450 ms, which could precede the initial menu observation. The fixture now signals the second menu read before the test triggers dismissal. The watcher still has five seconds. Event failures now report the error code and baseline counts. Production event behavior is unchanged.
+
+The 0.174.0 macOS run completed 224 tests in 502 seconds with 10 failures and three errors. The two previous errors passed. Multiple failures occurred before WebKit labels appeared. The text-only explicit file and profile highlight commands exceeded their process limits.
