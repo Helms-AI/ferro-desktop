@@ -1,5 +1,7 @@
 """Exercise only a disposable background bundle with a unique identifier."""
 from pathlib import Path
+from contextlib import ExitStack
+import selectors
 import json
 import plistlib
 import subprocess
@@ -36,6 +38,12 @@ class Launch(unittest.TestCase):
                              [True]*len(paths))
 
     def test_absolute_path(self) -> None:
+        self.check_bundle(False)
+
+    def test_running_delayed_window(self) -> None:
+        self.check_bundle(True)
+
+    def check_bundle(self, delayed: bool) -> None:
         for driver in (CUA,FERRO):
             if driver == CUA and not driver.exists():
                 continue
@@ -43,7 +51,7 @@ class Launch(unittest.TestCase):
                 bundle = Path(home)/"Private launch.app"
                 binary = bundle/"Contents/MacOS/PrivateLaunch"
                 binary.parent.mkdir(parents=True)
-                identifier = "dev.ferro.tests.path."+uuid.uuid4().hex
+                identifier = "dev.ferro.tests.path."+uuid.uuid4().hex+(".delayed" if delayed else "")
                 (bundle/"Contents/Info.plist").write_bytes(plistlib.dumps({
                     "CFBundleExecutable":binary.name,"CFBundlePackageType":"APPL",
                     "CFBundleIdentifier":identifier,"LSUIElement":True}))
@@ -51,9 +59,23 @@ class Launch(unittest.TestCase):
                                 ROOT/"tests/fixtures/LaunchTarget.m","-o",binary],check=True)
                 lease = Path(home)/"lease"
                 lease.touch()
-                try:
+                with ExitStack() as stack:
+                    target = str(bundle)+"/"
+                    expected_pid: int | None = None
+                    if delayed:
+                        app = stack.enter_context(subprocess.Popen([binary], stdout=subprocess.PIPE, text=True))
+                        stack.callback(lease.unlink,missing_ok=True)
+                        assert app.stdout
+                        with selectors.DefaultSelector() as selector:
+                            selector.register(app.stdout,selectors.EVENT_READ)
+                            self.assertTrue(selector.select(5))
+                            self.assertEqual(app.stdout.readline().strip(),"ready")
+                        expected_pid = app.pid
+                        target = identifier
+                    else:
+                        stack.callback(lease.unlink,missing_ok=True)
                     replies = {json.loads(line)["id"]:json.loads(line) for line in
-                               exchange(driver,0,launch=str(bundle)+"/") if "id" in json.loads(line)}
+                               exchange(driver,0,launch=target) if "id" in json.loads(line)}
                     result = replies[4]["result"]
                     self.assertFalse(result.get("isError"),result["content"][0]["text"][:140])
                     text = result["content"][0]["text"]
@@ -61,8 +83,8 @@ class Launch(unittest.TestCase):
                     pid = int(text.split("(pid ")[1].split(")")[0])
                     self.assertTrue(f"Selected: {pid}." in replies[6]["result"]["content"][0]["text"])
                     self.assertTrue(replies[5]["result"]["isError"])
-                finally:
-                    lease.unlink(missing_ok=True)
+                    if expected_pid is not None:
+                        self.assertEqual(pid,expected_pid)
 
     def test_packed_launch(self) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:

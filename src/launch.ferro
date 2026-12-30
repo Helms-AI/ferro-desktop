@@ -99,7 +99,7 @@ pub fn launched_window(app: Ptr, name: str, timeout: u64, out: Ptr) -> i32 {
     -7i32
 }
 
-pub fn launch_exact(name: str, timeout: u64, out: Ptr) -> i32 {
+pub fn launch_exact(name: str, timeout: u64, running_timeout: u64, out: Ptr) -> i32 {
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
     if apps.is_null() { return -16i32 }
@@ -116,7 +116,7 @@ pub fn launch_exact(name: str, timeout: u64, out: Ptr) -> i32 {
         if !found.is_null() { return -15i32 }
         found = app
     }
-    if !found.is_null() { return launched_window(found, name, 0u64, out) }
+    if !found.is_null() { return launched_window(found, name, running_timeout, out) }
     let suffix: bool = name.len() > 4u64 && fragment(name, name.len() - 4u64, name.len()) == ".app"
     let by_id: bool = !suffix && send_contains(key, selector("containsString:"), ns_string(".")) != 0u8 && send_contains(key, selector("containsString:"), ns_string(" ")) == 0u8
     let url: Ptr = Ptr.null()
@@ -180,7 +180,7 @@ pub fn ad_launch_app_exact(adapter: Ptr, identifier: Ptr, timeout: u64, out: Ptr
     let name: str = Ptr.to_str(identifier)
     if !launch_identifier(name) { return abi_error(-10i32, "Expected an app name or bundle identifier") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let status: i32 = launch_exact(name, timeout, out)
+    let status: i32 = launch_exact(name, timeout, 0u64, out)
     objc_autoreleasePoolPop(pool)
     if status == -7i32 { return abi_diagnostic(status, "Application presented no window", "Wait for a window before reading it") }
     if status == -3i32 { return abi_error(status, "No application matches the requested identifier") }

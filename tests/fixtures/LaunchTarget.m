@@ -7,7 +7,16 @@ int main(void) {
             styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
         window.title = @"Private launch";
         window.animationBehavior = NSWindowAnimationBehaviorNone;
-        if (![[NSBundle.mainBundle.bundleIdentifier lowercaseString] hasSuffix:@".windowless"]) [window orderFrontRegardless];
+        NSString *identifier = NSBundle.mainBundle.bundleIdentifier.lowercaseString;
+        if ([identifier hasSuffix:@".delayed"]) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC * 2), dispatch_get_main_queue(), ^{
+                [window orderFrontRegardless];
+            });
+            puts("ready");
+            fflush(stdout);
+        } else if (![identifier hasSuffix:@".windowless"]) {
+            [window orderFrontRegardless];
+        }
         NSString *lease = [NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"lease"];
         NSDate *expiry = [NSDate dateWithTimeIntervalSinceNow:20];
         [NSTimer scheduledTimerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *timer) {
