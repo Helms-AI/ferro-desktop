@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.167.0
+
+- Save unnamed macOS screenshot limits across connections. Named limits
+  last until the session ends. Refuse writes to an unsafe settings file.
+
 ## 0.166.0
 
 - Match Cua configuration reads for non-string session labels. Keep

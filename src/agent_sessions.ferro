@@ -23,6 +23,10 @@ extern fn geteuid() -> u32
 pub fn agent_session_database() -> Ptr {
     let root: str = std.sys.Env.var("AGENT_DESKTOP_HOME")
     if root == "" { root = cache_root() }
+    checked_database(root,"ferro-desktop-runs-v1.sqlite3",true)
+}
+
+pub fn checked_database(root: str, filename: str, create: bool) -> Ptr {
     if root == "" { return Ptr.null() }
     if root.byte(0u64) != 47u8 { return Ptr.null() }
     let manager: Ptr = class_call("NSFileManager","defaultManager")
@@ -32,7 +36,6 @@ pub fn agent_session_database() -> Ptr {
     if send_integer(dictionary_value(attributes,"NSFilePosixPermissions"),selector("integerValue")) != 448i64 { return Ptr.null() }
     let owner: Ptr = dictionary_value(attributes,"NSFileOwnerAccountID")
     if owner.is_null() || send_integer(owner,selector("integerValue")).to_u32() != geteuid() { return Ptr.null() }
-    let filename: str = "ferro-desktop-runs-v1.sqlite3"
     let file: Ptr = file_query(manager,query,ns_string("${root}/${filename}"),Ptr.null())
     if !file.is_null() {
         if native_text(send_object(file,selector("fileType"))) != "NSFileTypeRegular" { return Ptr.null() }
@@ -40,7 +43,8 @@ pub fn agent_session_database() -> Ptr {
         if send_integer(dictionary_value(file,"NSFilePosixPermissions"),selector("integerValue")) != 384i64 { return Ptr.null() }
         if send_contains(owner,selector("isEqual:"),dictionary_value(file,"NSFileOwnerAccountID")) == 0u8 { return Ptr.null() }
     }
-    open_private_database_at(root,filename,true,1000i32)
+    if file.is_null() && !create { return Ptr.null() }
+    open_private_database_at(root,filename,create,1000i32)
 }
 
 pub fn session_sql(db: Ptr, sql: str) -> bool {

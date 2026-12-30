@@ -1,5 +1,9 @@
 """Public stdio lifecycle checks. Every invocation owns a separate transport."""
 import json
+import os
+import sqlite3
+from pathlib import Path
+import tempfile
 import unittest
 import subprocess
 from typing import TypedDict
@@ -50,6 +54,94 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual("code" in data or "refusal" in data,frame["result"].get("isError",False))
             results.append(data)
         return results
+
+    def config_exchange(self, home: Path, *cases: tuple[str, dict[str, str | int]]) -> list[SessionData]:
+        frames = "".join(json.dumps({"jsonrpc": "2.0", "id": index, "method": "tools/call",
+                         "params": {"name": name, "arguments": args}}) + "\n"
+                         for index, (name, args) in enumerate(cases))
+        env = {"HOME": str(home), "PATH": os.defpath}
+        lines = subprocess.check_output([BINARY, "mcp", "--legacy-mcp"], input=frames, env=env,
+                                        timeout=8, text=True).splitlines()
+        self.assertEqual(len(lines), len(cases))
+        return [json.loads(line)["result"]["structuredContent"] for line in lines]
+
+    def test_saved_dimension(self) -> None:
+        with tempfile.TemporaryDirectory(dir=".build") as root:
+            home = Path(root).resolve()
+            read: tuple[str, dict[str, str | int]] = ("get_config", {})
+            self.assertEqual(self.config_exchange(home, read)[0]["max_image_dimension"], 1366)
+            self.assertFalse((home / ".ferro-desktop").exists())
+            rows = self.config_exchange(home, ("set_config", {"session": "one", "max_image_dimension": 808}),
+                                        ("set_config", {"max_image_dimension": 640}),
+                                        ("get_config", {"session": "one"}), ("get_config", {"session": "other"}),
+                                        ("end_session", {"session": "one"}), ("start_session", {"session": "one"}),
+                                        ("get_config", {"session": "one"}))
+            self.assertEqual([rows[i]["max_image_dimension"] for i in (0, 1, 2, 3, 6)], [808, 640, 808, 640, 640])
+            reopened = self.config_exchange(home, read, ("get_config", {"session": "one"}),
+                                            ("set_config", {"max_image_dimension": 0}))
+            self.assertEqual([item["max_image_dimension"] for item in reopened], [640, 640, 0])
+            self.assertEqual(self.config_exchange(home, read)[0]["max_image_dimension"], 0)
+            path = home / ".ferro-desktop" / "settings.sqlite3"
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+            with tempfile.TemporaryDirectory(dir=".build") as other:
+                isolated = Path(other).resolve()
+                self.assertEqual(self.config_exchange(isolated, read)[0]["max_image_dimension"], 1366)
+                self.config_exchange(isolated, ("set_config", {"session": "one", "max_image_dimension": 312}))
+                self.assertFalse((isolated / ".ferro-desktop").exists())
+            self.config_exchange(home, ("set_config", {"max_image_dimension": 4294967295}))
+            self.assertEqual(self.config_exchange(home, read)[0]["max_image_dimension"], 4294967295)
+            self.config_exchange(home, ("set_config", {"max_image_dimension": 4294967296}))
+            saved = subprocess.check_output([BINARY, "call", "get_config", "{}"],
+                                            env={"HOME": str(home), "PATH": os.defpath}, timeout=8)
+            self.assertEqual(json.loads(saved)["max_image_dimension"], 4294967295)
+
+    def test_private_settings(self) -> None:
+        with tempfile.TemporaryDirectory(dir=".build") as root:
+            home = Path(root).resolve()
+            store = home / ".ferro-desktop"
+            store.mkdir(mode=0o700)
+            target = home / "unrelated"
+            target.write_text("keep")
+            (store / "settings.sqlite3").symlink_to(target)
+            reply = self.config_exchange(home, ("set_config", {"max_image_dimension": 731}), ("get_config", {}))
+            self.assertEqual(reply[0].get("code"), "tool_invocation_failed")
+            self.assertEqual(reply[1]["max_image_dimension"], 1366)
+            self.assertEqual(target.read_text(), "keep")
+
+    def test_unowned_settings(self) -> None:
+        for kind in ("foreign", "bad_mode", "hardlink", "corrupt", "directory_link"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory(dir=".build") as root:
+                home = Path(root).resolve()
+                store = home / ".ferro-desktop"
+                if kind == "directory_link":
+                    alternate = home / "alternate"
+                    alternate.mkdir(mode=0o700)
+                    store.symlink_to(alternate)
+                else:
+                    store.mkdir(mode=0o700)
+                path = store / "settings.sqlite3"
+                if kind == "corrupt":
+                    path.write_bytes(b"unrecognized")
+                elif kind == "foreign":
+                    connection = sqlite3.connect(path)
+                    try:
+                        connection.execute("CREATE TABLE existing (label TEXT)")
+                        connection.commit()
+                    finally:
+                        connection.close()
+                elif kind != "directory_link":
+                    path.touch()
+                if path.exists():
+                    path.chmod(0o644 if kind == "bad_mode" else 0o600)
+                if kind == "hardlink":
+                    (home / "copy").hardlink_to(path)
+                before = path.read_bytes() if path.exists() else None
+                replies = self.config_exchange(home, ("set_config", {"max_image_dimension": 300}),
+                                               ("get_config", {}))
+                self.assertEqual(replies[0].get("code"), "tool_invocation_failed")
+                self.assertEqual(replies[1]["max_image_dimension"], 1366)
+                self.assertEqual(path.read_bytes() if path.exists() else None, before)
 
     def test_session_dimensions(self) -> None:
         label={"session":"one"}

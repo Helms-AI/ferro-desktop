@@ -111,7 +111,9 @@ class DirectSessions(unittest.TestCase):
                               ("get_config", {"session": None}), ("get_config", {"session": 42}),
                               ("get_config", {"session": False}), ("get_config", {"session": {}}),
                               ("get_config", {"session": [42]}), ("get_config", {"session": "42"}),
-                              ("get_config", {})])
+                              ("get_config", {}), ("get_config", {"session": "new-default"}),
+                              ("end_session", {"session": "42"}), ("start_session", {"session": "42"}),
+                              ("get_config", {"session": "42"})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")

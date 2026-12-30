@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Settings recovery** — Verify private settings storage, failure handling and regression checks. [Current checks](#configuration-and-permissions)
+> **Working now · Saved tree limits** — Verify the pinned ranges, reset rules and effects on subsequent accessibility walks. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -110,8 +110,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_config` — 0.166.0 treats non-string labels as unnamed reads. CLI tests and paired legacy and text-only MCP comparisons passed. Numeric 42 and the string "42" select different settings.
 - [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
 - [x] `set_config` — 0.167.0 saves the unnamed macOS screenshot limit across connections. Named overrides stay isolated. A one-call override produced PNGs with longest edges of 144, 192 and 144 pixels.
-- [ ] **Working now · Settings recovery** — Verify unsafe files, invalid values and private storage isolation for screenshot defaults.
-- [ ] Verify saved walk limits, cursor settings, recovery and other platforms.
+- [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
+- [ ] **Working now · Saved walk limits** — Verify node, depth and timeout settings, validation, reset and the effect on subsequent reads.
+- [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
 - [ ] Verify concurrent Open and Save dialog detection, responsible process scope, connection cache expiry and process ID reuse against [11488](https://github.com/trycua/cua/pull/11488).
@@ -175,7 +176,7 @@ published archives separately from development results.
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 | 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. See 0.167.0 for persisted defaults. |
-| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Verify storage failure handling and the installed package. |
+| 0.167.0 | Saved screenshot limits passed across processes on macOS. A named override stayed private. | Storage failure tests passed. Installed package verification is pending. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
@@ -3275,3 +3276,9 @@ of the saved 144. Three subsequent 0.167.0 CLI processes returned
 144, 192 and 144 pixels with an explicit override on the middle read.
 All three images showed the red fixture. The pinned legacy and text-only
 comparisons and 48 local interoperability and lifecycle tests passed.
+
+All 31 combined capture and session tests passed. Storage checks covered
+a foreign SQLite database, a corrupt file, a non-private file, a hard
+link and symlinks to a file and directory. The tests verified refusal
+and unchanged contents. The offline suite passed through Windows object
+compilation.
