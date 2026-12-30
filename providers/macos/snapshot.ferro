@@ -268,7 +268,10 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     let filtering: bool = walk.projection.query != ""
     walk.visited = walk.visited + 1u64
     if !filtering { walk.remaining = walk.remaining - 1u64 }
-    let values: Ptr = tree_values(element,walk.structural_keys,false)
+    // The structural batch includes children. Keep scalar reads at the
+    // projected depth limit until we know whether this node is indexed.
+    let at_limit: bool = walk.projection.format != "" && branch.indexed_depth >= walk.projection.limits.depth
+    let values: Ptr = if at_limit { Ptr.null() } else { tree_values(element,walk.structural_keys,false) }
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
     let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
@@ -542,7 +545,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
             CFRelease(process)
         }
     }
-    let keys: Ptr = if plan.structural || filter.active { tree_attributes(false) } else { Ptr.null() }
+    let keys: Ptr = tree_attributes(false)
     let state_keys: Ptr = if plan.serialize { tree_attributes(true) } else { Ptr.null() }
     let walk: WalkState = WalkState {
         state_keys: state_keys,

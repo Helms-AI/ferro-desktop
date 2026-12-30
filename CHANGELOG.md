@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.176.0
+
+- Batch structural reads in macOS Cua accessibility trees below the
+  requested depth limit. Keep boundary reads and incomplete batches
+  on the individual attribute path.
+
 ## 0.175.0
 
 - Request PNG or JPEG in macOS `get_window_state` over CLI or MCP.
