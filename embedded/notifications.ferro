@@ -139,3 +139,39 @@ pub fn export_notification(records: Ptr, index: u32, app: str, title: str, body:
     publish_record(records,data)
     true
 }
+
+pub fn notification_policy_denied() -> i32 {
+    let status: i32 = abi_details(-14i32,"Notification Center interaction requires foreground access",
+        "This call runs headless. Use a foreground action only when you intend to change focus.","")
+    put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(4294967297u64))
+    status
+}
+
+pub fn valid_notification_identity(app: Ptr, title: Ptr) -> bool {
+    if (!app.is_null() && !valid_capture_text(app)) || (!title.is_null() && !valid_capture_text(title)) { return false }
+    (!app.is_null() && Ptr.to_str(app) != "") || (!title.is_null() && Ptr.to_str(title) != "")
+}
+
+// ABI 7 fixes both dismissal entry points to headless policy on macOS.
+pub fn ad_dismiss_notification(adapter: Ptr, index: u32, filter: Ptr, app: Ptr, title: Ptr) -> i32 {
+    if index == 0u32 || (!filter.is_null() && !valid_capture_text(filter)) ||
+        !valid_notification_identity(app,title) || access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        return abi_error(-10i32,"Provide a positive index and an expected app or title")
+    }
+    notification_policy_denied()
+}
+
+pub fn ad_dismiss_all_notifications(adapter: Ptr, filter: Ptr, dismissed: Ptr, failed: Ptr) -> i32 {
+    if dismissed.is_null() || failed.is_null() { return abi_error(-10i32,"Missing notification outputs") }
+    output_pointer(dismissed,Ptr.null())
+    output_pointer(failed,Ptr.null())
+    if (!filter.is_null() && !valid_capture_text(filter)) || access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        return abi_error(-10i32,"Invalid notification arguments")
+    }
+    notification_policy_denied()
+}
+
+pub fn ad_dismiss_all_notifications_free(dismissed: Ptr, failed: Ptr) {
+    ad_notification_list_free(dismissed)
+    if failed.to_u64() != dismissed.to_u64() { ad_notification_list_free(failed) }
+}
