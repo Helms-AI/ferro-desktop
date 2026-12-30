@@ -107,6 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
+- [ ] Diagnose the surface event error in the 0.173.0 full run. The window event passed.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
@@ -142,6 +143,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.172.0 — Marketplace 0.91.0 matched the tested Linux and Windows binaries. The macOS install passed 65-tool discovery, both clipboard header checks and eight settings and MCP tests.
 - [x] Installed 0.171.0 — Eight macOS checks passed from marketplace 0.90.0, including image preferences across connections and both MCP profiles.
 - [x] 0.171.0 packed image preferences — Both MCP profiles and 22 macOS lifecycle tests passed. Saved JPEG quality, resets and rejected changes matched pinned Cua. Image output remains separate.
 - [ ] Check recovery and badge persistence on Windows and Linux.
@@ -169,9 +171,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.90.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.90.0) carries 0.171.0 via [#189](https://github.com/Helms-AI/ferro-marketplace/pull/189) and [#190](https://github.com/Helms-AI/ferro-marketplace/pull/190). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
+- **Marketplace** — [0.91.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.91.0) carries 0.172.0 via [#191](https://github.com/Helms-AI/ferro-marketplace/pull/191) and [#192](https://github.com/Helms-AI/ferro-marketplace/pull/192). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#154](https://github.com/Helms-AI/ferro-desktop/pull/154) merged in order after required checks. The newest runtime on main is 0.172.0.
-- **Verification in progress** — The [0.172.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52836108858) passed the pinned Windows click check on retry. Marketplace verification is pending. Local macOS regression triage remains open.
+- **Verification in progress** — The [0.172.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52836108858) passed the pinned Windows click check on retry. Marketplace verification passed. Local macOS regression triage remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
