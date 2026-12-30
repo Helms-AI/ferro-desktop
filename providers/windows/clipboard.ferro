@@ -1,5 +1,6 @@
 namespace desktop;
 
+extern fn GetClipboardOwner() -> Ptr
 extern fn OpenClipboard(owner: Ptr) -> i32
 extern fn CloseClipboard() -> i32
 extern fn IsClipboardFormatAvailable(format: u32) -> i32
@@ -49,6 +50,14 @@ pub fn win_clipboard_opened() -> str {
 }
 
 pub fn win_clipboard_get() -> str {
+    // Probe before taking the lock. A stopped owner cannot render on request.
+    let owner: Ptr = GetClipboardOwner()
+    if !owner.is_null() {
+        let reply: u64 = 0u64
+        if SendMessageTimeoutW(owner,0u32,0u64,Ptr.null(),2u32,500u32,mut reply) == 0i64 {
+            return win_error("clipboard-get","APP_UNRESPONSIVE","The clipboard owner is not processing messages")
+        }
+    }
     for attempt in 0..5u64 {
         if attempt > 0u64 { pause_ms(5u64) }
         if OpenClipboard(Ptr.null()) != 0i32 {
