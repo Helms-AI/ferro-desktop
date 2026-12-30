@@ -26,8 +26,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 5000)\"},\"window_id\":{\"type\":\"string\"},"),true)
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
+    let window_focus: str = focus_window_schema()
     let windows: str = window_list_schema()
-    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${metadata},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${metadata},${apps},${windows},${window_focus},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn win_listing(command: str, listing: InventoryRequest) -> str {
@@ -105,6 +106,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
         return tool_result(request,win_observation(search,recording(request.session),mut refs))
     }
+    if name == "desktop_focus_window" { return tool_result(request,win_focus_request(member(params,"arguments"))) }
     if name == "desktop_list_windows" || name == "desktop_list_apps" {
         let command: str = if name == "desktop_list_apps" { "list-apps" } else { "list-windows" }
         let listing: InventoryRequest = inventory_defaults()
@@ -191,6 +193,8 @@ pub fn main() -> u8 {
         let format: str = clipboard_cli_format(start,count-start)
         if !accepts_clipboard_format(format) { return help_error() }
         response = win_clipboard_get(requested_clipboard_format(format))
+    } else if command == "focus-window" {
+        response = win_focus_request(focus_cli_arguments(start,count))
     } else if command == "list-windows" || command == "list-apps" {
         let listing: InventoryRequest = inventory_defaults()
         if !window_inventory_args(start,count,mut listing) { return help_error() }
