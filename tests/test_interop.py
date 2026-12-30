@@ -194,7 +194,7 @@ class Interop(unittest.TestCase):
 """
         catalog, reply = [json.loads(line)["result"] for line in run_driver("mcp", stdin=stream).splitlines()]
         tool = next(t for t in catalog["tools"] if t["name"] == "desktop_wait")
-        self.assertEqual(set(tool["inputSchema"]["properties"]), {"ms", "app", "window", "text", "count", "timeout", "element", "predicate", "value", "action", "menu", "menu_closed", "event", "window_id"})
+        self.assertEqual(set(tool["inputSchema"]["properties"]), {"ms", "app", "window", "text", "count", "timeout", "element", "predicate", "value", "action", "menu", "menu_closed", "event", "window_id", "notification"})
         self.assertEqual(reply["structuredContent"], expected)
 
     def test_wait_invalid_combinations(self) -> None:
