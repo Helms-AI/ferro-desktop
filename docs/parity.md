@@ -1917,3 +1917,14 @@ does not replace the previous references. The read budget covers window
 lookup and tree traversal before reference publication. It cannot
 interrupt every native call or guarantee a bound on saving a session.
 Linux, Windows, partial trees and browser-specific settling remain open.
+
+### Windows and Linux traversal deadlines (0.93.0)
+
+The [GTK suite](../ci/test_linux.py) checks immediate and excessive
+budgets against agent-desktop and pauses only its own process on private
+X11. The previous reference must work in another process after recovery.
+The [Windows fixture](../ci/test_windows.py) checks the same CLI and MCP
+error envelopes and named-session continuity. A count leaves existing
+references available. Individual UI Automation and AT-SPI calls may
+overrun the budget. Timing under large trees, contention, cross-process
+interruption and independent browser processes need more evidence.

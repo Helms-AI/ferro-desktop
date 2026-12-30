@@ -111,16 +111,36 @@ pub fn store_linux_tree(fd: i32, session: str, depth: u64, refs: References) -> 
     g_file_set_contents_full(path.as_cstr(), data.as_cstr(), -1i64, 1i32, 384i32, Ptr.null()) != 0i32
 }
 
-pub fn linux_capture(command: str, name: str, window: str, session: str, options: SnapshotQuery, mut refs: References) -> str {
-    if session == "" { return linux_query(command, name, window, options, mut refs) }
-    let fd: i32 = linux_lease(true)
-    if fd < 0i32 { return linux_failure(command, "INTERNAL", "Private session storage unavailable or busy") }
-    let result: str = linux_query(command, name, window, options, mut refs)
-    if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, linux_depth(options), refs) {
-        clear_targets(mut refs)
-        result = linux_failure(command, "INTERNAL", "Could not persist snapshot identity")
+pub fn adopt_tree(candidate: References, mut refs: References) {
+    clear_targets(mut refs)
+    if !refs.root.is_null() { g_object_unref(refs.root) }
+    refs.root = candidate.root
+    refs.id = candidate.id
+    refs.window = candidate.window
+    refs.instance = candidate.instance
+    refs.targets = candidate.targets
+    refs.labels = candidate.labels
+}
+
+pub fn linux_capture(command: str, query: SnapshotQuery, session: str, fd: i32, start: u64, timeout: u64, mut refs: References) -> str {
+    let candidate: References = empty_refs()
+    if !refs.root.is_null() { candidate.root = g_object_ref(refs.root) }
+    let result: str = linux_query_until(command,query.app,query.window,query,query.deadline,false,mut candidate)
+    if !candidate.root.is_null() { atspi_set_timeout(1000i32,2000i32) }
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout {
+        close_connection(mut candidate)
+        return inventory_deadline_error(command,timeout,elapsed)
     }
-    let _ = g_close(fd, Ptr.null())
+    if query.filter.selection == "count" || member(result,"ok") != "true" {
+        close_connection(mut candidate)
+        return result
+    }
+    if fd >= 0i32 && candidate.id != "" && !store_linux_tree(fd,session,linux_depth(query),candidate) {
+        close_connection(mut candidate)
+        return linux_failure(command,"INTERNAL","Could not persist snapshot identity")
+    }
+    adopt_tree(candidate,mut refs)
     result
 }
 

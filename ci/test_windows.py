@@ -567,6 +567,33 @@ class Windows(unittest.TestCase):
                     read = json.loads(self.cli(binary,"is",ref,"--property",prop))["data"]
                     self.assertEqual(read,{"property":prop,"ref":ref,"applicable":applicable,"result":expected})
 
+    def test_traversal_deadlines(self) -> None:
+        target = self.target()
+        scope = ["--app",self.app,"--window-id",target]
+        session = ["--session","TimedTree"]
+        lookup = ["find",*scope,"--name","Save order","--first"]
+        token = json.loads(self.cli(self.binary,*session,*lookup))["data"]["match"]["ref_id"]
+        for command in ("find","snapshot"):
+            for limit,code in ((0,"TIMEOUT"),(86400001,"INVALID_ARGS")):
+                expected = ""
+                for binary in (self.pin,self.binary):
+                    proc = subprocess.run([binary,*session,command,*scope,"--timeout-ms",str(limit)],
+                                          capture_output=True,timeout=10)
+                    self.assertEqual(proc.returncode,1,(binary.name,command,limit))
+                    payload = json.loads(proc.stdout)
+                    self.assertEqual(payload["error"]["code"],code)
+                    if expected:
+                        self.assertEqual(json.dumps(payload,sort_keys=True),expected)
+                    expected = json.dumps(payload,sort_keys=True)
+                frame = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_"+command,
+                         "arguments":{"app":self.app,"window_id":target,"timeout_ms":limit}}}
+                reply = subprocess.check_output([self.binary,*session,"mcp"],encoding="utf-8",input=json.dumps(frame)+"\n",timeout=8)
+                self.assertEqual(json.dumps(json.loads(reply)["result"]["structuredContent"],sort_keys=True),expected)
+        self.cli(self.binary,*session,"find",*scope,"--count","--timeout-ms=5000")
+        self.assertEqual(json.loads(self.cli(self.binary,*session,"get",token))["data"]["value"],"Save order")
+        snap = json.loads(self.cli(self.binary,*session,"snapshot",*scope,"--timeout-ms","3000"))
+        self.assertTrue(snap["data"]["complete"])
+
     def test_sessions(self) -> None:
         target = self.target()
         scope = ["--app",self.app,"--window-id",target]
@@ -1198,7 +1225,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.92.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.93.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

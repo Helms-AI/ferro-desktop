@@ -1,6 +1,11 @@
 namespace desktop;
 
 pub fn search_option(mut search: SnapshotQuery, key: str, value: str) -> bool {
+    if key == "timeout_ms" {
+        if search.timed || !parse_read_timeout(value,mut search.timeout) { return false }
+        search.timed = true
+        return true
+    }
     if key == "app" && search.app == "" && value != "" { search.app = value; return true }
     if key == "window_id" && search.window == "" && search_window_key(value) { search.window = value; return true }
     if !search.filter.active { return view_option(mut search, key, value) }
@@ -16,11 +21,17 @@ pub fn search_cli(start: u64, end: u64, mut search: SnapshotQuery) -> bool {
             i = i+1u64
             continue
         }
+        if flag.len() >= 13u64 && fragment(flag,0u64,13u64) == "--timeout-ms=" {
+            if !search_option(mut search,"timeout_ms",fragment(flag,13u64,flag.len())) { return false }
+            i = i+1u64
+            continue
+        }
         if flag != "-i" && fragment(flag, 0u64, 2u64) != "--" { return false }
         let key: str = fragment(flag, 2u64, flag.len())
         if key == "window-id" { key = "window_id" }
         if key == "include-bounds" { key = "include_bounds" }
         if key == "interactive-only" || flag == "-i" { key = "interactive_only" }
+        if key == "timeout-ms" { key = "timeout_ms" }
         if key == "max-depth" { key = "max_depth" }
         if key == "native-id" { key = "native_id" }
         i = i + 1u64
@@ -48,7 +59,7 @@ pub fn search_rpc(args: str, mut search: SnapshotQuery) -> bool {
         let value: str = raw
         if search.filter.active && key == "states" {
             if !state_predicates(raw,mut search.filter.predicates) { return false }
-        } else if !find_flag(key) && key != "limit" && key != "nth" && !snapshot_switch(key) && key != "max_depth" {
+        } else if !find_flag(key) && key != "limit" && key != "nth" && !snapshot_switch(key) && key != "max_depth" && key != "timeout_ms" {
             if raw.byte(0u64) != 34u8 { return false }
             value = decode_target(raw)
         }

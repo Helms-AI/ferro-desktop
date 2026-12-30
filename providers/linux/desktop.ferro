@@ -13,14 +13,14 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.92.0" }
+pub fn product_version() -> str { "0.93.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
     let displays: str = tool_schema("desktop_list_displays","List X11 monitor IDs, primary status, pixel bounds and default scale","{}",false)
     let surfaces: str = inventory_schema()
     let windows: str = window_list_schema()
-    let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
+    let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 3000)\"},\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let applications: str = tool_schema("list_apps","List Linux processes, client windows and desktop entries","{}",false)
     let capture: str = tool_schema("desktop_screenshot","Capture the selected X11 display as a PNG. May include private content.","{\"screen\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"output_path\":{\"type\":\"string\"}}",false)
     let metadata: str = desktop_metadata_schema("Read X11 screen dimensions or pointer coordinates in pixels without image capture.")
@@ -33,7 +33,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
     let choices: str = checkbox_schemas()
-    let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"window_id\":{\"type\":\"string\"},"), true)
+    let find: str = tool_schema("desktop_find", "Find accessible controls or text in one Linux window", find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 5000)\"},\"window_id\":{\"type\":\"string\"},"), true)
     let mouse: str = linux_pointer_schema()
     let wheel: str = wheel_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced control via AT-SPI without moving the pointer. Verify delivery before continuing.")
@@ -101,7 +101,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         let search: SnapshotQuery = default_query()
         search.filter.active = name == "desktop_find"
         if !search_rpc(args, mut search) { return rpc_error(request.id, 32602u32, "Invalid search arguments") }
-        return tool_result(request, linux_find(search, request.session, mut refs))
+        return tool_result(request, linux_observation(search, request.session, mut refs))
     }
     if name == "desktop_scroll" {
         let options: ScrollOptions = scroll_options()
@@ -156,7 +156,7 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
         let search: SnapshotQuery = default_query()
         search.filter.active = command == "find"
         if !search_cli(start, first + count, mut search) { return "" }
-        return linux_find(search, session, mut refs)
+        return linux_observation(search, session, mut refs)
     }
     if command == "clipboard-clear" && count == 1u64 { return linux_clipboard(command,requested_clipboard_format("text")) }
     if command == "clipboard-get" {

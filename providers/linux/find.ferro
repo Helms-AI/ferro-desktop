@@ -5,19 +5,6 @@ extern fn atspi_accessible_get_accessible_id(obj: Ptr, error: Ptr) -> Ptr
 
 pub fn search_window_key(value: str) -> bool { linux_window_key(value) }
 
-pub fn linux_find(search: SnapshotQuery, session: str, mut refs: References) -> str {
-    if search.filter.predicates.error != "" { return search.filter.predicates.error }
-    if !search.filter.active { return linux_capture("snapshot", search.app, search.window, session, search, mut refs) }
-    // Counting never retires a caller's last interactive tree.
-    if search.filter.selection == "count" {
-        let temporary: References = empty_refs()
-        let count: str = linux_query("find", search.app, search.window, search, mut temporary)
-        close_connection(mut temporary)
-        return count
-    }
-    linux_capture("find", search.app, search.window, session, search, mut refs)
-}
-
 pub fn linux_match(mut matches: Matches, obj: Ptr, role: str, name: str, editable: bool, ref: str, flags: str, path: str) {
     let filter: FindOptions = matches.options
     if !app_match(role, filter.role, true) || !app_match(name, filter.name, filter.exact) { return }
@@ -42,4 +29,20 @@ pub fn linux_match(mut matches: Matches, obj: Ptr, role: str, name: str, editabl
     let label: str = if name == "" { "null" } else { quoted(name) }
     let kind: str = quoted(role)
     append_match(mut matches, "{\"role\":${kind},\"name\":${label},\"value\":${value},\"ref_id\":${token},\"interactive\":${active},\"path\":[${path}],\"states\":[${flags}]}")
+}
+
+pub fn linux_observation(request: SnapshotQuery, session: str, mut refs: References) -> str {
+    if request.filter.predicates.error != "" { return request.filter.predicates.error }
+    let query: SnapshotQuery = request
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
+    let timeout: u64 = if query.timed { query.timeout } else if query.filter.active { 5000u64 } else { 3000u64 }
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    query.deadline = start+timeout
+    let store: bool = session != "" && query.filter.selection != "count"
+    let fd: i32 = if store { linux_lease(true) } else { -1i32 }
+    if store && fd < 0i32 { return linux_failure(command,"INTERNAL","Private session storage unavailable or busy") }
+    let result: str = linux_capture(command,query,session,fd,start,timeout,mut refs)
+    if fd >= 0i32 { let _ = g_close(fd,Ptr.null()) }
+    result
 }

@@ -1339,6 +1339,62 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(unchanged.returncode,0,unchanged.stdout)
         self.assertEqual(json.loads(unchanged.stdout)["data"]["value"],"Initial")
 
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private GTK fixture required")
+    def test_form_busy_timeout(self) -> None:
+        app = "FerroLinuxFixture"
+        client = self.rpc("--session","busy-traversal")
+        found = json.loads(self.invoke(client,"find",app=app,role="button",name="CAFÉ",first=True))
+        token = found["result"]["structuredContent"]["data"]["match"]["ref_id"]
+        self.app.send_signal(signal.SIGSTOP)
+        try:
+            start = time.monotonic()
+            reply = json.loads(self.invoke(client,"snapshot",app=app,timeout_ms=150))
+            self.assertLess(time.monotonic()-start,1.5)
+            payload = reply["result"]["structuredContent"]
+            self.assertEqual(payload["error"]["code"],"TIMEOUT")
+            self.assertNotIn("data",payload)
+        finally:
+            self.app.send_signal(signal.SIGCONT)
+        value = json.loads(self.cli("--session","busy-traversal","get",token,"--property","title"))
+        self.assertEqual(value["data"]["value"],"Search café")
+        fresh = json.loads(self.invoke(client,"snapshot",app=app,timeout_ms=3000))
+        self.assertTrue(fresh["result"]["structuredContent"]["data"]["complete"])
+
+    def test_form_deadlines(self) -> None:
+        catalog = json.loads(subprocess.check_output([self.bin,"mcp"],text=True,timeout=8,
+                             input='{"jsonrpc":"2.0","method":"tools/list","id":1}\n'))["result"]["tools"]
+        for cmd in ("find","snapshot"):
+            schema = next(t["inputSchema"] for t in catalog if t["name"]=="desktop_"+cmd)
+            self.assertEqual(schema["properties"]["timeout_ms"]["type"],"integer")
+            self.assertIn("--timeout-ms",self.cli(cmd,"--help"))
+        app = "FerroLinuxFixture"
+        client = self.rpc()
+        original = json.loads(self.invoke(client,"find",app=app,role="button",name="CAFÉ",first=True))
+        token = original["result"]["structuredContent"]["data"]["match"]["ref_id"]
+        for command in ("find","snapshot"):
+            for limit,code in ((0,"TIMEOUT"),(86400001,"INVALID_ARGS")):
+                expected = ""
+                for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
+                    if not binary:
+                        continue
+                    result = subprocess.run([binary,command,"--app",app,"--timeout-ms",str(limit)],
+                                            capture_output=True,text=True,timeout=8)
+                    self.assertEqual(result.returncode,1,(binary,command,limit))
+                    payload = json.loads(result.stdout)
+                    self.assertNotIn("data",payload)
+                    self.assertEqual(payload["error"]["code"],code)
+                    if expected:
+                        self.assertEqual(json.dumps(payload,sort_keys=True),expected)
+                    expected = json.dumps(payload,sort_keys=True)
+                reply = json.loads(self.invoke(client,command,app=app,timeout_ms=limit))
+                self.assertEqual(json.dumps(reply["result"]["structuredContent"],sort_keys=True),expected)
+        count = json.loads(self.invoke(client,"find",app=app,timeout_ms=5000,role="button",count=True))
+        self.assertEqual(count["result"]["structuredContent"]["data"]["count"],2)
+        value = json.loads(self.invoke(client,"get",ref_id=token,property="title"))
+        self.assertEqual(value["result"]["structuredContent"]["data"]["value"],"Search café")
+        snap = json.loads(self.cli("snapshot","--app",app,"--timeout-ms=3000"))
+        self.assertTrue(snap["data"]["complete"])
+
     def test_form_find_mcp(self) -> None:
         session = ["--session","finders"]
         client = self.rpc(*session)
