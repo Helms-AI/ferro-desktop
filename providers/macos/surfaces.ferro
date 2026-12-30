@@ -368,9 +368,10 @@ pub fn application_root(pid: i32, kind: str, mut read: SurfaceRead) -> Ptr {
     read.selected
 }
 
-pub fn surface_problem(code: str, reason: str, extra: str) -> str {
+pub fn surface_problem(finding: bool, code: str, reason: str, extra: str) -> str {
+    let command: str = if finding { "find" } else { "snapshot" }
     let message: str = quoted(reason)
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"${code}\",\"message\":${message}${extra},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unknown\"}}}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":${message}${extra},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unknown\"}}}"
 }
 
 pub fn surface_matches(node: Ptr, kind: str, mut read: SurfaceRead) -> bool {

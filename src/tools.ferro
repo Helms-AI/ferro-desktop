@@ -158,8 +158,8 @@ pub fn dispatch_ref(session: str, refs: References, command: str, token: str, va
 }
 
 pub fn find_schema() -> str {
-    let props: str = find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Traversal deadline in milliseconds (default 5000; raise for a large tree such as a shell file dialog)\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},")
-    observation_schema("desktop_find", "Find controls and text in one application window", props)
+    let props: str = find_properties("\"surface\":{\"type\":\"string\",\"enum\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]},\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Traversal deadline in milliseconds (default 5000; raise for a large tree such as a shell file dialog)\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},")
+    observation_schema("desktop_find", "Find controls and text in an application window or menu", props)
 }
 
 pub fn state_schema(action: str, description: str) -> str {

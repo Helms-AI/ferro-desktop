@@ -434,11 +434,11 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         if root.is_null() { return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window") }
         if kind == "focused" {
             let app: Ptr = AXUIElementCreateApplication(owner.pid)
-            if app.is_null() { return observation_error(false, "APP_UNRESPONSIVE", "Cannot inspect focus") }
+            if app.is_null() { return observation_error(filter.active, "APP_UNRESPONSIVE", "Cannot inspect focus") }
             let focused: Ptr = surface_attr(app, "AXFocusedWindow", AXUIElementGetTypeID(), mut read)
             CFRelease(app)
             if read.status == 0i32 && (focused.is_null() || CFEqual(focused, root) == 0u8) {
-                return surface_problem("ELEMENT_NOT_FOUND", "No focused surface found", "")
+                return surface_problem(filter.active, "ELEMENT_NOT_FOUND", "No focused surface found", "")
             }
         }
         branch = window_branch(root, kind, mut read)
@@ -449,9 +449,9 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         if menu {
             let reason: str = if kind == "menu" { "No open menu" } else { "No menu bar found" }
             let hint: str = if kind == "menu" { "Open the menu, then take a fresh snapshot with --surface menu" } else { "Ensure the application exposes the menubar surface, then take a fresh snapshot with --surface menubar" }
-            return surface_problem("ELEMENT_NOT_FOUND", reason, ",\"suggestion\":\"${hint}\",\"details\":{\"complete\":true,\"kind\":\"surface_absent\",\"surface\":\"${kind}\"}")
+            return surface_problem(filter.active, "ELEMENT_NOT_FOUND", reason, ",\"suggestion\":\"${hint}\",\"details\":{\"complete\":true,\"kind\":\"surface_absent\",\"surface\":\"${kind}\"}")
         }
-        return surface_problem("ELEMENT_NOT_FOUND", "No open ${kind} in window ${window}", "")
+        return surface_problem(filter.active, "ELEMENT_NOT_FOUND", "No open ${kind} in window ${window}", "")
     }
     let selected: Ptr = scoped_element(branch, scope)
     if selected.is_null() || (!expected.is_null() && CFEqual(selected, expected) == 0u8) {
@@ -538,6 +538,7 @@ pub fn snapshot_result(query: SnapshotQuery, mut refs: References) -> str {
 }
 
 pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: References) -> str {
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
     discard(mut refs)
     if AXIsProcessTrusted() == 0u8 { return observation_error(query.filter.active, "PERM_DENIED", "Accessibility permission required") }
     if application_menu(query.view.surface) {
@@ -546,7 +547,7 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
         let failure: str = surface_query(query.app, 0u32, mut read)
         if failure != "" {
             let error: str = member(failure, "error")
-            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":${error}}"
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":${error}}"
         }
         return capture_tree(read.owner, query, query.scope, Ptr.null(), false, mut matches, mut refs)
     }
@@ -556,7 +557,7 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
     if inventory == "" && query.view.surface != "" {
         let name: str = query.app
         let text: str = quoted("No running application matches '${name}'")
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${text},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${text},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
     }
     if inventory == "" { return observation_error(query.filter.active, "APP_NOT_FOUND", "No matching application") }
     if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }
