@@ -65,9 +65,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
-- [x] 0.172.0 WebKit — CLI search, Cua tree output, protected fields, text and window waits and delayed cross-process links passed in the production build.
+- [ ] Resolve 12 browser failures or errors in the full 0.172.0 run. Cua tree CLI, secure fields, delayed links and text waits failed after passing in isolation. Inspect the failing operations before assigning causes.
 - [x] 0.172.0 checkbox search — CLI and MCP state counts agreed after batching. Check and uncheck both changed the next search result. The native fixture also passed with rejected and short batches.
-- [x] 0.172.0 WebKit — All six production tests passed together three times, including normalized text waits, delayed links and checkbox searches. Cold-start stability is tracked under window accessibility.
+- [x] 0.172.0 targeted WebKit checks — CLI search, Cua tree output, secure fields, text and window waits, delayed links and checkbox searches passed together three times. Cold-start stability is tracked under window accessibility.
 - [x] 0.172.0 text wait deadlines — The delayed native read now returns `TIMEOUT` after one batch. It previously reported success after expiry.
 - [x] 0.172.0 WebKit scrolling and standard page feedback passed. Profile focus, value editing and scroll-to also passed.
 - [ ] Profile page feedback still missed the glow or cursor in the CLI, MCP or click sequence. Isolate the failing action.
