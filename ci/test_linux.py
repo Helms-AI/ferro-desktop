@@ -1114,6 +1114,31 @@ class LinuxDesktop(unittest.TestCase):
     def test_disclosure_pin(self) -> None:
         self.disclosure_run(os.environ["AGENT_DESKTOP_LINUX"])
 
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_disclosure_disabled(self) -> None:
+        for binary in (os.environ["AGENT_DESKTOP_LINUX"],str(self.bin)):
+            with tempfile.TemporaryDirectory() as home:
+                env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+                tree = json.loads(subprocess.check_output([binary,"snapshot","--app","FerroLinuxFixture"],
+                                                          env=env,timeout=8))["data"]["tree"]
+                ref = next(n["ref_id"] for n in tree["children"][0]["children"] if n.get("name")=="Locked options")
+                for command in ("expand","collapse"):
+                    for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT")):
+                        with self.subTest(binary=binary,command=command,ms=ms):
+                            proc = subprocess.run([binary,command,ref,"--timeout-ms="+ms],env=env,
+                                                  capture_output=True,timeout=8)
+                            self.assertEqual(proc.returncode,1)
+                            error = json.loads(proc.stdout)["error"]
+                            self.assertEqual(error["code"],code)
+                            self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
+                            details = error["details"]
+                            if ms != "0":
+                                self.assertTrue(error["recovery"]["requires_fresh_snapshot"])
+                                self.assertGreaterEqual(details["elapsed_ms"],int(ms))
+                                details = details["last_report"]["report"]
+                            self.assertIn({"check":"enabled","status":"fail","reason":"live enabled state is false"},
+                                          details["checks"])
+
     def test_disclosure_wait_enabled(self) -> None:
         client = self.rpc()
         snapshot = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
@@ -1157,7 +1182,7 @@ class LinuxDesktop(unittest.TestCase):
         for value in (True,"123",-1):
             err = json.loads(self.invoke(client,"expand",ref_id=refs["Details"],timeout_ms=value))
             self.assertEqual(err["error"]["code"],-32602)
-        for name,code in (("Locked options","TIMEOUT"),("Search café","ACTION_NOT_SUPPORTED")):
+        for name,code in (("Locked options","ACTION_FAILED"),("Search café","ACTION_NOT_SUPPORTED")):
             err = json.loads(self.invoke(client,"expand",ref_id=refs[name],timeout_ms=0))["result"]["structuredContent"]["error"]
             self.assertEqual(err["code"],code)
             self.assertEqual(err["disposition"]["delivery"],"not_delivered")

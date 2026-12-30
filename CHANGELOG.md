@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.117.0
+
+- Disabled expand and collapse now distinguish a single check at zero
+  from an expired wait. Both report the failed enablement check.
+
 ## 0.116.0
 
 - Disabled controls report the failed enablement check. Timeouts include

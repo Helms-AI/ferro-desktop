@@ -179,8 +179,15 @@ class NativeDisclosure(unittest.TestCase):
             p = subprocess.run([BINARY,"expand","--timeout-ms",ms,ref],capture_output=True,text=True,timeout=4)
             self.assertEqual(p.returncode,1)
             error = json.loads(p.stdout)["error"]
-            self.assertEqual(error["code"],"TIMEOUT")
-            self.assertEqual(error["details"]["kind"],"actionability_timeout")
+            self.assertEqual(error["code"],"ACTION_FAILED" if ms=="0" else "TIMEOUT")
+            details = error["details"]
+            if ms!="0":
+                self.assertEqual(details["kind"],"actionability_timeout")
+                self.assertGreaterEqual(details["elapsed_ms"],int(ms))
+                self.assertTrue(error["recovery"]["requires_fresh_snapshot"])
+                details = details["last_report"]["report"]
+            self.assertIn({"check":"enabled","status":"fail","reason":"live enabled state is false"},
+                          details["checks"])
             self.assertEqual(error["disposition"]["delivery"],"not_delivered")
             self.assertGreaterEqual(time.monotonic()-start, int(ms)/1000)
         revert = reference(tree, "disclosure", "Revert")
