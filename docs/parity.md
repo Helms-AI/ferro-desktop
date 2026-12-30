@@ -2064,3 +2064,19 @@ systems. A successful start conveys no additional grants.
 on 2026-12-30 brought Cua to 352 commits ahead. The driver changed macOS
 Open and Save panel detection and shared display reads. Those paths need
 fresh comparison. The agent-desktop head remained 433a9ca.
+
+### First operation on a legacy Cua session (0.101.0)
+
+The [40-call comparison](../ci/test_mcp_sessions.py) includes a frame
+request without a target, inspection of the resulting session, and
+each missing required frame field. No window is moved during the probe.
+[Protocol cases](../tests/test_cua_sessions.py) cover named and unnamed
+calls, duplicate labels, unknown tools, explicit end and revival.
+A connection opened with a CLI session retains its existing handoff for
+automatic bindings. Explicitly started private sessions use a separate
+in-memory generation. The default mixed server keeps its prior behavior.
+
+A failed operation can leave a visible session. A closed session refuses
+later operations until restarted. Timing under a busy transport, expiry
+during actions, complete badge behavior, automatic session activity on
+other platforms and error ordering with multiple invalid fields remain open.

@@ -19,6 +19,7 @@ class SessionData(TypedDict, total=False):
     sessions: list[Summary]
     session: str | None
     code: str
+    detail: str
     active: bool
     revived: bool
     next_cursor: str | None
@@ -80,6 +81,35 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(started["active"])
         self.assertFalse(ended["active"])
         self.assertEqual(refusal["refusal"]["code"],"session_ended")
+
+    def test_first_operation_creates_session(self) -> None:
+        named: dict[str,str|int|None] = {"session":"first"}
+        missing,active,implicit,listing,ended,refused,restarted = self.calls(
+            ("set_window_frame",named),("get_session",named),("set_window_frame",{}),
+            ("list_sessions",{}),("end_session",named),("set_window_frame",named),("start_session",named))
+        self.assertEqual(missing["code"],"invalid_arguments")
+        self.assertEqual(missing["detail"],"missing field `pid`")
+        self.assertEqual(active["session"],"first")
+        self.assertEqual(implicit["code"],"invalid_arguments")
+        self.assertEqual({s["session"] for s in listing["sessions"]},{None,"first"})
+        self.assertFalse(ended["active"])
+        self.assertEqual(refused["refusal"]["code"],"session_ended")
+        self.assertTrue(restarted["revived"])
+
+    def test_reject_ambiguous_session(self) -> None:
+        payload = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_window_state","arguments":{"session":"a","session":"b"}}}'
+        listing = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_sessions","arguments":{}}}'
+        rejected,page = run_driver("mcp","--legacy-mcp",stdin=payload+"\n"+listing+"\n").splitlines()
+        self.assertTrue(json.loads(rejected)["result"]["isError"])
+        self.assertFalse(json.loads(page)["result"]["structuredContent"]["sessions"])
+
+    def test_unknown_tool_has_no_session(self) -> None:
+        frames = "".join(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                    "params":{"name":tool,"arguments":args}})+"\n" for i,(tool,args) in enumerate([
+                    ("desktop_version",{"session":"unused"}),("list_sessions",{})]))
+        rejected,listing = run_driver("mcp","--legacy-mcp",stdin=frames).splitlines()
+        self.assertEqual(json.loads(rejected)["error"]["code"],-32602)
+        self.assertFalse(json.loads(listing)["result"]["structuredContent"]["sessions"])
 
     def test_implicit(self) -> None:
         rows = self.calls(("start_session",{}),("get_session",{}),("end_session",{}),

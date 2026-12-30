@@ -284,7 +284,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "mcp" {
         return HelpPage {
             path: "mcp", usage: "ferro-desktop mcp [--legacy-mcp]",
-            options: "Default exposes all tools. Physical movement is denied unless started with --headed mcp. --legacy-mcp restricts discovery to Cua-style tools. Use --session NAME before mcp for CLI handoff.",
+            options: "Default mixes desktop and Cua tools. Physical movement is denied unless started with --headed mcp. --legacy-mcp exposes Cua tools including start_session and end_session. A recognized operation opens its session automatically. Use --session NAME before mcp for CLI handoff.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"mcp\"]",
             output: "Newline-delimited JSON-RPC over stdio. Initialize, send notifications/initialized, then tools/list or tools/call. Match ids and inspect error and result.isError.",
             effects: "Runs with host permissions until stdin closes. Connect only trusted clients.",

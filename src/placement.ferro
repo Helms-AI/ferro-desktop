@@ -2,6 +2,16 @@ namespace desktop;
 
 pub fn placement_number(raw: str) -> f64 { strtod(raw.as_cstr(),Ptr.null()) }
 
+pub fn missing_frame_field(args: str) -> str {
+    if member(args,"pid") == "" { return "pid" }
+    if member(args,"window_id") == "" { return "window_id" }
+    if member(args,"x") == "" { return "x" }
+    if member(args,"y") == "" { return "y" }
+    if member(args,"width") == "" { return "width" }
+    if member(args,"height") == "" { return "height" }
+    ""
+}
+
 pub fn set_window_frame(raw: str) -> DiscoveryResult {
     let query: PlacementQuery = empty_placement()
     if !parse_placement(raw,"set_window_frame",mut query) { return token_refusal("invalid_arguments","Expected one complete window frame","") }

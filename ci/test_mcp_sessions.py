@@ -37,9 +37,9 @@ class DirectSessions(unittest.TestCase):
                 server.stdin.flush()
                 self.assertEqual(json.loads(reply())["id"],1)
                 server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-                a = {"session":"A 🌳"}
-                b = {"session":"beta"}
-                cases = [("start_session",{"session":"__cua_runtime_reserved"}),
+                a: dict[str,str|int] = {"session":"A 🌳"}
+                b: dict[str,str|int] = {"session":"beta"}
+                cases: list[tuple[str,dict[str,str|int]]] = [("start_session",{"session":"__cua_runtime_reserved"}),
                          ("get_session",{"session":"__cua_runtime_reserved"}),
                          ("list_sessions",{"session":"__cua_runtime_reserved"}),
                          ("end_session",{"session":"__cua_runtime_reserved"}),
@@ -50,6 +50,13 @@ class DirectSessions(unittest.TestCase):
                          ("get_session",{"session":7}),("start_session",{"cursor_badge":"bad"}),
                          ("end_session",a),("set_window_frame",a),("get_window_state",a),("click",a),("get_session",a),("get_session",b),("start_session",a),
                          ("end_session",a),("end_session",b),("list_sessions",{})]
+                # Exercise the first operation without supplying any valid frame or target.
+                cases.extend([("set_window_frame",a),("get_session",a),("set_window_frame",{"session":"auto"}),
+                              ("get_session",{"session":"auto"}),("list_sessions",{}),("end_session",{"session":"auto"})])
+                frame = {"pid":2147483647,"window_id":42,"x":0,"y":-1,"width":8,"height":7}
+                for missing in frame:
+                    incomplete: dict[str,str|int] = {k:v for k,v in frame.items() if k != missing}
+                    cases.append(("set_window_frame",incomplete))
                 results: list[str] = []
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}

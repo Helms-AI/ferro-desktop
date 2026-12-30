@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.101.0
+
+- Open legacy MCP sessions automatically on the first recognized
+  operation. Keep closed sessions unavailable until explicitly restarted.
+  Report the first missing frame field in a legacy MCP request.
+
 ## 0.100.0
 
 - Start, inspect, list and end private sessions with `mcp --legacy-mcp`
