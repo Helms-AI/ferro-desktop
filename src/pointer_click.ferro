@@ -1,0 +1,43 @@
+namespace desktop;
+
+pub fn click_at_point(input: PointerRequest) -> str {
+    if AXIsProcessTrusted() == 0u8 { return reference_error("mouse-click","PERM_DENIED","Accessibility access required") }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return reference_error("mouse-click","INTERNAL","Cannot open the interaction lease") }
+    let result: str = if session_sql(lease,"BEGIN IMMEDIATE") { click_on_display(input) }
+        else { reference_error("mouse-click","TIMEOUT","Interaction lease unavailable") }
+    let _ = sqlite3_close(lease)
+    result
+}
+
+pub fn click_on_display(input: PointerRequest) -> str {
+    let order: DisplayOrder = display_order()
+    let point: ScreenPoint = input.point
+    let status: i32 = -10i32
+    let i: u32 = 0u32
+    while i < order.count {
+        let rect: ScreenRect = CGDisplayBounds(display_id(order,i))
+        if point.x >= rect.x && point.y >= rect.y && point.x < rect.x+rect.width && point.y < rect.y+rect.height {
+            let panel: Ptr = show_feedback(rect,point,0i64)
+            if panel.is_null() || send_flag(panel,selector("isVisible")) == 0u8 { status = -14i32 }
+            else {
+                status = send_pointer_request(input)
+                if status == 0i32 { remember_cursor(point) }
+            }
+            if status == 0i32 { finish_feedback(panel) }
+            else if !panel.is_null() { close_feedback(panel) }
+            break
+        }
+        i = i+1u32
+    }
+    if !order.storage.is_null() { CFRelease(order.storage) }
+    if status == -10i32 { return reference_error("mouse-click","INVALID_ARGS","Expected a point on an active display") }
+    if status == -14i32 { return reference_error("mouse-click","POLICY_DENIED","Screen feedback unavailable") }
+    if status != 0i32 {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer delivery interrupted. Inspect the target before retrying.\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+    }
+    let x: str = screen_number(point.x)
+    let y: str = screen_number(point.y)
+    let count: u32 = input.clicks
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-click\",\"data\":{\"action\":\"mouse-click\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_click\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":false}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${x},\"y\":${y},\"count\":${count}}}"
+}

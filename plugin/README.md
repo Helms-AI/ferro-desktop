@@ -892,6 +892,16 @@ To remove matching visible alerts, use
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
 
+### Physical clicks on macOS
+
+Prefer a reference-based click when an accessible control is available.
+With explicit consent, use `--headed mouse-click --xy X,Y` or start the
+MCP host with `--headed` for `desktop_mouse_click`. Choose `left`, `right`
+or `middle` with `--button`. The default is a single left click.
+Use `--count` for 1 to 100 clicks and repeat `--modifiers` for distinct
+keys. A successful response means Ferro posted the event sequence.
+Check the application state before taking another action.
+
 ### Stateless mouse holds on macOS
 
 `mouse-down` and `mouse-up` accept `--xy X,Y`, an optional `--button`

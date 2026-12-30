@@ -72,5 +72,26 @@ class PointerABI(unittest.TestCase):
                     self.assertEqual(error["code"],"ACTION_NOT_SUPPORTED" if prefix else "POLICY_DENIED")
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
+            click=["mouse-click","--xy","40,50","--button","right","--count","2","--modifiers","shift"]
+            for binary in (pin,desktop):
+                denied=subprocess.run([binary,*click],cwd=stage,env=env,timeout=10,text=True,capture_output=True)
+                self.assertEqual(denied.returncode,1)
+                self.assertEqual(json.loads(denied.stdout)["error"]["code"],"POLICY_DENIED")
+            driven={**env,"CHECK_DOUBLE_CLICK":"1"}
+            result=subprocess.check_output([desktop,"--headed",*click],cwd=stage,env=driven,timeout=10,text=True)
+            data=json.loads(result)["data"]
+            self.assertEqual((data["x"],data["y"],data["count"]),(40,50,2))
+            self.assertEqual(data["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+            rpc_click={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_mouse_click",
+                       "arguments":{"xy":"40,50","button":"right","count":2,"modifiers":["shift"]}}}
+            reply=subprocess.check_output([desktop,"--headed","mcp"],cwd=stage,env=driven,timeout=10,
+                                          input=json.dumps(rpc_click)+"\n",text=True)
+            self.assertEqual(json.loads(reply)["result"]["structuredContent"]["data"],data)
+            for count in ("0","101"):
+                failed=subprocess.run([desktop,"--headed","mouse-click","--xy","40,50","--count",count],
+                                      cwd=stage,env=env,timeout=10,text=True,capture_output=True)
+                self.assertEqual(json.loads(failed.stdout)["error"]["code"],"INVALID_ARGS")
+
+
 if __name__ == "__main__":
     unittest.main()

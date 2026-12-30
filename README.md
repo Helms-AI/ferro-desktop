@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 42 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -545,6 +545,8 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `list-displays` | `desktop_list_displays` | Active displays in primary-first order, with IDs, point bounds and backing scales |
 | `screenshot [--app NAME] [--window-id ID] [PATH]` | `desktop_screenshot` | PNG from one window or a display selected via `--screen N` |
 | `call get_window_state JSON` | `get_window_state` | Accessibility tree, filtered control references and optional window PNG by PID and numeric window ID |
+| `--headed mouse-click --xy X,Y` | `desktop_mouse_click` | Send physical clicks at a point. Verify the effect separately. |
+| `mouse-down` and `mouse-up` | `desktop_mouse_down` and `desktop_mouse_up` | Validate the request and refuse stateless holds. |
 | `--headed mouse-move --xy X,Y` | `desktop_mouse_move` | Glide to a point with visible feedback. Requires explicit host opt-in. |
 | `call get_desktop_state JSON` | `get_desktop_state` | Main display dimensions or pointer position without an image |
 | `call click JSON` | `click` | One background AXPress on a supported element token |
@@ -1218,6 +1220,16 @@ To remove matching visible alerts, use
 `desktop_dismiss_all_notifications` on a headed server. Omitting the app
 includes every visible app. Check `failed_count` and `failures` before
 deciding what to do next.
+
+### Physical clicks on macOS
+
+Prefer a reference-based click when an accessible control is available.
+With explicit consent, use `--headed mouse-click --xy X,Y` or start the
+MCP host with `--headed` for `desktop_mouse_click`. Choose `left`, `right`
+or `middle` with `--button`. The default is a single left click.
+Use `--count` for 1 to 100 clicks and repeat `--modifiers` for distinct
+keys. A successful response means Ferro posted the event sequence.
+Check the application state before taking another action.
 
 ### Stateless mouse holds on macOS
 

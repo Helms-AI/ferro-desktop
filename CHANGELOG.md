@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.148.0
+
+- Add macOS coordinate clicks to the CLI and MCP with explicit headed
+  access, button selection, click counts and modifier keys. Report the
+  application effect as unverified.
+
 ## 0.147.0
 
 - Validate mouse-down and mouse-up requests on macOS and explain why
