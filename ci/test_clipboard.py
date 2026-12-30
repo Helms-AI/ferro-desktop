@@ -1,5 +1,6 @@
 """Exercise both clipboard protocols on a process-private AppKit pasteboard."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -63,6 +64,70 @@ class Clipboard(unittest.TestCase):
         for line in lines[:-1]:
             self.assertEqual(json.loads(line)["error"]["code"], -32602)
         self.assertEqual(json.loads(lines[-1])["result"]["structuredContent"]["data"]["text"],"private 🐚")
+
+    def test_file_races(self) -> None:
+        calls = [("desktop_clipboard_set", {"file_url":[str(self.driver)]}), ("desktop_clipboard_get", {})]
+        payload = "".join(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                     "params":{"name":name,"arguments":args}})+"\n"
+                          for i,(name,args) in enumerate(calls))
+        for race in (False,True):
+            env = {**os.environ,"FERRO_TEST_FAILED_WRITE":"1"}
+            if race:
+                env["FERRO_TEST_RACE"] = "1"
+            result = subprocess.run([self.driver,"mcp"], input=payload, env=env, text=True,
+                                    capture_output=True, check=True, timeout=10)
+            write, read = [json.loads(row)["result"]["structuredContent"] for row in result.stdout.splitlines()]
+            self.assertEqual(write["error"]["disposition"]["retry"], "unsafe")
+            self.assertEqual(read["data"], {"type":"text","text":"another owner"} if race else {"type":"text","found":False})
+        stale = subprocess.run([self.driver,"clipboard-get","--format=fileurls"], text=True,
+                               env={**os.environ,"FERRO_TEST_READ_RACE":"1"}, capture_output=True, timeout=10)
+        self.assertEqual(stale.returncode, 1)
+        self.assertEqual(json.loads(stale.stdout)["error"]["code"], "ACTION_FAILED")
+
+    def test_untrusted_urls(self) -> None:
+        for seed in ("file://example.org/private", "file:///private%00suffix", "embedded-nul"):
+            with self.subTest(seed=seed):
+                result = subprocess.run([self.driver, "clipboard-get", "--format", "file_urls"],
+                                        env={**os.environ,"FERRO_TEST_FILE_URL":seed},
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"], "ACTION_FAILED")
+                self.assertNotIn("private",result.stdout + result.stderr)
+
+    def test_file_urls(self) -> None:
+        first = self.driver.parent / "private #🐚%20.txt"
+        first.touch()
+        alias = self.driver.parent / "link"
+        alias.symlink_to(first)
+        paths = [str(first), str(alias), str(first)]
+        get = ("desktop_clipboard_get", {"format":"file-urls"})
+        calls: list[tuple[str, dict[str, str | list[str]]]] = [
+            get, ("desktop_clipboard_set", {"file_url": paths}), get,
+            ("desktop_clipboard_set", {"file_url": [str(first), str(first)+"missing"]}), get,
+            ("clipboard_write", {"file_path": str(alias)}), get,
+            ("clipboard_write", {"file_path": str(first.parent)}),
+            ("clipboard_write", {"file_path": str(alias), "text":"bad"}),
+            ("desktop_clipboard_set", {"file_url": []}),
+            ("desktop_clipboard_set", {"file_url": [str(first)] * 1025}), get,
+        ]
+        frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                              "params":{"name":name,"arguments":args}}, ensure_ascii=False)
+                  for i,(name,args) in enumerate(calls)]
+        lines = self.invoke("mcp", payload="\n".join(frames)+"\n").splitlines()
+        self.assertEqual(len(lines), len(calls))
+        replies = [json.loads(line) for line in lines]
+        self.assertEqual(replies[0]["result"]["structuredContent"]["data"], {"found":False,"type":"file_urls"})
+        self.assertEqual(replies[1]["result"]["structuredContent"]["data"]["type"], "file_urls")
+        for index in (2,4,6,11):
+            self.assertEqual(replies[index]["result"]["structuredContent"]["data"],
+                             {"type":"file_urls","file_urls":paths if index < 6 else [str(first.resolve())]})
+        self.assertEqual(replies[5]["result"]["structuredContent"]["written_type"], "file_url")
+        for index in (1,3,5,7,8,9,10):
+            self.assertNotIn("private", lines[index])
+            if index not in (1,5):
+                self.assertTrue("error" in replies[index] or replies[index]["result"]["isError"])
+        self.assertEqual(json.loads(self.invoke("clipboard-set","--file-url",str(first),"--file-url",str(alias)))["data"]["type"],"file_urls")
+        self.assertEqual(json.loads(self.invoke("clipboard-get","--format=file-urls"))["data"]["found"],False)
 
     def test_mcp(self) -> None:
         calls: list[tuple[str, dict[str, str | bool]]] = [

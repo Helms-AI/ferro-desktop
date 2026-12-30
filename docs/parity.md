@@ -1190,3 +1190,28 @@ The tests do not read the user's clipboard or establish full parity.
 Image and file transfer, automatic format selection, cross-process input
 leases, helper deadlines, restricted policy and the Linux and Windows
 providers remain open. The Cua embedded catalog is unchanged.
+
+## 0.57.0 · File references on macOS arm64
+
+Run `python3 -B ci/test_clipboard.py` with the macOS compiler staged.
+The [private pasteboard fixture](../tests/fixtures/private_pasteboard.m)
+keeps the user's clipboard isolated. The tests check CLI and MCP file
+lists, Unicode, percent encoding, duplicate paths, Cua symlink resolution,
+redacted failures, mixed inputs, overlong lists and missing files.
+A simulated change during format discovery must fail the read. Failed
+writes clear partial content only while the revision still matches.
+Literal and escaped NUL characters and remote URL hosts fail closed.
+
+This verifies Ferro against the pinned contracts on a private board.
+Live cross-application transfers, helper leases, hard deadlines, policy,
+image and auto modes, exact error envelopes and other platforms remain
+open. Agent-desktop currently takes file arguments ahead of positional
+text. Ferro rejects mixed writes to avoid silently discarding input.
+
+The [agent-desktop comparison](https://github.com/vercel-labs/agent-desktop/compare/b0b7277bea09b770ef9d1fb45aad667bc432cd57...433a9ca3624e44ebdd56827e9b5017fb19803a32)
+spans 179 commits. Its macOS file URL implementation matches the pin,
+but newer clipboard writes require an interaction policy check.
+The [Cua comparison](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8c1d9816a677ded88f88e55501b79eefdaeb3cc9)
+spans 284 commits. Core and macOS clipboard implementations match the pin.
+The contract manifest changed. Both repositories exceeded the comparison
+file limit, so these direct file checks leave broader drift unresolved.

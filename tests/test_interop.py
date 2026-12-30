@@ -45,7 +45,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.56.0",
+                "version": "0.57.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -129,7 +129,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.56.0"})
+                             {"name": "ferro-desktop", "version": "0.57.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -256,9 +256,11 @@ class Interop(unittest.TestCase):
         self.assertFalse(tools["clipboard_read"]["annotations"]["idempotentHint"])
         self.assertFalse(tools["clipboard_read"]["inputSchema"]["properties"]["include_text"]["default"])
         self.assertTrue(tools["clipboard_write"]["annotations"]["idempotentHint"])
-        self.assertEqual(tools["clipboard_write"]["capabilities"], ["clipboard.write", "clipboard.write.text", "clipboard.types"])
+        self.assertEqual(tools["clipboard_write"]["capabilities"], ["clipboard.write", "clipboard.write.text", "clipboard.write.file_url", "clipboard.types"])
         self.assertFalse(tools["clipboard_write"]["annotations"]["readOnlyHint"])
-        self.assertEqual(tools["clipboard_write"]["inputSchema"]["required"], ["text"])
+        self.assertEqual(tools["clipboard_write"]["inputSchema"]["oneOf"], [{"required":["text"]},{"required":["file_path"]}])
+        self.assertIn("file-urls",tools["desktop_clipboard_get"]["inputSchema"]["properties"]["format"]["enum"])
+        self.assertEqual(tools["desktop_clipboard_set"]["inputSchema"]["properties"]["file_url"]["items"], {"type":"string"})
 
     def test_display_discovery(self) -> None:
         frame = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'

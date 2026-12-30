@@ -1,0 +1,79 @@
+namespace desktop;
+
+pub fn file_format(value: str) -> bool {
+    value == "file-urls" || value == "file_urls" || value == "fileurls"
+}
+
+pub fn clipboard_paths(board: Ptr) -> str {
+    let revision: i64 = send_integer(board, selector("changeCount"))
+    let kind: Ptr = ns_string("public.file-url")
+    let types: Ptr = send_object(board, selector("types"))
+    if send_integer(board, selector("changeCount")) != revision { return "" }
+    if send_contains(types, selector("containsObject:"), kind) == 0u8 { return "[]" }
+    let items: Ptr = send_object(board, selector("pasteboardItems"))
+    if items.is_null() || CFArrayGetCount(items) > 1024i64 { return "" }
+    let output: str = "["
+    let index: i64 = 0i64
+    let total: i64 = 0i64
+    while index < CFArrayGetCount(items) {
+        let item: Ptr = CFArrayGetValueAtIndex(items, index)
+        index = index + 1i64
+        let encoded: Ptr = send_argument(item, selector("stringForType:"), kind)
+        if encoded.is_null() { continue }
+        let units: i64 = send_integer(encoded, selector("length"))
+        total = total + units
+        if units > 16384i64 || total > 1000000i64 { return "" }
+        if send_integer(ns_string(native_text(encoded)), selector("length")) != units { return "" }
+        if send_contains(encoded, selector("hasPrefix:"), ns_string("file:///")) == 0u8 || send_contains(encoded, selector("containsString:"), ns_string("%00")) != 0u8 { return "" }
+        let url: Ptr = send_argument(objc_getClass("NSURL".as_cstr()), selector("URLWithString:"), encoded)
+        let path: Ptr = send_object(url, selector("path"))
+        let text: str = native_text(path)
+        if text == "" || text.byte(0u64) != 47u8 || send_contains(path, selector("isEqualToString:"), ns_string(text)) == 0u8 { return "" }
+        if output.len() > 1u64 { output.push(",") }
+        output.push(quoted(text))
+    }
+    if send_integer(board, selector("changeCount")) != revision { return "" }
+    output.push("]")
+    output
+}
+
+// Validate the entire list and prepare its expected readback before claiming ownership.
+pub fn clipboard_files(board: Ptr, raw: str, single: bool) -> i32 {
+    let urls: Ptr = class_call("NSMutableArray", "array")
+    let manager: Ptr = class_call("NSFileManager", "defaultManager")
+    let expected: str = "["
+    let pos: u64 = whitespace(raw, 1u64)
+    let total: i64 = 0i64
+    while pos < raw.len() - 1u64 {
+        if raw.byte(pos) != 34u8 || CFArrayGetCount(urls) >= 1024i64 { return -10i32 }
+        let stop: u64 = string_end(raw, pos)
+        let text: str = decode_target(fragment(raw, pos, stop))
+        if text == "" || text.byte(0u64) != 47u8 { return -10i32 }
+        let path: Ptr = ns_string(text)
+        if send_integer(path, selector("length")) > 16384i64 || send_contains(manager, selector("fileExistsAtPath:"), path) == 0u8 { return -10i32 }
+        if single {
+            path = send_object(path, selector("stringByResolvingSymlinksInPath"))
+            let attrs: Ptr = file_query(manager, selector("attributesOfItemAtPath:error:"), path, Ptr.null())
+            if native_text(send_object(attrs, selector("fileType"))) != "NSFileTypeRegular" { return -10i32 }
+        }
+        let url: Ptr = send_argument(objc_getClass("NSURL".as_cstr()), selector("fileURLWithPath:"), path)
+        let units: i64 = send_integer(send_object(url, selector("absoluteString")), selector("length"))
+        total = total + units
+        if units <= 0i64 || units > 16384i64 || total > 1000000i64 { return -10i32 }
+        if expected.len() > 1u64 { expected.push(",") }
+        expected.push(quoted(native_text(send_object(url, selector("path")))))
+        append_object(urls, selector("addObject:"), url)
+        pos = whitespace(raw, stop)
+        if pos == raw.len() - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    expected.push("]")
+    if CFArrayGetCount(urls) == 0i64 { return -10i32 }
+    let revision: i64 = send_integer(board, selector("clearContents"))
+    if revision < 0i64 || send_integer(board, selector("changeCount")) != revision { return clipboard_unverified(3u64) }
+    if send_contains(board, selector("writeObjects:"), urls) == 0u8 { return clipboard_cleanup(board, revision) }
+    let actual: str = clipboard_paths(board)
+    if send_integer(board, selector("changeCount")) != revision { return clipboard_unverified(3u64) }
+    if actual != expected { return clipboard_cleanup(board, revision) }
+    0i32
+}

@@ -7,6 +7,7 @@ if [ "$(uname -sm)" != "Darwin arm64" ]; then
 fi
 mkdir -p .build/release plugin/runtime
 sh ci/ferro-macos.sh
+python3 -B ci/test_clipboard.py
 .build/release/ferro test src/highlight_timing.ferro
 .build/release/ferro test src/tree_reads.ferro
 .build/release/ferro test embedded/ref_layout.ferro
