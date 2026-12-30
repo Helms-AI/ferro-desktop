@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Scrolling and page feedback** — Rerun the WebKit scroll and two page feedback tests. [Current checks](#screens-and-browsers)
+> **Working now · Full macOS regression run** — Check the 0.172.0 candidate against the 0.171.0 failures, including profile feedback. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -21,7 +21,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
-- [ ] Verify stability in a full run. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
+- [ ] **Working now · Full macOS regression run** — Verify stability on the [0.172.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/154). On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -65,11 +65,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
-- [x] 0.172.0 WebKit — CLI search, Cua tree output, protected fields, text and window waits and delayed cross-process links passed in the production build.
+- [ ] Resolve 12 browser failures or errors in the full 0.172.0 run. Cua tree CLI, secure fields, delayed links and text waits failed after passing in isolation. Inspect the failing operations before assigning causes.
 - [x] 0.172.0 checkbox search — CLI and MCP state counts agreed after batching. Check and uncheck both changed the next search result. The native fixture also passed with rejected and short batches.
-- [x] 0.172.0 WebKit — All six production tests passed together three times, including normalized text waits, delayed links and checkbox searches. Cold-start stability is tracked under window accessibility.
+- [x] 0.172.0 targeted WebKit checks — CLI search, Cua tree output, secure fields, text and window waits, delayed links and checkbox searches passed together three times. Cold-start stability is tracked under window accessibility.
 - [x] 0.172.0 text wait deadlines — The delayed native read now returns `TIMEOUT` after one batch. It previously reported success after expiry.
-- [ ] **Working now · Scrolling and page feedback** — Recheck WebKit scrolling and three page feedback reports with existing deadlines.
+- [x] 0.172.0 WebKit scrolling and standard page feedback passed. Profile focus, value editing and scroll-to also passed.
+- [ ] Profile page feedback still missed the glow or cursor in the CLI, MCP or click sequence. Isolate the failing action.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
 ### Controls and text
