@@ -118,7 +118,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 mixed settings — Both MCP profiles matched Cua for shared depth, private screenshot overrides, out-of-range values, resets and ignored nonnumeric sizes. All 20 lifecycle tests passed, including rollback on storage refusal.
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
-- [ ] **Working now · Packed screenshot settings** — Compare `image.format` and `image.quality` in new packed MCP sessions. Check PNG and JPEG bytes, resets and quality limits.
+- [ ] **Working now · Packed screenshot settings** — Match `image.format` and `image.quality` across connections, including resets and invalid updates. Pinned Cua defaults to PNG and quality 85.
 - [ ] Check recovery and badge persistence on Windows and Linux.
 - [ ] Verify cursor rendering, session labels and visibility on each platform.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
@@ -131,7 +131,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] MCP — 4 MiB request boundary and recovery on macOS, Linux X11 and Windows. 0.157.0
 - [x] MCP — Eight concurrent duration waits and overload refusal on macOS. 0.158.0
 - [x] Embedded clients — C header inventories, macOS native handles and debug callbacks. 0.12.0–0.14.0, 0.122.0–0.123.0, 0.132.0
-- [ ] Verify global flags, cross-platform identity, packed and legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
+- [ ] Packed MCP `apps` — Compare application selection, focus, launch and failures.
+- [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
+- [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
+- [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
+- [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
 
