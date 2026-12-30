@@ -147,6 +147,7 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
 }
 
 pub struct WalkDiagnostics {
+    pub include: bool,
     pub visited: u64,
     pub pending: u64,
     pub elapsed: u64,
@@ -163,7 +164,7 @@ pub fn projected_tree(tree: TreeOutput, id: str, complete: bool, revision: str, 
     let output: str = "\"snapshot_id\":\"${id}\"${presentation},\"element_count\":${n},\"returned_element_count\":${returned},\"total_element_count\":${n},\"elements_complete\":${done},\"truncated\":${truncated},\"ui_tree_revision\":${revision}"
     let timeout: u64 = tree.limits.timeout
     output.push(",\"timeout_ms\":${timeout}")
-    if format == "full" {
+    if stats.include {
         let visited: u64 = stats.visited
         let pending: u64 = stats.pending
         let elapsed: u64 = stats.elapsed

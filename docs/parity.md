@@ -9,9 +9,9 @@
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.81.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.81.0) carries 0.149.0. A fresh Codex install matched runtime and headers, reported 60 tools and passed the private clipboard checks. [#161](https://github.com/Helms-AI/ferro-marketplace/pull/161), [#162](https://github.com/Helms-AI/ferro-marketplace/pull/162) and [#163](https://github.com/Helms-AI/ferro-marketplace/pull/163) delivered 0.139.0, 0.144.0 and 0.149.0 respectively. The delayed 0.147.0 proposal was superseded. [#166](https://github.com/Helms-AI/ferro-marketplace/pull/166) subsequently merged 0.150.0 to marketplace main.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#143](https://github.com/Helms-AI/ferro-desktop/pull/143) merged in order after required checks passed, through 0.162.0. Package verification is tracked separately.
-- **In development** — 0.163.0 matched eight Cua walk budgets. Local offline tests and Windows object compilation passed. The full regression run remains open.
+- **Marketplace** — [0.82.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.82.0) carries 0.163.0 via [#172](https://github.com/Helms-AI/ferro-marketplace/pull/172) and [#173](https://github.com/Helms-AI/ferro-marketplace/pull/173). A fresh Codex install matched the headers and platform runtimes, reported 65 tools and passed private clipboard checks. Marketplace main CI passed.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#144](https://github.com/Helms-AI/ferro-desktop/pull/144) merged in order after required checks passed, through 0.163.0. Package verification is tracked separately.
+- **Verification in progress** — 0.163.0 passed hosted checks and matched eight Cua walk budgets. Local live regressions under load remain open. A repeat missed fixture content or responses on all five browser checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -49,11 +49,12 @@ published archives separately from development results.
 | [0.160.0](https://github.com/Helms-AI/ferro-desktop/pull/141) | Session screenshot limits matched Cua in isolated legacy and text-only calls on macOS. | Decoded fixture images passed at 128 pixels, with a 160-pixel override and a larger sibling capture. The write schema only exposes the dimension and session. |
 | [0.161.0](https://github.com/Helms-AI/ferro-desktop/pull/142) | macOS CLI and paired MCP query limits passed. A one-match search found button 275 and a separate CLI process resolved its reference. Hosted checks passed. | Initial default-timeout comparisons returned partial trees under load. The unchanged baseline passed on retest. Cross-platform parity remains open. |
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
-| 0.163.0 | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
+| [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
+| 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. The broader browser test timed out waiting for fixture text. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[f907ae75](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...f907ae754b3eaf434320e096ab187166f416ca55),
-410 commits ahead of the pin. The latest commit releases cua-spacesd 0.28.4. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
+417 commits ahead of the pin. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
@@ -216,7 +217,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 - [ ] `get_agent_cursor_state`
 - [ ] `get_desktop_state` — display and pointer metadata on macOS and X11.
 - [ ] `get_session`
-- [ ] `get_window_state` — macOS tree searches and cross-process references in 0.161.0, full tree formats in 0.162.0 and partial walk diagnostics in 0.163.0. Verify timeouts, stale references, incremental reads, background input metadata and other platforms.
+- [ ] `get_window_state` — macOS tree searches and cross-process references in 0.161.0, full tree formats in 0.162.0 and partial walk diagnostics in 0.163.0 and verbose parsing in 0.164.0. Verify timeouts, stale references, incremental reads, background input metadata and other platforms.
 - [ ] `hover`
 - [ ] `invoke_menu`
 - [ ] `list_apps` — macOS inventory and lifecycle examples below.
@@ -242,6 +243,7 @@ Reconcile the [MCP catalog](https://cua.ai/docs/cua-driver/reference/mcp-tools) 
 - [ ] Linux parallel pointer operations
 - [ ] Check reuse of the active input gate for focused Wayland clicks against [11477](https://github.com/trycua/cua/pull/11477).
 - [ ] Check paint-triggered wakeups and native press verification against [11448](https://github.com/trycua/cua/pull/11448).
+- [ ] Check stale skill detection, update behavior and CLI reporting against [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Daemon lifecycle, embedded host, permission manifests and session recovery
 
 ## Evidence required per case
@@ -3116,3 +3118,22 @@ for WebKit. Four CLI cases failed to observe the expected fixture text.
 One partial read reported a timeout before reaching its node budget.
 The offline suite and Windows object compilation passed. Live regression
 verification remains open.
+
+## 0.164.0 — Verbose Cua tree reads
+
+The first MCP checks failed in standard, legacy and text-only modes.
+All three passed after adding the boolean option. Malformed and duplicate
+values are rejected. Seven tree tests passed after correcting the case
+where only full output enabled diagnostics. Verbose reads retain the
+requested format and ordinary budget, including explicit limits.
+
+All 31 interop tests passed. Two runs against the pinned driver matched
+with verbose off and on in a one-node native read. Both retained markdown
+and the requested limit. The dedicated WebKit check matched the pin
+at three nodes with verbose off and on. Both dedicated comparisons
+passed together after the fixture setup was factored out.
+
+The broader browser test twice timed out waiting for Search catalog.
+CLI limits, tree output and full formats passed. The partial reference
+and default budget cases timed out. Response notes,
+background input metadata and incremental reads still need verification.
