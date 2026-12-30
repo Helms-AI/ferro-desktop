@@ -14,6 +14,7 @@ pub struct References {
     // Owned by serve. Replacing a native selection preserves the connection history.
     pub history: Ptr,
     pub sessions: StdioSessions,
+    pub packed: PackedSelection,
     pub text_only: bool,
     pub limits: TreeLimits,
     pub tokens: str,
@@ -28,7 +29,7 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { text_only:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { packed:PackedSelection { enabled:false,pid:0i32,instance:"" },text_only:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {

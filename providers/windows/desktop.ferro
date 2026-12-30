@@ -1,6 +1,8 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.177.0" }
+pub fn product_version() -> str { "0.178.0" }
+
+pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str { "" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")

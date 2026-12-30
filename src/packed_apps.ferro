@@ -1,0 +1,130 @@
+namespace desktop;
+
+pub struct PackedSelection { pub enabled: bool, pub pid: i32, pub instance: str }
+
+pub fn packed_message(request: RequestContext, message: str, failed: bool) -> str {
+    let text: str = quoted(message)
+    let error: str = if failed { ",\"isError\":true" } else { "" }
+    rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${text}}]${error}}")
+}
+
+pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str {
+    if !refs.packed.enabled { return "" }
+    if method == "\"tools/list\"" {
+        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List visible apps or select a PID. Focus is disabled.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
+    }
+    if method != "\"tools/call\"" { return "" }
+    if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
+    let args: str = member(params,"arguments")
+    if args == "" { args = "{}" }
+    let i: u64 = 1u64
+    let seen: u64 = 0u64
+    if args.byte(0u64) != 123u8 { return rpc_error(request.id,32602u32,"Invalid apps request, nothing sent: invalid type") }
+    while i < args.len() {
+        i = whitespace(args,i)
+        if args.byte(i) == 125u8 { break }
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        let bit: u64 = if key == "select" { 1u64 } else if key == "focus" { 2u64 } else if key == "launch" { 4u64 } else { 0u64 }
+        if bit == 0u64 || (seen & bit) != 0u64 { return rpc_error(request.id,32602u32,"Invalid apps request, nothing sent: unknown or duplicate field") }
+        seen = seen | bit
+        i = whitespace(args,value_end(args,whitespace(args,whitespace(args,end)+1u64),0u64))
+        if args.byte(i) != 44u8 { break }
+        i = i + 1u64
+    }
+    let raw: str = member(args,"select")
+    let focus: str = member(args,"focus")
+    let launch: str = member(args,"launch")
+    let pid: u64 = sdk_decimal(raw)
+    if (!sdk_optional_null(raw) && ((pid == 0u64 && raw != "0") || pid > 4294967295u64)) || (focus != "" && focus != "false" && focus != "true") || (!sdk_optional_null(launch) && launch.byte(0u64) != 34u8) {
+        return rpc_error(request.id,32602u32,"Invalid apps request, nothing sent: invalid type")
+    }
+    if focus == "true" { return packed_message(request,"Window focus is disabled.",true) }
+    if !sdk_optional_null(launch) {
+        if !sdk_optional_null(raw) { return packed_message(request,"use either select or launch",true) }
+        return packed_message(request,"Launch is unavailable.",true)
+    }
+    if sdk_optional_null(raw) { return packed_inventory(request,0i32,mut refs.packed) }
+    if pid == 0u64 || pid > 2147483647u64 { return packed_missing(request) }
+    return packed_inventory(request,pid.to_i32(),mut refs.packed)
+}
+
+pub fn packed_missing(request: RequestContext) -> str {
+    packed_message(request,"no visible window for that process. Call apps to list apps",true)
+}
+
+// WindowServer orders on-screen windows front to back. Keep each process once.
+pub fn packed_owner(info: Ptr) -> i32 {
+    let pid: i32 = send_pid(dictionary_value(info,"kCGWindowOwnerPID"),selector("intValue"))
+    if pid <= 0i32 || pid == getpid() || window_number(info) <= 0i64 { return 0i32 }
+    if send_integer(dictionary_value(info,"kCGWindowLayer"),selector("integerValue")) != 0i64 { return 0i32 }
+    pid
+}
+
+pub fn packed_row(all: Ptr, start: i64, pid: i32, app: str) -> str {
+    let windows: str = ""
+    let front: i64 = window_number(CFArrayGetValueAtIndex(all,start))
+    let label: str = ""
+    let i: i64 = start
+    while i < CFArrayGetCount(all) {
+        let info: Ptr = CFArrayGetValueAtIndex(all,i)
+        if packed_owner(info) == pid {
+            let id: i64 = window_number(info)
+            let title: str = quoted(scalar_prefix(native_text(dictionary_value(info,"kCGWindowName")),80u64))
+            let first: str = if i == start { "true" } else { "false" }
+            if i == start { label = title } else { windows.push(",") }
+            windows.push("{\"window_id\":${id},\"title\":${title},\"front\":${first}}")
+        }
+        i = i + 1i64
+    }
+    let name: str = quoted(app)
+    "{\"pid\":${pid},\"app\":${name},\"windows\":[${windows}],\"window_id\":${front},\"title\":${label}}"
+}
+
+pub fn packed_inventory(request: RequestContext, target: i32, mut selection: PackedSelection) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let all: Ptr = CGWindowListCopyWindowInfo(17u32,0u32)
+    if all.is_null() {
+        objc_autoreleasePoolPop(pool)
+        return packed_message(request,"Window inventory unavailable",true)
+    }
+    let response: str = packed_visible(request,all,target,mut selection)
+    CFRelease(all)
+    objc_autoreleasePoolPop(pool)
+    response
+}
+
+pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, mut selection: PackedSelection) -> str {
+    let rows: str = ""
+    let seen: [i32; 50] = [0i32; 50]
+    let count: u64 = 0u64
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(all) && count < 50u64 {
+        let info: Ptr = CFArrayGetValueAtIndex(all,i)
+        let pid: i32 = packed_owner(info)
+        if pid > 0i32 && (target == 0i32 || target == pid) {
+            let name: str = native_text(dictionary_value(info,"kCGWindowOwnerName"))
+            if target == pid {
+                let instance: str = process_instance(pid)
+                if instance == "" { return packed_missing(request) }
+                selection.pid = pid
+                selection.instance = instance
+                return packed_message(request,"Selected ${name} (pid ${pid}).",false)
+            }
+            let duplicate: bool = false
+            for j in 0..count { if seen[j] == pid { duplicate = true } }
+            if !duplicate {
+                if count > 0u64 { rows.push(",") }
+                rows.push(packed_row(all,i,pid,name))
+                seen[count] = pid
+                count = count + 1u64
+            }
+        }
+        i = i + 1i64
+    }
+    if target != 0i32 { return packed_missing(request) }
+    let selected: str = "none"
+    let owner: i32 = selection.pid
+    if owner > 0i32 && process_instance(owner) == selection.instance { selected = "${owner}" }
+    packed_message(request,"Apps with visible windows, frontmost first: [${rows}]. Selected: ${selected}. Select one with {\"select\":PID}.",false)
+}

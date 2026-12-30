@@ -46,6 +46,8 @@ pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut ref
     if method == "\"server/discover\"" { return discover(request) }
     if method == "\"ping\"" { return rpc_result(request, "{}") }
     if method == "\"initialize\"" { return initialize(request, params) }
+    let profile: str = profile_response(request,method,params,mut refs)
+    if profile != "" { return profile }
     if method == "\"tools/list\"" {
         return rpc_result(request, tool_catalog(legacy))
     }

@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.178.0
+
+- List visible macOS windows by application and select a process with
+  `mcp --packed-mcp`. Selection is private to the connection. This
+  preview does not grant focus, launch or computer control.
+
 ## 0.177.0
 
 - Recheck the macOS target window once when reading its parent returns
