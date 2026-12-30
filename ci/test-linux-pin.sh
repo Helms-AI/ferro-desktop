@@ -24,5 +24,6 @@ docker run --rm -i --platform linux/arm64 --network none --cap-drop ALL --read-o
     export FERRO_TEST_RUNTIME=/tmp/ferro-desktop
     export AGENT_DESKTOP_LINUX=/tmp/.build/linux-pin/agent-desktop
     FERRO_PRIVATE_XVFB=1 xvfb-run -a python3 -B ci/test_randr.py -v
+    FERRO_PRIVATE_XVFB=1 dbus-run-session -- xvfb-run -a python3 -B ci/test_linux.py -v LinuxDesktop.test_inventory_unmanaged
     FERRO_TEST_WM=1 FERRO_PRIVATE_XVFB=1 dbus-run-session -- xvfb-run -a sh -ec "openbox >/dev/null 2>&1 & sleep .35; python3 -B ci/test_linux.py -v"
 ' <"$stage/payload.tar"

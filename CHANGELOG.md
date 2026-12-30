@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.90.0
+
+- On unmanaged X11, refuse app and window listings when a visible
+  accessibility frame lacks a native client list. Cua-style window
+  inspection keeps its separate X11 tree fallback.
+
 ## 0.89.0
 
 - Set a deadline for `list-apps` with `--timeout-ms` or use `timeout_ms`

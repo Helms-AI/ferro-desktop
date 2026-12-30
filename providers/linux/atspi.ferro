@@ -81,14 +81,15 @@ pub fn linux_observe(command: str, query: str, mut refs: References) -> str {
 }
 
 pub fn linux_query(command: str, query: str, requested: str, options: SnapshotQuery, mut refs: References) -> str {
-    linux_query_until(command,query,requested,options,0u64,mut refs)
+    linux_query_until(command,query,requested,options,0u64,false,mut refs)
 }
 
 pub fn linux_listing(command: str, listing: InventoryRequest, mut refs: References) -> str {
     let timeout: u64 = listing.timeout
     if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
     let start: u64 = monotonic_ms()
-    let result: str = linux_query_until(command,listing.app,"",default_query(),start+timeout,mut refs)
+    let unverified: bool = missing_client_list()
+    let result: str = linux_query_until(command,listing.app,"",default_query(),start+timeout,unverified,mut refs)
     // AT-SPI timeouts are process-wide. Restore normal values before serving another call.
     if !refs.root.is_null() { atspi_set_timeout(1000i32,2000i32) }
     let elapsed: u64 = monotonic_ms()-start
@@ -107,7 +108,7 @@ pub fn atspi_window_budget(deadline: u64) -> bool {
     true
 }
 
-pub fn linux_query_until(command: str, query: str, requested: str, options: SnapshotQuery, deadline: u64, mut refs: References) -> str {
+pub fn linux_query_until(command: str, query: str, requested: str, options: SnapshotQuery, deadline: u64, unverified: bool, mut refs: References) -> str {
     if refs.root.is_null() {
         let status: i32 = atspi_init()
         if status == 0i32 || status == 1i32 {
@@ -140,6 +141,10 @@ pub fn linux_query_until(command: str, query: str, requested: str, options: Snap
                     atspi_accessible_clear_cache(child)
                     let rows: str = linux_window_rows(child, name, pid, instance, deadline)
                     if rows != "" {
+                        if unverified {
+                            g_object_unref(child)
+                            return unproven_frame(command,pid)
+                        }
                         if apps != "" { apps.push(",") }
                         apps.push(rows)
                     }
@@ -149,6 +154,10 @@ pub fn linux_query_until(command: str, query: str, requested: str, options: Snap
                 } else {
                     let title: str = quoted(name)
                     let mode: str = if atspi_accessible_get_child_count(child, Ptr.null()) > 0i32 { "foreground" } else { "background" }
+                    if unverified && mode == "foreground" {
+                        g_object_unref(child)
+                        return unproven_frame(command,pid)
+                    }
                     if apps != "" { apps.push(",") }
                     apps.push("{\"pid\":${pid},\"name\":${title},\"presentation\":\"${mode}\",\"process_instance\":\"${instance}\"}")
                 }
@@ -160,7 +169,10 @@ pub fn linux_query_until(command: str, query: str, requested: str, options: Snap
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-apps\",\"data\":{\"apps\":[${apps}]}}"
     }
     if command == "list-windows" {
-        if query != "" && matches == 0i32 { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }
+        if query != "" && matches == 0i32 {
+            let message: str = quoted("No running application matches '${query}'")
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"list-windows\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${message},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+        }
         return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-windows\",\"data\":[${apps}]}"
     }
     if selected.is_null() { return linux_failure(command, "APP_NOT_FOUND", "No matching application") }

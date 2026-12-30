@@ -1862,9 +1862,9 @@ commits ahead of the pin. agent-desktop remained at 433a9ca.
 The paired Openbox test exposed integer JSON bounds where the pin emits
 floating-point coordinates. Linux window rows now retain the decimal
 part. The standalone Xvfb probe without a window manager also exposed
-an open difference. For the same GTK fixture the pin returns
-`ACTION_NOT_SUPPORTED` with `native_window_unproven`, while Ferro
-returns AT-SPI rows. Native frame identification needs further testing.
+a difference addressed in 0.90.0. For the same GTK fixture the pin returns
+`ACTION_NOT_SUPPORTED` with `native_window_unproven`, while 0.88.0
+returned AT-SPI rows. Native frame identification needs further testing.
 
 ### Application inventory deadlines (0.89.0)
 
@@ -1875,3 +1875,19 @@ a live process, zero and excessive deadlines. Windows compares rows
 owned by the test process. CLI and MCP use the same parser on each
 platform. Slow system calls, skipped processes, alias collisions and
 unmanaged Linux sessions still need verification.
+
+### Unmanaged X11 inventory (0.90.0)
+
+[Paired GTK probes](../ci/test_linux.py) exercise name-filtered,
+unfiltered and missing-app requests for both inventories in a private
+Xvfb session. CLI and MCP match the pinned CLI errors, including the
+process ID, delivery disposition and missing-app suggestion. Cua-style
+queries and frame readback still use the independent raw X11 tree.
+The guard tests for a nonempty client list. It cannot establish ownership
+or native window type for each frame in a populated list. Helper
+classification, incomplete lists, Wayland and multiple X screens remain
+open.
+
+[Upstream comparison](https://github.com/trycua/cua/compare/8fa3b1286cd9711b095a48529753dc7d5c66e5f9...2b181474c5e4bc318468a4a0e1b100f77140ce07)
+on 2026-12-30 found three further Cua commits, 329 ahead of the pin.
+None touched libs/cua-driver. agent-desktop stayed at 433a9ca.

@@ -102,3 +102,30 @@ pub fn linux_select_window(app: Ptr, count: i32, requested: str) -> Ptr {
     }
     chosen
 }
+
+// An AT-SPI frame needs native client evidence. The Cua window
+// inventory separately supports a raw X11 tree when no manager is present.
+pub fn missing_client_list() -> bool {
+    if std.sys.Env.var("DISPLAY") == "" || std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" { return false }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    if display.is_null() { return true }
+    let atom: u64 = XInternAtom(display,"_NET_CLIENT_LIST".as_cstr(),1i32)
+    let valid: bool = false
+    if atom != 0u64 {
+        let kind: u64 = 0u64
+        let format: i32 = 0i32
+        let count: u64 = 0u64
+        let extra: u64 = 0u64
+        let data: u64 = 0u64
+        let status: i32 = XGetWindowProperty(display,XDefaultRootWindow(display),atom,0i64,1i64,0i32,33u64,mut kind,mut format,mut count,mut extra,mut data)
+        valid = status == 0i32 && kind == 33u64 && format == 32i32 && count == 1u64
+        if data != 0u64 { let _ = XFree(Ptr.from_u64(data)) }
+    }
+    let _ = XCloseDisplay(display)
+    !valid
+}
+
+pub fn unproven_frame(command: str, pid: u32) -> str {
+    let reason: str = "The native window type of accessibility frame owned by pid ${pid} could not be proven"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_NOT_SUPPORTED\",\"message\":\"${reason}\",\"details\":{\"kind\":\"native_window_unproven\"},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
