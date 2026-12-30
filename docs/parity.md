@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window stability** — Trace a one-point width difference during the paired maximize sequence. [Current checks](#apps-and-windows)
+> **Working now · Window stability** — Check foreground and focus reports during the full macOS regression run. [Current checks](#apps-and-windows)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -42,7 +42,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.168.0 fresh macOS fixtures — Focus, front window selection and the embedded action comparison passed on retry. The 11 clipboard checks passed.
 - [x] 0.171.0 macOS window state — AppKit reported the expected state through three minimize and restore cycles per driver. The sibling stayed visible. The minimized inventory and embedded window tests passed on fresh fixtures.
 - [x] 0.171.0 macOS size — Four CLI cycles and four MCP cycles per driver produced the same width after maximize and resize. The sibling remained unchanged.
-- [ ] **Working now · Window stability** — Trace the one-point difference in the paired MCP maximize result. The pinned driver also timed out reading `AXMinimized` (−25204) after a successful minimize.
+- [x] 0.171.0 paired window-state retry — The original CLI and MCP sequence matched exactly, including maximized width and sibling geometry.
+- [ ] **Working now · Window stability** — Recheck focus and foreground detection. The pinned focus and embedded minimize calls failed again, and the witness reported no focused row after a Ferro request. Timing and geometry under load remain open.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -203,8 +204,8 @@ published archives separately from development results.
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
-422 commits ahead of the pin. The two newest commits affect spacesd. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[478fe6bd](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...478fe6bd117db61cb93f7c108315c2920345e67f),
+427 commits ahead of the pin. The five latest commits did not change `libs/cua-driver`. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
