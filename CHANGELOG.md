@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.170.0
+
+- Save and reset the macOS cursor badge preference across sessions.
+  The agent cursor overlay remains unavailable.
+
 ## 0.169.0
 
 - Update screenshot size and tree limits in one macOS MCP call.

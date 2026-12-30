@@ -29,11 +29,16 @@ pub fn settings_database(create: bool) -> Ptr {
 pub fn load_driver_settings(mut config: DriverConfig) {
     let db: Ptr = settings_database(false)
     if db.is_null() { return }
-    let stmt: Ptr = prepare(db,"SELECT setting,value FROM defaults WHERE setting IN ('max_elements','max_depth','timeout_ms','max_image_dimension') AND typeof(value)='text' AND length(CAST(value AS BLOB)) BETWEEN 1 AND 10 AND instr(value,char(0))=0")
+    let stmt: Ptr = prepare(db,"SELECT setting,value FROM defaults WHERE setting IN ('max_elements','max_depth','timeout_ms','max_image_dimension','cursor.badges') AND typeof(value)='text' AND length(CAST(value AS BLOB)) BETWEEN 1 AND 10 AND instr(value,char(0))=0")
     if !stmt.is_null() {
         while sqlite3_step(stmt) == 100i32 {
             let key: str = Ptr.to_str(sqlite3_column_text(stmt,0i32))
             let digits: str = Ptr.to_str(sqlite3_column_text(stmt,1i32))
+            if key == "cursor.badges" {
+                let mode: str = canonical_badge(digits)
+                if mode != "" { config.badges = mode }
+                continue
+            }
             if digits.len() == 0u64 || digits_end(digits,0u64) != digits.len() { continue }
             let n: u64 = decimal_digits(digits)
             if key == "max_image_dimension" && n <= 4294967295u64 { config.maximum = n }
@@ -65,11 +70,11 @@ pub fn write_default(db: Ptr, key: str, value: str) -> bool {
     ok
 }
 
-pub fn save_defaults(walk: SavedWalk, dimension: str) -> bool {
+pub fn save_defaults(walk: SavedWalk, dimension: str, badge: str) -> bool {
     let db: Ptr = settings_database(true)
     if db.is_null() { return false }
     let committed: bool = write_default(db,"max_image_dimension",dimension) &&
-        write_default(db,"max_elements",walk.nodes) && write_default(db,"max_depth",walk.depth) &&
+        write_default(db,"cursor.badges",badge) && write_default(db,"max_elements",walk.nodes) && write_default(db,"max_depth",walk.depth) &&
         write_default(db,"timeout_ms",walk.timeout) && session_sql(db,"COMMIT")
     let _ = sqlite3_close(db)
     committed

@@ -463,7 +463,7 @@ Options shared across these pages include `-h, --help`.
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | local schema |
-| `set_config` | `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `max_image_dimension`, `session` | r2 | `e3b7dbff0c4c` | local schema |
+| `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `max_image_dimension`, `session` | r2 | `231ed5093c50` | local schema |
 | `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | local schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | local schema |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | local schema |
@@ -487,7 +487,7 @@ Options shared across these pages include `-h, --help`.
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
 | `list_sessions` | `cursor`, `limit` | r0 | `ef0f5b6149d8` | local schema |
 | `list_windows` | `app`, `on_screen_only`, `pid`, `session` | r2 | `612f40d35c1c` | local schema |
-| `set_config` | `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `max_image_dimension`, `session` | r2 | `e3b7dbff0c4c` | local schema |
+| `set_config` | `cursor.badges`, `get_window_state.max_depth`, `get_window_state.max_elements`, `get_window_state.timeout_ms`, `max_image_dimension`, `session` | r2 | `231ed5093c50` | local schema |
 | `set_value` | `element_token*`, `pid`, `post_action_wait`, `session`, `ui_tree_revision`, `value*`, `window_id` | r1 | `5f9bfd20d0e0` | local schema |
 | `set_window_frame` | `height*`, `pid*`, `session`, `width*`, `window_id*`, `x*`, `y*` | r1 | `d9a6bc8cc148` | local schema |
 | `start_session` | `cursor_badge`, `session` | r1 | `53610b402405` | local schema |
