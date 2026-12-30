@@ -15,7 +15,8 @@ from test_interop import BINARY
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 
-def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False) -> list[str]:
+def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
+             applications_home: Path | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
             {"select":pid,"focus":True}, {"select":pid}, {"select":0}, {}]
@@ -33,7 +34,7 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
     frames.extend(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
         "params":{"name":"apps","arguments":a}}) for i,a in enumerate(args,3))
     with tempfile.TemporaryDirectory(dir=".build") as home:
-        env = {"HOME":os.path.abspath(home),"PATH":os.defpath,"CUA_HOME":os.path.abspath(home+"/.cua"),
+        env = {"HOME":os.path.abspath(applications_home or home),"PATH":os.defpath,"CUA_HOME":os.path.abspath(home+"/.cua"),
                "CUA_TELEMETRY":"0","DO_NOT_TRACK":"1"}
         with subprocess.Popen([binary.resolve(),"mcp",*flags], stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, text=True, stderr=subprocess.DEVNULL, env=env, cwd=home) as proc:

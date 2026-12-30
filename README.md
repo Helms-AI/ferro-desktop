@@ -846,8 +846,14 @@ Pass `{"select":123,"focus":true}` to `apps`. The driver verifies the process
 and exact window. An ambiguous window order prevents activation. This flag
 does not grant physical input.
 
-Use `{"launch":"Example"}` with an exact name, bundle identifier or absolute
-macOS `.app` directory path instead of a PID. The driver reuses a matching
+Use `{"launch":"Example"}` with a name, bundle identifier or absolute
+macOS `.app` directory path instead of a PID. Packed lookup reads installed
+bundle names and translations, including `InfoPlist.strings` and
+`InfoPlist.loctable`. Exact names rank above prefixes. Preferred languages
+break ties within each rank. A substring alone produces suggestions.
+Use an ID or absolute path to disambiguate a name.
+
+The driver reuses a matching
 process or requests a background launch. In either case, it waits up to
 3.75 seconds for a window. If it has none yet, call `apps` to refresh the list. Relative paths,
 malformed bundles and ambiguous names are refused. If several processes

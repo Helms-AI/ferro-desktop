@@ -18,6 +18,11 @@ int main(void) {
             [window orderFrontRegardless];
         }
         NSString *lease = [NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"lease"];
+        if ([identifier hasSuffix:@".localized"]) {
+            NSString *witness = [lease.stringByDeletingLastPathComponent stringByAppendingPathComponent:identifier];
+            NSString *pid = [NSString stringWithFormat:@"%d", NSProcessInfo.processInfo.processIdentifier];
+            if (![pid writeToFile:witness atomically:YES encoding:NSUTF8StringEncoding error:nil]) return 1;
+        }
         NSDate *expiry = [NSDate dateWithTimeIntervalSinceNow:20];
         [NSTimer scheduledTimerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *timer) {
             (void)timer;

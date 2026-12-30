@@ -99,7 +99,13 @@ pub fn launched_window(app: Ptr, name: str, timeout: u64, out: Ptr) -> i32 {
     -7i32
 }
 
-pub fn launch_exact(name: str, timeout: u64, packed: bool, out: Ptr) -> i32 {
+pub struct LaunchLookup {
+    pub packed: bool,
+    pub refusal: str,
+}
+
+pub fn launch_exact(name: str, timeout: u64, mut lookup: LaunchLookup, out: Ptr) -> i32 {
+    let packed: bool = lookup.packed
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
     if apps.is_null() { return -16i32 }
@@ -137,7 +143,16 @@ pub fn launch_exact(name: str, timeout: u64, packed: bool, out: Ptr) -> i32 {
     let url: Ptr = Ptr.null()
     if by_id {
         url = send_argument(workspace, selector("URLForApplicationWithBundleIdentifier:"), key)
-    } else {
+    }
+    if packed && url.is_null() {
+        let choice: BundleChoice = installed_choice(name)
+        if choice.path.is_null() {
+            lookup.refusal = choice.refusal
+            return -3i32
+        }
+        return launch_bundle_path(native_text(choice.path),choice.bundle,timeout,out)
+    }
+    if !by_id {
         let path: Ptr = send_argument(workspace, selector("fullPathForApplication:"), key)
         if path.is_null() { return -3i32 }
         let file: Ptr = send_object(path, selector("lastPathComponent"))
@@ -196,7 +211,8 @@ pub fn ad_launch_app_exact(adapter: Ptr, identifier: Ptr, timeout: u64, out: Ptr
     let name: str = Ptr.to_str(identifier)
     if !launch_identifier(name) { return abi_error(-10i32, "Expected an app name or bundle identifier") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let status: i32 = launch_exact(name, timeout, false, out)
+    let lookup: LaunchLookup = LaunchLookup { packed: false, refusal: "" }
+    let status: i32 = launch_exact(name, timeout, mut lookup, out)
     objc_autoreleasePoolPop(pool)
     if status == -7i32 { return abi_diagnostic(status, "Application presented no window", "Wait for a window before reading it") }
     if status == -3i32 { return abi_error(status, "No application matches the requested identifier") }
