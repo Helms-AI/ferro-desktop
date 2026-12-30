@@ -296,6 +296,43 @@ class Windows(unittest.TestCase):
         absent = json.loads(run(*scope,"--text","absent","--count","0"))["data"]
         self.assertEqual((absent["count"],absent["ref"]),(0,None))
 
+    @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
+                         os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
+                         "The Cua reference runs only on disposable hosted Windows")
+    def test_cua_window_inventory(self) -> None:
+        pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
+        frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+            "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
+            json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"})]
+        queries = [{"pid":self.fixture.pid},{"pid":self.fixture.pid,"on_screen_only":True},{"pid":4294967295}]
+        for index,args in enumerate(queries,start=2):
+            frames.append(json.dumps({"jsonrpc":"2.0","id":index,"method":"tools/call",
+                                     "params":{"name":"list_windows","arguments":args}}))
+        payload = ("\n".join(frames)+"\n").encode()
+        reference: list[str] = []
+        for command in ([pin,"mcp","--direct","--legacy-mcp"],[self.binary,"mcp"]):
+            output = subprocess.check_output(command,input=payload,timeout=20)
+            replies = [json.loads(line) for line in output.splitlines()]
+            for index in range(2,5):
+                reply = next(msg for msg in replies if msg.get("id")==index)
+                self.assertIn("result",reply)
+                data = reply["result"]["structuredContent"]
+                rows = data["windows"]
+                self.assertTrue(all(row["pid"]==self.fixture.pid for row in rows))
+                self.assertEqual({row["title"] for row in rows},set(self.names) if index<4 else set())
+                if command[0]==pin:
+                    reference.append(json.dumps(data,sort_keys=True))
+                else:
+                    self.assertEqual(json.dumps(data,sort_keys=True),reference[index-2])
+        for index,args in enumerate(queries):
+            for prefix in (["call","list_windows"],["list_windows"]):
+                actual = json.loads(self.cli(self.binary,*prefix,json.dumps(args)))
+                self.assertTrue(all(row["pid"]==self.fixture.pid for row in actual["windows"]))
+                self.assertEqual(actual,json.loads(reference[index]))
+        for raw in ('{"pid":0}','{"pid":4294967296}','{"pid":1,"pid":2}','{"on_screen_only":1}'):
+            self.assertEqual(subprocess.run([self.binary,"call","list_windows",raw],
+                                            capture_output=True,timeout=8).returncode,2)
+
     def test_inventory(self) -> None:
         expected = self.inventory(self.pin)
         self.assertEqual(self.inventory(self.binary), expected)
@@ -1010,7 +1047,7 @@ class Windows(unittest.TestCase):
                 for bad in ({"include_text":1},{"extra":True},{"session":"../invalid"}):
                     invalid = json.dumps({"name":"clipboard_read","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","list_windows","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])
