@@ -2379,3 +2379,25 @@ Hosted tests cover CLI, MCP profiles, repeated requests, restoration,
 invalid ownership and the pointer. Foreground restrictions, modal
 dialogs, cancellation, racing handle reuse and comparison with a
 Windows build of the exact source pin remain open.
+
+### macOS window activation (0.120.0)
+
+The pinned Cua Driver switched between two fixture windows, identified
+a repeat as already_front and refused to choose between two windows
+with only a PID. Ferro originally returned an unknown tool. The live
+comparison now checks the selected ID against agent-desktop focus
+after each action and after ambiguity. It also verifies refusal of a
+mismatched PID and restoration of a minimized client. WindowServer
+omitted the minimized target twice before the fix. The fallback accepts
+only one minimized AX window with the requested ID on that process.
+
+Ferro uses its existing interaction lease and reports accessibility
+when it changes focus. The source pin used a SkyLight path. The local
+schema has different descriptions. Hidden applications, dialogs,
+multiple physical displays, switching Spaces and races during restore
+still need live evidence. The embedded SDK is a separate surface.
+
+The disabled disclosure CLI comparison on macOS also passed for
+expand and collapse at zero and 90 ms on both implementations. Cua
+HEAD ee40e507 is 369 commits ahead of the pin with no new driver
+changes since ce607812. The agent-desktop HEAD remains 433a9ca.

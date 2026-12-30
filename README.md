@@ -553,6 +553,7 @@ For MCP clients, set the executable to the absolute path of the built binary and
 | `maximize --window-id ID` | `desktop_maximize` | Fit a macOS window to its display work area |
 | `move-window --window-id ID --x X --y Y` | `desktop_move_window` | Move a visible macOS window in points |
 | `resize-window --window-id ID --width W --height H` | `desktop_resize_window` | Resize a visible macOS window in points |
+| `call bring_to_front JSON` | `bring_to_front` | Activate a window and verify foreground focus |
 | `call set_window_frame JSON` | `set_window_frame` | Move and resize a visible macOS, Windows or X11 window and check the result |
 | `call set_value JSON` | `set_value` | Set a nonsecure text field by token and check the native value |
 | `list-apps [--app NAME] [--timeout-ms MS]` | `desktop_list_apps` | Running GUI applications with process start identity |
@@ -684,6 +685,14 @@ record from the same list to bring a window to the front. This changes
 keyboard focus. A successful call verifies the foreground application
 and its main, focused window. If verification fails, inspect the delivery
 status and refresh the window list before deciding whether to retry.
+
+Use `call bring_to_front` or MCP `bring_to_front` to leave a window
+in front. Supply the numeric `pid` and `window_id` from one `list_windows`
+row. On macOS, a PID alone must identify one eligible window.
+Ferro can restore a minimized window by exact ID. It checks accessibility
+focus and window order on the target display. Check `activated` and
+`front_window_id` before sending input. Inspect the current foreground
+after a failure because focus may have changed.
 
 On Windows, use `call set_window_frame` or MCP `set_window_frame` with
 the numeric `pid` and `window_id` from `list_windows`. Supply `x`, `y`,

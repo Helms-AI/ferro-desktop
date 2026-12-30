@@ -25,7 +25,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let actions: str = token_catalog()
     let portable_clipboard: str = cua_clipboard_schemas()
     let placement: str = placement_schema()
-    let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement}"
+    let foreground: str = foreground_schema()
+    let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement},${foreground}"
     let permissions_tool: str = permission_probe_schema()
     if legacy {
         let lifecycle: str = mcp_session_catalog()
@@ -79,7 +80,7 @@ pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References)
     if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps", mut refs) }
     if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state", mut refs) }
     if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state", mut refs) }
-    if name == "\"set_window_frame\"" || name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
+    if name == "\"bring_to_front\"" || name == "\"set_window_frame\"" || name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
     if name == "\"clipboard_read\"" || name == "\"clipboard_write\"" {
         let raw: str = member(params, "arguments")
         return rpc_result(request, inventory_wire(cua_clipboard(decode_target(name), if raw == "" { "{}" } else { raw })))
@@ -195,7 +196,7 @@ pub fn connection_label() -> str {
 }
 
 pub fn legacy_tool(tool: str) -> bool {
-    tool == "check_permissions" || is_inventory(tool) || tool == "set_window_frame" ||
+    tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
         tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
 }
 

@@ -2,7 +2,7 @@ namespace desktop;
 
 extern fn AXValueCreate(kind: u32, mut point: ScreenPoint) -> Ptr
 
-pub enum WindowChange { Geometry, Minimize, Restore, Maximize, Focus }
+pub enum WindowChange { Geometry, Minimize, Restore, Maximize, Focus, Foreground }
 
 pub struct FrameChange {
     pub action: WindowChange,
@@ -18,10 +18,11 @@ pub struct FrameResult {
     pub message: str,
     pub attempted: bool,
     pub changed: bool,
+    pub restored: bool,
 }
 
 pub fn frame_failure(code: i32, message: str) -> FrameResult {
-    FrameResult { code:code,message:message,attempted:false,changed:false }
+    FrameResult { code:code,message:message,attempted:false,changed:false,restored:false }
 }
 
 pub fn valid_frame_change(change: FrameChange) -> bool {
@@ -85,6 +86,7 @@ pub fn set_frame_pair(window: Ptr, position: bool, target: ScreenRect, mut resul
 }
 
 pub fn place_under_lease(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    if change.action == WindowChange.Foreground { return present_exact_window(wanted) }
     if change.action == WindowChange.Focus { return focus_selected_window(wanted) }
     if change.action == WindowChange.Maximize { return maximize_window(wanted) }
     if change.action != WindowChange.Geometry { return change_minimized(wanted,change.action == WindowChange.Minimize) }

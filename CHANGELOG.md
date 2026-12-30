@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.120.0
+
+- On macOS bring_to_front checks ownership and focus, verifies the front
+  window on its display and restores minimized windows by exact ID.
+
 ## 0.119.0
 
 - Windows bring_to_front verifies the owner and foreground window.

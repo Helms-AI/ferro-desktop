@@ -49,6 +49,57 @@ def invoke(probe: Probe, pid: int, window: int, frame: Bounds, *flags: str) -> s
 
 
 class LivePlacement(unittest.TestCase):
+    def test_bring_to_front(self) -> None:
+        pinned("deps/cuda-drivers")
+        name = "FerroFrontScoped"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        first,second = sorted(windows(app.pid))
+        init = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                "capabilities":{},"clientInfo":{"name":"ferro-fixture","version":"1.0.0"}}}
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            home = Path(directory)
+            witness = Probe(AGENT,home)
+            for binary,flags in ((CUA,("--direct","--no-overlay")),(FERRO,())):
+                for index,target in enumerate((first,first,second,None)):
+                    with self.subTest(binary=binary.name,index=index):
+                        args = {"pid":app.pid}
+                        if target is not None:
+                            args["window_id"] = target
+                        call = {"jsonrpc":"2.0","method":"tools/call","id":2,"params":{
+                                "name":"bring_to_front","arguments":args}}
+                        lines = [json.dumps(init),'{"jsonrpc":"2.0","method":"notifications/initialized"}',json.dumps(call)]
+                        frames = Probe(binary,home).run("mcp",*flags,"--legacy-mcp",stdin="\n".join(lines)+"\n")
+                        reply = next(json.loads(row) for row in frames.splitlines() if json.loads(row).get("id")==2)
+                        data = reply["result"]["structuredContent"]
+                        if target is None:
+                            self.assertTrue(reply["result"]["isError"])
+                            self.assertEqual(data["code"],"ambiguous_window_target")
+                            self.assertEqual({w["window_id"] for w in data["candidates"]},{first,second})
+                        else:
+                            self.assertTrue(data["activated"])
+                            self.assertTrue(data["exact_window_effect"]["verified"])
+                            self.assertEqual(data["front_window_id"],target)
+                            self.assertEqual(data["pid"],app.pid)
+                            if index==1:
+                                self.assertEqual(data["path"],"already_front")
+                        rows = json.loads(witness.run("list-windows","--app",name))["data"]
+                        self.assertEqual([w["id"] for w in rows if w["is_focused"]],[f"w-{target or second}"])
+            probe = Probe(FERRO,home)
+            wrong = json.dumps({"pid":os.getpid(),"window_id":first})
+            denied = subprocess.run([FERRO,"call","bring_to_front",wrong],env={"PATH":os.defpath,"HOME":directory},
+                                    cwd=home,capture_output=True,timeout=6)
+            self.assertEqual(denied.returncode,1)
+            self.assertEqual(json.loads(denied.stderr)["refusal"]["code"],"window_pid_mismatch")
+            rows = json.loads(witness.run("list-windows","--app",name))["data"]
+            self.assertEqual([w["id"] for w in rows if w["is_focused"]],[f"w-{second}"])
+            probe.run("minimize","--app",name,"--window-id",f"w-{first}")
+            data = json.loads(probe.run("call","bring_to_front",json.dumps({"pid":app.pid,"window_id":first})))
+            self.assertTrue(data["unminimized"])
+            self.assertEqual(data["front_window_id"],first)
+            self.assertEqual(set(windows(app.pid)),{first,second})
+
     def test_focus_window(self) -> None:
         pinned("deps/agent-desktop")
         name = "FerroFocusComparison"

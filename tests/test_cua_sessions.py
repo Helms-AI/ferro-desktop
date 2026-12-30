@@ -127,14 +127,16 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual([block["type"] for block in reply["content"]],["text"])
 
     def test_reserved(self) -> None:
-        for tool in ("start_session","get_session","list_sessions","end_session","get_window_state"):
+        for tool in ("start_session","get_session","list_sessions","end_session","get_window_state","bring_to_front"):
             bad,listing = self.calls((tool,{"session":"__cua_runtime_reserved"}),("list_sessions",{}))
             self.assertEqual(bad,{"code":"invalid_arguments"})
             self.assertFalse(listing["sessions"])
 
     def test_ended_session_refuses_before_dispatch(self) -> None:
         name: dict[str,str|int|None] = {"session":"closed"}
-        started,ended,refusal = self.calls(("start_session",name),("end_session",name),("set_window_frame",name))
+        started,ended,refusal,activation = self.calls(("start_session",name),("end_session",name),
+                                                       ("set_window_frame",name),("bring_to_front",name))
+        self.assertEqual(activation["refusal"]["code"],"session_ended")
         self.assertTrue(started["active"])
         self.assertFalse(ended["active"])
         self.assertEqual(refusal["refusal"]["code"],"session_ended")

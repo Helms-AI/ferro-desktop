@@ -1,0 +1,85 @@
+namespace desktop;
+
+// WindowServer order is independent of the application's AX response.
+pub fn front_on_display(wanted: WindowSelection) -> bool {
+    let id: u32 = saved_window_id(wanted.window)
+    let shot: Captured = empty_capture()
+    if !inspect_window(id,mut shot) || shot.owner.pid != wanted.pid || shot.owner.instance != wanted.instance { return false }
+    let display: u32 = window_display(shot.bounds)
+    if display == 0u32 { return false }
+    let stack: Ptr = CGWindowListCopyWindowInfo(17u32,0u32)
+    if stack.is_null() { return false }
+    let front: bool = false
+    let index: i64 = 0i64
+    while index < CFArrayGetCount(stack) {
+        let row: Ptr = CFArrayGetValueAtIndex(stack,index)
+        index = index + 1i64
+        if send_pid(dictionary_value(row,"kCGWindowOwnerPID"),selector("intValue")) != wanted.pid { continue }
+        if send_integer(dictionary_value(row,"kCGWindowLayer"),selector("integerValue")) != 0i64 { continue }
+        let bounds: Ptr = dictionary_value(row,"kCGWindowBounds")
+        if bounds.is_null() || CGRectMakeWithDictionaryRepresentation(bounds,mut shot.bounds) == 0u8 { break }
+        if window_display(shot.bounds) != display { continue }
+        front = window_number(row) == id.to_i64()
+        break
+    }
+    CFRelease(stack)
+    front
+}
+
+pub fn front_confirmed(wanted: WindowSelection, window: Ptr) -> bool {
+    if ax_flag(window,"AXMain") != 1i32 || ax_flag(window,"AXFocused") != 1i32 { return false }
+    let app: Ptr = AXUIElementCreateApplication(wanted.pid)
+    if app.is_null() { return false }
+    let active: bool = limit_ax_read(app,monotonic_ms()+300u64) && ax_flag(app,"AXFrontmost") == 1i32
+    CFRelease(app)
+    if !active || !front_on_display(wanted) { return false }
+    let current: Ptr = placement_target(wanted)
+    !current.is_null() && CFEqual(current,window) != 0u8
+}
+
+pub fn present_exact_window(wanted: WindowSelection) -> FrameResult {
+    let window: Ptr = exact_ax_window(wanted)
+    if window.is_null() || !limit_ax_read(window,monotonic_ms()+500u64) { return frame_failure(-7i32,"No matching accessibility window") }
+    let state: i32 = minimized_state(window)
+    if state < 0i32 { return frame_failure(-4i32,"Cannot determine window state") }
+    if state == 0i32 && front_confirmed(wanted,window) { return frame_failure(0i32,"") }
+    if state != 0i32 {
+        let restore: FrameResult = change_minimized(wanted,false)
+        if restore.code != 0i32 { return restore }
+    }
+    let current: Ptr = placement_target(wanted)
+    if current.is_null() || CFEqual(current,window) == 0u8 { return frame_failure(-7i32,"Window identity changed") }
+    if !front_confirmed(wanted,window) {
+        let focus: FrameResult = focus_selected_window(wanted)
+        if focus.code != 0i32 { return focus }
+    }
+    let result: FrameResult = frame_failure(-4i32,"Inspect the foreground before trying again")
+    result.attempted = true
+    result.changed = true
+    result.restored = state != 0i32
+    let end: u64 = monotonic_ms()+500u64
+    while limit_ax_read(window,end) {
+        if front_confirmed(wanted,window) {
+            result.code = 0i32
+            result.message = ""
+            break
+        }
+        pause_ms(20u64)
+    }
+    result
+}
+
+// A minimized client can disappear from the WindowServer query. Only an
+// exact, unique AX window on the specified process may take its place.
+pub fn minimized_owner(pid: i32, id: u32) -> WindowSelection {
+    let instance: str = process_instance(pid)
+    let app: Ptr = live_application(pid)
+    if instance == "" || app.is_null() { return no_selection() }
+    let name: str = native_text(send_object(app,selector("localizedName")))
+    let owner: WindowSelection = WindowSelection { app:name,title:"",window:"w-${id}",pid:pid,instance:instance,matches:1u64 }
+    let window: Ptr = exact_ax_window(owner)
+    if window.is_null() || !limit_ax_read(window,monotonic_ms()+500u64) || minimized_state(window) != 1i32 {
+        return no_selection()
+    }
+    owner
+}
