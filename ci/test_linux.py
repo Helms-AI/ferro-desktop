@@ -1925,7 +1925,7 @@ class LinuxDesktop(unittest.TestCase):
                         self.assertEqual(action["disposition"]["delivery"],"delivered_verified")
                         self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],text)
                         self.assertFalse(json.loads(run("is",token,"--property","focused"))["data"]["result"])
-                    self.assertTrue(json.loads(run("--headed","focus",token))["ok"])
+                    self.assertTrue(json.loads(run("--headed","focus",token,"--timeout-ms=0"))["ok"])
                     self.assertTrue(json.loads(run("is",token,"--property","focused"))["data"]["result"])
                     button = tree["children"][0]["children"][0]["ref_id"]
                     self.assertTrue(json.loads(run("--headed","focus",button))["ok"])
@@ -2056,7 +2056,7 @@ class LinuxDesktop(unittest.TestCase):
         snap = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]
         ref = snap["data"]["tree"]["children"][0]["children"][2]["ref_id"]
         for expected in ("delivered_verified","not_delivered"):
-            response = json.loads(self.invoke(client,"focus",ref_id=ref))["result"]["structuredContent"]
+            response = json.loads(self.invoke(client,"focus",ref_id=ref,timeout_ms=150))["result"]["structuredContent"]
             self.assertEqual(response["data"]["disposition"]["delivery"],expected)
             state = json.loads(self.invoke(client,"is",ref_id=ref,property="focused"))["result"]["structuredContent"]
             self.assertTrue(state["data"]["result"])

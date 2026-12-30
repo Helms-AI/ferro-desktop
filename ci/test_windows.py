@@ -806,7 +806,7 @@ class Windows(unittest.TestCase):
                 self.assertEqual(denied.returncode,1,denied.stderr[:180])
                 self.assertEqual(json.loads(denied.stdout)["error"]["code"],"POLICY_DENIED")
                 self.assertEqual(self.foreground,self.user.GetForegroundWindow())
-                result = json.loads(self.cli(binary,"--headed","focus",ref))["data"]
+                result = json.loads(self.cli(binary,"--headed","focus",ref,"--timeout-ms=0"))["data"]
                 self.foreground = self.user.GetForegroundWindow()
                 self.assertTrue(result["steps"][-1]["verified"])
                 self.assertEqual(self.focused_id(),int(key))
@@ -817,10 +817,10 @@ class Windows(unittest.TestCase):
         session = ["--session","focusCase"]
         ref = json.loads(self.cli(self.binary,*session,"find","--app",self.app,"--window-id",self.target(),
                                  "--native-id","105","--first"))["data"]["match"]["ref_id"]
-        def frame(args: dict[str,str|bool]) -> bytes:
+        def frame(args: dict[str,str|bool|int]) -> bytes:
             return (json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
                 "name":"desktop_focus","arguments":args}})+"\n").encode()
-        query = frame({"ref_id":ref})
+        query = frame({"ref_id":ref,"timeout_ms":150})
         raw = subprocess.check_output([self.binary,*session,"mcp"],input=frame({"ref_id":ref,"headed":True})+query,timeout=12)
         bad,denied = [json.loads(line) for line in raw.splitlines()]
         self.assertEqual(bad["error"]["code"],-32602)

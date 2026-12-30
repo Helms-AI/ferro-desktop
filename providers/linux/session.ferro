@@ -199,14 +199,14 @@ pub fn linux_attempt(session: str, refs: References, command: str, token: str, i
 }
 
 pub fn linux_dispatch(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
-    if !disclosure_command(command) { return linux_attempt(session,refs,command,token,input,headed) }
+    if !waits_for_enabled(command) { return linux_attempt(session,refs,command,token,input,headed) }
     let budget: u64 = timed_ref_budget(input)
     let end: u64 = g_get_monotonic_time().to_u64()/1000u64 + budget
     loop {
         let result: str = linux_attempt(session,refs,command,token,input,headed)
-        if !disclosure_waiting(result) { return result }
+        if !disabled_before_delivery(result) { return result }
         let now: u64 = g_get_monotonic_time().to_u64()/1000u64
-        if now >= end { return disclosure_timeout(command,budget) }
+        if now >= end { return disabled_timeout(command,budget) }
         g_usleep(if end-now < 25u64 { (end-now)*1000u64 } else { 25000u64 })
     }
 }
