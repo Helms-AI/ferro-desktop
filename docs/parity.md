@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Full-suite stability** — Verify the complete macOS suite on 0.173.0 after all 17 previous failures passed in targeted runs. [Current checks](#window-accessibility)
+> **Working now · Unfocused field timeout** — Trace the 500 ms set-value request that exceeded the five-second process limit. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -22,8 +22,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
 - [x] 0.168.0 macOS retest — All ten affected test methods passed together with unchanged deadlines. They covered WebKit search and navigation, tree output, waits, passive anchors, capture, scrolling and pointer metadata.
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
-- [ ] Resolve stale references in Cua tree CLI and browser navigation without weakening target validation.
-- [ ] **Working now · Full-suite stability** — Verify 0.173.0 on macOS. [0.172.0](https://github.com/Helms-AI/ferro-desktop/pull/154) passed 207 of 224 tests with 12 failures and five errors. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
+- [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
+- [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
+- [ ] Verify full-suite stability. On macOS, 0.173.0 passed 222 of 224 tests with two errors. [0.172.0](https://github.com/Helms-AI/ferro-desktop/pull/154) passed 207 of 224 tests with 12 failures and five errors. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -79,6 +80,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
+- [ ] **Working now · Unfocused field timeout** — A 500 ms WebKit `set-value` request exceeded the five-second subprocess limit in 0.173.0. Keep the existing privacy and delivery checks.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment.
@@ -105,6 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
+- [ ] Diagnose the missing `data` response on surface dismissal in the 0.173.0 full run. The window event passed.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
@@ -140,6 +143,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.172.0 — Marketplace 0.91.0 matched the tested Linux and Windows binaries. The macOS install passed 65-tool discovery, both clipboard header checks and eight settings and MCP tests.
 - [x] Installed 0.171.0 — Eight macOS checks passed from marketplace 0.90.0, including image preferences across connections and both MCP profiles.
 - [x] 0.171.0 packed image preferences — Both MCP profiles and 22 macOS lifecycle tests passed. Saved JPEG quality, resets and rejected changes matched pinned Cua. Image output remains separate.
 - [ ] Check recovery and badge persistence on Windows and Linux.
@@ -167,9 +171,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.90.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.90.0) carries 0.171.0 via [#189](https://github.com/Helms-AI/ferro-marketplace/pull/189) and [#190](https://github.com/Helms-AI/ferro-marketplace/pull/190). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
+- **Marketplace** — [0.91.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.91.0) carries 0.172.0 via [#191](https://github.com/Helms-AI/ferro-marketplace/pull/191) and [#192](https://github.com/Helms-AI/ferro-marketplace/pull/192). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#154](https://github.com/Helms-AI/ferro-desktop/pull/154) merged in order after required checks. The newest runtime on main is 0.172.0.
-- **Verification in progress** — The [0.172.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52836108858) is retrying a Windows click failure in the pinned agent-desktop executable. Local macOS regression triage remains open.
+- **Verification in progress** — The [0.172.0 package workflow](https://github.com/Helms-AI/ferro-desktop/actions/runs/52836108858) passed the pinned Windows click check on retry. Marketplace verification passed. Local macOS regression triage remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -217,7 +221,7 @@ published archives separately from development results.
 | 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 | 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | CLI and MCP checkbox state checks passed. Initial WebKit reads remain intermittent. |
-| 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | All 17 browser and disclosure retries passed. Full-suite stability remains open. |
+| 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | 222 of 224 macOS tests passed. Unfocused writes and surface dismissal remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
@@ -3454,3 +3458,5 @@ AppKit used 19 individual calls and nine batches. WebKit used 43 individual
 calls and 28 batches. All five probe cases passed.
 
 Both event cases and the profile feedback case passed together in 49 seconds. Together with the 17 browser and disclosure tests, these cover every failure and error from the 0.172.0 full run.
+
+The 0.173.0 full macOS run completed in 459 seconds with 222 passes and two errors. The profile feedback, disclosure, window event, CLI tree and navigation cases passed. Unfocused field delivery timed out and the surface event response lacked a data payload.
