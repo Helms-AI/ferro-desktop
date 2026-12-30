@@ -1906,3 +1906,14 @@ A match depends on the states the provider reports. The common vocabulary
 does not prove the provider reports every state accurately. In particular
 busy, required, modal, pressed, hidden, read-only and offscreen states need
 broader evidence. The MCP schema still lacks `surface` and `timeout_ms`.
+
+### macOS traversal deadlines (0.92.0)
+
+[Deadline comparisons](../ci/test_placement_live.py) exercise zero and
+over-limit CLI and MCP calls against the pin. [Protocol checks](../tests/test_traversal.py)
+cover unsigned overflow and invalid JSON types. The [busy window
+fixture](../tests/test_macos.py) checks that an interrupted observation
+does not replace the previous references. The read budget covers window
+lookup and tree traversal before reference publication. It cannot
+interrupt every native call or guarantee a bound on saving a session.
+Linux, Windows, partial trees and browser-specific settling remain open.

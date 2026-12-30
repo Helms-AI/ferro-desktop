@@ -10,8 +10,8 @@ pub fn inventory_defaults() -> InventoryRequest {
     InventoryRequest { app:"",timeout:5000u64,explicit_timeout:false }
 }
 
-pub fn inventory_timeout_value(raw: str, mut query: InventoryRequest) -> bool {
-    if query.explicit_timeout || raw == "" || raw.len() > 20u64 || digits_end(raw,0u64) != raw.len() { return false }
+pub fn parse_read_timeout(raw: str, mut timeout: u64) -> bool {
+    if raw == "" || raw.len() > 20u64 || digits_end(raw,0u64) != raw.len() { return false }
     let value: u64 = 0u64
     let index: u64 = 0u64
     while index < raw.len() {
@@ -20,13 +20,16 @@ pub fn inventory_timeout_value(raw: str, mut query: InventoryRequest) -> bool {
         value = value*10u64+digit_value
         index = index+1u64
     }
-    query.timeout = value
-    query.explicit_timeout = true
+    timeout = value
     true
 }
 
 pub fn inventory_option(key: str, value: str, mut query: InventoryRequest) -> bool {
-    if key == "timeout_ms" { return inventory_timeout_value(value,mut query) }
+    if key == "timeout_ms" {
+        if query.explicit_timeout || !parse_read_timeout(value,mut query.timeout) { return false }
+        query.explicit_timeout = true
+        return true
+    }
     if key != "app" || value == "" || query.app != "" { return false }
     query.app = value
     true
@@ -86,8 +89,11 @@ pub fn inventory_deadline_error(command: str, timeout: u64, elapsed: u64) -> str
     if timeout > 86400000u64 {
         error = "{\"code\":\"INVALID_ARGS\",\"message\":\"Timeout exceeds the 86400000ms maximum\",\"suggestion\":\"Choose a timeout between 0 and 86400000 milliseconds\",\"details\":{\"max_timeout_ms\":86400000,\"timeout_ms\":${timeout}},\"disposition\":${disposition}}"
     } else {
+        let suggestion: str = if command == "find" {
+            "The search ran out of budget before it could answer. Raise --timeout-ms, or narrow the search with --root, --surface, or a more specific role and name."
+        } else { "The target application may be busy or unresponsive" }
         let recovery: str = "{\"strategy\":\"inspect_state_then_retry_original\",\"retryable\":true,\"requires_fresh_snapshot\":true,\"retry_after_ms\":250}"
-        error = "{\"code\":\"TIMEOUT\",\"message\":\"Operation exceeded its deadline\",\"suggestion\":\"The target application may be busy or unresponsive\",\"recovery\":${recovery},\"details\":{\"elapsed_ms\":${elapsed},\"kind\":\"deadline\",\"timeout_ms\":${timeout}},\"disposition\":${disposition}}"
+        error = "{\"code\":\"TIMEOUT\",\"message\":\"Operation exceeded its deadline\",\"suggestion\":\"${suggestion}\",\"recovery\":${recovery},\"details\":{\"elapsed_ms\":${elapsed},\"kind\":\"deadline\",\"timeout_ms\":${timeout}},\"disposition\":${disposition}}"
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":${error}}"
 }
