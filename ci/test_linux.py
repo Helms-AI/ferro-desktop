@@ -1452,6 +1452,31 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(remaining["id"],main)
 
     @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
+    def test_windows_focus_pin(self) -> None:
+        app = "FerroLinuxFixture"
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            def pinned(*args: str) -> str:
+                return subprocess.check_output([os.environ["AGENT_DESKTOP_LINUX"],*args],env=env,text=True,timeout=15)
+            windows = json.loads(pinned("list-windows","--app",app))["data"]
+            self.assertEqual(len(windows),2)
+            first,second = windows
+            cases = (("--app",app,"--window-id",second["id"]),("--app",app,"--title",first["title"]))
+            expected = [json.loads(pinned("focus-window",*args)) for args in cases]
+            for args,reply in zip(cases,expected):
+                self.assertEqual(json.loads(self.cli("focus-window",*args)),reply)
+            for row,reply in zip((second,first),expected):
+                frame = {"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":"desktop_focus_window",
+                         "arguments":{"app":app,"window_id":row["id"]}}}
+                raw = subprocess.check_output([self.bin,"mcp"],text=True,input=json.dumps(frame)+"\n",timeout=8)
+                self.assertEqual(json.loads(raw)["result"]["structuredContent"],reply)
+                current = json.loads(pinned("list-windows","--app",app))["data"]
+                self.assertEqual([r["id"] for r in current if r["is_focused"]],[row["id"]])
+            rejected = subprocess.run([self.bin,"focus-window","--app",app,"--title","missing-98"],
+                                      capture_output=True,text=True,timeout=8)
+            self.assertEqual(json.loads(rejected.stdout)["error"]["code"],"WINDOW_NOT_FOUND")
+
+    @unittest.skipUnless(os.environ.get("AGENT_DESKTOP_LINUX"),"Requires the pinned Linux binary")
     def test_windows_pin(self) -> None:
         app = "FerroLinuxFixture"
         with tempfile.TemporaryDirectory() as home:
@@ -1777,7 +1802,9 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),30)
+        self.assertEqual(len(pages),31)
+        self.assertTrue(pages["desktop_focus_window"]["mutates_ui"])
+        self.assertEqual(set(live["desktop_focus_window"]["properties"]),{"app","window_id","title"})
         self.assertEqual(live["get_desktop_state"]["required"],["metadata_only"])
         self.assertEqual(live["get_desktop_state"]["properties"]["metadata_only"]["enum"],["display","pointer"])
         self.assertFalse(pages["get_desktop_state"]["mutates_ui"])

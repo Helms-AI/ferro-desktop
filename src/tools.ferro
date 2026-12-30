@@ -43,7 +43,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
     let surfaces: str = tool_schema("desktop_list_surfaces", "List open accessibility menus, alerts, sheets and popovers for one application", "{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"}}", false)
     let apps: str = app_list_schema()
-    let focus_window: str = "{\"name\":\"desktop_focus_window\",\"description\":\"Bring a window to front and confirm OS focus\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Application name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Window ID from list-windows\",\"type\":\"string\"},\"title\":{\"description\":\"Window title (partial match accepted)\",\"type\":\"string\"}}}}"
+    let focus_window: str = focus_window_schema()
     let minimize: str = state_schema("minimize","Minimize application window")
     let restore: str = state_schema("restore","Restore minimized or maximized window")
     let maximize: str = state_schema("maximize","Maximize or zoom application window")
