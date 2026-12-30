@@ -203,8 +203,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.98.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.98.0) carries 0.179.0 via [#206](https://github.com/Helms-AI/ferro-marketplace/pull/206) and [#207](https://github.com/Helms-AI/ferro-marketplace/pull/207). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#161](https://github.com/Helms-AI/ferro-desktop/pull/161) merged in order after required checks. The newest runtime on main is 0.179.0.
-- **Verification in progress** — [#162](https://github.com/Helms-AI/ferro-desktop/pull/162) merged after protected checks passed. Four WebKit disclosure and feedback methods require review.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#162](https://github.com/Helms-AI/ferro-desktop/pull/162) merged in order after required checks. The newest runtime on main is 0.180.0.
+- **Verification in progress** — [0.180.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52853851028) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3583,3 +3583,5 @@ The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or err
 ## 0.180.0 — Checkbox read recovery
 
 [The instrumented test](../ci/test_snapshot_batches.py) reproduced an unreadable state after a temporary AXValue error. Ferro now checks the returned Boolean or number and retries a temporary pre-action read once. Both denied cases recorded zero presses. The original WebKit trace did not include the native error code.
+
+[PR #162](https://github.com/Helms-AI/ferro-desktop/pull/162) merged with all five checks passing. The 228-test macOS run took 422 seconds. Three WebKit disclosure methods errored and the WebKit feedback method failed. Both native disclosure tests passed.
