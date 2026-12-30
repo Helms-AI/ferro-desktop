@@ -206,6 +206,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.185.0 packed macOS launch — A running fixture exposed its first window after two seconds. Pinned Cua and Ferro selected the original PID by bundle ID.
 - [x] 0.185.0 focused checks — Five launch tests, five packed app tests and 53 interoperability and session tests passed.
 - [ ] **Working now · Packed app launch** — Verify the full regression, then compare ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
