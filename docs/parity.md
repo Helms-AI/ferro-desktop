@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Localized app names** — Compare packed launch by translated names, prefixes and ties in private application folders. [Current checks](#interfaces-and-runtime)
+> **Working now · Localized app names** — Verify installed-name ranking, launch refusals and embedded API isolation in the complete suites. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -219,7 +219,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.186.0 focused checks — All six packed app tests and five launch tests passed, including the embedded exact-name API.
 - [x] 0.186.0 regression — All 232 local macOS tests passed in 307 seconds. Linux and Windows passed in PR CI.
 - [ ] Verify installed 0.186.0 duplicate instance selection and refusal recovery.
-- [ ] **Working now · Localized app names** — Compare installed bundle names, language preferences, prefixes, ties and suggestions with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
+- [x] 0.187.0 localized launch — Pinned Cua and Ferro selected the intended French and Turkish fixtures from a nested app folder. PID files confirmed a decomposed exact name and a unique prefix.
+- [x] 0.187.0 ambiguous matches — Exact ties, prefix ties and substring-only matches suggested both fixtures without opening either. Dropping the accent failed on both drivers.
+- [x] 0.187.0 language preference — In an isolated Ferro process, French won over Base when the preferred language was `fr-FR`.
+- [ ] **Working now · Localized app names** — Run full regression and installed checks. Compare preferred languages on both drivers and verify suggestion order, duplicate installations and malformed metadata against [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
 - [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
@@ -300,6 +303,7 @@ published archives separately from development results.
 | 0.184.0 | Packed macOS launch by absolute bundle path and recovery after invalid metadata. | Delayed windows, ambiguous instances and localized names remain open. |
 | 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
+| 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 
 The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
 
@@ -3671,3 +3675,9 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 The fixture name is outside the pinned installed-app search roots. Cua reported it as uninstalled and Ferro refused the ambiguous name. Neither changed selection. A different-path third instance was tested only with Ferro. The embedded API still rejects multiple matches.
 
 [PR #168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged after all five checks passed. The 232-test macOS regression passed. Installed duplicate-instance verification is pending.
+
+## 0.187.0 — Localized app launch
+
+[The paired test](../ci/test_launch.py) creates two disposable apps under a private home with French strings and a Turkish localization table. Before the change, Ferro failed four cases that passed on pinned Cua. Now both drivers select the PID written by the intended app for a decomposed, case-varied exact name with an `.app` suffix and for a unique prefix. Tied queries and substring-only queries offered both candidates without starting either. A missing accent did not match.
+
+[The process-local language fixture](../tests/fixtures/PackedLaunch.m) sets a French preference inside the test executable. The legacy French folder initially tied with Base. Normalizing its language identifier resolved the tie. This preference case has only been verified with Ferro.
