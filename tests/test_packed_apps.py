@@ -7,19 +7,22 @@ import subprocess
 import selectors
 import tempfile
 import unittest
+import uuid
 from fixture_app import Fixture, build_fixture
 from test_interop import BINARY
 
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 
-def exchange(binary: Path, pid: int, *, allow_focus: bool = False) -> list[str]:
+def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "") -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
             {"select":pid,"focus":True}, {"select":pid}, {"select":0}, {}]
     if allow_focus:
         flags.append("--allow-foreground")
         args = [{"focus":True},{"select":pid,"focus":True}]
+    if launch:
+        args = [{"launch":"  "},{"launch":launch},{"launch":launch,"focus":True},{}]
     frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
         "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
         json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"}),
@@ -92,6 +95,24 @@ class PackedApps(unittest.TestCase):
                     self.assertEqual(len(replies[2]["result"]["tools"]),1)
                     initial = next(json.loads(line) for line in exchange(binary,app.pid) if json.loads(line).get("id")==9)
                     self.assertTrue("Selected: none." in initial["result"]["content"][0]["text"])
+
+    def test_launch_existing(self) -> None:
+        name = "FerroLaunch" + uuid.uuid4().hex[:12]
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"))
+        self.addCleanup(app.close)
+        with selectors.DefaultSelector() as selector:
+            selector.register(app.stdout,selectors.EVENT_READ)
+            self.assertTrue(selector.select(5))
+            self.assertEqual(app.stdout.readline().strip(),"ready")
+        for identity in (name, "dev.ferro.tests."+name.lower()):
+            with self.subTest(identity=identity):
+                replies = {json.loads(line)["id"]:json.loads(line) for line in exchange(BINARY,app.pid,launch=identity)}
+                self.assertEqual(replies[3]["result"]["content"][0]["text"],"empty app name")
+                self.assertIn(f"(pid {app.pid})",replies[4]["result"]["content"][0]["text"])
+                self.assertTrue(replies[5]["result"]["isError"])
+                self.assertTrue(f"Selected: {app.pid}." in replies[6]["result"]["content"][0]["text"])
+                properties = replies[2]["result"]["tools"][0]["inputSchema"]["properties"]
+                self.assertEqual(properties["launch"]["minLength"],1)
 
     def test_focus_requires_selection(self) -> None:
         for binary in (PIN,BINARY):
