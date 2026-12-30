@@ -164,6 +164,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.182.0 — Marketplace 0.101.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and four packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.181.0 — Marketplace 0.100.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.180.0 — Marketplace 0.99.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.179.0 — Marketplace 0.98.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
@@ -214,9 +215,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.100.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.100.0) carries 0.181.0 via [#210](https://github.com/Helms-AI/ferro-marketplace/pull/210) and [#211](https://github.com/Helms-AI/ferro-marketplace/pull/211). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
+- **Marketplace** — [0.101.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.101.0) carries 0.182.0 via [#212](https://github.com/Helms-AI/ferro-marketplace/pull/212) and [#213](https://github.com/Helms-AI/ferro-marketplace/pull/213). The installed headers and runtimes matched. Eight settings and session checks and four packed app tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#164](https://github.com/Helms-AI/ferro-desktop/pull/164) merged in order after required checks. The newest runtime on main is 0.182.0.
-- **Verification in progress** — [0.182.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52857457482) and macOS regression checks.
+- **Verification in progress** — [#165](https://github.com/Helms-AI/ferro-desktop/pull/165) passed all 231 macOS tests.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
