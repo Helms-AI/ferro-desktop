@@ -1597,3 +1597,14 @@ demonstrates a second position.
 The [next six upstream commits](https://github.com/trycua/cua/compare/65dd6a8d2cc2bd6853362ac2e071e81294e2307f...44e318e0f5009c9c853479b1e76f2ffdbb8d9ba1)
 changed only rust/Cargo.lock under libs/cua-driver. The agent-desktop
 head remained 433a9ca. This comparison leaves both source pins in place.
+
+## 0.77.0 · Windows desktop metadata
+
+On the disposable hosted runner, compare both CLI forms and MCP
+structured content with Cua Driver 0.87.0 in direct legacy MCP mode.
+Check the cursor independently through GetCursorPos and assert that
+the pointer and foreground window remain unchanged. Interpret coordinates
+with per-monitor DPI awareness scoped to the request. Malformed CLI
+modes and screenshot options must fail. Multiple monitors, negative
+origins, mixed DPI, restricted desktops, dynamic display changes, session
+routing and capture remain unverified.

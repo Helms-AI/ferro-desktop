@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.77.0
+
+- Read Windows primary display dimensions, system scale and cursor
+  position through the CLI and MCP metadata modes of `get_desktop_state`.
+
 ## 0.76.0
 
 - Read X11 display dimensions and pointer coordinates through
