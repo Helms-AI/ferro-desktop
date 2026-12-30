@@ -151,3 +151,60 @@ pub fn clipboard_cli_format(start: u64, remaining: u64) -> str {
     if remaining == 2u64 && arg == "--format" { return std.sys.Env.raw_arg(start + 1u64) }
     ""
 }
+
+pub struct ClipboardCatalog {
+    pub enabled: bool,
+    pub include_text: bool,
+    pub types: str,
+    pub count: u64,
+}
+
+pub fn clipboard_catalog(enabled: bool) -> ClipboardCatalog {
+    ClipboardCatalog { enabled: enabled, include_text: false, types: "[]", count: 0u64 }
+}
+
+pub fn parse_clipboard_read(raw: str, mut catalog: ClipboardCatalog) -> bool {
+    if raw == "" { return true }
+    let first: u64 = whitespace(raw,0u64)
+    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
+    let end: u64 = value_end(raw,first,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw,first+1u64)
+    let labeled: bool = false
+    let supplied: bool = false
+    while pos < end - 1u64 {
+        let stop: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,stop))
+        let start: u64 = whitespace(raw,whitespace(raw,stop)+1u64)
+        let finish: u64 = value_end(raw,start,0u64)
+        let value: str = fragment(raw,start,finish)
+        if key == "session" && !labeled && raw.byte(start) == 34u8 && valid_session(decode_target(value)) {
+            labeled = true
+        } else if key == "include_text" && !supplied && (value == "true" || value == "false") {
+            catalog.include_text = value == "true"
+            supplied = true
+        } else { return false }
+        pos = whitespace(raw,whitespace(raw,finish)+1u64)
+    }
+    true
+}
+
+pub fn clipboard_read_output(catalog: ClipboardCatalog, response: str) -> str {
+    let privacy: str = "\"privacy_sensitive\":true,\"content_redacted_from_telemetry\":true"
+    if member(response,"ok") != "true" {
+        return "{\"supported\":false,\"capability\":\"clipboard.read\",\"status\":\"unavailable\",\"error_code\":\"clipboard_unavailable\",${privacy}}"
+    }
+    let data: str = member(response,"data")
+    let field: str = if catalog.include_text { member(data,"text") } else { "" }
+    let content: str = if field == "" { "null" } else { field }
+    let types: str = catalog.types
+    "{\"supported\":true,\"types\":${types},\"text\":${content},${privacy}}"
+}
+
+pub fn clipboard_read_result(request: RequestContext, catalog: ClipboardCatalog, output: str) -> str {
+    let count: u64 = catalog.count
+    let mode: str = if catalog.include_text { "requested" } else { "omitted" }
+    let failed: str = if member(output,"supported") == "true" { "false" } else { "true" }
+    let summary: str = if failed == "true" { "Clipboard read is unavailable." } else { "Clipboard read succeeded (${count} available type(s); text ${mode})." }
+    rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
+}

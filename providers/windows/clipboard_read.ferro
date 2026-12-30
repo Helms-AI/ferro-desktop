@@ -1,0 +1,107 @@
+namespace desktop;
+
+extern fn EnumClipboardFormats(previous: u32) -> u32
+extern fn GetClipboardFormatNameW(format: u32, buffer: Ptr, size: i32) -> i32
+extern fn SetLastError(code: u32)
+extern fn GetLastError() -> u32
+
+pub fn win_format_name(format: u32, wide: Ptr, buffer: Ptr) -> str {
+    if format == 1u32 { return "CF_TEXT" }
+    if format == 2u32 { return "CF_BITMAP" }
+    if format == 3u32 { return "CF_METAFILEPICT" }
+    if format == 4u32 { return "CF_SYLK" }
+    if format == 5u32 { return "CF_DIF" }
+    if format == 6u32 { return "CF_TIFF" }
+    if format == 7u32 { return "CF_OEMTEXT" }
+    if format == 8u32 { return "CF_DIB" }
+    if format == 9u32 { return "CF_PALETTE" }
+    if format == 10u32 { return "CF_PENDATA" }
+    if format == 11u32 { return "CF_RIFF" }
+    if format == 12u32 { return "CF_WAVE" }
+    if format == 13u32 { return "CF_UNICODETEXT" }
+    if format == 14u32 { return "CF_ENHMETAFILE" }
+    if format == 15u32 { return "CF_HDROP" }
+    if format == 16u32 { return "CF_LOCALE" }
+    if format == 17u32 { return "CF_DIBV5" }
+    if format == 128u32 { return "CF_OWNERDISPLAY" }
+    if format == 129u32 { return "CF_DSPTEXT" }
+    if format == 130u32 { return "CF_DSPBITMAP" }
+    if format == 131u32 { return "CF_DSPMETAFILEPICT" }
+    if format == 142u32 { return "CF_DSPENHMETAFILE" }
+    if format >= 512u32 && format <= 767u32 {
+        let number: u32 = format - 512u32
+        return "CF_PRIVATE${number}"
+    }
+    if format >= 768u32 && format <= 1023u32 {
+        let number: u32 = format - 768u32
+        return "CF_GDIOBJ${number}"
+    }
+    let units: i32 = GetClipboardFormatNameW(format,wide,256i32)
+    if units <= 0i32 { return "unknown format" }
+    win_text(wide,buffer,units)
+}
+
+pub fn win_format_before(left: str, right: str) -> bool {
+    let i: u64 = 0u64
+    while i < left.len() && i < right.len() {
+        if left.byte(i) != right.byte(i) { return left.byte(i) < right.byte(i) }
+        i = i + 1u64
+    }
+    left.len() < right.len()
+}
+
+pub fn win_add_format(mut catalog: ClipboardCatalog, name: str) {
+    let types: str = catalog.types
+    let pos: u64 = 1u64
+    let end: u64 = types.len()-1u64
+    while pos < end {
+        let stop: u64 = string_end(types,pos)
+        let existing: str = decode_target(fragment(types,pos,stop))
+        if existing == name { return }
+        if win_format_before(name,existing) { break }
+        pos = if stop == end { end } else { stop + 1u64 }
+    }
+    let result: str = fragment(types,0u64,pos)
+    if pos == end && pos > 1u64 { result.push(",") }
+    result.push(quoted(name))
+    if pos < end { result.push(",") }
+    result.push(fragment(types,pos,types.len()))
+    catalog.types = result
+    catalog.count = catalog.count + 1u64
+}
+
+pub fn win_collect_formats(mut catalog: ClipboardCatalog, memory: Ptr) -> bool {
+    let previous: u32 = 0u32
+    let buffer: Ptr = Ptr.from_u64(memory.to_u64()+512u64)
+    for attempt in 0..257u64 {
+        SetLastError(0u32)
+        let format: u32 = EnumClipboardFormats(previous)
+        if format == 0u32 { return GetLastError() == 0u32 }
+        if attempt == 256u64 { return false }
+        let name: str = win_format_name(format,memory,buffer)
+        if name == "" { return false }
+        win_add_format(mut catalog,name)
+        previous = format
+    }
+    false
+}
+
+pub fn win_list_formats(mut catalog: ClipboardCatalog) -> bool {
+    let memory: Ptr = LocalAlloc(0u32,131584u64)
+    if memory.is_null() { return false }
+    let ok: bool = win_collect_formats(mut catalog,memory)
+    let _ = LocalFree(memory)
+    ok
+}
+
+pub fn win_clipboard_read(mut catalog: ClipboardCatalog) -> str {
+    let response: str = win_clipboard_request(false,mut catalog)
+    clipboard_read_output(catalog,response)
+}
+
+pub fn clipboard_read_rpc(request: RequestContext, args: str) -> str {
+    let catalog: ClipboardCatalog = clipboard_catalog(true)
+    if !parse_clipboard_read(args,mut catalog) { return rpc_error(request.id,32602u32,"Expected optional include_text boolean and session label") }
+    let output: str = win_clipboard_read(mut catalog)
+    clipboard_read_result(request,catalog,output)
+}

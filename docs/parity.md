@@ -1464,3 +1464,21 @@ clipboard sequence number and refusal of 1,025 paths. Malformed native
 buffers, ANSI lists, delayed rendering, cancellation and live owner
 changes still need isolated test evidence. Images, auto selection,
 writes and Cua clipboard operations remain open on Windows.
+
+### 0.69.0 Windows clipboard format discovery
+
+Run 52682992578 reproduced the missing Windows clipboard_read tool.
+The hosted fixture compares explicit text and metadata-only responses
+against [Cua Driver 0.87.0](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.87.0)
+through direct legacy MCP. This executable differs from the source pin.
+The pinned Windows backend uses clipboard-rs 0.3.5 and clipboard-win
+5.4.1. Their archive checksums match Cargo.lock. Both the reference
+binary and its dependencies are excluded from the plugin.
+
+Ferro lists the format names under the clipboard lock. Only explicit
+text requests call GetClipboardData. Linux and Windows share input
+validation, output fields and MCP summaries. The hosted comparison
+checks sorted distinct names and the privacy flags on Unicode text.
+The 256-format ceiling is a Ferro limit. Registered format edge cases,
+owner changes, cancellation, failures, unavailable sessions and writes
+remain open. The tests exercise a disposable interactive runner only.

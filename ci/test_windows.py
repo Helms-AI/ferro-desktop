@@ -980,7 +980,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.68.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.69.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -1002,6 +1002,14 @@ class Windows(unittest.TestCase):
             try:
                 self.assertEqual(json.loads(call("initialize"))["result"]["serverInfo"]["version"],version["version"])
                 tools = json.loads(call("tools/list"))["result"]["tools"]
+                read = next(t for t in tools if t["name"]=="clipboard_read")
+                self.assertFalse(read["inputSchema"]["properties"]["include_text"]["default"])
+                self.assertEqual(read["capabilities"],["clipboard.read","clipboard.types"])
+                self.assertTrue(read["annotations"]["readOnlyHint"])
+                self.assertIn("include_text",self.cli(self.binary,"clipboard_read","--help"))
+                for bad in ({"include_text":1},{"extra":True},{"session":"../invalid"}):
+                    invalid = json.dumps({"name":"clipboard_read","arguments":bad})
+                    self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
                 self.assertEqual({t["name"] for t in tools},{"desktop_version","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]

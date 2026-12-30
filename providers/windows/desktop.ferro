@@ -1,8 +1,9 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.68.0" }
+pub fn product_version() -> str { "0.69.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
+    let read: str = cua_clipboard_read_schema()
     let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\"]}}",false)
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
@@ -24,7 +25,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${clipboard},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    "{\"tools\":[${version},${clipboard},${read},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
 }
 
 pub fn observe(command: str, app: str) -> str {
@@ -41,6 +42,7 @@ pub fn observe(command: str, app: str) -> str {
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
+    if name == "clipboard_read" { return clipboard_read_rpc(request,member(params,"arguments")) }
     if name == "desktop_clipboard_get" {
         let files: bool = false
         if !clipboard_get_args(member(params,"arguments"),mut files) {
@@ -112,6 +114,16 @@ pub fn main() -> u8 {
     let start: u64 = first+1u64
     if wants_help(command,start,count) { return run_help(first,count) }
     if command == "mcp" && count == start { return serve(session,false,headed) }
+    if command == "clipboard_read" || (command == "call" && start < count && std.sys.Env.raw_arg(start) == "clipboard_read") {
+        let index: u64 = if command == "call" { start + 1u64 } else { start }
+        let raw: str = if index < count { std.sys.Env.raw_arg(index) } else { "{}" }
+        let catalog: ClipboardCatalog = clipboard_catalog(true)
+        if index + 1u64 < count || raw == "" || !parse_clipboard_read(raw,mut catalog) { return help_error() }
+        let output: str = win_clipboard_read(mut catalog)
+        std.sys.Stdio.write_out("${output}\n")
+        if member(output,"supported") == "true" { return 0u8 }
+        return 1u8
+    }
     if session == "" { session = "@cli" }
     if command == "--version" { command = "version" }
     let response: str = ""
