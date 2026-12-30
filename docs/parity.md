@@ -2205,7 +2205,11 @@ or confer authorization. Daemon routing and attribution remain open.
 In private X11 with the Linux v0.87 reference binary, a named
 `list_windows` opened a session automatically. An ended label produced
 `session_ended` on lookup. The macOS pin returned `session_not_started`
-on lookup. Keep these responses separate. The Linux test covers both
+on lookup. This is version drift. At 58fd2cf7 the dispatcher rejects
+ended labels before handling a lookup. At 52924366 the shared
+`wire/sessions.rs` allows the lookup and reports no active session.
+Ferro follows the source pin. An attempted desktop call on the ended
+label still returns `session_ended`. The Linux test covers both
 profiles, live PID and application filters around the routing field,
 pagination, refusal, revival, reserved labels, mixed-tool rejection
 and isolation across simultaneous connections. The system SQLite
