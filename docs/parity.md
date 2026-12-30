@@ -1511,3 +1511,18 @@ now checks the sequence around the entire request and discards unstable
 successes. Other failures return immediately. Cua format discovery has
 a separate single-lock contract. Changes during delayed rendering,
 hard cancellation and sequence wraparound are still unverified.
+
+### 0.72.0 Automatic clipboard reads on Windows and X11
+
+The agent-desktop pin supports automatic selection in priority order
+of files, image, then text. Ferro failed the X11 private text and both
+file selection comparisons with usage errors. Hosted Windows run
+52686131565 reproduced the missing option for an empty clipboard.
+
+The shared parser now accepts auto through CLI and MCP. The X11 path
+chooses from the original selection owner’s advertised targets. A
+PNG stops automatic selection without transferring the image. Windows
+checks CF_HDROP before PNG and DIB availability. The 17 focused X11
+cases include GNOME file references, URI lists, empty ownership, and a
+trace proving an unsupported PNG was never requested. Image handling,
+mixed empty file lists, mixed image offers and Wayland remain open.

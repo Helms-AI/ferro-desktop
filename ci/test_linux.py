@@ -34,6 +34,8 @@ class LinuxDesktop(unittest.TestCase):
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
         if self._testMethodName.startswith("test_clipboard_cua"):
             flags.extend(["--target","UTF8_STRING","--trace-selection"])
+        if self._testMethodName == "test_clipboard_auto_pending_image":
+            flags.extend(["--target","image/png","--trace-selection"])
         if self._testMethodName.startswith("test_clipboard_files"):
             mode = self._testMethodName.split("_")[-1]
             flags.extend(["--target","x-special/gnome-copied-files" if mode=="gnome" else "text/uri-list"])
@@ -111,6 +113,16 @@ class LinuxDesktop(unittest.TestCase):
         self.assertFalse(detail["supported"])
         self.assertNotIn("text",detail)
         self.assertTrue(recovered["result"]["tools"])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_auto_pending_image(self) -> None:
+        proc = subprocess.run([self.bin,"clipboard-get","--format","auto"],capture_output=True,timeout=8)
+        self.assertEqual(proc.returncode,1)
+        self.assertEqual(json.loads(proc.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        assert self.app.stdout
+        with selectors.DefaultSelector() as check:
+            check.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertFalse(check.select(.1))
 
     def check_auto(self, expected: str) -> None:
         with tempfile.TemporaryDirectory() as home:

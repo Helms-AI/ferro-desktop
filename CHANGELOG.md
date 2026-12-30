@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.72.0
+
+- Select file references or text automatically on Windows and X11.
+  An image takes precedence over text and returns an unsupported
+  action until image reads are available on these platforms.
+
 ## 0.71.0
 
 - Retry Windows `clipboard-get` once if the clipboard changes during a

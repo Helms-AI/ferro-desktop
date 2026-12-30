@@ -95,7 +95,7 @@ pub fn win_list_formats(mut catalog: ClipboardCatalog) -> bool {
 }
 
 pub fn win_clipboard_read(mut catalog: ClipboardCatalog) -> str {
-    let response: str = win_clipboard_request(false,mut catalog)
+    let response: str = win_clipboard_request(requested_clipboard_format("text"),mut catalog)
     clipboard_read_output(catalog,response)
 }
 

@@ -48,7 +48,7 @@ pub fn x11_type_names(display: Ptr, atoms: Ptr, count: u64, mut catalog: Clipboa
 }
 
 pub fn linux_clipboard_read(mut catalog: ClipboardCatalog) -> str {
-    let response: str = linux_selection("clipboard-get",false,mut catalog)
+    let response: str = linux_selection("clipboard-get",requested_clipboard_format("text"),mut catalog)
     clipboard_read_output(catalog,response)
 }
 

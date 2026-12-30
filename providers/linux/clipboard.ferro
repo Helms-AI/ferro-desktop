@@ -11,6 +11,7 @@ pub struct SelectionRead {
     pub window: u64,
     pub owner: u64,
     pub files: bool,
+    pub automatic: bool,
     pub selection: u64,
     pub target: u64,
     pub property: u64,
@@ -123,13 +124,27 @@ pub fn x11_targets(query: SelectionRead, event: Ptr, start: u64, mut catalog: Cl
     let atoms: Ptr = Ptr.from_u64(address)
     let valid: bool = status == 0i32 && actual == 4u64 && format == 32i32 && extra == 0u64 && !atoms.is_null()
     if valid && catalog.enabled { valid = x11_type_names(query.display,atoms,count,mut catalog) }
-    let target: u64 = if valid { x11_preferred_target(query,atoms,count) } else { 0u64 }
+    let files: bool = query.files
+    let image: bool = false
+    let target: u64 = 0u64
+    if valid && query.automatic {
+        target = x11_file_target(query,atoms,count)
+        files = target != 0u64
+        if !files {
+            let png: u64 = XInternAtom(query.display,"image/png".as_cstr(),0i32)
+            for index in 0..count {
+                if stat_field(atoms,index*8u64,8u64) == png { image = true; break }
+            }
+        }
+    }
+    if valid && target == 0u64 && !image { target = x11_preferred_target(query,atoms,count) }
     if !atoms.is_null() { let _ = XFree(atoms) }
     if !valid || XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
+    if image { return linux_failure("clipboard-get","ACTION_NOT_SUPPORTED","Automatic selection requires PNG support") }
     if target == 0u64 || (catalog.enabled && (!catalog.include_text || target != XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32))) { return clipboard_missing(query.files) }
     let chosen: SelectionRead = SelectionRead {
         display: query.display, window: query.window, selection: query.selection,
-        owner: query.owner, files: query.files, target: target, property: query.property,
+        owner: query.owner, files: files, automatic:false, target: target, property: query.property,
     }
     x11_wait_selection(chosen,event,start,false,mut catalog)
 }
@@ -154,15 +169,15 @@ pub fn x11_wait_selection(query: SelectionRead, event: Ptr, start: u64, listing:
     linux_failure("clipboard-get", "TIMEOUT", "Clipboard owner did not answer within five seconds")
 }
 
-pub fn x11_read_clipboard(display: Ptr, files: bool, mut catalog: ClipboardCatalog) -> str {
+pub fn x11_read_clipboard(display: Ptr, requested: ClipboardFormat, mut catalog: ClipboardCatalog) -> str {
     let selection: u64 = XInternAtom(display, "CLIPBOARD".as_cstr(), 0i32)
     let owner: u64 = XGetSelectionOwner(display, selection)
     if owner == 0u64 && catalog.enabled { return x11_read_failed() }
-    if owner == 0u64 { return clipboard_missing(files) }
+    if owner == 0u64 { return clipboard_missing(requested.files) }
     let window: u64 = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0i32, 0i32, 1u32, 1u32, 0u32, 0u64, 0u64)
     if window == 0u64 { return x11_read_failed() }
     let query: SelectionRead = SelectionRead {
-        display: display, window: window, selection: selection, owner: owner, files: files,
+        display: display, window: window, selection: selection, owner: owner, files: requested.files, automatic:requested.automatic,
         target: XInternAtom(display,"TARGETS".as_cstr(),0i32),
         property: XInternAtom(display,"_FERRO_CLIPBOARD".as_cstr(),0i32),
     }
@@ -183,18 +198,18 @@ pub fn x11_clear_clipboard(display: Ptr) -> str {
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"clipboard-clear\",\"data\":{\"action\":\"clipboard-clear\",\"target\":{\"kind\":\"clipboard\"},\"steps\":[{\"label\":\"clipboard_write\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\"}],\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
 }
 
-pub fn linux_clipboard(command: str, files: bool) -> str {
+pub fn linux_clipboard(command: str, requested: ClipboardFormat) -> str {
     let catalog: ClipboardCatalog = clipboard_catalog(false)
-    linux_selection(command,files,mut catalog)
+    clipboard_format_result(requested,linux_selection(command,requested,mut catalog))
 }
 
-pub fn linux_selection(command: str, files: bool, mut catalog: ClipboardCatalog) -> str {
+pub fn linux_selection(command: str, requested: ClipboardFormat, mut catalog: ClipboardCatalog) -> str {
     if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" {
         return linux_failure(command,"PLATFORM_NOT_SUPPORTED","Wayland clipboard access is unavailable")
     }
     let display: Ptr = XOpenDisplay(Ptr.null())
     if display.is_null() { return linux_failure(command,"ACTION_FAILED","X11 display unavailable") }
-    let response: str = if command == "clipboard-clear" { x11_clear_clipboard(display) } else { x11_read_clipboard(display,files,mut catalog) }
+    let response: str = if command == "clipboard-clear" { x11_clear_clipboard(display) } else { x11_read_clipboard(display,requested,mut catalog) }
     // Closing the private connection destroys its unmapped requestor window.
     let _ = XCloseDisplay(display)
     response
