@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Text wait deadlines** — Pass the remaining wait budget into tree traversal and reject late results. [Current checks](#screens-and-browsers)
+> **Working now · WebKit repeatability** — Recheck the production browser tests after enforcing text wait deadlines. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -67,8 +67,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
 - [x] 0.172.0 WebKit — CLI search, Cua tree output, protected fields, text and window waits and delayed cross-process links passed in the production build.
 - [x] 0.172.0 checkbox search — CLI and MCP state counts agreed after batching. Check and uncheck both changed the next search result. The native fixture also passed with rejected and short batches.
-- [ ] Recheck cold snapshots and repeated checkbox searches. All four instrumented comparisons passed together on retry. The browser suite still saw a timeout after checking the box.
-- [ ] **Working now · Text wait deadlines** — Normalized search and delayed-link waits exceeded their subprocess limits. Verify the timeout inside tree traversal and prevent a late match from replacing references.
+- [ ] **Working now · WebKit repeatability** — Verify cold snapshots, delayed links, normalized text waits and repeated checkbox state searches with the original deadlines.
+- [x] 0.172.0 text wait deadlines — The delayed native read now returns `TIMEOUT` after one batch. It previously reported success after expiry.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
@@ -3428,3 +3428,5 @@ observes batches and verifies the count through both fallback paths.
 In the production browser run, checkbox state filters and subsequent
 mutations passed. A second run reproduced an intermittent timeout in
 the snapshot preceding the delayed link. Keep cold reads open.
+
+A 2.2-second native read reproduced a successful match after a two-second wait expired. Text waits now share their deadline with traversal and discard expired candidates before saving references. All five provider checks passed together. An in-flight native call may still return after the deadline.
