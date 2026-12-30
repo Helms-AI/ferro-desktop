@@ -37,7 +37,7 @@ pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {
         let end: u64 = string_end(args, pos)
         let key: str = decode_target(fragment(args, pos, end))
         let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
-        if key == "timeout_ms" && (disclosure_command(command) || command == "scroll-to") && !parsed.has_value {
+        if key == "timeout_ms" && (timed_reference(command)) && !parsed.has_value {
             let finish: u64 = value_end(args, start, 0u64)
             let timeout: str = fragment(args, start, finish)
             if !valid_action_timeout(timeout) { return false }
@@ -75,6 +75,10 @@ pub fn set_value_schema() -> str {
 
 pub fn valid_action_timeout(value: str) -> bool {
     value.len() > 0u64 && value.len() <= 9u64 && digits_end(value, 0u64) == value.len()
+}
+
+pub fn timed_reference(command: str) -> bool {
+    disclosure_command(command) || command == "focus" || command == "scroll-to"
 }
 
 pub fn disclosure_command(command: str) -> bool {
@@ -183,12 +187,12 @@ pub fn timed_ref_budget(input: str) -> u64 {
     if input == "" { 5000u64 } else { decimal_digits(input) }
 }
 
-pub fn disclosure_timeout(command: str, budget: u64) -> str {
+pub fn disabled_timeout(command: str, budget: u64) -> str {
     let details: str = "{\"kind\":\"actionability_timeout\",\"timeout_ms\":${budget},\"last_report\":{\"actionable\":false,\"checks\":[{\"check\":\"enabled\",\"status\":\"fail\"}]}}"
     return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"The control remained disabled\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
-pub fn disclosure_waiting(result: str) -> bool {
+pub fn disabled_before_delivery(result: str) -> bool {
     let error: str = member(result,"error")
     member(error,"code") == "\"ELEMENT_DISABLED\"" && member(member(error,"disposition"),"delivery") == "\"not_delivered\""
 }

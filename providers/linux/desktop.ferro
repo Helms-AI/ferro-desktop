@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.98.0" }
+pub fn product_version() -> str { "0.99.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()
@@ -39,7 +39,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let wheel: str = wheel_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced control via AT-SPI without moving the pointer. Verify delivery before continuing.")
     let click: str = control_schema("desktop_click", "Invoke one enabled AT-SPI button or link")
-    let focus: str = control_schema("desktop_focus", "Move application keyboard focus with --headed and verify it")
+    let focus: str = timed_ref_schema("desktop_focus", "Move application keyboard focus with --headed and verify it")
     let write: str = set_value_schema()
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
@@ -182,7 +182,7 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
         if !parse_scroll_cli(start,first+count,mut options) || fragment(options.token,0u64,2u64) != "@s" { return "" }
         return wheel_request(options,session,refs,headed)
     }
-    if disclosure_command(command) || command == "scroll-to" {
+    if timed_reference(command) {
         let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
         if !timed_ref_args(start,first+count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return "" }
         return linux_dispatch(session,refs,command,args.token,args.value,headed)

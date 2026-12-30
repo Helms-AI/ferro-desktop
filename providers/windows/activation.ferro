@@ -24,7 +24,8 @@ pub fn win_focus_matches(client: Ptr, element: Ptr) -> bool {
 pub fn win_focus(walk: WinWalk, element: Ptr) -> str {
     let verified: bool = false
     if fd_focus(element) == 0i32 {
-        let limit: u64 = GetTickCount64()+500u64
+        let budget: u64 = timed_ref_budget(walk.read.property)
+        let limit: u64 = GetTickCount64() + if budget == 0u64 || budget > 500u64 { 500u64 } else { budget }
         while GetTickCount64() < limit {
             if win_focus_matches(walk.client,element) { verified = true; break }
             let _ = SleepEx(20u32,0i32)

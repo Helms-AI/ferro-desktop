@@ -2015,3 +2015,26 @@ updated release metadata for 0.89.0 under libs/cua-driver. Cua was
 349 commits ahead of the pin on 2026-12-30. Capture filters, exclusions,
 monitor enumeration, lock handling and Windows File Explorer value
 readback still require verification. agent-desktop remained at 433a9ca.
+
+### Element focus budgets (0.99.0)
+
+The [schema inventory](surfaces.md) matches the pinned ref_id and
+timeout_ms inputs. [WebKit](../tests/test_browser.py) covers CLI zero
+and positive MCP budgets. [AppKit](../tests/test_conditions.py) checks
+a busy interaction lock and an unsupported disabled button. The pin
+refused that button with ACTION_NOT_SUPPORTED at both 0 and 90 ms.
+The lock is released before returning and an action is never replayed
+after delivery.
+
+[Linux comparisons](../ci/test_linux.py) check a visible GTK button
+advertising SetFocus while disabled. AT-SPI accepted one GrabFocus
+request but the button remained unfocused at 0 and 90 ms. The reply
+distinguishes delivered_unverified from delivered_verified.
+[Windows tests](../ci/test_windows.py) check zero-budget CLI focus,
+a positive MCP budget and denial without headed authorization.
+
+Open comparisons include per-attempt timing and contention reports,
+transient reference resolution, unsupported or hidden targets on other
+providers, cancellation during native calls and whole-operation deadlines.
+Linux and Windows currently apply positive budgets to focus readback
+up to 500 ms. Zero permits a single delivery with native verification.

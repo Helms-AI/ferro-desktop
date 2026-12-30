@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.99.0
+
+- Accept `focus REF --timeout-ms MS` and MCP `desktop_focus.timeout_ms`.
+  Bound macOS interaction lock waits. On Linux distinguish an accepted
+  focus request from a verified focus change. Preserve headed policy on
+  Windows and Linux.
+
 ## 0.98.0
 
 - Extend `focus-window` and `desktop_focus_window` to Windows and

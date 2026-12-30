@@ -192,8 +192,8 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_focus" {
         return HelpPage {
-            path: "focus", usage: "ferro-desktop [--headed] focus REF",
-            options: "Use --headed before the command in a visible browser. Accessible actions show a page glow lasting at least five seconds in headed mode and cursor halo on visible targets without moving the physical pointer. Use an editable control’s qualified ref_id. Check is REF --property focused if needed.",
+            path: "focus", usage: "ferro-desktop [--headed] focus REF [--timeout-ms MS]",
+            options: "The default budget is 5000 ms. Zero requests one attempt. Use --headed before the command in a visible browser. Accessible actions show a page glow lasting at least five seconds in headed mode and cursor halo on visible targets without moving the physical pointer. Use an editable control’s qualified ref_id. Check is REF --property focused if needed.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"focus\",\"\$REF\"]",
             output: "Returns a disposition after checking the focused flag.",
             effects: "Changes accessibility focus. Use before editing a web field.",
