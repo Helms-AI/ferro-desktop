@@ -2228,6 +2228,7 @@ The Windows v0.87 reference accepted a live fixture PID with a session
 label, paginated two sessions, returned nested refusals after end and
 revived the same label. Before implementation Ferro exited at initialize.
 The Windows comparison exercises both profiles on a disposable desktop.
+Closed-session status follows the same source revision as Linux and macOS.
 The shared registry uses WinSQLite in memory. Windows app inventory
 under the Cua name, UIA token binding, browser and recording tools,
 daemon transport and long-running expiry verification remain open.

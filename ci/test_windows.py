@@ -201,7 +201,13 @@ class Windows(unittest.TestCase):
         self.assertIsNone(terminated.poll())
         self.fixture.terminate()
         self.fixture.wait(timeout=5)
+        # Destroying the active fixture can leave no foreground HWND
+        # until Windows selects its successor. Keep the teardown check.
+        deadline = time.monotonic()+1
         self.foreground = self.user.GetForegroundWindow()
+        while self.foreground is None and time.monotonic()<deadline:
+            time.sleep(.01)
+            self.foreground = self.user.GetForegroundWindow()
         raw,_ = terminated.communicate(timeout=8)
         self.assertEqual(terminated.returncode,0,raw[:400])
         event = json.loads(raw)["data"]["event"]
@@ -453,8 +459,15 @@ class Windows(unittest.TestCase):
                     self.assertTrue(json.loads(call(6,"start_session",session="other"))["active"])
                     self.assertEqual(json.loads(call(7,"list_sessions",limit=1))["next_cursor"],"o:1")
                     self.assertFalse(json.loads(call(8,"end_session",session="review"))["active"])
-                    ended = json.loads(call(9,"get_session",session="review"))["refusal"]["code"]
-                    self.assertEqual(json.loads(call(10,"list_windows",session="review"))["refusal"]["code"],"session_ended")
+                    lookup = json.loads(call(9,"get_session",session="review"))
+                    # v0.87 refused lookup before dispatch. The pinned lifecycle
+                    # handler returns session_not_started for a closed session.
+                    if binary == pin:
+                        self.assertEqual(lookup["refusal"]["code"],"session_ended")
+                    else:
+                        self.assertEqual(lookup["code"],"session_not_started")
+                    ended = json.loads(call(10,"list_windows",session="review"))["refusal"]["code"]
+                    self.assertEqual(ended,"session_ended")
                     self.assertTrue(json.loads(call(11,"start_session",session="review"))["revived"])
                     self.assertFalse(json.loads(call(12,"end_session",session="other"))["active"])
                     return str(ended)

@@ -45,11 +45,6 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     windows_tool(request,"{\"name\":\"${tool}\",\"arguments\":${payload}}",mut refs)
 }
 
-pub fn inactive_session(label: str, found: bool) -> str {
-    if found { return ended_session(label) }
-    sdk_listing_error("session_not_started","Session has not started")
-}
-
 pub struct WinRead {
     pub headed: bool,
     pub command: str,
