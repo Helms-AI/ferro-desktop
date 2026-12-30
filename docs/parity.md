@@ -20,9 +20,10 @@ can ship together. Each release still needs platform and failure checks.
 | [0.131.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.131.0) | Published and verified. Installed references and cross-process sessions passed. Cached reference errors merged in [#112](https://github.com/Helms-AI/ferro-desktop/pull/112). All 200 macOS tests and hosted checks passed. Marketplace 0.74.0 shipped via [#146](https://github.com/Helms-AI/ferro-marketplace/pull/146). Installed discovery returned 51 tools. [#145](https://github.com/Helms-AI/ferro-marketplace/pull/145) matches both hosted binaries. | An initial pinned SDK field focus observation disagreed with its receipt. All six embedded inventory tests passed on fresh fixtures. The pinned Linux 90 ms click test omitted last_report once and passed on a fresh X11 display. The installed traversal deadline comparison observed 2 ms on the pin and 0 ms on Ferro, then passed unchanged. |
 | [0.132.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.132.0) | Published and verified. Snapshot logging callbacks merged in [#113](https://github.com/Helms-AI/ferro-desktop/pull/113). Marketplace 0.75.0 shipped via [#148](https://github.com/Helms-AI/ferro-marketplace/pull/148). Main checks passed and [marketplace #147](https://github.com/Helms-AI/ferro-marketplace/pull/147) merged with both hosted binaries verified. | The macOS run passed 198 of 200. Browser set-value timed out and a navigation click returned STALE_REF. All 27 browser tests passed on fresh fixtures. Installed discovery returned 51 tools. All 32 Linux checks plus display, filter, app and placement comparisons passed. Installed callback checks passed. Direct activation failed once and passed on fresh windows. All seven installed SDK checks passed. The remaining installed macOS session and foreground checks passed. |
 | 0.133.0–0.134.0 | Merged [#114](https://github.com/Helms-AI/ferro-desktop/pull/114) with [#115](https://github.com/Helms-AI/ferro-desktop/pull/115). Cleanup tests cover ended runs and live commands without tracing. The pinned library failed minimization once. A fresh comparison passed. The full macOS run passed 199 of 200. The AppKit scroll test observed a changed global pointer. | All six unchanged scroll and metadata checks passed with an idle cursor. Marketplace 0.76.0 shipped via [#150](https://github.com/Helms-AI/ferro-marketplace/pull/150). Installed discovery returned 52 tools and all 32 Linux checks passed. Installed MCP cleanup protected an ended session with a running CLI wait, removed its inactive sibling and removed the first session exactly once after normal completion. Both tracing modes passed. Installed SDK checks passed. See the deadline comparison below. Installed CLI, window scope, C snapshot, action and wait session checks passed. [0.134.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.134.0) includes 0.133.0. The downloaded release matched the verified archive. |
-| 0.135.0–0.137.0 | Moves and clicks merged in [#116](https://github.com/Helms-AI/ferro-desktop/pull/116) after 200 macOS tests and hosted checks passed. Marketplace [#151](https://github.com/Helms-AI/ferro-marketplace/pull/151) merged after both hosted binaries matched. Marketplace 0.77.0 shipped via [#152](https://github.com/Helms-AI/ferro-marketplace/pull/152). Installed discovery returned 52 tools. All 32 Linux tests and display, filter, app and placement checks passed. Wheel input merged in [#117](https://github.com/Helms-AI/ferro-desktop/pull/117) after all 200 macOS tests and hosted checks passed. Drag sequences passed in the recorder. During installed 0.135.0 checks the pin failed to minimize a window. The complete window state comparison passed on fresh windows, followed by launch, surface and seven SDK checks. | In 0.136.0 the pinned field focus receipt disagreed with readback. All eight inventory tests passed on fresh windows. Physical delivery, cancellation and recovery on isolated desktops remain open. |
+| [0.135.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.135.0) | Published and verified after download. Moves and clicks merged in [#116](https://github.com/Helms-AI/ferro-desktop/pull/116) after 200 macOS tests and hosted checks passed. Marketplace [#151](https://github.com/Helms-AI/ferro-marketplace/pull/151) merged after both hosted binaries matched. Marketplace 0.77.0 shipped via [#152](https://github.com/Helms-AI/ferro-marketplace/pull/152). Installed discovery returned 52 tools. All 32 Linux tests and display, filter, app and placement checks passed. Installed session, foreground and 12 additional macOS checks passed. | During installed 0.135.0 checks the pin failed to minimize a window. The complete window state comparison passed on fresh windows, followed by launch, surface and seven SDK checks. |
+| 0.136.0–0.137.0 | Wheel input merged in [#117](https://github.com/Helms-AI/ferro-desktop/pull/117) after all 200 macOS tests and hosted checks passed. Both hosted binaries matched the merged [marketplace #153](https://github.com/Helms-AI/ferro-marketplace/pull/153). Drag sequences passed in the recorder. | In 0.136.0 the pinned field focus receipt disagreed with readback. All eight inventory tests passed on fresh windows. In 0.137.0 the pin failed to focus a window by title. The unchanged comparison passed on fresh windows. Physical delivery, cancellation and recovery on isolated desktops remain open. |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
-| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.151.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and through 0.146.0 in CI. The Windows menu timeout passed on the updated branch. Recheck dependent branch merges against the latest main revision before shipping. Live alerts and focus restoration remain open. |
+| 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. Local Linux suites passed through 0.152.0. | The exact wait schema test omitted notification. The correction passed on 0.142.0–0.147.0 locally and through 0.146.0 in CI. The Windows menu timeout passed on the updated branch. Recheck dependent branch merges against the latest main revision before shipping. Live alerts and focus restoration remain open. |
 | [0.147.0](https://github.com/Helms-AI/ferro-desktop/pull/128) | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Linux X11 follows in 0.152.0. Windows follows in 0.153.0. Real Wayland checks remain open. |
 | [0.148.0](https://github.com/Helms-AI/ferro-desktop/pull/129) | The macOS CLI and MCP recorder confirmed a shifted right double click. The MCP input schema matches the pinned tool. All 22 local interoperability tests passed. | Delivery to a real application, cancellation and cross-platform behavior remain open. |
 | [0.149.0](https://github.com/Helms-AI/ferro-desktop/pull/130) | The wheel schema matches the pin. CLI and MCP default vertical and modified horizontal sequences passed in the recorder. | The pinned Windows Edge client reported a field readback mismatch on the first run. The same commit passed the Windows job on retry. Verify real application scroll response and other platforms. |
@@ -30,8 +31,9 @@ can ship together. Each release still needs platform and failure checks.
 | [0.151.0](https://github.com/Helms-AI/ferro-desktop/pull/132) | Coordinate hover passed five headless policy cases and verified final position in the CLI and MCP recorder. | Reference targets, live application effects and other platforms remain open. |
 | [0.152.0](https://github.com/Helms-AI/ferro-desktop/pull/133) | Linux X11 mouse hold refusals passed for CLI and MCP. The fixture state remained unchanged, including with a stale Wayland socket. | Windows follows in 0.153.0. Live Wayland remains open. |
 | [0.153.0](https://github.com/Helms-AI/ferro-desktop/pull/134) | The Windows regression reproduced missing MCP tools and CLI exit 2 instead of 1 in [CI](https://github.com/Helms-AI/ferro-desktop/actions/runs/52780515335). | All CI checks passed, including three focused Linux tests and the hosted [Windows job](https://github.com/Helms-AI/ferro-desktop/actions/runs/52782240725) on 46b7e9f. Full release verification remains open. |
-| [0.154.0](https://github.com/Helms-AI/ferro-desktop/pull/135) | On macOS, 52 CLI and 52 MCP keyboard hold refusals matched the pin, including disposition and recovery. Both input schemas match. | Linux follows in 0.155.0. Verify Windows and package behavior separately. |
-| 0.155.0 | All 20 X11 CLI comparisons matched the pin. Ferro MCP returned the same results. The fixture state remained unchanged. Offline help listed 36 tools. | Live Wayland and Windows remain open. |
+| [0.154.0](https://github.com/Helms-AI/ferro-desktop/pull/135) | On macOS, 52 CLI and 52 MCP keyboard hold refusals matched the pin, including disposition and recovery. Both input schemas match. The package test still expected 62 tools after both names were added. With the count corrected to 64, all three package tests passed locally, retaining name and uniqueness checks. | Linux follows in 0.155.0. Verify Windows and package behavior separately. |
+| [0.155.0](https://github.com/Helms-AI/ferro-desktop/pull/136) | All 20 X11 CLI comparisons matched the pin. Ferro MCP returned the same results. The fixture state remained unchanged. Offline help listed 36 tools. | Live Wayland and Windows remain open. |
+| [0.156.0](https://github.com/Helms-AI/ferro-desktop/pull/137) | The Windows runner reproduced both missing keyboard tools, CLI exit 2 and unavailable help. The Windows object now compiles. | Paired Windows verification pending. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [d9c36bb5](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...d9c36bb5b75c2dfc445279a01200805df27bcf35),
@@ -62,6 +64,7 @@ fixtures. macOS live checks used disposable applications.
 | 0.131.0 | `c4596cd` | `bad6f0aa6ddd3bec0510d6c5ff8c271567592e6f96909459cc032fb9460fd7b7` |
 | 0.132.0 | `40b2ee3` | `7746c95dfee81c8b8f2452767a5da6171dcd26e4ee2f2b37478c55a1a12a104b` |
 | 0.134.0 | `09bf790` | `d605e19d85ad8f27b85c1274cc1e8c26d5081fb490b96563ab31dba80e191dbc` |
+| 0.135.0 | `386fc8c` | `cda90be970c44a06f3dcfce4c071c40080da26e208ce846a7ab04f0a1c893c3c` |
 
 ## Parity inventory
 
@@ -2935,7 +2938,10 @@ The MCP comparison used batches of six after the pin rejected calls over
 its concurrency limit. Discovery lists 64 macOS tools.
 
 - [ ] Compare MCP overload responses, cancellation and recovery at the
-  eight-call limit. The keyboard comparison does not establish concurrency parity.
+  eight-call limit. In a macOS stdio comparison with 120 ms waits, the pin
+  accepted eight calls and rejected one of nine and four of twelve. Ferro
+  processed every request serially. The batch of twelve took 1.46 seconds
+  on Ferro and 0.23 seconds on the pin, including process startup.
 
 ## 0.155.0 — Stateless keyboard holds on Linux X11
 
@@ -2946,3 +2952,19 @@ binaries and Ferro MCP agreed across ten cases per command, including
 the F12 and F13 virtual terminal boundary, modifier aliases, invalid
 syntax and forced refusal. The isolated X11 fixture remained unchanged.
 Discovery and help now include both commands.
+
+
+## MCP message boundaries
+
+- [ ] Match the 4 MiB per-message limit, blank line handling and recovery.
+  A macOS ping comparison accepted 4,194,304 bytes in both drivers. At
+  4,194,305 bytes the pin returned -32600 with a null ID and Ferro
+  accepted the ping. The pin ignored a whitespace-only line and Ferro
+  returned -32700. Both answered the final ping without a newline.
+
+## 0.156.0 — Stateless keyboard holds on Windows
+
+The [test-only run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52783825626)
+reproduced missing MCP entries and CLI refusals with the wrong exit status.
+The implementation shares parsing and recovery messages with macOS and
+Linux and applies the Windows shortcut list. Paired verification is pending.

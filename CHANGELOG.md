@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.156.0
+
+- Check Windows shortcut policy on key-down and key-up calls through
+  the CLI and MCP. Refuse stateless holds without sending key events.
+
 ## 0.155.0
 
 - Add Linux X11 key-down and key-up refusals to CLI and MCP, including

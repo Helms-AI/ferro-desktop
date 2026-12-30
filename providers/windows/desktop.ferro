@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.155.0" }
+pub fn product_version() -> str { "0.156.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -18,6 +18,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
     let click: str = timed_ref_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
     let focus: str = timed_ref_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
+    let key_down: str = key_hold_schema("desktop_key_down")
+    let key_up: str = key_hold_schema("desktop_key_up")
     let down: str = pointer_schema("desktop_mouse_down")
     let up: str = pointer_schema("desktop_mouse_up")
     let delay: str = wait_schema()
@@ -36,7 +38,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let surfaces: str = inventory_schema()
     let window_focus: str = focus_window_schema()
     let windows: str = window_list_schema()
-    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${activation},${metadata},${apps},${windows},${window_focus},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${down},${up},${click},${focus}]}"
+    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${activation},${metadata},${apps},${windows},${window_focus},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${key_down},${key_up},${down},${up},${click},${focus}]}"
 }
 
 pub fn win_listing(command: str, listing: InventoryRequest) -> str {
@@ -97,6 +99,8 @@ pub fn windows_tool(request: RequestContext, params: str, mut refs: References) 
         }
         return tool_result(request,win_clipboard_get(requested))
     }
+    if name == "desktop_key_down" { return key_hold_call("key-down",request,member(params,"arguments")) }
+    if name == "desktop_key_up" { return key_hold_call("key-up",request,member(params,"arguments")) }
     if name == "desktop_mouse_down" || name == "desktop_mouse_up" {
         let input: PointerRequest = default_pointer()
         if !pointer_options(member(params,"arguments"),false,mut input) { return rpc_error(request.id,32602u32,"Expected xy, optional button and distinct modifiers") }
@@ -225,6 +229,8 @@ pub fn main() -> u8 {
     } else if command == "list-surfaces" {
         response = inventory_cli(start,count)
         if response == "" { return help_error() }
+    } else if command == "key-down" || command == "key-up" {
+        response = key_hold_cli(command,start,count)
     } else if command == "mouse-down" || command == "mouse-up" {
         let input: PointerRequest = default_pointer()
         if !pointer_options(pointer_fields(command,start,count),false,mut input) {
