@@ -31,8 +31,8 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_screenshot" {
         return HelpPage {
-            path:"screenshot", usage:"ferro-desktop screenshot [--screen 0] [PATH]",
-            options:"One X11 display. Optionally choose a new absolute output path.",
+            path:"screenshot", usage:"ferro-desktop screenshot [--screen INDEX] [PATH]",
+            options:"Choose an index from list-displays. The default is the primary display. Optionally choose a new absolute output path.",
             argv:"[\"ferro-desktop\",\"screenshot\",\"--screen\",\"0\"]",
             output:"PNG image or saved path with dimensions and scale.",
             effects:"Captures all visible content. Obtain permission before sharing."

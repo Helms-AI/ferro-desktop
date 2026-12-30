@@ -865,6 +865,12 @@ class Windows(unittest.TestCase):
                 self.assertEqual(error["details"]["kind"],"scroll_into_view_unsupported")
                 self.assertEqual(error["disposition"],{"delivery":"not_delivered","retry":"safe"})
 
+    def test_negative_cursor_coordinates(self) -> None:
+        binary = Path(".build/negative-cursor.exe").resolve()
+        args = '{"metadata_only":"pointer"}'
+        self.assertEqual(json.loads(self.cli(binary,"get_desktop_state",args)),{"x":-1920,"y":-45})
+        self.assertEqual(self.cli(binary,"get_desktop_state","--text",args).strip(),"✅ Cursor at (-1920, -45)")
+
     def test_negative_origin(self) -> None:
         target = self.inventory(self.pin)["windows"][0]
         self.assertEqual(target["pid"],self.fixture.pid)
@@ -1086,7 +1092,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.78.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.79.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

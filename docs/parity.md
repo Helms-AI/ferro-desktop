@@ -1630,3 +1630,20 @@ Multi-monitor and window selection, other visual formats, native Wayland,
 cursor overlays from other processes, compositor behavior, display
 changes during capture, cancellation, slow servers, permission denial
 and resource exhaustion still need work.
+
+## 0.79.0 · Display selection and signed cursor positions
+
+The isolated RandR test paints different solid colors on two virtual
+monitors. The right monitor is primary. The default and explicit index
+zero must select it. Index one selects the left monitor. Each decoded
+pixel and both dimensions are compared to the same expected values
+with agent-desktop 1.3.1 and Ferro. Capture refuses negative or partly
+off-root bounds. Ferro rechecks the selected inventory row after the
+read. A layout that changes and changes back between samples can still
+escape detection. Real monitor removal and native Wayland remain open.
+
+The Windows regression executable links a fixture cursor into the same
+provider object with a separate output path. It reports (-1920, -45)
+to exercise signed JSON and CLI text without moving a physical cursor.
+The hosted single-display comparison covers the normal Windows binary.
+A real mixed-DPI multi-monitor run remains open.

@@ -15,8 +15,8 @@ extern fn mmap(addr: Ptr, length: u64, protection: i32, flags: i32, fd: i32, off
 extern fn munmap(addr: Ptr, length: u64) -> i32
 extern fn g_base64_encode(bytes: Ptr, length: u64) -> Ptr
 
-pub struct DisplayShot { pub path: str, pub selected: bool }
-pub struct DisplayPixels { pub width: i32, pub height: i32, pub root: u64 }
+pub struct DisplayShot { pub path: str, pub selected: bool, pub index: u64 }
+pub struct DisplayPixels { pub x: i32, pub y: i32, pub width: i32, pub height: i32, pub root: u64 }
 
 pub fn shot_output(frame: DisplayPixels, path: str, data: Ptr, size: u64, mut encoded: str) -> str {
     let width: i32 = frame.width
@@ -58,34 +58,56 @@ pub fn shot_png(frame: DisplayPixels, path: str, bytes: Ptr, mut encoded: str) -
     result
 }
 
-pub fn single_root(display: Ptr, frame: DisplayPixels) -> bool {
+// Use the same ordered monitor projection as list-displays. Retain the
+// exact row including monitor identity and scale until the second read.
+pub fn selected_display(display: Ptr, root: u64, index: u64) -> str {
     let count: i32 = 0i32
-    let monitors: Ptr = XRRGetMonitors(display,frame.root,1i32,mut count)
-    if monitors.is_null() { return false }
-    let ok: bool = count == 1i32 && rect_part(monitors,20u64) == 0i64 && rect_part(monitors,24u64) == 0i64 &&
-        rect_part(monitors,28u64) == frame.width.to_i64() && rect_part(monitors,32u64) == frame.height.to_i64()
+    let monitors: Ptr = XRRGetMonitors(display,root,1i32,mut count)
+    if monitors.is_null() { return "" }
+    let rows: str = monitor_rows(display,monitors,count)
     XRRFreeMonitors(monitors)
-    ok
+    let offset: u64 = 0u64
+    let i: u64 = 0u64
+    while offset < rows.len() {
+        let end: u64 = value_end(rows,offset,0u64)
+        if end <= offset || end > rows.len() { return "" }
+        if i == index { return fragment(rows,offset,end) }
+        offset = end + 1u64
+        i = i + 1u64
+    }
+    ""
 }
 
-pub fn shot_read(display: Ptr, path: str, mut encoded: str) -> str {
+pub fn shot_read(display: Ptr, shot: DisplayShot, mut encoded: str) -> str {
     let screen: i32 = XDefaultScreen(display)
     let visual: Ptr = XDefaultVisual(display,screen)
     if visual.is_null() || XDefaultDepth(display,screen) != 24i32 || XImageByteOrder(display) != 0i32 ||
        stat_field(visual,16u64,4u64) != 4u64 || stat_field(visual,24u64,8u64) != 16711680u64 ||
        stat_field(visual,32u64,8u64) != 65280u64 || stat_field(visual,40u64,8u64) != 255u64 { return "" }
-    let frame: DisplayPixels = DisplayPixels { width:XDisplayWidth(display,screen),height:XDisplayHeight(display,screen),root:XDefaultRootWindow(display) }
-    if frame.width <= 0i32 || frame.height <= 0i32 || frame.width > 16384i32 || frame.height > 16384i32 ||
-       frame.width.to_u64()*frame.height.to_u64() > 8388608u64 || !single_root(display,frame) { return "" }
+    let root: u64 = XDefaultRootWindow(display)
+    let before: str = selected_display(display,root,shot.index)
+    if before == "" { return linux_failure("screenshot","INVALID_ARGS","Choose an index from list-displays") }
+    let bounds: str = member(before,"bounds")
+    let left: str = member(bounds,"x")
+    let top: str = member(bounds,"y")
+    if digits_end(left,0u64) != left.len() || digits_end(top,0u64) != top.len() { return "" }
+    let x: u64 = decimal_digits(left)
+    let y: u64 = decimal_digits(top)
+    let width: u64 = decimal_digits(member(bounds,"width"))
+    let height: u64 = decimal_digits(member(bounds,"height"))
+    if x > 32767u64 || y > 32767u64 || width == 0u64 || height == 0u64 ||
+       width > 16384u64 || height > 16384u64 || width*height > 8388608u64 ||
+       x+width > XDisplayWidth(display,screen).to_u64() || y+height > XDisplayHeight(display,screen).to_u64() { return "" }
+    let frame: DisplayPixels = DisplayPixels { x:x.to_i32(),y:y.to_i32(),width:width.to_i32(),height:height.to_i32(),root:root }
     let connection: Ptr = xcb_connect(Ptr.null(),Ptr.null())
     if connection.is_null() { return "" }
     let result: str = ""
     if xcb_connection_has_error(connection) == 0i32 {
-        let cookie: u32 = xcb_get_image(connection,2u8,frame.root.to_u32(),0i32,0i32,frame.width.to_u32(),frame.height.to_u32(),4294967295u32)
+        let cookie: u32 = xcb_get_image(connection,2u8,frame.root.to_u32(),frame.x,frame.y,frame.width.to_u32(),frame.height.to_u32(),4294967295u32)
         let reply: Ptr = xcb_get_image_reply(connection,cookie,Ptr.null())
         if !reply.is_null() {
-            if stat_field(reply,1u64,1u64) == 24u64 && stat_field(reply,4u64,4u64) == frame.width.to_u64()*frame.height.to_u64() && single_root(display,frame) {
-                result = shot_png(frame,path,png_offset(reply,32u64),mut encoded)
+            if stat_field(reply,1u64,1u64) == 24u64 && stat_field(reply,4u64,4u64) == frame.width.to_u64()*frame.height.to_u64() && selected_display(display,root,shot.index) == before {
+                result = shot_png(frame,shot.path,png_offset(reply,32u64),mut encoded)
             }
             g_free(reply)
         }
@@ -94,20 +116,24 @@ pub fn shot_read(display: Ptr, path: str, mut encoded: str) -> str {
     result
 }
 
-pub fn x11_shot(path: str, mut encoded: str) -> str {
+pub fn x11_shot(shot: DisplayShot, mut encoded: str) -> str {
     if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" {
         return linux_failure("screenshot","PLATFORM_NOT_SUPPORTED","Screen capture requires X11")
     }
     let display: Ptr = XOpenDisplay(Ptr.null())
     if display.is_null() { return linux_failure("screenshot","PLATFORM_NOT_SUPPORTED","X11 display unavailable") }
-    let result: str = shot_read(display,path,mut encoded)
+    let result: str = shot_read(display,shot,mut encoded)
     let _ = XCloseDisplay(display)
-    if result == "" { return linux_failure("screenshot","ACTION_FAILED","Cannot capture a single X11 display") }
+    if result == "" { return linux_failure("screenshot","ACTION_FAILED","Cannot capture the selected X11 display") }
     result
 }
 
 pub fn shot_target(mut shot: DisplayShot, key: str, value: str) -> bool {
-    if key == "screen" && !shot.selected && value == "0" { shot.selected = true; return true }
+    if key == "screen" && !shot.selected && value.len() <= 3u64 && digits_end(value,0u64) == value.len() {
+        shot.index = decimal_digits(value)
+        shot.selected = true
+        return shot.index < 256u64
+    }
     if key != "output_path" || shot.path != "" || value.len() < 2u64 || value.len() >= 4096u64 || value.byte(0u64) != 47u8 { return false }
     shot.path = value
     true
@@ -134,7 +160,7 @@ pub fn shot_arguments(raw: str, mut shot: DisplayShot) -> bool {
 }
 
 pub fn shot_cli(start: u64, limit: u64) -> str {
-    let shot: DisplayShot = DisplayShot { path:"",selected:false }
+    let shot: DisplayShot = DisplayShot { path:"",selected:false,index:0u64 }
     let index: u64 = start
     while index < limit {
         let value: str = std.sys.Env.raw_arg(index)
@@ -145,23 +171,23 @@ pub fn shot_cli(start: u64, limit: u64) -> str {
             value = std.sys.Env.raw_arg(index)
         }
         if !shot_target(mut shot,key,value) {
-            return linux_failure("screenshot","INVALID_ARGS","Select screen 0 and optionally a new absolute file path")
+            return linux_failure("screenshot","INVALID_ARGS","Select a display index and optionally a new absolute file path")
         }
         index = index + 1u64
     }
     let encoded: str = ""
-    let result: str = x11_shot(shot.path,mut encoded)
+    let result: str = x11_shot(shot,mut encoded)
     if encoded == "" { return result }
     let prefix: str = fragment(result,0u64,result.len()-2u64)
     "${prefix},\"data\":\"${encoded}\"}}"
 }
 
 pub fn shot_rpc(request: RequestContext, raw: str, mut refs: References) -> str {
-    let shot: DisplayShot = DisplayShot { path:"",selected:false }
-    if !shot_arguments(raw,mut shot) { return rpc_error(request.id,32602u32,"Expected screen 0 and optional output_path") }
+    let shot: DisplayShot = DisplayShot { path:"",selected:false,index:0u64 }
+    if !shot_arguments(raw,mut shot) { return rpc_error(request.id,32602u32,"Expected a display index and optional output_path") }
     clear_marker(mut refs)
     let encoded: str = ""
-    let result: str = x11_shot(shot.path,mut encoded)
+    let result: str = x11_shot(shot,mut encoded)
     if encoded == "" { return tool_result(request,result) }
     let text: str = quoted(result)
     rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${text}},{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"${encoded}\"}],\"structuredContent\":${result},\"isError\":false}")
