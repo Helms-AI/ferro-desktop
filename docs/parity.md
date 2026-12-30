@@ -207,8 +207,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.99.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.99.0) carries 0.180.0 via [#208](https://github.com/Helms-AI/ferro-marketplace/pull/208) and [#209](https://github.com/Helms-AI/ferro-marketplace/pull/209). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#162](https://github.com/Helms-AI/ferro-desktop/pull/162) merged in order after required checks. The newest runtime on main is 0.180.0.
-- **Verification in progress** — [#163](https://github.com/Helms-AI/ferro-desktop/pull/163) is running a fresh regression suite after correcting zero-budget focus.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#163](https://github.com/Helms-AI/ferro-desktop/pull/163) merged in order after required checks. The newest runtime on main is 0.181.0.
+- **Verification in progress** — [0.181.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52855995363) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3598,3 +3598,5 @@ The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or err
 [The instrumented fixture](../ci/test_snapshot_batches.py) reproduced three missed focus confirmations and a late result accepted after the request budget. The bounded witness checks the focused element and up to two parents. All ten probe tests passed. A real WebKit failure may have a different cause.
 
 The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a zero-budget focus request without attempting it. The corrected build permits one attempt with immediate verification and no further polling. CLI search and all eight instrumented focus cases passed.
+
+[PR #163](https://github.com/Helms-AI/ferro-desktop/pull/163) merged with all five checks passing. The corrected build passed all 228 macOS tests in 288 seconds, including the three WebKit disclosure tests and the feedback test. Intermittent behavior under load remains open.
