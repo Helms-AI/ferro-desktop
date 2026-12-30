@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.96.0
+
+- Focus one macOS window with `ad_focus_window_exact`. The embedded
+  library checks the owner and window identity before raising it and
+  verifies the result through Accessibility.
+
 ## 0.95.0
 
 - Read the current authorized session with `get_session` and

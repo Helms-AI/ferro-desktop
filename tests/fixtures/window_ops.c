@@ -1,6 +1,7 @@
 #include "agent_desktop.h"
 #include <ApplicationServices/ApplicationServices.h>
 #include <assert.h>
+#include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,8 +62,38 @@ static void check_minimized(uint32_t pid, bool wanted) {
     assert(0 && "window minimization mismatch");
 }
 
+static void check_focus(struct AdAdapter *adapter, uint32_t pid,
+                        const AdExactWindowInfo *one, const AdExactWindowInfo *two) {
+    assert(ad_focus_window_exact(NULL,one)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_focus_window_exact(adapter,NULL)==AD_RESULT_ERR_INVALID_ARGS);
+    AdExactWindowInfo bad = *one;
+    bad.size = 0;
+    assert(ad_focus_window_exact(adapter,&bad)==AD_RESULT_ERR_INVALID_ARGS);
+    bad = *one;
+    bad.process_instance = "replaced";
+    assert(ad_focus_window_exact(adapter,&bad)==AD_RESULT_ERR_INVALID_ARGS);
+    bad.process_instance = "macos-proc-v1:1:1";
+    assert(ad_focus_window_exact(adapter,&bad)==AD_RESULT_ERR_APP_UNRESPONSIVE);
+    bad = *one;
+    bad.window.id = "w-4294967294";
+    assert(ad_focus_window_exact(adapter,&bad)!=AD_RESULT_OK);
+    const AdExactWindowInfo *targets[] = {one,two,one};
+    for (unsigned i=0;i<3;i++) {
+        AdResult status = ad_focus_window_exact(adapter,targets[i]);
+        if (status!=AD_RESULT_OK) fprintf(stderr,"focus %d %s\n",status,ad_last_error_message());
+        assert(status==AD_RESULT_OK);
+        struct AdExactWindowList *current = NULL;
+        assert(ad_list_windows_exact(adapter,app,false,&current)==AD_RESULT_OK);
+        const AdExactWindowInfo *selected = lookup(current,pid,i==1?"Two":"One");
+        const AdExactWindowInfo *other = lookup(current,pid,i==1?"One":"Two");
+        assert(selected && selected->window.is_focused);
+        assert(other && !other->window.is_focused);
+        ad_exact_window_list_free(current);
+    }
+}
+
 int main(int argc,char **argv) {
-    assert(argc==2);
+    assert(argc==3);
     const uint32_t pid = (uint32_t)strtoul(argv[1],NULL,10);
     struct AdAdapter *adapter = ad_adapter_create();
     struct AdExactWindowList *list = NULL;
@@ -120,6 +151,19 @@ int main(int argc,char **argv) {
     assert(full->window.bounds.width>wanted.width && full->window.bounds.height>wanted.height);
     check_geometry(adapter,pid,full->window.bounds,other);
     ad_exact_window_list_free(updated);
+    check_focus(adapter,pid,one,two);
+    FILE *trigger = fopen(argv[2],"wx");
+    assert(trigger && !fclose(trigger));
+    bool closed = false;
+    for (int attempt=0;attempt<60 && !closed;attempt++) {
+        usleep(25000);
+        struct AdExactWindowList *fresh = NULL;
+        assert(ad_list_windows_exact(adapter,app,false,&fresh)==AD_RESULT_OK);
+        closed = !lookup(fresh,pid,"One") && lookup(fresh,pid,"Two");
+        ad_exact_window_list_free(fresh);
+    }
+    assert(closed);
+    assert(ad_focus_window_exact(adapter,one)!=AD_RESULT_OK);
     ad_exact_window_list_free(list);
     ad_adapter_destroy(adapter);
 }

@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-70 of 89 declared names exported.
+71 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_execute_by_ref_timeout` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, int64_t, char **)` | same spelling | exported |
 | `ad_execute_ref_action_exact_with_policy` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, const struct AdAction *, int32_t, struct AdActionResult *)` | same spelling | exported |
 | `ad_find_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, const AdFindQuery *, AdNativeHandle *)` | exported |
-| `ad_focus_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *)` | absent | absent |
+| `ad_focus_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *)` | exported |
 | `ad_free_action_result` | `void (struct AdActionResult *)` | absent | absent |
 | `ad_free_handle` | `AdResult (const struct AdAdapter *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, AdNativeHandle *)` | exported |
 | `ad_free_string` | `void (char *)` | same spelling | exported |
