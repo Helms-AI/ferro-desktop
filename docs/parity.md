@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit regressions** — Recheck CLI search and Cua tree output with the built driver. [Current checks](#screens-and-browsers)
+> **Working now · Checkbox search** — Reduce repeated macOS reads during filtered searches and rerun the CLI and MCP state checks. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -65,7 +65,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
-- [ ] **Working now · WebKit regressions** — Recheck CLI search, Cua tree output, protected fields, text waits and checkbox states in the production build.
+- [x] 0.172.0 WebKit — CLI search, Cua tree output, protected fields, text and window waits and delayed cross-process links passed in the production build.
+- [ ] **Working now · Checkbox search** — MCP timed out during state filtering. A separate CLI retry exceeded five seconds. Verify both paths with the original deadlines.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
