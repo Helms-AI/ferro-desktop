@@ -449,7 +449,15 @@ class Windows(unittest.TestCase):
         actual = json.loads(run_driver("call", "list_windows", query))
         self.assertEqual(len(actual["windows"]), 2)
         self.assertIn("current_space_id", actual)
-        for idx, (window, prior) in enumerate(zip(actual["windows"], expected, strict=True)):
+        # agent-desktop uses the full window inventory. Cua on_screen_only
+        # follows the visible stack, so compare records by stable native ID.
+        by_id = {int(row["id"][2:]):row for row in expected}
+        self.assertEqual(len(expected),2)
+        self.assertEqual(set(by_id),{row["window_id"] for row in actual["windows"]})
+        self.assertEqual([row["title"] for row in actual["windows"]],
+                         ['Ferro "One" • café', 'Ferro "Two" • café'])
+        for idx, window in enumerate(actual["windows"]):
+            prior = by_id[window["window_id"]]
             self.assertEqual(window["pid"], pid)
             self.assertEqual(window["app_name"], "FerroWindowFixture")
             self.assertEqual(window["window_id"], int(prior["id"][2:]))

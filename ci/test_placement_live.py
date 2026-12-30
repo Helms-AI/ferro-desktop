@@ -136,6 +136,77 @@ class LivePlacement(unittest.TestCase):
                 else:
                     self.assertEqual(results,baseline)
 
+    def test_agent_minimized_inventory(self) -> None:
+        pinned("deps/agent-desktop")
+        name = "FerroScopedInventory"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        target,sibling = sorted(windows(app.pid))
+        window = f"w-{target}"
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            reference = Probe(AGENT,Path(directory))
+            local = Probe(FERRO,Path(directory))
+
+            def check_rows() -> None:
+                expected = json.loads(reference.run("list-windows","--app",name))["data"]
+                self.assertEqual({item["pid"] for item in expected},{app.pid})
+                actual = json.loads(local.run("list-windows","--app",name))["data"]
+                self.assertEqual(actual,expected)
+                call = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                        "params":{"name":"desktop_list_windows","arguments":{"app":name}}}
+                reply = json.loads(local.run("mcp",stdin=json.dumps(call)+"\n"))
+                self.assertEqual(reply["result"]["structuredContent"]["data"],expected)
+
+            check_rows()
+            reference.run("minimize","--app",name,"--window-id",window)
+            try:
+                check_rows()
+            finally:
+                reference.run("restore","--app",name,"--window-id",window)
+            check_rows()
+            app.lease.with_suffix(".hide").touch()
+            self.assertEqual(read_event(app),"hidden")
+            check_rows()
+
+    def test_embedded_frame(self) -> None:
+        from test_cua_sdk import LIBRARY, PIN, ROOT, UPSTREAM, client
+        pinned("deps/cuda-drivers")
+        app = Fixture(build_fixture("FerroSdkPlacement","tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        start = windows(app.pid)
+        target,sibling = sorted(start)
+        restricted = json.dumps({"pid":app.pid,"window_id":target,**start[target],"x":start[target]["x"]+11})
+        denied, = client("cua_frame.c",ROOT/"embedded",LIBRARY,("restricted",restricted),bounded=True)
+        self.assertEqual(json.loads(denied)["structuredContent"]["refusal"]["code"],"permission_denied")
+        self.assertEqual(windows(app.pid),start)
+        for mode in ("direct","session"):
+            expected: list[str] = []
+            for library,header in ((UPSTREAM,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")):
+                with self.subTest(mode=mode,library=library.name,header=header.name):
+                    before = windows(app.pid)
+                    wanted = before[target].copy()
+                    wanted["x"] += 9
+                    wanted["width"] += 7
+                    request = {"pid":app.pid,"window_id":target,**wanted}
+                    denied = {"pid":app.pid,"window_id":target,**before[target]}
+                    args = (mode,json.dumps(request),json.dumps({**denied,"session":"wrong"}),
+                            json.dumps({**denied,"pid":app.pid+1}))
+                    results = client("cua_frame.c",header,library,args)
+                    self.assertEqual(len(results),3)
+                    move,substitution,wrong_pid = map(json.loads,results)
+                    self.assertFalse(move.get("isError",False),move)
+                    self.assertEqual(move["structuredContent"]["effect"],"confirmed")
+                    self.assertEqual(substitution["structuredContent"]["refusal"]["code"],"permission_denied")
+                    self.assertTrue(wrong_pid["isError"],wrong_pid)
+                    self.assertEqual(windows(app.pid),{target:wanted,sibling:start[sibling]})
+                    observed = [json.dumps(reply,sort_keys=True) for reply in (move,substitution,wrong_pid)]
+                    if library==UPSTREAM:
+                        expected = observed
+                    else:
+                        self.assertEqual(observed,expected)
+
     def test_schema(self) -> None:
         pinned("deps/cuda-drivers")
         def placement(tools: tuple[Tool,...]) -> Tool:

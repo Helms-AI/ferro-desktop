@@ -112,7 +112,11 @@ class Placement(unittest.TestCase):
         wrong = {**args,"pid":fixture.pid+1}
         refused = subprocess.run([BINARY,"call","set_window_frame",json.dumps(wrong)],capture_output=True,timeout=5)
         self.assertEqual(refused.returncode,1)
-        self.assertEqual(json.loads(refused.stderr)["refusal"]["code"],"window_not_found")
+        denial = json.loads(refused.stderr)
+        self.assertEqual(denial["refusal"]["code"],"window_pid_mismatch")
+        self.assertEqual(denial["effect"],"refused")
+        self.assertEqual((denial["pid"],denial["window_id"]),(fixture.pid+1,target))
+        self.assertEqual(bounds(),initial)
         cache = Path(subprocess.check_output(["getconf","DARWIN_USER_CACHE_DIR"],text=True).strip())
         path = cache / "ferro-desktop-actions-v1.sqlite3"
         path.touch(mode=0o600,exist_ok=True)
