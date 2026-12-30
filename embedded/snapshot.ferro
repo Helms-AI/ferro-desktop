@@ -47,30 +47,29 @@ pub fn ad_snapshot(adapter: Ptr, app: Ptr, surface: i32, depth: u8, interactive:
     if surface < 0i32 || surface > 18i32 || (!app.is_null() && !valid_capture_text(app)) {
         return abi_error(-10i32, "Invalid snapshot surface or app string")
     }
-    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
-    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
-    let session: str = native_text(label)
-    CFRelease(label)
+    let run: AdapterRun = adapter_run(adapter,"snapshot")
+    if run.error != 0i32 { return run.error }
+    let session: str = run.key
     let query: SnapshotQuery = default_query()
     query.depth = depth.to_u64()
     if query.depth > 50u64 {
-        return command_envelope(out, surface_problem(false, "INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
+        return adapter_reply(run,out, surface_problem(false, "INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
     }
     query.view.surface = surface_name(surface)
     if query.view.surface == "" {
-        return command_envelope(out, surface_problem(false, "PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
+        return adapter_reply(run,out, surface_problem(false, "PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
     }
     if app.is_null() {
         let front: Ptr = send_object(refreshed_workspace(), selector("frontmostApplication"))
         query.app = native_text(send_object(front, selector("localizedName")))
     } else { query.app = Ptr.to_str(app) }
-    if query.app == "" { return command_envelope(out, observation_error(false, "APP_NOT_FOUND", "No matching application")) }
+    if query.app == "" { return adapter_reply(run,out, observation_error(false, "APP_NOT_FOUND", "No matching application")) }
     if interactive { query.view.interactive = "true" }
     if compact { query.view.compact = "true" }
     let refs: References = empty_refs()
     let result: str = observe(query, mut refs, session, true)
     discard(mut refs)
-    command_envelope(out, result)
+    adapter_reply(run,out, result)
 }
 
 // AdFindQuery v1, macOS arm64. Keep the C record borrowed for this call.

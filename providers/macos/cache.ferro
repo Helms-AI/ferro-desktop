@@ -37,6 +37,10 @@ pub fn cache_root() -> str {
 pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
     let root: str = cache_root()
     if root == "" { return Ptr.null() }
+    open_private_database_at(root,filename,create,timeout)
+}
+
+pub fn open_private_database_at(root: str, filename: str, create: bool, timeout: i32) -> Ptr {
     let path: str = "${root}/${filename}"
     let handle: str = buffer_of(8u64)
     // SQLITE_OPEN_NOFOLLOW with read-only access for consumers.

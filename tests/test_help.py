@@ -55,7 +55,8 @@ class Help(unittest.TestCase):
         routes = catalog["commands"]
         self.assertEqual(len({r["path"] for r in routes}), len(routes))
         self.assertEqual({r["mcp_tool"] for r in routes if r["mcp_tool"]}, {t["name"] for t in advertised})
-        self.assertEqual(len(routes), len(advertised) + 2)
+        self.assertEqual({row["path"] for row in routes if not row["mcp_tool"]}, {"call", "mcp", "session", "trace"})
+        self.assertEqual(len(routes), len(advertised) + 4)
         for row in routes:
             for k in ("usage", "description", "options", "example", "output", "effects"):
                 self.assertTrue(row[k], (row["path"], k))

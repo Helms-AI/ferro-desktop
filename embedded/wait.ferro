@@ -67,9 +67,8 @@ pub fn ad_wait(adapter: Ptr, args: Ptr, out: Ptr) -> i32 {
     if out.is_null() { return abi_error(-10i32, "out is null") }
     output_pointer(out, Ptr.null())
     if args.is_null() || adapter.is_null() || !valid_wait_record(args) { return abi_error(-10i32, "Invalid wait arguments") }
-    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
-    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
-    let response: str = wait_command(args, native_text(label))
-    CFRelease(label)
-    command_envelope(out, response)
+    let run: AdapterRun = adapter_run(adapter,"wait")
+    if run.error != 0i32 { return run.error }
+    let response: str = wait_command(args, run.key)
+    adapter_reply(run,out, response)
 }

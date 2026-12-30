@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-74 of 89 declared names exported.
+76 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -95,8 +95,8 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_set_log_callback` | `AdResult (void (*)(int32_t, const char *))` | absent | absent |
 | `ad_snapshot` | `AdResult (const struct AdAdapter *, const char *, int32_t, uint8_t, _Bool, _Bool, char **)` | same spelling | exported |
 | `ad_status` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |
-| `ad_trace_export` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | absent | absent |
-| `ad_trace_show` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | absent | absent |
+| `ad_trace_export` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | same spelling | exported |
+| `ad_trace_show` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | same spelling | exported |
 | `ad_version` | `AdResult (char **)` | same spelling | exported |
 | `ad_wait` | `AdResult (const struct AdAdapter *, const struct AdWaitArgs *, char **)` | same spelling | exported |
 | `ad_wait_args_size` | `size_t (void)` | same spelling | exported |

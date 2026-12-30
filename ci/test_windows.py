@@ -895,22 +895,36 @@ class Windows(unittest.TestCase):
             for ms,code in (("0","ACTION_FAILED"),("90","TIMEOUT"),("","TIMEOUT")):
                 with self.subTest(driver=binary.name,ms=ms):
                     options = ["--timeout-ms="+ms] if ms else []
-                    started = time.monotonic()
-                    result = subprocess.run([binary,"click",ref,*options],capture_output=True,timeout=10)
-                    self.assertEqual(result.returncode,1)
-                    error = json.loads(result.stdout)["error"]
-                    self.assertEqual(error["code"],code)
-                    if not ms:
-                        self.assertGreaterEqual(time.monotonic()-started,4.8)
-                    self.assertEqual(error["disposition"]["delivery"],"not_delivered")
-                    details = error["details"]
-                    if ms != "0":
-                        self.assertEqual(error["recovery"],{"strategy":"inspect_state_then_retry_original",
-                            "retryable":True,"requires_fresh_snapshot":True,"retry_after_ms":250})
-                        self.assertEqual(details["timeout_ms"],int(ms or "5000"))
-                        self.assertGreaterEqual(details["elapsed_ms"],details["timeout_ms"])
-                        self.assertEqual(details["last_report"]["phase"],"preflight")
-                        details = details["last_report"]["report"]
+                    # The pinned poller can time out during its final UIA read.
+                    # Sample once more only on this disabled test control after
+                    # checking non-delivery. Require a full report on every driver.
+                    for attempt in range(2):
+                        started = time.monotonic()
+                        result = subprocess.run([binary,"click",ref,*options],capture_output=True,timeout=10)
+                        self.assertEqual(result.returncode,1)
+                        error = json.loads(result.stdout)["error"]
+                        self.assertEqual(error["code"],code)
+                        if not ms:
+                            self.assertGreaterEqual(time.monotonic()-started,4.8)
+                        self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+                        details = error["details"]
+                        if ms != "0":
+                            self.assertEqual(error["recovery"],{"strategy":"inspect_state_then_retry_original",
+                                "retryable":True,"requires_fresh_snapshot":True,"retry_after_ms":250})
+                            self.assertEqual(details["timeout_ms"],int(ms or "5000"))
+                            self.assertGreaterEqual(details["elapsed_ms"],details["timeout_ms"])
+                            self.assertEqual(details["last_report"]["phase"],"preflight")
+                            details = details["last_report"]["report"]
+                        if "actionable" in details:
+                            break
+                        summary = (details.get("kind"),details.get("complete"),sorted(details))
+                        print("Incomplete preflight",binary.name,ms or "default",summary,flush=True)
+                        self.assertEqual(binary,self.pin)
+                        self.assertEqual(attempt,0)
+                        self.assertEqual(code,"TIMEOUT")
+                        self.assertEqual(details.get("kind"),"live_element_evidence",summary)
+                        self.assertIs(details.get("complete"),False)
+                        self.assertEqual(self.action_count(),0)
                     self.assertFalse(details["actionable"])
                     self.assertIn({"check":"enabled","reason":"live enabled state is false","status":"fail"},
                                   details["checks"])
@@ -1452,7 +1466,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.123.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.129.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

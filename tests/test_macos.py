@@ -1,6 +1,8 @@
 """Independent checks for the macOS provider. Never request permission."""
 import contextlib
 import hashlib
+import os
+import tempfile
 import sqlite3
 from pathlib import Path
 import ctypes
@@ -302,6 +304,28 @@ class Windows(unittest.TestCase):
             self.assertNotEqual(stale.returncode, 0)
             self.assertIn("STALE_REF", stale.stdout)
             self.assertFalse(events.select(0.1))
+
+    def test_agent_run_scope(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as root:
+            env = {"HOME":root, "PATH":os.defpath, "AGENT_DESKTOP_HOME":root}
+            def cli(*args: str) -> str:
+                return subprocess.run([".build/ferro-desktop",*args],env=env,capture_output=True,
+                                      text=True,timeout=8).stdout
+            sid = json.loads(cli("session","start","--no-trace"))["data"]["session_id"]
+            env["AGENT_DESKTOP_SESSION"] = sid
+            snap = json.loads(cli("snapshot","--app","FerroWindowFixture","--window-id",self.fixture_window("Two")))
+            ref = snap["data"]["tree"]["children"][0]["ref_id"]
+            self.assertEqual(json.loads(cli("--session",sid,"get",ref))["data"]["value"],"Select Two")
+            self.assertIn("SNAPSHOT_NOT_FOUND",cli("--session","other","get",ref))
+            with tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as other:
+                env["AGENT_DESKTOP_HOME"] = other
+                self.assertIn("SNAPSHOT_NOT_FOUND",cli("--session",sid,"get",ref))
+            env["AGENT_DESKTOP_HOME"] = root
+            self.assertIn("ended_at",cli("session","end"))
+            self.assertIn("INVALID_ARGS",cli("get",ref))
+            del env["AGENT_DESKTOP_SESSION"]
+            self.assertIn("INVALID_ARGS",cli("--session",sid,"get",ref))
+            self.assertIn("SNAPSHOT_NOT_FOUND",cli("get",ref))
 
     def test_cli_session_isolation(self) -> None:
         window = self.fixture_window("Two")

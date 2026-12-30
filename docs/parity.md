@@ -2470,3 +2470,93 @@ scope permits listing again. The C trace reader and CLI share events by
 generated ID. A display name alone fails. Ferro still lacks this CLI,
 the corresponding agent-desktop MCP lifecycle and the trace C calls.
 The Cua session implementation has a separate contract.
+
+### Agent CLI lifecycle on macOS (0.124.0)
+
+[The paired lifecycle client](../ci/test_agent_sessions.py) covers
+start with --no-trace, a private list, duplicate names, a 128-byte
+UTF-8 limit, control characters, active scope selection, idempotent
+end and an ended scope. The pinned driver and Ferro pass. Ferro also
+passes eight concurrent end requests, isolated private directories
+and refusal of symlinks, hard links and unrelated SQLite databases.
+The live Mac fixture reads the same snapshot using the generated ID
+and environment, refuses a second directory and denies ended reads.
+
+Default tracing, trace show and export, artifact settings, garbage
+collection, full error details, long-lived clients during concurrent
+end, MCP lifecycle operations, Windows and Linux remain open. Storage
+is private to Ferro. The upstream CLI cannot consume the Ferro database.
+
+### macOS CLI trace events (0.125.0)
+
+[The trace comparison](../ci/test_agent_sessions.py) pairs session list,
+trace show and a failed get with agent-desktop. It checks default tracing
+behavior for new runs, --no-trace, ended runs, segment sequence, prefix
+filtering, latest-N ordering, an unlimited page and command failure.
+A preexisting no-trace database retained its metadata and trace choice
+through concurrent migration. Eight writers produced eight complete
+command segments and a ninth in-progress reader. Only allowlisted
+commands emit metadata. No argument or desktop content is recorded.
+
+Still open are nested events such as ref.resolve.start and
+ref.resolve.error, structured failure codes, remaining command families,
+explicit retention and GC, export, cross-transport recording, artifacts,
+monotonic recovery across clock changes and non-macOS support.
+
+### Embedded macOS trace reads
+
+[The C client](../tests/fixtures/trace_reader.c) reads a CLI-created
+session against both SDKs. The paired test verifies a disabled session,
+invalid pointers and encoding, prefix filtering, truncation, two reads
+from the same process and owned strings after adapter destruction.
+The second read exposed a duplicate sequence number in Ferro. Writer
+transactions now allocate the next number within the process segment.
+Embedded trace export and tracing other adapter operations remain open.
+
+### Upstream check on December 30
+
+agent-desktop HEAD remained at 433a9ca. Cua HEAD 2492289c was 386 commits
+ahead of the pinned repository revision. Include the changes from
+422ec01b and 1838873d in follow-up comparisons for macOS paint-driven
+wakeups, native press verification and unlocked screen input checks.
+These behaviors remain unverified against the newer revision.
+
+### Trace HTML export on macOS
+
+The [session tests](../ci/test_agent_sessions.py) compare private
+default output, a nested UTF-8 path, all events and a truncated tail
+against the pinned CLI. The C client checks negative and positive
+limits, invalid arguments and response lifetime with both headers.
+Ferro escapes stored event content, refuses linked default directories
+and publishes a file exclusively after the write succeeds.
+
+The reference can replace an existing report. Ferro requires a fresh
+path to preserve user data. Interactive filtering, screenshot artifacts,
+warning details, export of interrupted segments and other platforms
+still require comparison. The HTML is a static timeline with expandable
+event details.
+
+### Generated session IDs in the agent adapter
+
+The paired [adapter probe](../tests/fixtures/run_adapter.c) checks
+status, zero-delay wait, missing app and missing snapshot in one
+process. After end all four calls return invalid arguments and clear
+the output. The CLI and C status responses expose the public run ID
+and event mode. The trace contains four outcomes with structured error
+codes on the two failures. Snapshot, wait and form action suites
+exercise generated IDs with both libraries and fresh local apps.
+
+Remaining work includes mid-operation end, MCP lifetime checks,
+nested reference events, CLI failure codes and coverage of the other
+adapter functions.
+
+### MCP lifetime on macOS
+
+A [paired stdio test](../ci/test_agent_sessions.py) starts a CLI run,
+checks status and its trace event over a long-lived server, then ends
+the run externally. The same server denies status and app inventory.
+The test reproduced both stale access and an internal key in status.
+The server now resolves the public ID on each supported agent call.
+Session management over MCP, operations already in progress at end,
+error details, arbitrary label collisions and trace event completeness
+still require verification. Cua bindings use their separate lifecycle.

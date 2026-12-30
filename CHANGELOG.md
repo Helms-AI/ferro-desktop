@@ -1,5 +1,36 @@
 # Ferro Desktop releases
 
+## 0.129.0
+
+- Recheck macOS agent runs on MCP calls. Status returns the public ID
+  and trace mode. A running server rejects agent operations after end.
+
+## 0.128.0
+
+- Share macOS CLI runs with C snapshot, status, wait and by-reference
+  operations. Status reports the public ID. Ending a run blocks new
+  operations in that scope.
+
+## 0.127.0
+
+- Export a macOS session timeline to private HTML with `trace export`
+  or `ad_trace_export`. Each export requires a new destination.
+
+## 0.126.0
+
+- Read macOS CLI session events from C with `ad_trace_show`. Repeated
+  reads share the process segment and preserve event order.
+
+## 0.125.0
+
+- New macOS agent sessions record command events by default. Inspect
+  them with `trace show`. Existing sessions keep tracing disabled.
+
+## 0.124.0
+
+- Start, list and end private macOS agent sessions with tracing disabled.
+  The generated ID scopes CLI references across processes.
+
 ## 0.123.0
 
 - The macOS native handle API now supports field focus, check, uncheck,
