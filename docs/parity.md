@@ -127,6 +127,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.171.0 — Eight macOS checks passed from marketplace 0.90.0, including image preferences across connections and both MCP profiles.
 - [x] 0.171.0 packed image preferences — Both MCP profiles and 22 macOS lifecycle tests passed. Saved JPEG quality, resets and rejected changes matched pinned Cua. Image output remains separate.
 - [ ] Check recovery and badge persistence on Windows and Linux.
 - [ ] Verify cursor rendering, session labels and visibility on each platform.
@@ -153,9 +154,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.89.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.89.0) carries 0.170.0 via [#187](https://github.com/Helms-AI/ferro-marketplace/pull/187) and [#188](https://github.com/Helms-AI/ferro-marketplace/pull/188). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
+- **Marketplace** — [0.90.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.90.0) carries 0.171.0 via [#189](https://github.com/Helms-AI/ferro-marketplace/pull/189) and [#190](https://github.com/Helms-AI/ferro-marketplace/pull/190). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#153](https://github.com/Helms-AI/ferro-desktop/pull/153) merged in order after required checks. The newest runtime on main is 0.171.0.
-- **Verification in progress** — window state and full macOS retests, 0.171.0 marketplace packaging.
+- **Verification in progress** — Full macOS regression run and intermittent window focus checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
