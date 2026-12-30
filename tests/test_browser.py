@@ -37,9 +37,10 @@ class Browser(unittest.TestCase):
         cls.bundle = build_fixture("FerroBrowserFixture", "tests/fixtures/Browser.swift")
 
     def setUp(self) -> None:
-        self.browser = Fixture(self.bundle)
+        large = self._testMethodName == "test_cua_default_budget"
+        self.browser = Fixture(self.bundle,"--large") if large else Fixture(self.bundle)
         self.addCleanup(self.browser.close)
-        self.assertEqual(read_event(self.browser), "fixture://catalog/ active=false")
+        self.assertEqual(read_event(self.browser), "fixture://catalog/large active=false" if large else "fixture://catalog/ active=false")
         self.server = subprocess.Popen([BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.stop, self.server)
         self.sequence = 0
@@ -116,6 +117,19 @@ class Browser(unittest.TestCase):
         self.call("desktop_set_value", ref_id=field["ref_id"], value="Interop")
         self.call("desktop_click", ref_id=button["ref_id"])
         self.assertEqual(read_event(self.browser), "fixture://catalog/results?q=Interop active=false")
+
+    def test_cua_default_budget(self) -> None:
+        window = json.loads(self.observe("Record 1"))["data"]["window"]
+        args = {"pid": self.browser.pid,"window_id":int(window["id"][2:]),
+                "include_screenshot":False,"timeout_ms":10000,"tree_format":"both"}
+        limited=json.loads(run_driver("call","get_window_state",json.dumps(args)))
+        self.assertTrue(limited["truncated"])
+        self.assertIn("max_elements=250",limited["truncation_hint"])
+        self.assertNotIn("Record 275",limited["tree_markdown"])
+        expanded=json.loads(run_driver("call","get_window_state",json.dumps({**args,"max_elements":2000})))
+        self.assertIn("Record 275",expanded["tree_markdown"])
+        late = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "Record 275"})))
+        self.assertIn("Record 275", late["tree_markdown"])
 
     def test_cua_tree_limits(self) -> None:
         window = json.loads(self.observe("Search catalog"))["data"]["window"]

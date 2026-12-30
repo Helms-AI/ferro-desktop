@@ -122,7 +122,8 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut re
     let start: u64 = monotonic_ms()
     let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", filter: "", limits: no_limits(), screenshot: "", png: false, limit_set: false, label: "" }
     query.capture.frame_only = true
-    query.capture.maximum = 1366u64
+    let config: DriverConfig = driver_config()
+    query.capture.maximum = config.maximum
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
         return discovery_failure("get_window_state", "invalid_arguments", "Specify a positive pid and window_id and request accessibility or an image")
     }
@@ -162,9 +163,11 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut re
             return discovery_failure("get_window_state", "tool_invocation_failed", "Accessibility permission required")
         }
         request.limits = query.limits
-        if request.limits.nodes == 0u64 { request.limits.nodes = 2000u64 }
-        if request.limits.depth == 0u64 { request.limits.depth = 25u64 }
-        if request.limits.timeout == 0u64 { request.limits.timeout = 1000u64 }
+        if request.limits.nodes == 0u64 {
+            request.limits.nodes = if query.filter == "" { config.limits.nodes } else { 2000u64 }
+        }
+        if request.limits.depth == 0u64 { request.limits.depth = config.limits.depth }
+        if request.limits.timeout == 0u64 { request.limits.timeout = config.limits.timeout }
         request.tree_query = query.filter
         request.tree_format = if query.format == "" { "markdown" } else { query.format }
         let matches: Matches = new_matches(request.filter)

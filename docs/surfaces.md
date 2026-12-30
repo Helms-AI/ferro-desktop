@@ -302,7 +302,7 @@ Options shared across these pages include `-h, --help`.
 | `end_session` | `session` | r1 | `0135c892456c` | same schema |
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
 | `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | absent |
-| `get_config` | `session` | r0 | `168d07c54cd4` | absent |
+| `get_config` | `session` | r0 | `168d07c54cd4` | same schema |
 | `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
 | `get_session` | `session` | r0 | `9ffd21b72071` | same schema |
@@ -346,7 +346,7 @@ Options shared across these pages include `-h, --help`.
 | `end_session` | `session` | r1 | `0135c892456c` | same schema |
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
 | `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | absent |
-| `get_config` | `session` | r0 | `168d07c54cd4` | absent |
+| `get_config` | `session` | r0 | `168d07c54cd4` | same schema |
 | `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
 | `get_session` | `session` | r0 | `9ffd21b72071` | same schema |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-64 advertised tools.
+65 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -436,6 +436,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_uncheck` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_version` | — | — | `99334726611c` | local schema |
 | `desktop_wait` | `action`, `app`, `count`, `element`, `event`, `menu`, `menu_closed`, `ms`, `notification`, `predicate`, `text`, `timeout`, `value`, `window`, `window_id` | — | `0ab1a944bc13` | local schema |
+| `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_window_state` | `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `b8c3e543f305` | local schema |
 | `list_apps` | `session` | r2 | `b2b5fb89018e` | local schema |
@@ -445,7 +446,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro legacy MCP
 
-15 advertised tools.
+16 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -455,6 +456,7 @@ Options shared across these pages include `-h, --help`.
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | local schema |
 | `end_session` | `session` | r1 | `0135c892456c` | local schema |
+| `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_session` | `session` | r0 | `9ffd21b72071` | local schema |
 | `get_window_state` | `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `b8c3e543f305` | local schema |
@@ -467,7 +469,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro text-only MCP
 
-15 advertised tools.
+16 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -477,6 +479,7 @@ Options shared across these pages include `-h, --help`.
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | local schema |
 | `end_session` | `session` | r1 | `0135c892456c` | local schema |
+| `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_session` | `session` | r0 | `9ffd21b72071` | local schema |
 | `get_window_state` | `include_accessibility_tree`, `include_screenshot`, `max_depth`, `max_elements`, `max_image_dimension`, `pid*`, `query`, `screenshot_format`, `screenshot_out_file`, `session`, `timeout_ms`, `tree_format`, `window_id*` | r3 | `b8c3e543f305` | local schema |

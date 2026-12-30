@@ -1294,3 +1294,11 @@ Responses may arrive out of order. Match them by request ID. Send
 `notifications/cancelled` with the original `requestId` to cancel a timer.
 A ninth tool call returns a busy error. Closing stdin drains accepted waits.
 Named waits still run synchronously through session and trace checks.
+
+### Read macOS driver settings
+
+Use `ferro-desktop call get_config '{}'` or the `get_config` MCP tool.
+Window reads default to 250 accessibility nodes, depth 25, a 1,000 ms
+walk deadline and a maximum image dimension of 1,366 pixels. To inspect
+a larger tree, supply `max_elements` in the `get_window_state` request.
+The response reports Ferro’s version and disabled agent cursor settings.

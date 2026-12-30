@@ -10,7 +10,18 @@ import unittest
 from inventory import BUILD, CUA, FERRO, pinned
 
 
+class WindowDefaults(TypedDict):
+    max_depth: int
+    max_elements: int
+    timeout_ms: int
+    saved: dict[str,int | None]
+
+
 class SessionRow(TypedDict, total=False):
+    get_window_state: WindowDefaults
+    cursor: dict[str,str]
+    agent_cursor: dict[str,bool]
+    version: str
     idle_seconds: int
     expires_in_seconds: int
     sessions: list["SessionRow"]
@@ -77,6 +88,9 @@ class DirectSessions(unittest.TestCase):
                 results: list[str] = []
                 cases.extend([("list_windows",{"session":"inventory","pid":2147483647}),
                               ("get_session",{"session":"inventory"})])
+                cases.extend([("get_config",{"session":"read"}),("get_session",{"session":"read"}),
+                              ("end_session",{"session":"read"}),("get_config",{"session":"read"}),
+                              ("get_config",{"session":"__cua_runtime_reserved"})])
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
                     server.stdin.write(json.dumps(request)+"\n")
@@ -84,6 +98,11 @@ class DirectSessions(unittest.TestCase):
                     response = json.loads(reply())
                     self.assertEqual(response["id"],seq)
                     data: SessionRow = response["result"]["structuredContent"]
+                    if tool == "get_config" and "get_window_state" in data:
+                        self.assertEqual(data["get_window_state"]["max_elements"],250)
+                        self.assertEqual(data.pop("agent_cursor"),{"enabled":binary==CUA})
+                        self.assertEqual(data.pop("cursor"),{"badges":"minimal" if binary==CUA else "off"})
+                        self.assertRegex(data.pop("version"),r"^0\.[0-9]+\.[0-9]+$")
                     if tool == "list_windows" and args.get("session")=="inventory":
                         self.assertEqual(data.get("windows"),[],binary.name)
                         results.append(json.dumps(data,sort_keys=True))

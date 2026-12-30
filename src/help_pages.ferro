@@ -430,7 +430,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "call" {
         return HelpPage {
             path: "call", usage: "ferro-desktop call [--text] TOOL [JSON] [--screenshot-out-file PATH]",
-            options: "Tools include check_permissions, list_apps, list_windows, get_desktop_state, get_window_state, bring_to_front, set_window_frame, click, set_value, clipboard_read and clipboard_write. Pass one quoted JSON object or pipe JSON via stdin. --text prints a summary. --screenshot-out-file is for get_window_state only.",
+            options: "Tools include get_config, check_permissions, list_apps, list_windows, get_desktop_state, get_window_state, bring_to_front, set_window_frame, click, set_value, clipboard_read and clipboard_write. Pass one quoted JSON object or pipe JSON via stdin. --text prints a summary. --screenshot-out-file is for get_window_state only.",
             argv: "[\"ferro-desktop\",\"call\",\"get_desktop_state\",\"{\\\"metadata_only\\\":\\\"display\\\"}\"]",
             output: "Structured JSON on stdout by default. Tool failures use stderr. See help call TOOL --json for input_schema.",
             effects: "The selected tool determines permissions and side effects. Only use authorized targets.",
@@ -443,6 +443,15 @@ pub fn help_page(tool: str) -> HelpPage {
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"mcp\"]",
             output: "Newline-delimited JSON-RPC over stdio. Initialize, send notifications/initialized, then tools/list or tools/call. Match ids and inspect error and result.isError.",
             effects: "Runs with host permissions until stdin closes. Connect only trusted clients.",
+        }
+    }
+    if tool == "get_config" {
+        return HelpPage {
+            path:"call get_config",usage:"ferro-desktop call get_config [JSON] [--text]",
+            options:"Read effective window and image defaults. Optional session label.",
+            argv:"[\"ferro-desktop\",\"call\",\"get_config\",\"{}\"]",
+            output:"Driver version, platform, window limits, PNG and cursor settings.",
+            effects:"Reads settings without capture or input.",
         }
     }
     if tool == "check_permissions" {

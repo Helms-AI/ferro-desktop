@@ -1,0 +1,39 @@
+namespace desktop;
+
+pub struct DriverConfig {
+    pub limits: TreeLimits,
+    pub maximum: u64,
+}
+
+pub fn driver_config() -> DriverConfig {
+    DriverConfig { limits:TreeLimits { nodes:250u64,depth:25u64,timeout:1000u64 },maximum:1366u64 }
+}
+
+pub fn config_schema() -> str {
+    let session: str = "{\"description\":\"For multi-call work, prefer a short public session label and repeat it on every call that accepts it.\",\"type\":\"string\"}"
+    let schema: str = "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"session\":${session}}}"
+    let hints: str = "{\"readOnlyHint\":true,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
+    let risk: str = "{\"class\":\"r0\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    "{\"name\":\"get_config\",\"description\":\"Return the current driver configuration.\",\"inputSchema\":${schema},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.read\"]}"
+}
+
+pub fn config_read(raw: str) -> DiscoveryResult {
+    let query: MetadataQuery = MetadataQuery { mode:"",label:false }
+    if raw != "" && !parse_metadata(raw,false,mut query) {
+        return discovery_failure("get_config","invalid_arguments","Expected an object with an optional session label")
+    }
+    let label: str = decode_target(member(raw,"session"))
+    if label.len() >= 14u64 && fragment(label,0u64,14u64) == "__cua_runtime_" {
+        return discovery_failure("get_config","invalid_arguments","reserved session identifier")
+    }
+    let config: DriverConfig = driver_config()
+    let nodes: u64 = config.limits.nodes
+    let depth: u64 = config.limits.depth
+    let timeout: u64 = config.limits.timeout
+    let dimension: u64 = config.maximum
+    let version: str = product_version()
+    let saved: str = "{\"max_depth\":null,\"max_elements\":null,\"timeout_ms\":null}"
+    let tree: str = "{\"max_depth\":${depth},\"max_elements\":${nodes},\"timeout_ms\":${timeout},\"saved\":${saved}}"
+    let data: str = "{\"schema_version\":1,\"version\":\"${version}\",\"platform\":\"macos\",\"source_sha\":null,\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"png\",\"quality\":85},\"agent_cursor\":{\"enabled\":false},\"cursor\":{\"badges\":\"off\"}}"
+    DiscoveryResult { content:"Driver configuration",structured:data,failed:false }
+}
