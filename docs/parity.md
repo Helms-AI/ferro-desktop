@@ -1258,3 +1258,17 @@ and substitution controls, hard cancellation, interaction leases,
 startup settling, ambiguous installations, full launch options and
 detailed failure dispositions remain open. CLI, MCP, Linux and Windows
 launch implementations are separate work.
+
+## 0.60.0 · Embedded application close on macOS arm64
+
+The [launch client](../tests/fixtures/launch.m) checks the exact bundle
+path and unique identifier before asking the embedded API to close a
+disposable accessory app. The bundle and name launch cases cover both
+graceful and forced exit. The client still owns its window fields
+after exit. Synthetic candidates abort on any delivery during tests for
+protected bundle components, multiple matches and replacement between
+resolution and revalidation. The tests run via `python3 -B ci/test_launch.py`.
+
+Pending checks include real PID reuse, blocked save dialogs, slow exit,
+cross-process interaction leases, richer error metadata, same-user
+permissions, CLI and MCP close and Linux and Windows providers.
