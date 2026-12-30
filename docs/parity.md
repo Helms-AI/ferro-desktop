@@ -34,7 +34,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
 - [x] The 0.164.0 paired CLI and MCP minimize, restore and maximize sequence passed on a fresh fixture. The window event check also passed again.
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
-- [ ] Verify reference-driven minimized inventory and embedded window operations. The pin timed out reading `AXMinimized`.
+- [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
+- [ ] Verify reference-driven minimized inventory and stable window state across repeated runs. The pin timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
