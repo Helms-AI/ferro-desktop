@@ -225,8 +225,15 @@ pub fn sdk_arguments(raw: str, label: str) -> str {
     result
 }
 
-pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
-    if session.is_null() { return sdk_execute(name, raw) }
+pub fn sdk_route(driver: Ptr, session: Ptr, name: str, raw: str) -> str {
+    if session.is_null() {
+        if name != "list_windows" { return sdk_execute(name, raw) }
+        let requested: str = sdk_string(member(raw,"session"))
+        if requested != "" && sdk_bound(driver,"public-${requested}") {
+            return sdk_refused("session requires its original handle")
+        }
+        return sdk_execute(name,session_payload(raw))
+    }
     let label: str = native_text(dictionary_value(session, "label"))
     let args: str = sdk_arguments(raw, label)
     if args == "" {

@@ -36,6 +36,19 @@ int main(int argc, char **argv) {
     CuaDriverSessionHandle *second = authorize(driver,
         "{\"public_session\":\"second\",\"transport_session\":\"private-b\","
         "\"mode\":\"standard\",\"ttl_seconds\":60,\"idle_ttl_seconds\":30}");
+    if (strcmp(name,"list_windows")==0) {
+        inspect(driver,NULL,name,"  {\"pid\":2147483647,\"session\":\"unbound\"}  ");
+        inspect(driver,NULL,name,"{\"pid\":2147483647,\"session\":\"\"}");
+        inspect(driver,NULL,name,"{\"pid\":2147483647,\"session\":\"first\"}");
+        inspect(driver,NULL,name,"{\"pid\":2147483647,\"session\":3}");
+        inspect(driver,first,name,"{\"pid\":2147483647,\"session\":\"first\"}");
+        inspect(driver,first,name,"{\"pid\":2147483647,\"session\":\"second\"}");
+        cua_driver_session_destroy_v1(&second);
+        cua_driver_session_destroy_v1(&first);
+        cua_driver_destroy_v1(&driver);
+        assert(!first && !second && !driver);
+        return 0;
+    }
     inspect(driver,NULL,name,"{}");
     inspect(driver,first,name,"{}");
     inspect(driver,second,name,"{\"limit\":1,\"cursor\":null}");
