@@ -34,6 +34,23 @@ int main(void) {
     assert(ad_dismiss_all_notifications(a,fixture,&out,&failed)==AD_RESULT_ERR_POLICY_DENIED && !out && !failed);
     assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.delivery==AD_DELIVERY_DISPOSITION_NOT_DELIVERED);
     ad_dismiss_all_notifications_free(NULL,NULL);
+    AdNotificationActionRequest r={.index=1,.policy=AD_POLICY_KIND_HEADLESS,.action_name="Open",.identity={fixture,NULL}};
+    AdActionResult result={.step_count=3};
+    assert(ad_notification_action(a,NULL,&result)==AD_RESULT_ERR_INVALID_ARGS && !result.step_count);
+    assert(ad_notification_action(a,&r,NULL)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_POLICY_DENIED);
+    assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_SAFE);
+    r.policy=3;
+    assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_INVALID_ARGS);
+    r.policy=0;
+    r.action_name=invalid;
+    assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_INVALID_ARGS);
+    r.action_name="Open";
+    r.identity.app=NULL;
+    assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_INVALID_ARGS);
+    r.identity.title=fixture;
+    r.index=0;
+    assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_INVALID_ARGS);
     ad_adapter_destroy(a);
     return 0;
 }

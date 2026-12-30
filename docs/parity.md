@@ -2677,3 +2677,24 @@ requires foreground access before opening Notification Center.
 compares missing identities, invalid filters, output clearing, denial
 and safe retry with a synthetic app filter. Foreground actions and
 other platforms remain independent gaps.
+
+## 0.140.0 — Embedded macOS notification actions
+
+The paired C client checks headless denial, malformed requests and
+output clearing. The synthetic accessibility provider tests identity
+changes between reads, missing rows, action-only button matching,
+permission policy, unsuccessful delivery, retry and result ownership.
+It replaces the system accessibility read and press calls before use.
+
+All 89 pinned agent-desktop and 15 Cua Driver C function names are
+exported on macOS arm64. This inventory measures symbol availability.
+Behavioral gaps include automatically opening a closed center for
+headed actions, restoring focus, localized notifications, actual
+system delivery, concurrent list changes and cancellation. Verify
+those with synthetic alerts on an isolated desktop.
+
+### Upstream check
+
+Agent HEAD remained 433a9ca. Cua HEAD d7b34347 was 395 commits ahead
+of the pinned revision. The seven commits since 18f20547 did not
+change libs/cua-driver. The sandbox now accepts driver 0.90.

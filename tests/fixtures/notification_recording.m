@@ -2,6 +2,14 @@
 #include "agent_desktop.h"
 #include <assert.h>
 static bool closed;
+static int presses;
+static bool changed, fail_press;
+static int descriptions;
+int32_t fixturePress(NSDictionary *node,NSString *action) {
+    assert([action isEqual:@"AXPress"] && [[node objectForKey:@"AXIdentifier"] isEqual:@"action_button"]);
+    ++presses;
+    return fail_press ? -25204 : 0;
+}
 static NSDictionary *row(NSString *name,NSString *field) {
     return @{@"AXRole":@"AXGroup",@"AXSubrole":@"AXNotificationCenterBanner",
         @"AXDescription":name,@"AXChildren":@[
@@ -24,6 +32,8 @@ int32_t fixtureTimeout(void *node,double seconds) {
 }
 int32_t fixtureRead(NSDictionary *node,NSString *key,CFTypeRef *out) {
     id value=[node objectForKey:key];
+    if(changed && [key isEqual:@"AXDescription"] && [value hasPrefix:@"Mail,"] && ++descriptions>1)
+        value=@"Other, Hello, Réview today";
     if(!value) return -25205;
     *out=CFRetain((CFTypeRef)value);
     return 0;
@@ -49,6 +59,29 @@ int main(void) {
         assert(ad_list_notifications(a,&f,&selected)==AD_RESULT_OK && selected);
         assert(!ad_notification_list_count(selected));
         ad_notification_list_free(selected);
+        AdNotificationActionRequest r={.index=2,.policy=AD_POLICY_KIND_HEADED,.identity={"Mail","Wrong"},.action_name="Open"};
+        AdActionResult result={0};
+        assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_NOTIFICATION_NOT_FOUND && !presses);
+        r.identity.title="Hello";
+        r.action_name="Options";
+        assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_ACTION_FAILED && !presses);
+        r.action_name="OPEN";
+        assert(ad_notification_action(a,&r,&result)==AD_RESULT_OK && presses==1);
+        assert(!strcmp(result.action,"OPEN") && !result.step_count && !result.post_state);
+        assert(result.disposition.delivery==AD_DELIVERY_DISPOSITION_DELIVERED_UNVERIFIED && result.disposition.retry==AD_RETRY_DISPOSITION_UNSAFE);
+        ad_free_action_result(&result);
+        assert(!result.action);
+        r.index=3;
+        assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_NOTIFICATION_NOT_FOUND && presses==1);
+        r.index=2;
+        changed=true;
+        assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_NOTIFICATION_NOT_FOUND && presses==1);
+        changed=false;
+        fail_press=true;
+        r.policy=AD_POLICY_KIND_FOCUS_FALLBACK;
+        assert(ad_notification_action(a,&r,&result)==AD_RESULT_ERR_ACTION_FAILED && presses==2);
+        AdDeliverySemantics d={0};
+        assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
         closed=true;
         assert(ad_list_notifications(a,NULL,&selected)==AD_RESULT_ERR_POLICY_DENIED && !selected);
         ad_adapter_destroy(a);

@@ -27,7 +27,8 @@ class EmbeddedInventory(unittest.TestCase):
                        "cua_driver_abi_is_compatible_v1", "cua_driver_session_create_v1",
                        "cua_driver_session_invoke_v1", "cua_driver_session_destroy_v1"):
             self.assertIn("exported", next(line for line in rows if line.startswith(f"| `{symbol}`")))
-        self.assertIn("absent", next(line for line in rows if line.startswith("| `ad_notification_action`")))
+        self.assertIn("exported", next(line for line in rows if line.startswith("| `ad_notification_action`")))
+        self.assertNotIn("| absent |", report.stdout)
         self.assertIn("uint16_t, uint16_t", report.stdout)
         self.assertNotIn(str(Path.cwd()), report.stdout)
         self.assertEqual(report.stdout, Path("docs/embedded-surfaces.md").read_text())

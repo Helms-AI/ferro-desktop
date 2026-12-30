@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.140.0
+
+- Invoke a named macOS notification action from C when Notification
+  Center is already open. Verify the row identity before pressing.
+
+
 ## 0.139.0
 
 - Match the macOS headless dismissal policy for single and bulk

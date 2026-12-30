@@ -87,6 +87,7 @@ EXPORTS: dict[str, str] = {
     "ad_dismiss_notification": "i32 (ptr, i32, ptr, ptr, ptr)",
     "ad_dismiss_all_notifications": "i32 (ptr, ptr, ptr, ptr)",
     "ad_dismiss_all_notifications_free": "void (ptr, ptr)",
+    "ad_notification_action": "i32 (ptr, ptr, ptr)",
     "ad_list_notifications": "i32 (ptr, ptr, ptr)",
     "ad_notification_list_count": "i32 (ptr)",
     "ad_notification_list_get": "ptr (ptr, i32)",
