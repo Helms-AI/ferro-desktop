@@ -30,6 +30,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.176.0 macOS — Both scroll pointer checks and partial Cua references passed in the full suite.
 - [x] 0.177.0 parent-window lookup — One simulated temporary failure recovered after rechecking the original owner and root. Invalid, changed and persistently busy targets remained stale.
 - [x] 0.177.0 macOS production checks — All ten passed together, including cross-process CLI references, MCP lookup, WebKit field edits and refusal of unsafe targets.
+- [x] 0.177.0 macOS regression — All 226 tests passed together in 286 seconds on the PR build, including MCP image delivery.
 - [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -240,7 +241,7 @@ published archives separately from development results.
 | 0.174.0 | Write verification stops starting reads after expiry. | Five WebKit field checks and a surface event retry passed. |
 | 0.175.0 | macOS per-request window JPEG and PNG compared with pinned Cua. | Packed MCP images remain open. |
 | 0.176.0 | Structural batches below the Cua depth boundary preserved 22-node role order. | Cold WebKit readiness remains open. |
-| 0.177.0 | A transient parent-window read recovered once. Wrong and unavailable parents were rejected. | Ten targeted checks passed. Full regression in progress. |
+| 0.177.0 | A transient parent-window read recovered once. Wrong and unavailable parents were rejected. | All ten targeted checks and all 226 macOS regression tests passed. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
