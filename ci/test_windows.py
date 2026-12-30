@@ -821,13 +821,24 @@ class Windows(unittest.TestCase):
         empty = json.loads(self.cli(self.binary,"clipboard-get"))
         self.assertEqual(empty["data"],{"type":"text","found":False})
         self.assertIn("UTF-16",self.cli(self.binary,"clipboard-get","--help"))
-        self.assertTrue(self.user.OpenClipboard(None))
+        holder = tk.Tk()
+        holder.withdraw()
         try:
-            busy = subprocess.run([self.binary,"clipboard-get"],capture_output=True,timeout=5)
-            self.assertNotEqual(busy.returncode,0)
-            self.assertEqual(json.loads(busy.stdout)["error"]["code"],"ACTION_FAILED")
+            hwnd = wintypes.HWND(holder.winfo_id())
+            self.assertTrue(self.user.OpenClipboard(hwnd))
+            self.user.GetOpenClipboardWindow.restype = wintypes.HWND
+            try:
+                with tempfile.TemporaryDirectory() as home:
+                    for binary in (self.pin,self.binary):
+                        busy = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=6,
+                                              env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                        self.assertEqual(self.user.GetOpenClipboardWindow(),hwnd.value)
+                        self.assertNotEqual(busy.returncode,0)
+                        self.assertEqual(json.loads(busy.stdout)["error"]["code"],"TIMEOUT")
+            finally:
+                self.assertTrue(self.user.CloseClipboard())
         finally:
-            self.assertTrue(self.user.CloseClipboard())
+            holder.destroy()
         expected = 'Ferro "雪" 🌐'
         with tempfile.TemporaryDirectory() as home:
             script = ("Add-Type -AssemblyName System.Windows.Forms; "
