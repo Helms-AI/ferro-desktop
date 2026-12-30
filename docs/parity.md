@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed app launch** — Compare launch, selection and refusal against pinned Cua. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed app launch** — Verify the macOS launch regression suite and compare launch outcomes with pinned Cua. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -196,7 +196,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.182.0 packed app focus — Pinned Cua and Ferro focused the expected window with an explicit grant. Default denial, invalid flags and rejection of physical input passed.
 - [x] 0.182.0 macOS focus-only grant — All 230 tests passed together in 291 seconds.
 - [ ] Check packed focus permissions and window activation on Windows and Linux.
-- [ ] **Working now · Packed app launch** — Compare exact name and identifier selection, unavailable apps and delayed windows.
+- [x] 0.183.0 packed macOS launch — Exact names and bundle IDs reused the running fixture. A fresh bundle opened, a missing identifier failed and a windowless launch left selection empty.
+- [ ] **Working now · Packed app launch** — Verify delayed windows, ambiguous instances and direct comparison with pinned Cua.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -3613,3 +3614,7 @@ The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a
 [The placement comparison](../ci/test_placement_live.py) used two disposable windows and an independent agent-desktop witness. Both drivers focused the window identified in their listings. [Four packed tests](../tests/test_packed_apps.py) and the simulated Space inventory passed. The grant is opt-in and specific to macOS packed mode.
 
 [PR #164](https://github.com/Helms-AI/ferro-desktop/pull/164) merged after the five required checks passed. Packed app launch is next.
+
+## 0.183.0 — Packed app launch
+
+[The launch tests](../ci/test_launch.py) used a process-local resolver and unique disposable bundles. Both launch tests, all five packed app tests and the paired focus check passed. Selection checks the instance returned by the existing launch implementation. The paired focus check does not establish launch equivalence.
