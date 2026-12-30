@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window stability** — Compare minimize and restore with independent window state checks. [Current checks](#apps-and-windows)
+> **Working now · Window stability** — Trace a one-point width difference during the paired maximize sequence. [Current checks](#apps-and-windows)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -40,7 +40,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
 - [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
 - [x] 0.168.0 fresh macOS fixtures — Focus, front window selection and the embedded action comparison passed on retry. The 11 clipboard checks passed.
-- [ ] **Working now · Window stability** — Repeat minimize and restore. The pinned driver reported a successful minimize step but timed out reading `AXMinimized` (−25204). Its embedded minimize assertion also failed.
+- [x] 0.171.0 macOS window state — AppKit reported the expected state through three minimize and restore cycles per driver. The sibling stayed visible. The minimized inventory and embedded window tests passed on fresh fixtures.
+- [x] 0.171.0 macOS size — Four CLI cycles and four MCP cycles per driver produced the same width after maximize and resize. The sibling remained unchanged.
+- [ ] **Working now · Window stability** — Trace the one-point difference in the paired MCP maximize result. The pinned driver also timed out reading `AXMinimized` (−25204) after a successful minimize.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -3368,3 +3370,18 @@ JPEG and quality 67. Both MCP comparisons now pass. Invalid quality
 preserved the format and screenshot dimension. Resetting restored PNG
 and quality 85. These results cover settings only. The packed tools
 and JPEG output remain unchecked.
+
+The offline suite passed, including 53 lifecycle and interoperability
+tests. Inventory and paired MCP tests passed in a clean checkout.
+
+In an instrumented private AppKit window, both drivers minimized and
+restored the selected window three times. The first pinned result was
+a timeout despite the window being minimized. The paired MCP sequence
+also reported widths of 1687 and 1686 points. Four direct CLI cycles
+per driver settled at 1686 points on the same 1687-point work area.
+The exact paired geometry assertion remains in place.
+
+Four additional MCP cycles per driver matched at both samples after
+each call. Both reported 1686 points after maximize and 340 after
+resize. The combined sequence remains open. Its next run stopped at
+a pinned restore timeout before reaching maximize.
