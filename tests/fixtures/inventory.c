@@ -58,6 +58,75 @@ static void *probe_thread(void *argument) {
     return NULL;
 }
 
+_Static_assert(sizeof(AdTreeOptions)==8 && sizeof(AdNodeTree)==16, "tree options");
+_Static_assert(sizeof(AdNode)==112 && offsetof(AdNode,relation)==96, "node layout");
+
+static void tree_checks(struct AdAdapter *adapter, const AdExactWindowInfo *record) {
+    AdTreeOptions options = {.max_depth=12,.include_bounds=true,.surface=AD_SNAPSHOT_SURFACE_WINDOW};
+    AdNodeTree tree = {0};
+    ad_free_tree(NULL);
+    assert(ad_get_tree_exact(adapter,record,&options,NULL)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_get_tree_exact(adapter,record,&options,&tree)==AD_RESULT_OK);
+    assert(tree.nodes && tree.count>=4);
+    assert(tree.nodes[0].relation.parent_index==-1);
+    uint32_t next = 1;
+    bool button = false, field = false;
+    for (uint32_t i = 0; i < tree.count; i++) {
+        const AdNode *node = &tree.nodes[i];
+        const AdNodeRelation *r = &node->relation;
+        const AdNodeContent *c = &node->content;
+        assert(!c->ref_id && c->role);
+        const AdNodePresentation *view = &node->presentation;
+        printf("node\t%s\t%u\t%d\t%u\t%u\t%s\t%s\t%s\t%s\t%s\t%d\t%.2f\t%.2f\t%.2f\t%.2f",
+            record->window.id,i,r->parent_index,r->child_start,r->child_count,c->role,
+            c->name ? c->name : "-", c->value ? c->value : "-",
+            c->description ? c->description : "-", c->hint ? c->hint : "-",
+            view->has_bounds,view->bounds.x,view->bounds.y,view->bounds.width,view->bounds.height);
+        for (uint32_t j=0;j<view->state_count;j++) printf("\t%s",view->states[j]);
+        puts("");
+        if (r->child_count) {
+            assert(r->child_start==next && r->child_count<=tree.count-next);
+            for (uint32_t j=0;j<r->child_count;j++)
+                assert(tree.nodes[next+j].relation.parent_index==(int32_t)i);
+            next += r->child_count;
+        }
+        if (c->name && strstr(c->name,"Select ")) {
+            assert(!strcmp(c->role,"button") && node->presentation.has_bounds);
+            assert(node->presentation.bounds.width>0);
+            button = true;
+        }
+        if (c->value && strstr(c->value,"café ")) field = true;
+        assert(!c->value || !strstr(c->value,"fixture"));
+    }
+    assert(next==tree.count && button && field);
+    ad_free_tree(&tree);
+    assert(!tree.nodes && !tree.count);
+    ad_free_tree(&tree);
+    for (unsigned mode=0;mode<4;mode++) {
+        options.include_bounds = false;
+        options.interactive_only = mode==1;
+        options.compact = mode==2;
+        options.max_depth = mode==3 ? 0 : 12;
+        assert(ad_get_tree_exact(adapter,record,&options,&tree)==AD_RESULT_OK);
+        assert(tree.nodes && tree.count);
+        for (uint32_t i=0;i<tree.count;i++) {
+            const AdNode *n = &tree.nodes[i];
+            assert(!n->presentation.has_bounds && !n->content.ref_id);
+            printf("node\t%s\tmode%u\t%u\t%d\t%u\t%u\t%s\t%s\n",record->window.id,mode,i,
+                   n->relation.parent_index,n->relation.child_start,n->relation.child_count,
+                   n->content.role,n->content.name ? n->content.name : "-");
+        }
+        ad_free_tree(&tree);
+    }
+    AdExactWindowInfo stale = *record;
+    stale.process_instance = "replaced";
+    assert(ad_get_tree_exact(adapter,&stale,&options,&tree)!=AD_RESULT_OK && !tree.nodes && !tree.count);
+    options.surface = -1;
+    tree.count = 99;
+    assert(ad_get_tree_exact(adapter,record,&options,&tree)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(!tree.count && !tree.nodes);
+}
+
 static void handle_checks(struct AdAdapter *owner, const AdExactWindowInfo *record, const AdFindQuery *query) {
     AdNativeHandle handle = {0};
     assert(ad_find_exact(owner,record,query,&handle)==AD_RESULT_OK && handle.ptr);
@@ -186,6 +255,7 @@ static void live(uint32_t pid, bool capture) {
         printf("%s\t%s\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%d\n", w->id, w->title,
                record->process_instance, w->bounds.x, w->bounds.y, w->bounds.width, w->bounds.height, w->is_focused);
         state(consumer, record);
+        tree_checks(consumer, record);
         if (capture) {
             AdFindQuery compound = {0};
             compound.control.version = AD_FIND_QUERY_VERSION;

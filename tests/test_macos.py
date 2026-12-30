@@ -209,6 +209,7 @@ class Windows(unittest.TestCase):
                 self.assertEqual(count["result"]["structuredContent"]["data"], {"count": 4})
                 read = json.loads(call(2, "desktop_get", ref))
                 self.assertIn("result", read)
+                self.assertIn("data", read["result"]["structuredContent"], read["result"])
                 self.assertEqual(read["result"]["structuredContent"]["data"],
                                  {"property": "text", "ref": ref["ref_id"], "value": "Select Two"})
                 foreign = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",

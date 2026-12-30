@@ -101,10 +101,7 @@ pub fn state_locator(query: Ptr, mut filter: FindOptions) -> i32 {
     0i32
 }
 
-pub fn exact_window_state(finding: bool, adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) -> i32 {
-    if adapter.is_null() || win.is_null() || query.is_null() || (!finding && !valid_capture_text(property)) {
-        return abi_error(-10i32,"Invalid exact state arguments")
-    }
+pub fn read_window_identity(win: Ptr, mut wanted: WindowSelection) -> i32 {
     if abi_field(win,0u64,4u64) != 2u64 || abi_field(win,4u64,4u64) != 96u64 ||
        !valid_wait_string(win,8u64) || !valid_wait_string(win,16u64) || !valid_wait_string(win,24u64) || !valid_wait_string(win,80u64) {
         return abi_error(-10i32,"Invalid exact window descriptor")
@@ -116,6 +113,20 @@ pub fn exact_window_state(finding: bool, adapter: Ptr, win: Ptr, query: Ptr, pro
     if pid <= 0i32 || name == "" || instance == "" || saved_window_id(id) == 0u32 {
         return abi_error(-10i32,"Missing exact window identity")
     }
+    wanted.pid = pid
+    wanted.app = name
+    wanted.instance = instance
+    wanted.window = id
+    0i32
+}
+
+pub fn exact_window_state(finding: bool, adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() || query.is_null() || (!finding && !valid_capture_text(property)) {
+        return abi_error(-10i32,"Invalid exact state arguments")
+    }
+    let wanted: WindowSelection = no_selection()
+    let invalid: i32 = read_window_identity(win,mut wanted)
+    if invalid != 0i32 { return invalid }
     let key: str = if finding { "handle" } else { Ptr.to_str(property) }
     if !finding && key != "enabled" && key != "disabled" && key != "selected" && key != "focused" {
         return abi_error(-10i32,"Expected focused, disabled, enabled or selected")
@@ -128,11 +139,11 @@ pub fn exact_window_state(finding: bool, adapter: Ptr, win: Ptr, query: Ptr, pro
     let deadline: u64 = monotonic_ms() + if timeout == 0u64 { 5000u64 } else { timeout }
     if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
     if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility permission required") }
-    let owner: WindowSelection = owned_window(pid,name,id)
-    if owner.matches != 1u64 || owner.instance != instance { return abi_error(-7i32,"Window identity changed") }
+    let owner: WindowSelection = owned_window(wanted.pid,wanted.app,wanted.window)
+    if owner.matches != 1u64 || owner.instance != wanted.instance { return abi_error(-7i32,"Window identity changed") }
     let search: SnapshotQuery = default_query()
-    search.app = name
-    search.window = id
+    search.app = wanted.app
+    search.window = wanted.window
     search.filter = options
     search.depth = 50u64
     let matches: Matches = new_matches(options)
