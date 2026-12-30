@@ -1212,3 +1212,9 @@ For direct dismissal, use `--headed dismiss-notification INDEX` with
 `--expected-app` or `--expected-title`. The headed MCP tool is
 `desktop_dismiss_notification`. A filter does not renumber rows.
 Check Notification Center if delivery is uncertain.
+
+To remove matching visible alerts, use
+`--headed dismiss-all-notifications --app APP` or
+`desktop_dismiss_all_notifications` on a headed server. Omitting the app
+includes every visible app. Check `failed_count` and `failures` before
+deciding what to do next.
