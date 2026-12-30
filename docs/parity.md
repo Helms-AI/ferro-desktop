@@ -226,7 +226,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.187.0 language preference — In an isolated Ferro process, French won over Base when the preferred language was `fr-FR`.
 - [x] 0.187.0 focused checks — Six launch tests, six packed app tests and 53 interoperability and session checks passed.
 - [ ] Localized app names — Verify the installed package. Compare preferred languages on both drivers and verify suggestion order, duplicate installations and malformed metadata against [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
-- [ ] **Working now · Launch restrictions** — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
+- [x] 0.188.0 launch guard — Both [protected host IDs](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L36-L39) were refused by uppercase ID, resolved display name and absolute path in the private probe.
+- [x] 0.188.0 switch validation — Mixed-case remote-debugging pipe and port switches in a name or path were rejected before the launch recorder. An ordinary control reached the recorder.
+- [ ] **Working now · Launch restrictions** — Compare [switch refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) with pinned Cua and verify that the active selection survives.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -307,6 +309,7 @@ published archives separately from development results.
 | 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
+| 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | Selection recovery and installed checks are pending. |
 
 The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
 
@@ -3686,3 +3689,7 @@ The fixture name is outside the pinned installed-app search roots. Cua reported 
 [The process-local language fixture](../tests/fixtures/PackedLaunch.m) sets a French preference inside the test executable. The legacy French folder initially tied with Base. Normalizing its language identifier resolved the tie. This preference case has only been verified with Ferro.
 
 [PR #169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged after all five required checks passed. On the first full local run, 231 of 232 passed. The cursor differed after a WebKit scroll. Three isolated reruns passed unchanged. Cause unconfirmed.
+
+## 0.188.0 — Protected launch targets
+
+[The guard tests](../ci/test_launch.py) use inert bundles and [a process-local recorder](../tests/fixtures/PackedLaunch.m) that intercepts Launch Services calls. Before the fix, four blocked cases reached the recorder. Both reserved IDs and both switch types now fail before launch. A control request still reaches the recorder. No browser debugging endpoint or permissions prompt is needed.
