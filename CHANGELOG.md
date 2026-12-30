@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.181.0
+
+- Verify delegated macOS focus through the owning application's focused
+  element and up to two parents. Reject unrelated controls and late
+  evidence without repeating the focus write.
+
 ## 0.180.0
 
 - Read macOS checkbox state as either a Boolean or a number. Retry one
