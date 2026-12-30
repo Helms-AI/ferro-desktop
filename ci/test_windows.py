@@ -953,6 +953,28 @@ class Windows(unittest.TestCase):
         finally:
             holder.destroy()
 
+    def check_changing_clipboard(self, home: str) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        for changes in (1,2):
+            for binary in (self.pin,self.binary):
+                with self.subTest(changes=changes,reader=binary.name):
+                    self.fixture.stdin.write(f"clipboard-{changes}\n".encode())
+                    self.fixture.stdin.flush()
+                    self.assertEqual(self.fixture.stdout.readline().strip(),b"armed")
+                    result = subprocess.run([binary,"clipboard-get"],capture_output=True,timeout=10,
+                                            env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                    self.fixture.stdin.write(b"clipboard-status\n")
+                    self.fixture.stdin.flush()
+                    observed = self.fixture.stdout.readline().strip()
+                    self.assertEqual(observed,b"2","Both reads must sample the owner")
+                    response = json.loads(result.stdout)
+                    if changes==1:
+                        self.assertEqual(result.returncode,0)
+                        self.assertEqual(response["data"],{"type":"text","found":False})
+                    else:
+                        self.assertNotEqual(result.returncode,0)
+                        self.assertEqual(response["error"]["code"],"TIMEOUT")
+
     def check_stalled_owner(self, home: str) -> None:
         # The test thread waits for the child without pumping window messages.
         owner = tk.Tk()
@@ -989,6 +1011,7 @@ class Windows(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             with self.subTest(case="stalled owner"):
                 self.check_stalled_owner(home)
+            self.check_changing_clipboard(home)
             script = ("Add-Type -AssemblyName System.Windows.Forms; "
                       "[System.Windows.Forms.Clipboard]::SetText($env:FIXTURE_TEXT)")
             subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
@@ -1523,8 +1546,43 @@ if __name__ == "__main__":
         common.DefSubclassProc.argtypes = [wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
         common.DefSubclassProc.restype = ctypes.c_ssize_t
         events: list[int] = []
+        # Only the disposable hosted runner can arm the fixture window.
+        def refresh_empty_clipboard(window: int) -> bool:
+            if os.environ.get("GITHUB_ACTIONS")!="true" or os.environ.get("RUNNER_ENVIRONMENT")!="github-hosted":
+                return False
+            if not ui.OpenClipboard(wintypes.HWND(window)):
+                return False
+            try:
+                return ui.CountClipboardFormats()==0 and bool(ui.EmptyClipboard())
+            finally:
+                ui.CloseClipboard()
+
+        class ClipboardProbe:
+            remaining: int = 0
+            samples: int = 0
+            armed: bool = False
+
+        probe = ClipboardProbe()
+        def arm_clipboard(changes: int) -> None:
+            probe.armed = False
+            if not refresh_empty_clipboard(root.winfo_id()):
+                print("unavailable",flush=True)
+                return
+            probe.remaining = changes
+            probe.samples = 0
+            probe.armed = True
+            print("armed",flush=True)
+
+        def report_clipboard() -> None:
+            probe.armed = False
+            print(probe.samples,flush=True)
+
         @callback_type
         def notify(window: int, message: int, param: int, child: int, ident: int, data: int) -> int:
+            if message==0 and probe.armed:
+                probe.samples += 1
+                if probe.remaining and refresh_empty_clipboard(window):
+                    probe.remaining -= 1
             if message==0x111 and param==100 and child==save:
                 events.append(child)
             if message==0x111 and param==108 and child==checkbox:
@@ -1564,7 +1622,11 @@ if __name__ == "__main__":
         def change_label() -> None:
             for raw in sys.stdin.buffer:
                 request = raw.strip()
-                if request==b"menu":
+                if request in (b"clipboard-1",b"clipboard-2"):
+                    root.after(0,arm_clipboard,int(request[-1:]))
+                elif request==b"clipboard-status":
+                    root.after(0,report_clipboard)
+                elif request==b"menu":
                     root.after(0,popup)
                 elif request==b"sheet":
                     root.after(0,modal)
