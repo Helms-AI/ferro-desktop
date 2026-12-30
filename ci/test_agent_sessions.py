@@ -56,6 +56,81 @@ class Reply(TypedDict):
     data: Session
     error: Error
 
+class TraceExport(TypedDict):
+    path: str
+    bytes: int
+    total_events: int
+    returned_events: int
+    event_count: int
+    truncated: bool
+    screenshots_embedded: int
+    screenshots_skipped: int
+
+class TraceExports(unittest.TestCase):
+    def test_default_directory_link(self) -> None:
+        build = Path(".build").resolve()
+        with tempfile.TemporaryDirectory(dir=build) as tmp:
+            root = Path(tmp)
+            target = root/"unrelated"
+            target.mkdir(mode=0o700)
+            (root/"sessions").symlink_to(target)
+            env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath}
+            binary = build/"ferro-desktop"
+            sid: str = json.loads(subprocess.check_output(
+                [binary,"session","start"],env=env,cwd=tmp,timeout=10))["data"]["session_id"]
+            proc = subprocess.run([binary,"--session",sid,"trace","export"],env=env,cwd=tmp,
+                                  capture_output=True,timeout=10)
+            self.assertEqual(list(target.iterdir()),[])
+            self.assertEqual(proc.returncode,1)
+
+    def test_html(self) -> None:
+        build = Path(".build").resolve()
+        for binary in (build/"agent-pin/target/debug/agent-desktop",build/"ferro-desktop"):
+            with self.subTest(binary=binary.name), tempfile.TemporaryDirectory(dir=build) as tmp:
+                root = Path(tmp)
+                env = {"HOME":tmp,"AGENT_DESKTOP_HOME":tmp,"PATH":os.defpath,"DO_NOT_TRACK":"1"}
+                def call(*args: str, status: int = 0) -> str:
+                    run = subprocess.run([binary,*args],env=env,cwd=tmp,text=True,capture_output=True,timeout=10)
+                    self.assertEqual(run.returncode,status,run.stdout[:300])
+                    return run.stdout
+                sid: str = json.loads(call("session","start","--name","private-name"))["data"]["session_id"]
+                env["AGENT_DESKTOP_SESSION"] = sid
+                for index,(args,count) in enumerate([((),2),(("--limit","2","--out","nested/é.html"),2),
+                                                     (("--out","complete.html","--limit","0"),8)]):
+                    stats: TraceExport = json.loads(call("trace","export",*args))["data"]
+                    file = root/stats["path"]
+                    self.assertTrue(file.resolve().is_relative_to(root))
+                    self.assertEqual(file.name,("trace-"+sid+".html","é.html","complete.html")[index])
+                    self.assertEqual(file.stat().st_mode & 0o777,0o600)
+                    self.assertEqual(file.stat().st_size,stats["bytes"])
+                    self.assertEqual(stats["event_count"],count)
+                    self.assertEqual(stats["returned_events"],count)
+                    self.assertEqual(stats["total_events"],2+index*3)
+                    self.assertEqual(stats["truncated"],index==1)
+                    self.assertEqual((stats["screenshots_embedded"],stats["screenshots_skipped"]),(0,0))
+                    html = file.read_text()
+                    self.assertIn("<!DOCTYPE html>",html)
+                    self.assertIn("command.start",html)
+                    self.assertNotIn("private-name",html)
+                if binary.name == "ferro-desktop":
+                    self.assertNotIn("<script",html)
+                    sentinel = root/"keep"
+                    sentinel.write_text("preserve")
+                    (root/"linked").symlink_to(sentinel)
+                    for name in ["keep","linked"]:
+                        call("trace","export","--out",name,status=1)
+                        self.assertEqual(sentinel.read_text(),"preserve")
+                    self.assertTrue((root/"linked").is_symlink())
+                    with sqlite3.connect(root/"ferro-desktop-runs-v1.sqlite3") as db:
+                        db.execute("UPDATE events SET payload=json_set(payload,'$.command',?) WHERE kind='command.start'",
+                                   ("<script>alert(1)</script>",))
+                    db.close()
+                    call("trace","export","--out","escaped.html")
+                    escaped = (root/"escaped.html").read_text()
+                    self.assertNotIn("<script",escaped)
+                    self.assertIn("&lt;script&gt;",escaped)
+                    self.assertFalse(list(root.glob(".ferro-desktop-*")))
+
 class AgentSessions(unittest.TestCase):
     def test_preserve_existing_database(self) -> None:
         binary = Path(".build/ferro-desktop").resolve()
@@ -124,7 +199,13 @@ class AgentSessions(unittest.TestCase):
                 off = start("--no-trace")
                 subprocess.check_output([binary,"--session",sid,"session","list"],cwd=tmp,env=env,timeout=10)
                 rows = subprocess.check_output([client,sid,off],cwd=tmp,env=env,text=True,timeout=12).splitlines()
-                self.assertEqual(len(rows),3)
+                self.assertEqual(len(rows),5)
+                for index,count in ((3,1),(4,11)):
+                    report: TraceExport = json.loads(rows[index])["data"]
+                    self.assertEqual(report["event_count"],count)
+                    path = Path(tmp)/report["path"]
+                    self.assertEqual(path.stat().st_size,report["bytes"])
+                    self.assertIn("command.start",path.read_text())
                 error: Reply = json.loads(rows[0])
                 self.assertEqual(error["error"]["code"],"INVALID_ARGS")
                 first: TracePage = json.loads(rows[1])["data"]

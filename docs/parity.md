@@ -2520,3 +2520,18 @@ ahead of the pinned repository revision. Include the changes from
 422ec01b and 1838873d in follow-up comparisons for macOS paint-driven
 wakeups, native press verification and unlocked screen input checks.
 These behaviors remain unverified against the newer revision.
+
+### Trace HTML export on macOS
+
+The [session tests](../ci/test_agent_sessions.py) compare private
+default output, a nested UTF-8 path, all events and a truncated tail
+against the pinned CLI. The C client checks negative and positive
+limits, invalid arguments and response lifetime with both headers.
+Ferro escapes stored event content, refuses linked default directories
+and publishes a file exclusively after the write succeeds.
+
+The reference can replace an existing report. Ferro requires a fresh
+path to preserve user data. Interactive filtering, screenshot artifacts,
+warning details, export of interrupted segments and other platforms
+still require comparison. The HTML is a static timeline with expandable
+event details.

@@ -1,0 +1,88 @@
+namespace desktop;
+
+pub fn trace_html_text(mut html: str, text: str) {
+    let i: u64 = 0u64
+    while i < text.len() {
+        let b: u8 = text.byte(i)
+        if b == 38u8 { html.push("&amp;") }
+        else if b == 60u8 { html.push("&lt;") }
+        else if b == 62u8 { html.push("&gt;") }
+        else { html.push_byte(b) }
+        i = i + 1u64
+    }
+}
+
+pub fn trace_document(id: str, events: str, returned: str, total: str) -> str {
+    let html: str = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none';style-src 'unsafe-inline'\"><title>Ferro Desktop trace</title>"
+    html.push("<style>body{color-scheme:light dark;font:1rem/1.5 system-ui;background:Canvas;color:CanvasText;margin:4vw auto;padding:0 5vw;max-width:62rem;overflow-wrap:anywhere}summary{cursor:pointer;padding:.8rem 0}details{border-top:1px solid GrayText}pre{white-space:pre-wrap;font-size:.9rem}code{font-size:1rem}</style></head><body><main><h1>Ferro Desktop trace</h1><p><code>")
+    trace_html_text(mut html,id)
+    html.push("</code></p><p>Showing ${returned} of ${total} events in chronological order.</p>")
+    let i: u64 = whitespace(events,1u64)
+    while i < events.len() && events.byte(i) == 123u8 {
+        let end: u64 = value_end(events,i,0u64)
+        if end <= i || end > events.len() { return "" }
+        let row: str = fragment(events,i,end)
+        html.push("<details><summary><code>")
+        trace_html_text(mut html,decode_target(member(row,"event")))
+        html.push("</code> ")
+        trace_html_text(mut html,decode_target(member(row,"command")))
+        let duration: str = member(row,"duration_ms")
+        if duration != "" {
+            html.push(" · ")
+            if member(row,"ok") == "true" { html.push("Succeeded") } else { html.push("Failed") }
+            html.push(" · ")
+            trace_html_text(mut html,duration)
+            html.push(" ms")
+        }
+        html.push("</summary><pre>")
+        trace_html_text(mut html,row)
+        html.push("</pre></details>")
+        i = whitespace(events,end)
+        if i < events.len() && events.byte(i) == 44u8 { i = whitespace(events,i+1u64) }
+    }
+    if i >= events.len() || events.byte(i) != 93u8 { return "" }
+    html.push("</main></body></html>")
+    html
+}
+
+pub fn private_trace_directory(path: str) -> bool {
+    let manager: Ptr = class_call("NSFileManager","defaultManager")
+    let target: Ptr = ns_string(path)
+    let attributes: Ptr = new_map()
+    put(attributes,"NSFilePosixPermissions",pid_number(448i32))
+    let _ = ensure_parent(manager,selector("createDirectoryAtPath:withIntermediateDirectories:attributes:error:"),target,0u8,attributes,Ptr.null())
+    let state: Ptr = file_query(manager,selector("attributesOfItemAtPath:error:"),target,Ptr.null())
+    let owner: Ptr = dictionary_value(state,"NSFileOwnerAccountID")
+    !owner.is_null() && send_integer(owner,selector("integerValue")).to_u32() == geteuid() &&
+        native_text(send_object(state,selector("fileType"))) == "NSFileTypeDirectory" &&
+        send_integer(dictionary_value(state,"NSFilePosixPermissions"),selector("integerValue")) == 448i64
+}
+
+pub fn export_agent_trace(id: str, output: str, count: u64) -> str {
+    let page: str = read_agent_trace(id,"",count)
+    if member(page,"ok") != "true" { return page }
+    let data: str = member(page,"data")
+    let total: str = member(data,"total_events")
+    let returned: str = member(data,"returned_events")
+    let truncated: str = member(data,"truncated")
+    let html: str = trace_document(id,member(data,"events"),returned,total)
+    let size: u64 = html.len()
+    if size == 0u64 { return reference_error("trace","INTERNAL","Cannot render trace events") }
+    let path: str = output
+    if path == "" {
+        let root: str = std.sys.Env.var("AGENT_DESKTOP_HOME")
+        if root == "" { root = cache_root() }
+        if root == "" || !valid_session(id) { return trace_problem("Invalid trace destination") }
+        let directories: Ptr = objc_autoreleasePoolPush()
+        let private: bool = private_trace_directory("${root}/sessions") && private_trace_directory("${root}/sessions/${id}")
+        objc_autoreleasePoolPop(directories)
+        if !private { return trace_problem("Cannot create the private session directory") }
+        path = "${root}/sessions/${id}/trace-${id}.html"
+    }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let saved: bool = save_private_bytes(html.as_cstr(),size.to_i64(),path,false)
+    objc_autoreleasePoolPop(pool)
+    if !saved { return trace_problem("Cannot create trace file. Choose an unused writable path with --out.") }
+    let file: str = quoted(path)
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"trace\",\"data\":{\"path\":${file},\"bytes\":${size},\"total_events\":${total},\"returned_events\":${returned},\"truncated\":${truncated},\"event_count\":${returned},\"screenshots_embedded\":0,\"screenshots_skipped\":0}}"
+}

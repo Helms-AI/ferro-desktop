@@ -144,25 +144,30 @@ pub fn trace_page(db: Ptr, id: str, prefix: str, limit: u64) -> str {
 }
 
 pub fn trace_show_command(start: u64, limit: u64, trace: AgentTrace) -> str {
-    if start >= limit || std.sys.Env.raw_arg(start) != "show" { return trace_problem("Expected trace show") }
+    if start >= limit { return trace_problem("Expected trace show or export") }
+    let exporting: bool = std.sys.Env.raw_arg(start) == "export"
+    if !exporting && std.sys.Env.raw_arg(start) != "show" { return trace_problem("Expected trace show or export") }
+    let path: str = ""
     if trace.id == "" { return trace_problem("No active session for trace command") }
     if trace.segment == "" { return trace_problem("The selected session has no trace directory") }
     let i: u64 = start + 1u64
     let prefix: str = ""
-    let count: u64 = 500u64
+    let count: u64 = if exporting { 5000u64 } else { 500u64 }
     let bounded: bool = false
     while i < limit {
         let option: str = std.sys.Env.raw_arg(i)
         if i+1u64 >= limit { return trace_problem("Missing trace option value") }
         let value: str = std.sys.Env.raw_arg(i+1u64)
-        if option == "--event" && prefix == "" { prefix = value }
-        else if option == "--limit" && !bounded && value.len() <= 10u64 && digits_end(value,0u64) == value.len() {
+        if exporting && option == "--out" && value != "" && path == "" { path = value }
+        else if !exporting && option == "--event" && prefix == "" { prefix = value }
+        else if option == "--limit" && !bounded && value != "" && value.len() <= 10u64 && digits_end(value,0u64) == value.len() {
             count = decimal_digits(value)
             if count > 2147483647u64 { return trace_problem("Trace limit is too large") }
             bounded = true
-        } else { return trace_problem("Invalid trace show options") }
+        } else { return trace_problem("Invalid trace options") }
         i = i+2u64
     }
+    if exporting { return export_agent_trace(trace.id,path,count) }
     read_agent_trace(trace.id,prefix,count)
 }
 

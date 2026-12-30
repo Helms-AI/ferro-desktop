@@ -880,6 +880,18 @@ cover observation, reference actions, window operations, session lists
 and trace reads. A missing end event can mean an interrupted command.
 A trace cannot prove whether an action reached its target.
 
+Use `ferro-desktop --session ID trace export --out timeline.html` to
+create a private, offline HTML timeline. Expand an event to inspect
+its recorded fields. The default export includes the latest 5000
+events. Pass `--limit 0` for all events. Omit `--out` to use
+`sessions/ID/trace-ID.html` under the session store. Choose an unused
+file name for each export. Existing files are preserved.
+
+C callers can use `ad_trace_export(adapter, -1, NULL, &json)` for the
+default limit and location. Free the returned envelope with
+`ad_free_string`. The path, byte size, event counts and truncation
+flag describe the exported file. Screenshot embedding is unavailable.
+
 ## Private Cua sessions on macOS
 
 Run `ferro-desktop call check_permissions '{}'` locally. Add `--text`

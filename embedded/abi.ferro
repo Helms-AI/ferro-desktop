@@ -301,7 +301,7 @@ pub fn ad_list_displays(adapter: Ptr, out: Ptr) -> i32 {
     status
 }
 
-pub fn embedded_trace_page(id: str, prefix: str, limit: i32) -> str {
+pub fn embedded_trace_page(id: str, option: str, limit: i32, exporting: bool) -> str {
     if id == "" { return trace_problem("No active session for trace command") }
     let binding: AgentRunScope = agent_run_scope(id)
     if !binding.available { return reference_error("trace","INTERNAL","Cannot open the trace store") }
@@ -309,21 +309,30 @@ pub fn embedded_trace_page(id: str, prefix: str, limit: i32) -> str {
     if !binding.trace { return trace_problem("Session '${id}' has no trace directory") }
     let trace: AgentTrace = new_agent_trace(id,"trace")
     if !begin_trace(mut trace) { return reference_error("trace","INTERNAL","Cannot start the command trace") }
-    let count: u64 = if limit < 0i32 { 500u64 } else { limit.to_u64() }
-    let response: str = read_agent_trace(id,prefix,count)
+    let fallback: u64 = if exporting { 5000u64 } else { 500u64 }
+    let count: u64 = if limit < 0i32 { fallback } else { limit.to_u64() }
+    let response: str = if exporting { export_agent_trace(id,option,count) } else { read_agent_trace(id,option,count) }
     finish_trace(trace,if member(response,"ok") == "true" { 0u8 } else { 1u8 })
     response
 }
 
 pub fn ad_trace_show(adapter: Ptr, limit: i32, prefix: Ptr, out: Ptr) -> i32 {
+    embedded_trace_request(adapter,limit,prefix,out,false)
+}
+
+pub fn ad_trace_export(adapter: Ptr, limit: i32, path: Ptr, out: Ptr) -> i32 {
+    embedded_trace_request(adapter,limit,path,out,true)
+}
+
+pub fn embedded_trace_request(adapter: Ptr, limit: i32, option: Ptr, out: Ptr, exporting: bool) -> i32 {
     if out.is_null() { return abi_error(-10i32,"out is null") }
     output_pointer(out,Ptr.null())
-    if !prefix.is_null() && !valid_capture_text(prefix) { return abi_error(-10i32,"Invalid event prefix") }
+    if !option.is_null() && !valid_capture_text(option) { return abi_error(-10i32,"Invalid trace option") }
     let label: Ptr = access_adapter(HandleAction.Session,adapter,Ptr.null())
     if label.is_null() { return abi_error(-10i32,"Invalid adapter") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let filter: str = if prefix.is_null() { "" } else { Ptr.to_str(prefix) }
-    let result: str = embedded_trace_page(native_text(label),filter,limit)
+    let argument: str = if option.is_null() { "" } else { Ptr.to_str(option) }
+    let result: str = embedded_trace_page(native_text(label),argument,limit,exporting)
     CFRelease(label)
     let code: i32 = command_envelope(out,result)
     objc_autoreleasePoolPop(pool)

@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.127.0
+
+- Export a macOS session timeline to private HTML with `trace export`
+  or `ad_trace_export`. Each export requires a new destination.
+
 ## 0.126.0
 
 - Read macOS CLI session events from C with `ad_trace_show`. Repeated

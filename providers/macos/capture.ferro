@@ -177,7 +177,13 @@ pub fn regular_destination(manager: Ptr, path: Ptr) -> bool {
     attributes.is_null() || native_text(dictionary_value(attributes, "NSFileType")) == "NSFileTypeRegular"
 }
 
+extern fn renamex_np(source: Ptr, destination: Ptr, flags: u32) -> i32
+
 pub fn save_capture(data: Ptr, path: str) -> bool {
+    save_private_bytes(CFDataGetBytePtr(data),CFDataGetLength(data),path,true)
+}
+
+pub fn save_private_bytes(bytes: Ptr, total: i64, path: str, replace: bool) -> bool {
     let manager: Ptr = send_object(objc_getClass("NSFileManager".as_cstr()), selector("defaultManager"))
     let target: Ptr = ns_string(path)
     if target.is_null() || !regular_destination(manager, target) { return false }
@@ -191,17 +197,20 @@ pub fn save_capture(data: Ptr, path: str) -> bool {
     if fd < 0i32 { return false }
     let alloc: Ptr = send_object(objc_getClass("NSFileHandle".as_cstr()), selector("alloc"))
     let handle: Ptr = file_handle(alloc, selector("initWithFileDescriptor:closeOnDealloc:"), fd, 1u8)
-    let total: i64 = CFDataGetLength(data)
     let offset: i64 = 0i64
     while offset < total {
-        let count: i64 = pwrite(fd, address_at(CFDataGetBytePtr(data), offset.to_u64()), (total - offset).to_u64(), offset)
+        let count: i64 = pwrite(fd, address_at(bytes, offset.to_u64()), (total - offset).to_u64(), offset)
         if count <= 0i64 { break }
         offset = offset + count
     }
     let written: bool = offset == total && fsync(fd) == 0i32
     let closed: bool = close_handle(handle, selector("closeAndReturnError:"), Ptr.null()) != 0u8
     if !handle.is_null() { CFRelease(handle) }
-    if written && closed && regular_destination(manager, target) && rename(temp.as_cstr(), path.as_cstr()) == 0i32 { return true }
+    if written && closed && regular_destination(manager, target) {
+        if replace && rename(temp.as_cstr(),path.as_cstr()) == 0i32 { return true }
+        // Darwin RENAME_EXCL publishes only if the destination is still absent.
+        if !replace && renamex_np(temp.as_cstr(),path.as_cstr(),4u32) == 0i32 { return true }
+    }
     let _ = remove(temp.as_cstr())
     false
 }
