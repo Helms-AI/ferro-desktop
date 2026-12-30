@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.61.0" }
+pub fn product_version() -> str { "0.62.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -22,7 +22,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
     let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
-    let clipboard: str = tool_schema("desktop_clipboard_get","Read private UTF-8 clipboard text on X11","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\"]}}",false)
+    let clipboard: str = tool_schema("desktop_clipboard_get","Read private clipboard text on X11","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\"]}}",false)
     let delay: str = wait_schema()
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")

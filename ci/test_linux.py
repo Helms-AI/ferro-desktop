@@ -32,6 +32,11 @@ class LinuxDesktop(unittest.TestCase):
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
+        if self._testMethodName.startswith("test_clipboard_target"):
+            targets = {"latin":"STRING","plain":"text/plain","utf8":"text/plain;charset=utf-8"}
+            flags.extend(["--target",targets[self._testMethodName.split("_")[-1]]])
+        if self._testMethodName == "test_clipboard_limit": flags.append("--over-limit")
+        if self._testMethodName == "test_clipboard_large": flags.append("--large")
         if self._testMethodName == "test_clipboard_empty": flags.append("--empty")
         if self._testMethodName.startswith("test_disclosure"): flags = ["--disclosures"]
         if self._testMethodName.startswith("test_choice"): flags = ["--choices"]
@@ -58,6 +63,27 @@ class LinuxDesktop(unittest.TestCase):
     def cli(self,*args: str) -> str:
         return subprocess.check_output([self.bin,*args],text=True,timeout=8)
 
+    def check_text_target(self) -> None:
+        for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
+            if not binary: continue
+            with tempfile.TemporaryDirectory() as home:
+                response = subprocess.check_output([binary,"clipboard-get","--format","text"],
+                                                   env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"},
+                                                   text=True,timeout=8)
+                self.assertEqual(json.loads(response)["data"],{"type":"text","text":"café"},str(binary))
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_target_latin(self) -> None:
+        self.check_text_target()
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_target_plain(self) -> None:
+        self.check_text_target()
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_target_utf8(self) -> None:
+        self.check_text_target()
+
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_clipboard_text(self) -> None:
         expected = {"type":"text","text":'private "雪" 🌐\n'}
@@ -81,6 +107,32 @@ class LinuxDesktop(unittest.TestCase):
         self.app.terminate()
         self.app.wait(timeout=3)
         self.assertEqual(json.loads(self.cli("clipboard-get"))["data"],{"type":"text","found":False})
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_limit(self) -> None:
+        request = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                              "params":{"name":"desktop_clipboard_get","arguments":{}}})
+        listing = json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/list"})
+        proc = subprocess.run([self.bin,"mcp"],input=request+"\n"+listing+"\n",
+                              capture_output=True,text=True,check=True,timeout=12)
+        failure, catalog = map(json.loads,proc.stdout.splitlines())
+        error = failure["result"]["structuredContent"]["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED")
+        self.assertIn("64 MiB",error["message"])
+        self.assertTrue(catalog["result"]["tools"])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
+    def test_clipboard_large(self) -> None:
+        expected = "雪" * 6000000
+        for binary in (os.environ.get("AGENT_DESKTOP_LINUX"),self.bin):
+            if not binary: continue
+            with tempfile.TemporaryDirectory() as home:
+                proc = subprocess.run([binary,"clipboard-get"],capture_output=True,text=True,timeout=15,
+                                      env={**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"})
+                self.assertEqual(proc.returncode,0,proc.stdout[:250])
+                value = json.loads(proc.stdout)["data"]["text"]
+                self.assertEqual(len(value),len(expected))
+                self.assertTrue(value == expected)
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Isolated X server required")
     def test_clipboard_empty(self) -> None:
@@ -1125,6 +1177,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertEqual(len(pages),24)
         self.assertTrue(pages["desktop_clipboard_clear"]["mutates_ui"])
         self.assertFalse(pages["desktop_clipboard_get"]["mutates_ui"])
+        self.assertIn("64 MiB",self.cli("clipboard-get","--help"))
         self.assertTrue(pages["desktop_mouse_move"]["mutates_ui"])
         self.assertEqual(set(live["desktop_mouse_move"]["properties"]),{"xy"})
         for command,props in [("get",("bounds","states","live")),("is",("expanded","selected","applicable"))]:

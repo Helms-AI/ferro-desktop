@@ -204,7 +204,21 @@ if "--negative-origin" in sys.argv:
 if "--clipboard" in sys.argv:
     from gi.repository import Gdk
     clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-    clipboard.set_text("" if "--empty" in sys.argv else 'private "雪" 🌐\n',-1)
+    payload = 'private "雪" 🌐\n'
+    if "--empty" in sys.argv: payload = ""
+    if "--large" in sys.argv: payload = "雪" * 6000000
+    if "--over-limit" in sys.argv: payload = "x" * (64 * 1024 * 1024 + 1)
+    if "--target" in sys.argv:
+        target = sys.argv[sys.argv.index("--target")+1]
+        atom = Gdk.Atom.intern(target,False)
+        def transfer(widget: Gtk.Widget, data: Gtk.SelectionData, info: int, timestamp: int) -> None:
+            data.set(atom,8,"café".encode("latin1" if target == "STRING" else "utf8"))
+        window.realize()
+        window.connect("selection-get",transfer)
+        Gtk.selection_add_target(window,Gdk.SELECTION_CLIPBOARD,atom,1)
+        assert Gtk.selection_owner_set(window,Gdk.SELECTION_CLIPBOARD,Gdk.CURRENT_TIME)
+    else:
+        clipboard.set_text(payload,-1)
 window.show_all()
 window.get_accessible().get_parent().set_name("Decoy accessibility title")
 GLib.timeout_add(300, lambda: print("ready", flush=True))

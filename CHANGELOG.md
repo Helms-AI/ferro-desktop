@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.62.0
+
+- Read incremental X11 clipboard transfers with a shared five-second
+  wait and a 64 MiB limit. Report oversized text without returning a
+  partial result. Accept UTF-8 MIME targets and Latin-1 STRING.
+
 ## 0.61.0
 
 - Read UTF-8 text or clear the shared clipboard with the Linux X11 CLI or MCP server.
