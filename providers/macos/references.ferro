@@ -188,21 +188,23 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"AXPress\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
 }
 
-pub fn control_result(refs: References, command: str, token: str, input: str) -> str {
+pub fn control_result(refs: References, command: str, args: ControlArgs) -> str {
+    let token: str = args.token
+    let input: str = args.value
     if command == "scroll" {
         let request: RefAction = RefAction { command: command, token: token, input: input, budget: timed_ref_budget(member(input,"timeout_ms")) }
         return execute_semantic(refs,request,command)
     }
     if command == "scroll-to" {
-        let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(input) }
+        let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(args.timeout) }
         return execute_semantic(refs,request,command)
     }
-    if press_command(command) && input != "" {
-        let budget: u64 = timed_ref_budget(input)
+    if waits_for_enablement(command) && args.timeout != "" {
+        let budget: u64 = timed_ref_budget(args.timeout)
         let end: u64 = monotonic_ms() + budget
         let stats: LeaseStats = LeaseStats { bounded:true,remaining:budget,conflicts:0u64,held:0u64 }
         loop {
-            let result: str = measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)
+            let result: str = measured_control(refs,command,token,input,false,"",Ptr.null(),mut stats)
             if !disabled_before_delivery(result) { return result }
             let now: u64 = monotonic_ms()
             if now >= end { return disabled_deadline(command,budget) }
@@ -212,12 +214,12 @@ pub fn control_result(refs: References, command: str, token: str, input: str) ->
         }
     }
     if command == "focus" {
-        let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(input),conflicts:0u64,held:0u64 }
+        let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(args.timeout),conflicts:0u64,held:0u64 }
         return measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)
     }
     if disclosure_command(command) {
         let pool: Ptr = objc_autoreleasePoolPush()
-        let error: str = wait_disclosure(refs, command, token, input)
+        let error: str = wait_disclosure(refs, command, token, args.timeout)
         objc_autoreleasePoolPop(pool)
         if error != "" { return error }
     }

@@ -28,6 +28,11 @@ pub struct ControlArgs {
     pub token: str,
     pub value: str,
     pub has_value: bool,
+    pub timeout: str,
+}
+
+pub fn control_args(token: str, value: str) -> ControlArgs {
+    ControlArgs { token: token, value: value, has_value: false, timeout: "" }
 }
 
 pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {
@@ -37,12 +42,11 @@ pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {
         let end: u64 = string_end(args, pos)
         let key: str = decode_target(fragment(args, pos, end))
         let start: u64 = whitespace(args, whitespace(args, end) + 1u64)
-        if key == "timeout_ms" && (timed_reference(command)) && !parsed.has_value {
+        if key == "timeout_ms" && timed_reference(command) && parsed.timeout == "" {
             let finish: u64 = value_end(args, start, 0u64)
             let timeout: str = fragment(args, start, finish)
             if !valid_action_timeout(timeout) { return false }
-            parsed.value = timeout
-            parsed.has_value = true
+            parsed.timeout = timeout
             pos = whitespace(args, finish)
             if pos == args.len() - 1u64 { break }
             pos = whitespace(args, pos + 1u64)
@@ -70,7 +74,7 @@ pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {
 }
 
 pub fn set_value_schema() -> str {
-    "{\"name\":\"desktop_set_value\",\"description\":\"Set and verify a text field\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"ref_id\",\"value\"],\"additionalProperties\":false}}"
+    timed_schema_with_options("desktop_set_value","Set and verify a text field",",\"value\":{\"description\":\"Value to set\",\"type\":\"string\"}")
 }
 
 pub fn valid_action_timeout(value: str) -> bool {
@@ -78,7 +82,7 @@ pub fn valid_action_timeout(value: str) -> bool {
 }
 
 pub fn timed_reference(command: str) -> bool {
-    press_command(command) || disclosure_command(command) || command == "focus" || command == "scroll-to"
+    waits_for_enablement(command) || disclosure_command(command) || command == "focus" || command == "scroll-to"
 }
 
 pub fn disclosure_command(command: str) -> bool {
@@ -159,13 +163,19 @@ pub fn timed_schema_with_options(name: str, description: str, extra: str) -> str
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ref_id\":${ref},\"timeout_ms\":${timeout}${extra}},\"required\":[\"ref_id\"],\"additionalProperties\":false}}"
 }
 
-pub fn timed_ref_args(start: u64, limit: u64, mut input: ControlArgs) -> bool {
+pub fn timed_ref_args(command: str, start: u64, limit: u64, mut input: ControlArgs) -> bool {
     let token: str = ""
     let timeout: str = ""
     let i: u64 = start
     while i < limit {
         let arg: str = std.sys.Env.raw_arg(i)
         i = i + 1u64
+        if command == "set-value" && arg == "--" && token != "" && !input.has_value && i < limit {
+            if i + 1u64 != limit { return false }
+            input.value = std.sys.Env.raw_arg(i)
+            input.has_value = true
+            break
+        }
         if arg == "--timeout-ms" || fragment(arg, 0u64, 13u64) == "--timeout-ms=" {
             if timeout != "" { return false }
             if arg == "--timeout-ms" {
@@ -175,12 +185,14 @@ pub fn timed_ref_args(start: u64, limit: u64, mut input: ControlArgs) -> bool {
             } else { timeout = fragment(arg, 13u64, arg.len()) }
             if !valid_action_timeout(timeout) { return false }
         } else if token == "" && arg != "" && arg.byte(0u64) != 45u8 { token = arg }
-        else { return false }
+        else if command == "set-value" && token != "" && !input.has_value {
+            input.value = arg
+            input.has_value = true
+        } else { return false }
     }
     input.token = token
-    input.value = timeout
-    input.has_value = timeout != ""
-    token != ""
+    input.timeout = timeout
+    token != "" && (command != "set-value" || input.has_value)
 }
 
 pub fn timed_ref_budget(input: str) -> u64 {
@@ -198,10 +210,10 @@ pub fn disabled_before_delivery(result: str) -> bool {
 }
 
 pub fn disabled_deadline(command: str, budget: u64) -> str {
-    if budget != 0u64 || !press_command(command) { return disabled_timeout(command,budget) }
+    if budget != 0u64 || !waits_for_enablement(command) { return disabled_timeout(command,budget) }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"The control is disabled\",\"details\":{\"actionable\":false,\"checks\":[{\"check\":\"enabled\",\"status\":\"fail\"}]},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
-pub fn press_command(command: str) -> bool {
-    command == "click" || choice_command(command)
+pub fn waits_for_enablement(command: str) -> bool {
+    command == "click" || choice_command(command) || command == "clear" || command == "set-value"
 }

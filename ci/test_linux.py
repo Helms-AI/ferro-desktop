@@ -1954,6 +1954,11 @@ class LinuxDesktop(unittest.TestCase):
                         self.assertEqual(action["disposition"]["delivery"],"delivered_verified")
                         self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],text)
                         self.assertFalse(json.loads(run("is",token,"--property","focused"))["data"]["result"])
+                    for args,expected in ((["set-value",token,"editing Δ","--timeout-ms=500"],"editing Δ"),
+                                          (["set-value",token,"--","--timeout-ms=10"],"--timeout-ms=10"),
+                                          (["clear","--timeout-ms","500",token],"")):
+                        self.assertEqual(json.loads(run(*args))["data"]["disposition"]["delivery"],"delivered_verified")
+                        self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],expected)
                     disabled = tree["children"][0]["children"][1]["ref_id"]
                     for ms in ("0","90"):
                         attempt = json.loads(run("--headed","focus",disabled,"--timeout-ms="+ms))["data"]
@@ -2082,6 +2087,10 @@ class LinuxDesktop(unittest.TestCase):
                 ready.register(self.app.stdout,selectors.EVENT_READ)
                 self.assertTrue(ready.select(3))
                 self.assertEqual(self.app.stdout.readline().strip(),"value="+expected)
+        self.assertTrue(json.loads(call("set_value",ref_id=ref,value="--timeout-ms=10",timeout_ms=500))["ok"])
+        self.assertEqual(json.loads(call("get",ref_id=ref,property="value"))["data"]["value"],"--timeout-ms=10")
+        self.assertTrue(json.loads(call("clear",timeout_ms=500,ref_id=ref))["ok"])
+        self.assertEqual(json.loads(call("get",ref_id=ref,property="value"))["data"]["value"],"")
         for invalid in [{"ref_id":ref},{"ref_id":ref,"value":"a\x00b"},{"ref_id":ref,"value":"x","extra":"x"}]:
             self.assertEqual(json.loads(self.invoke(client,"set_value",**invalid))["error"]["code"],-32602)
 

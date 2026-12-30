@@ -172,7 +172,7 @@ Options shared across these pages include `-h, --help`.
 | --- | --- | --- | --- | --- |
 | `desktop_batch` | `commands_json*`, `stop_on_error`, `timeout_ms` | — | `1635a1a8e4d0` | absent |
 | `desktop_check` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
-| `desktop_clear` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
+| `desktop_clear` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
 | `desktop_clipboard_get` | `format`, `out` | — | `6209ca1257ff` | different schema |
@@ -231,7 +231,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_session_gc` | `ended`, `older_than` | — | `498e36fa13a5` | absent |
 | `desktop_session_list` | — | — | `99334726611c` | absent |
 | `desktop_session_start` | `cursor`, `multi_agent`, `name`, `no_trace`, `screenshots` | — | `efa7bda7da7a` | absent |
-| `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | different schema |
+| `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | same schema |
 | `desktop_skills_get` | `full`, `name*`, `reference` | — | `64d327f4b3e1` | absent |
 | `desktop_skills_list` | — | — | `99334726611c` | absent |
 | `desktop_skills_path` | — | — | `99334726611c` | absent |
@@ -382,7 +382,7 @@ Options shared across these pages include `-h, --help`.
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | same schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | same schema |
 | `desktop_check` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
-| `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
+| `desktop_clear` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
 | `desktop_clipboard_get` | `format`, `out` | — | `7a28d30a6790` | same schema |
@@ -409,7 +409,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_screenshot` | `app`, `output_path`, `screen`, `window_id` | — | `de38341c2c92` | same schema |
 | `desktop_scroll` | `amount`, `direction`, `ref_id*`, `timeout_ms` | — | `651579a7f483` | same schema |
 | `desktop_scroll_to` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
-| `desktop_set_value` | `ref_id*`, `value*` | — | `9ab4848d65bf` | same schema |
+| `desktop_set_value` | `ref_id*`, `timeout_ms`, `value` | — | `b83ddb720e80` | same schema |
 | `desktop_snapshot` | `app`, `compact`, `include_bounds`, `interactive_only`, `max_depth`, `root`, `skeleton`, `surface`, `timeout_ms`, `window_id` | — | `3d39f8477d20` | same schema |
 | `desktop_status` | — | — | `99334726611c` | same schema |
 | `desktop_toggle` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |

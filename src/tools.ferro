@@ -57,7 +57,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let snapshot: str = observation_schema("desktop_snapshot", "Read an application menu or window accessibility tree", "{\"app\":{\"type\":\"string\"},\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Observation deadline in milliseconds (default 3000; raise for slow Chromium settles)\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"surface\":{\"type\":\"string\",\"enum\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]},\"interactive_only\":{\"type\":\"boolean\"},\"compact\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50}}")
     let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
     let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
-    let clear: str = control_schema("desktop_clear", "Clear and verify a text field")
+    let clear: str = timed_ref_schema("desktop_clear", "Clear and verify a text field")
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to", "Reveal an accessible control and verify its visible bounds without wheel input")
     let expand: str = timed_ref_schema("desktop_expand", "Expand an accessible disclosure and verify its state")
@@ -121,9 +121,9 @@ pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References)
     if name == "\"desktop_scroll\"" { return scroll_call(request,member(params,"arguments"),refs) }
     let command: str = control_command(name)
     if command != "" {
-        let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
+        let args: ControlArgs = control_args("","")
         if !parse_control(command, member(params, "arguments"), mut args) { return rpc_error(request.id, 32602u32, "Invalid control arguments") }
-        return tool_result(request, dispatch_ref(request.session, refs, command, args.token, args.value))
+        return tool_result(request, dispatch_ref(request.session, refs, command, args))
     }
     if name == "\"desktop_snapshot\"" || name == "\"desktop_find\"" {
         let target: SnapshotQuery = default_query()
@@ -169,13 +169,14 @@ pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References)
     tool_result(request, operation_result(operation, query))
 }
 
-pub fn dispatch_ref(session: str, refs: References, command: str, token: str, value: str) -> str {
+pub fn dispatch_ref(session: str, refs: References, command: str, args: ControlArgs) -> str {
+    let token: str = args.token
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if session != "" && fragment(token, 0u64, prefix.len()) != prefix {
-        return cached_action(command, token, value, session)
+        return cached_action(command, args, session)
     }
-    control_result(refs, command, token, value)
+    control_result(refs, command, args)
 }
 
 pub fn find_schema() -> str {

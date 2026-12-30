@@ -18,7 +18,7 @@ pub fn win_scroll_request(options: ScrollOptions, session: str, headed: bool, mu
     if amount == 0u64 || amount > 1000u64 { return win_error("scroll","INVALID_ARGS","Scroll amount must be between 1 and 1000") }
     let deadline: u64 = monotonic_ms()+timed_ref_budget(options.timeout)
     let property: str = "{\"direction\":\"${direction}\",\"amount\":${amount},\"deadline\":${deadline}}"
-    win_resolve(session,"scroll",options.token,property,headed,mut refs)
+    win_resolve(session,"scroll",control_args(options.token,property),headed,mut refs)
 }
 
 pub fn win_axis_error(vertical: i32) -> str {

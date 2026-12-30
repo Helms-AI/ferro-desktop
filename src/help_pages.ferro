@@ -201,7 +201,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_set_value" {
         return HelpPage {
-            path: "set-value", usage: "ferro-desktop [--headed] set-value REF VALUE",
+            path: "set-value", usage: "ferro-desktop [--headed] set-value REF VALUE [--timeout-ms MS]",
             options: "Use --headed before the command in a visible browser. Accessible actions show a page glow lasting at least five seconds in headed mode and cursor halo on visible targets without moving the physical pointer. Use focus first on a web field. Quote VALUE as one shell argument. Use clear for an empty field.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"set-value\",\"\$REF\",\"Example query\"]",
             output: "Read the disposition and verify the application result. get REF --property value checks native readback.",
@@ -210,7 +210,7 @@ pub fn help_page(tool: str) -> HelpPage {
     }
     if tool == "desktop_clear" {
         return HelpPage {
-            path: "clear", usage: "ferro-desktop clear REF",
+            path: "clear", usage: "ferro-desktop clear REF [--timeout-ms MS]",
             options: "Use a qualified editable field ref_id. Focus the field first when required.",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"clear\",\"\$REF\"]",
             output: "Checks that the native value became empty. Inspect the disposition.",

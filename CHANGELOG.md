@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.105.0
+
+- Carry explicit wait budgets separately from field content on set-value
+  and clear. Support literal CLI values after the option terminator.
+
 ## 0.104.0
 
 - Accept explicit timeouts on reference-based accessibility clicks.

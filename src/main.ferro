@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.104.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.105.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -109,14 +109,11 @@ pub fn main() -> u8 {
     if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
     if command == "scroll" { return scroll_cli(start,limit,session) }
     if timed_reference(command) { return timed_ref_cli(command, start, limit, session) }
-    if count == 2u64 && (command == "get" || command == "is" || command == "clear") {
-        return print_result(cached_action(command, std.sys.Env.raw_arg(start), "", session))
+    if count == 2u64 && (command == "get" || command == "is") {
+        return print_result(cached_action(command, control_args(std.sys.Env.raw_arg(start), ""), session))
     }
     if count == 4u64 && (command == "get" || command == "is") && std.sys.Env.raw_arg(start + 1u64) == "--property" {
-        return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 2u64), session))
-    }
-    if count == 3u64 && command == "set-value" {
-        return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 1u64), session))
+        return print_result(cached_action(command, control_args(std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 2u64)), session))
     }
     if count == 1u64 {
         if command == "mcp" && headed { return headed_server(session) }
