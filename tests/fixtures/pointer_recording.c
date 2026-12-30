@@ -3,6 +3,7 @@
 #include <assert.h>
 
 static CGPoint position;
+static int64_t vertical[12],horizontal[12];
 static int posted,deny,held,ignore,takeover;
 static CGEventType types[12];
 static CGEventFlags flags[12];
@@ -21,8 +22,13 @@ void fixturePost(CGEventTapLocation tap,CGEventRef event) {
     flags[posted]=CGEventGetFlags(event);
     clicks[posted]=CGEventGetIntegerValueField(event,kCGMouseEventClickState);
     if (!ignore || !posted) position=CGEventGetLocation(event);
+    if(types[posted]==kCGEventScrollWheel) {
+        vertical[posted]=CGEventGetIntegerValueField(event,kCGScrollWheelEventDeltaAxis1);
+        horizontal[posted]=CGEventGetIntegerValueField(event,kCGScrollWheelEventDeltaAxis2);
+        assert(position.x==90 && position.y==50);
+    }
     ++posted;
-    if (takeover && posted==1) held=1;
+    if (takeover && posted==takeover) held=1;
 }
 
 int main(void) {
@@ -73,6 +79,24 @@ int main(void) {
     assert(ad_mouse_event(a,&e)==AD_RESULT_ERR_ACTION_FAILED);
     assert(posted==2);
     AdDeliverySemantics d={0};
+    assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
+    posted=ignore=0;
+    assert(ad_mouse_wheel(a,e.point,0,0,0)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_mouse_wheel(a,e.point,0,1000.5,0)==AD_RESULT_ERR_INVALID_ARGS && !posted);
+    assert(ad_mouse_wheel(a,e.point,11.5,-25,15)==AD_RESULT_OK && posted==5);
+    for(int j=2;j<5;j++) {
+        assert(types[j]==kCGEventScrollWheel);
+        assert(flags[j]==(kCGEventFlagMaskCommand|kCGEventFlagMaskControl|kCGEventFlagMaskAlternate|kCGEventFlagMaskShift));
+        assert(vertical[j]==(j==4?-5:-10));
+        assert(horizontal[j]==(j==2?10:j==3?2:0));
+    }
+    posted=0;
+    assert(ad_mouse_wheel(a,e.point,-0.1,0.1,0)==AD_RESULT_OK && posted==3);
+    assert(horizontal[2]==-1 && vertical[2]==1);
+    posted=0;
+    takeover=3;
+    assert(ad_mouse_wheel(a,e.point,0,22,0)==AD_RESULT_ERR_ACTION_FAILED);
+    assert(posted==3 && vertical[2]==10);
     assert(ad_last_error_delivery_semantics(&d)==AD_RESULT_OK && d.retry==AD_RETRY_DISPOSITION_UNSAFE);
     ad_adapter_destroy(a);
     return 0;

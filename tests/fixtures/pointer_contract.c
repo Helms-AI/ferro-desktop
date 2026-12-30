@@ -32,6 +32,12 @@ int main(void) {
     assert(ad_last_error_details() && strstr(ad_last_error_details(),"raw_input_emitted"));
     e.kind=AD_MOUSE_EVENT_KIND_UP;
     assert(ad_mouse_event(adapter,&e)==AD_RESULT_ERR_ACTION_NOT_SUPPORTED);
+    assert(ad_mouse_wheel(NULL,e.point,1,0,0)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_mouse_wheel(adapter,e.point,NAN,0,0)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_mouse_wheel(adapter,e.point,1,INFINITY,0)==AD_RESULT_ERR_INVALID_ARGS);
+    assert(ad_mouse_wheel(adapter,e.point,1,0,16)==AD_RESULT_ERR_INVALID_ARGS);
+    e.point.y=NAN;
+    assert(ad_mouse_wheel(adapter,e.point,1,0,0)==AD_RESULT_ERR_INVALID_ARGS);
     ad_adapter_destroy(adapter);
     return 0;
 }

@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.136.0
+
+- Add two-axis wheel input to the macOS C API with signed line
+  rounding, bounded chunks and interruption checks.
+
+
 ## 0.135.0
 
 - Add macOS C pointer moves and clicks with modifiers, cursor readback

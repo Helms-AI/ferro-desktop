@@ -2638,3 +2638,12 @@ the absence of the system posting symbol before invoking the client.
 Cursor readback confirms location only. Physical event delivery, target
 response, cross-display scaling, contention and timing under load still
 need comparison on isolated desktops.
+
+## 0.136.0 — Embedded macOS wheel input
+
+The paired pointer contract covers nonfinite arguments, null adapters
+and invalid modifier masks. The recording client checks the by-value
+point, both axes, modifier flags, small fractions, half-line rounding,
+ten-line chunking, zero and excessive deltas and takeover between
+chunks. Physical scrolling, focus routing and application response
+remain open. Run the two pointer checks from the preceding section.

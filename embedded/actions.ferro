@@ -225,6 +225,7 @@ extern fn CGEventSetIntegerValueField(event: Ptr, field: u32, value: i64)
 
 pub struct PointerRequest {
     pub point: ScreenPoint, pub button: u32, pub clicks: u32, pub flags: u64,
+    pub horizontal: i32, pub vertical: i32,
 }
 
 pub fn ad_mouse_event(adapter: Ptr, event: Ptr) -> i32 {
@@ -236,15 +237,13 @@ pub fn ad_mouse_event_with_modifiers(adapter: Ptr, event: Ptr, modifiers: Ptr, c
         access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
         return abi_error(-10i32,"Invalid pointer arguments")
     }
-    let flags: u64 = 0u64
+    let mask: u32 = 0u32
     for i in 0..count.to_u64() {
         let key: u64 = abi_field(modifiers,i*4u64,4u64)
-        if key == 0u64 { flags = flags | 1048576u64 }
-        else if key == 1u64 { flags = flags | 262144u64 }
-        else if key == 2u64 { flags = flags | 524288u64 }
-        else if key == 3u64 { flags = flags | 131072u64 }
-        else { return abi_error(-10i32,"Unknown pointer modifier") }
+        if key > 3u64 { return abi_error(-10i32,"Unknown pointer modifier") }
+        mask = mask | (1u32 << key.to_u32())
     }
+    let flags: u64 = pointer_flags(mask)
     let kind: u64 = abi_field(event,0u64,4u64)
     let button: u64 = abi_field(event,24u64,4u64)
     let clicks: u64 = abi_field(event,28u64,4u64)
@@ -258,7 +257,11 @@ pub fn ad_mouse_event_with_modifiers(adapter: Ptr, event: Ptr, modifiers: Ptr, c
             "{\"raw_input_emitted\":false,\"requires_daemon_owned_transaction\":true}")
     }
     if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility access required") }
-    let request: PointerRequest = PointerRequest { point:point,button:button.to_u32(),clicks:if kind == 3u64 { clicks.to_u32() } else { 0u32 },flags:flags }
+    let request: PointerRequest = PointerRequest { point:point,horizontal:0i32,vertical:0i32,button:button.to_u32(),clicks:if kind == 3u64 { clicks.to_u32() } else { 0u32 },flags:flags }
+    dispatch_pointer(request)
+}
+
+pub fn dispatch_pointer(request: PointerRequest) -> i32 {
     let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
     if lease.is_null() { return abi_error(-12i32,"Cannot open interaction lease") }
     let status: i32 = if session_sql(lease,"BEGIN IMMEDIATE") { send_pointer_request(request) } else { abi_error(-9i32,"Interaction lease unavailable") }
@@ -327,6 +330,7 @@ pub fn send_pointer_request(request: PointerRequest) -> i32 {
         if monotonic_ms() >= cutoff { return pointer_interruption() }
         pause_ms(5u64)
     }
+    if request.horizontal != 0i32 || request.vertical != 0i32 { return post_wheel(request) }
     for i in 0..request.clicks.to_u64() {
         if i != 0u64 { pause_ms(30u64) }
         if !pointer_available() || !pointer_at(point) { return pointer_interruption() }
@@ -345,4 +349,64 @@ pub fn send_pointer_request(request: PointerRequest) -> i32 {
         CFRelease(release)
     }
     0i32
+}
+
+extern fn CGEventCreateScrollWheelEvent2(source: Ptr, units: u32, axes: u32, vertical: i32, horizontal: i32, third: i32) -> Ptr
+extern fn CGEventSetLocation(event: Ptr, point: ScreenPoint)
+
+pub fn wheel_lines(delta: f64) -> i32 {
+    if delta == 0.0 { return 0i32 }
+    if delta > 0.0 {
+        if delta < 1.0 { return 1i32 }
+        return (delta+0.5).to_i32()
+    }
+    if delta > -1.0 { return -1i32 }
+    (delta-0.5).to_i32()
+}
+
+// Darwin arm64 passes AdPoint by value in two floating-point registers.
+pub fn ad_mouse_wheel(adapter: Ptr, x: f64, y: f64, dx: f64, dy: f64, mask: u32) -> i32 {
+    if mask > 15u32 || (dx == 0.0 && dy == 0.0) ||
+        !(dx > -1000.5 && dx < 1000.5 && dy > -1000.5 && dy < 1000.5 &&
+          x >= -1000000.0 && x <= 1000000.0 && y >= -1000000.0 && y <= 1000000.0) ||
+        access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() {
+        return abi_error(-10i32,"Invalid wheel arguments")
+    }
+    let flags: u64 = pointer_flags(mask)
+    if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility access required") }
+    dispatch_pointer(PointerRequest { point:ScreenPoint { x:x,y:y },button:0u32,clicks:0u32,flags:flags,
+        horizontal:wheel_lines(dx),vertical:wheel_lines(dy) })
+}
+
+pub fn wheel_chunk(lines: i32) -> i32 {
+    if lines > 10i32 { 10i32 } else if lines < -10i32 { -10i32 } else { lines }
+}
+
+pub fn post_wheel(request: PointerRequest) -> i32 {
+    let x: i32 = request.horizontal
+    let y: i32 = request.vertical
+    while x != 0i32 || y != 0i32 {
+        if !pointer_available() || !pointer_at(request.point) { return pointer_interruption() }
+        let dx: i32 = wheel_chunk(x)
+        let dy: i32 = wheel_chunk(y)
+        let event: Ptr = CGEventCreateScrollWheelEvent2(Ptr.null(),1u32,2u32,dy,dx,0i32)
+        if event.is_null() { return pointer_interruption() }
+        CGEventSetLocation(event,request.point)
+        CGEventSetFlags(event,request.flags)
+        CGEventPost(0u32,event)
+        CFRelease(event)
+        x = x-dx
+        y = y-dy
+        if x != 0i32 || y != 0i32 { pause_ms(5u64) }
+    }
+    0i32
+}
+
+pub fn pointer_flags(mask: u32) -> u64 {
+    let flags: u64 = 0u64
+    if (mask & 1u32) != 0u32 { flags = flags | 1048576u64 }
+    if (mask & 2u32) != 0u32 { flags = flags | 262144u64 }
+    if (mask & 4u32) != 0u32 { flags = flags | 524288u64 }
+    if (mask & 8u32) != 0u32 { flags = flags | 131072u64 }
+    flags
 }
