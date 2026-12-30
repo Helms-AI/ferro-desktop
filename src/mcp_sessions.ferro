@@ -228,7 +228,8 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     if refs.sessions.db.is_null() { refs.sessions = open_stdio_sessions() }
     let sessions: StdioSessions = refs.sessions
     let tool: str = decode_target(member(params,"name"))
-    let raw: str = member(params,"arguments")
+    let arguments: str = member(params,"arguments")
+    let raw: str = if tool == "get_config" { config_read_arguments(arguments) } else { arguments }
     if !session_operation(tool) && !legacy_tool(tool) {
         return rpc_error(request.id,32602u32,"Unknown tool")
     }

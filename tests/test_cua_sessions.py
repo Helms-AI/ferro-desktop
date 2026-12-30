@@ -67,6 +67,27 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(rows[8]["refusal"]["code"],"session_ended")
         self.assertEqual(self.calls(("get_config",label))[0]["max_image_dimension"],1366)
 
+    def test_config_label_types(self) -> None:
+        for value in ("null", "42", "false", "{}", "[42]"):
+            raw = '{"session":' + value + '}'
+            with self.subTest(value=value):
+                data = json.loads(run_driver("call", "get_config", raw))
+                self.assertEqual(data["max_image_dimension"], 1366)
+        rows = self.calls(("set_config", {"session": "42", "max_image_dimension": 717}),
+                          ("get_config", {"session": 42}), ("get_config", {"session": "42"}),
+                          ("set_config", {"session": 42, "max_image_dimension": 1}), ("get_config", {}))
+        self.assertEqual([rows[i].get("max_image_dimension") for i in (1, 2, 4)], [1366, 717, 1366])
+        self.assertEqual(rows[3]["code"], "invalid_arguments")
+        ended = self.calls(("get_config", {}), ("end_session", {}), ("get_config", {"session": 42}),
+                           ("get_config", {"session": "42"}))
+        self.assertEqual(ended[2]["refusal"]["code"], "session_ended")
+        self.assertEqual(ended[3]["max_image_dimension"], 1366)
+        self.assertEqual(self.calls(("get_config", {"session": 42}))[0]["max_image_dimension"], 1366)
+        for raw in ('{"session":42,"session":"42"}', '{"session":{},"unknown":true}'):
+            proc = subprocess.run([BINARY, "call", "get_config", raw], capture_output=True, timeout=5)
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(json.loads(proc.stderr)["code"], "invalid_arguments")
+
     def test_config_read(self) -> None:
         config=json.loads(run_driver("call","get_config","{}"))
         self.assertEqual(config["schema_version"],1)

@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Configuration read isolation** — Verify `get_config` behavior after a session ends and on fresh connections. [Current checks](#configuration-and-permissions)
+> **Working now · Screenshot settings** — Compare the lifetime of unnamed screenshot limits with named overrides. [Current checks](#configuration-and-permissions)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -32,8 +32,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
+- [x] The 0.164.0 paired CLI and MCP minimize, restore and maximize sequence passed on a fresh fixture. The window event check also passed again.
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
-- [ ] Verify the full reference-driven sequence and embedded window operations. The pin timed out reading `AXMinimized`.
+- [ ] Verify reference-driven minimized inventory and embedded window operations. The pin timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -105,8 +106,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
 - [x] `get_config` — 0.166.0 treats non-string labels as unnamed reads. CLI tests and paired legacy and text-only MCP comparisons passed. Numeric 42 and the string "42" select different settings.
-- [ ] **Working now · `get_config`** — Verify ended sessions and connection isolation for reads with invalid labels.
-- [ ] Verify saved walk limits, cursor settings, persistence and other platforms.
+- [x] `get_config` — In 0.166.0 a non-string label receives `session_ended` after the unnamed session ends. The named session stays available. A fresh connection keeps its own session state.
+- [ ] **Working now · `set_config`** — Preserve the unnamed screenshot limit across connections and verify that named overrides stay isolated.
+- [ ] Verify saved walk limits, cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
 - [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
 - [ ] Verify concurrent Open and Save dialog detection, responsible process scope, connection cache expiry and process ID reuse against [11488](https://github.com/trycua/cua/pull/11488).
@@ -169,7 +171,7 @@ published archives separately from development results.
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
 | 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
-| 0.166.0 | Configuration read label comparisons passed on macOS. | Verify ended and fresh connections. |
+| 0.166.0 | Configuration read label comparisons passed on macOS. | Ended and fresh connections passed. Persisted screenshot defaults are still open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
@@ -3225,3 +3227,10 @@ and an array. A string label still selects its own setting. Unknown and
 duplicate fields remain invalid. The comparison also caught a difference
 in the unnamed dimension confirmation, now corrected. The direct CLI
 tests exercise Ferro locally. The reference CLI requires a daemon.
+
+An ended unnamed session refused a numeric label. A named read remained
+available and a fresh transport started independently. A separate probe
+with a disposable home exposed a settings gap. Cua retained a default
+of 719 on the next connection. Ferro returned 1366. The named override
+of 717 stayed separate. The 46 interop and lifecycle tests and 15
+agent-desktop session tests passed.
