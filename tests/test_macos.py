@@ -239,7 +239,8 @@ class Windows(unittest.TestCase):
                                "params": {"name": name, "arguments": args}}
                     server.stdin.write(json.dumps(request) + "\n")
                     server.stdin.flush()
-                    self.assertTrue(selector.select(5))
+                    # Allow transport time after the five-second enablement deadline.
+                    self.assertTrue(selector.select(9))
                     line = server.stdout.readline()
                     self.assertEqual(json.loads(line)["id"], n)
                     return line
@@ -259,7 +260,11 @@ class Windows(unittest.TestCase):
                            "params": {"name": "desktop_click", "arguments": ref}}
                 self.assertIn("SNAPSHOT_NOT_FOUND", run_driver("mcp", stdin=json.dumps(foreign) + "\n"))
                 disabled = next(c for c in snap["tree"]["children"] if c.get("name") == "Zoom")
-                self.assertTrue(json.loads(call(3, "desktop_click", {"ref_id": disabled["ref_id"]}))["result"]["isError"])
+                default = json.loads(call(3, "desktop_click", {"ref_id": disabled["ref_id"]}))["result"]
+                self.assertTrue(default["isError"])
+                failure = default["structuredContent"]["error"]
+                self.assertEqual(failure["code"], "TIMEOUT")
+                self.assertEqual(failure["disposition"]["delivery"], "not_delivered")
                 for ms, code in ((0, "ACTION_FAILED"), (90, "TIMEOUT")):
                     timed = json.loads(call(200+ms, "desktop_click", {"ref_id": disabled["ref_id"], "timeout_ms": ms}))
                     error = timed["result"]["structuredContent"]["error"]
