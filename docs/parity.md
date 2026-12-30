@@ -42,6 +42,7 @@ can ship together. Each release still needs platform and failure checks.
 | [0.160.0](https://github.com/Helms-AI/ferro-desktop/pull/141) | Session screenshot limits matched Cua in isolated legacy and text-only calls on macOS. | Decoded fixture images passed at 128 pixels, with a 160-pixel override and a larger sibling capture. The write schema only exposes the dimension and session. |
 | [0.161.0](https://github.com/Helms-AI/ferro-desktop/pull/142) | macOS CLI and paired MCP query limits passed. A one-match search found button 275 and a separate CLI process resolved its reference. Hosted checks passed. | Initial default-timeout comparisons returned partial trees under load. The unchanged baseline passed on retest. Cross-platform parity remains open. |
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
+| 0.163.0 | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [f907ae75](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...f907ae754b3eaf434320e096ab187166f416ca55),
@@ -3086,3 +3087,19 @@ fixtures with unchanged deadlines. Performance under load remains open. Extra wa
 text fidelity remain separate work. The pinned native walker also reserves
 budget for sibling controls outside web content. Verify this separately
 from the WebKit cases.
+
+## 0.163.0 — Cua walk diagnostics
+
+The initial three full-output checks lacked nodes_visited. The first
+implementation reported two pending nodes at a three-node limit where
+Cua reported one. The native walker now reserves room for siblings.
+Web content, filtered searches and earlier cached prefixes keep linear
+traversal. A locator marker distinguishes new shared budgets without
+storing the query or element labels.
+
+Paired reads at limits 1, 3, 8, 15, 16, 22, 25 and 50 matched roles,
+visited and pending counts, stop reasons and truncation. Elapsed time
+was nonnegative. Both drivers returned four indexed rows at 15 and ten
+at 22. The partial reference test checks both boundaries and resolves
+the text field at 22. A stale read passed on a fresh window. Further
+checks under load remain open.
