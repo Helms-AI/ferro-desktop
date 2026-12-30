@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Full-suite stability** — Verify the complete macOS suite on 0.173.0 after all 17 previous failures passed in targeted runs. [Current checks](#window-accessibility)
+> **Working now · Unfocused field timeout** — Trace the 500 ms set-value request that exceeded the five-second process limit. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] **Working now · Full-suite stability** — Verify 0.173.0 on macOS. [0.172.0](https://github.com/Helms-AI/ferro-desktop/pull/154) passed 207 of 224 tests with 12 failures and five errors. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
+- [ ] Verify full-suite stability. On macOS, 0.173.0 passed 222 of 224 tests with two errors. [0.172.0](https://github.com/Helms-AI/ferro-desktop/pull/154) passed 207 of 224 tests with 12 failures and five errors. On macOS, 0.171.0 reported 28 failures and 14 errors across 224 tests. [Run details](#01710--packed-image-preferences)
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -80,7 +80,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
-- [ ] Investigate the unfocused WebKit field delivery error in the 0.173.0 full run. Keep the existing privacy and delivery checks.
+- [ ] **Working now · Unfocused field timeout** — A 500 ms WebKit `set-value` request exceeded the five-second subprocess limit in 0.173.0. Keep the existing privacy and delivery checks.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment.
@@ -107,7 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
-- [ ] Diagnose the surface event error in the 0.173.0 full run. The window event passed.
+- [ ] Diagnose the missing `data` response on surface dismissal in the 0.173.0 full run. The window event passed.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
@@ -221,7 +221,7 @@ published archives separately from development results.
 | 0.170.0 | macOS cursor badge settings passed lifecycle and paired MCP tests. | Cursor rendering and other platforms remain open. |
 | 0.171.0 | Image format and quality settings passed both MCP profiles. | Packed image delivery remains open. |
 | 0.172.0 | AppKit and WebKit structural reads matched both fallback paths. | CLI and MCP checkbox state checks passed. Initial WebKit reads remain intermittent. |
-| 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | All 17 browser and disclosure retries passed. Full-suite stability remains open. |
+| 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | 222 of 224 macOS tests passed. Unfocused writes and surface dismissal remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
@@ -3458,3 +3458,5 @@ AppKit used 19 individual calls and nine batches. WebKit used 43 individual
 calls and 28 batches. All five probe cases passed.
 
 Both event cases and the profile feedback case passed together in 49 seconds. Together with the 17 browser and disclosure tests, these cover every failure and error from the 0.172.0 full run.
+
+The 0.173.0 full macOS run completed in 459 seconds with 222 passes and two errors. The profile feedback, disclosure, window event, CLI tree and navigation cases passed. Unfocused field delivery timed out and the surface event response lacked a data payload.
