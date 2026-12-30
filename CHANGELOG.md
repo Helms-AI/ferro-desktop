@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.109.0
+
+- Make the macOS read-only permission report available through
+  call check_permissions and default MCP. Support JSON on stdin
+  and a readable summary with --text.
+
 ## 0.108.0
 
 - Support both positions and both spellings of --property in get and is.
