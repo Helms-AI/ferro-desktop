@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit snapshot deadlines** — Recheck initial reads before delayed links and compare fallback paths. [Current checks](#screens-and-browsers)
+> **Working now · Text wait deadlines** — Pass the remaining wait budget into tree traversal and reject late results. [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -67,7 +67,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
 - [x] 0.172.0 WebKit — CLI search, Cua tree output, protected fields, text and window waits and delayed cross-process links passed in the production build.
 - [x] 0.172.0 checkbox search — CLI and MCP state counts agreed after batching. Check and uncheck both changed the next search result. The native fixture also passed with rejected and short batches.
-- [ ] **Working now · WebKit snapshot deadlines** — The delayed-link retry timed out in the initial snapshot before clicking. A separate comparison failed at its first native snapshot after readiness.
+- [ ] Recheck cold snapshots and repeated checkbox searches. All four instrumented comparisons passed together on retry. The browser suite still saw a timeout after checking the box.
+- [ ] **Working now · Text wait deadlines** — Normalized search and delayed-link waits exceeded their subprocess limits. Verify the timeout inside tree traversal and prevent a late match from replacing references.
 - [ ] Recheck WebKit scrolling and three page feedback reports with existing deadlines.
 - [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
 
