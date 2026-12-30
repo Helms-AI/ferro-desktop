@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.186.0
+
+- Packed macOS launch lets Launch Services resolve an explicit bundle ID
+  shared by several running instances at the same path. A shared name or
+  different bundle paths still leave the previous selection intact.
+
 ## 0.185.0
 
 - Packed MCP on macOS waits up to 3.75 seconds for a running app to show

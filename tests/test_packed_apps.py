@@ -5,6 +5,7 @@ from pathlib import Path
 import platform
 import subprocess
 import selectors
+import shutil
 import tempfile
 import unittest
 import uuid
@@ -14,7 +15,7 @@ from test_interop import BINARY
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 
-def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "") -> list[str]:
+def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
             {"select":pid,"focus":True}, {"select":pid}, {"select":0}, {}]
@@ -22,7 +23,7 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
         flags.append("--allow-foreground")
         args = [{"focus":True},{"select":pid,"focus":True}]
     if launch:
-        args = [{"launch":"  "},{"launch":launch},{"launch":launch,"focus":True},{}]
+        args = [{"select":pid} if preselect else {"launch":"  "},{"launch":launch},{"launch":launch,"focus":True},{}]
     frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
         "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
         json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"}),
@@ -113,6 +114,57 @@ class PackedApps(unittest.TestCase):
                 self.assertTrue(f"Selected: {app.pid}." in replies[6]["result"]["content"][0]["text"])
                 properties = replies[2]["result"]["tools"][0]["inputSchema"]["properties"]
                 self.assertEqual(properties["launch"]["minLength"],1)
+
+    def test_duplicate_bundle(self) -> None:
+        name = "FerroTwin"+uuid.uuid4().hex[:12]
+        bundle = build_fixture(name,"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        pids: list[int] = []
+        for _ in range(2):
+            app = Fixture(bundle)
+            self.addCleanup(app.close)
+            with selectors.DefaultSelector() as selector:
+                selector.register(app.stdout,selectors.EVENT_READ)
+                self.assertTrue(selector.select(5))
+                self.assertEqual(app.stdout.readline().strip(),"ready")
+            pids.append(app.pid)
+        self.assertNotEqual(pids[0],pids[1])
+        for binary in (PIN,BINARY):
+            if binary == PIN and not PIN.exists():
+                continue
+            for target in (name,"dev.ferro.tests."+name.lower()):
+                with self.subTest(driver=binary.name,target=target):
+                    replies = {json.loads(line)["id"]:json.loads(line)["result"] for line in
+                               exchange(binary,pids[1],launch=target,preselect=True) if "id" in json.loads(line)}
+                    self.assertIn(f"(pid {pids[1]})",replies[3]["content"][0]["text"])
+                    result = replies[4]
+                    if target == name:
+                        self.assertTrue(result.get("isError"))
+                        selected = pids[1]
+                    else:
+                        message = result["content"][0]["text"]
+                        self.assertFalse(result.get("isError"),message[:140])
+                        selected = int(message.split("(pid ")[1].split(")")[0])
+                        self.assertIn(selected,pids)
+                    self.assertTrue(replies[5]["isError"])
+                    self.assertTrue(f"Selected: {selected}." in replies[6]["content"][0]["text"])
+
+        # A third process at another path makes the bundle ID ambiguous again.
+        with tempfile.TemporaryDirectory(dir=".build") as folder:
+            copy = Path(folder).resolve()/bundle.name
+            shutil.copytree(bundle,copy)
+            third = Fixture(copy)
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(third.stdout,selectors.EVENT_READ)
+                    self.assertTrue(selector.select(5))
+                    self.assertEqual(third.stdout.readline().strip(),"ready")
+                rows = exchange(BINARY,pids[1],launch="dev.ferro.tests."+name.lower(),preselect=True)
+                results = {json.loads(line)["id"]:json.loads(line)["result"] for line in rows if "id" in json.loads(line)}
+                self.assertTrue(results[4]["isError"])
+                self.assertTrue(f"Selected: {pids[1]}." in results[6]["content"][0]["text"])
+            finally:
+                third.close()
 
     def test_focus_requires_selection(self) -> None:
         for binary in (PIN,BINARY):

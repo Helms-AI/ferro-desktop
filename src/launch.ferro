@@ -99,12 +99,13 @@ pub fn launched_window(app: Ptr, name: str, timeout: u64, out: Ptr) -> i32 {
     -7i32
 }
 
-pub fn launch_exact(name: str, timeout: u64, running_timeout: u64, out: Ptr) -> i32 {
+pub fn launch_exact(name: str, timeout: u64, packed: bool, out: Ptr) -> i32 {
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
     if apps.is_null() { return -16i32 }
     let key: Ptr = ns_string(name)
     let found: Ptr = Ptr.null()
+    let shared: Ptr = Ptr.null()
     let index: i64 = 0i64
     let compare: Ptr = selector("caseInsensitiveCompare:")
     while index < CFArrayGetCount(apps) {
@@ -113,10 +114,24 @@ pub fn launch_exact(name: str, timeout: u64, running_timeout: u64, out: Ptr) -> 
         let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
         let label: Ptr = send_object(app, selector("localizedName"))
         if (bundle.is_null() || send_compare(bundle, compare, key) != 0i64) && (label.is_null() || send_compare(label, compare, key) != 0i64) { continue }
-        if !found.is_null() { return -15i32 }
+        if !found.is_null() {
+            // Only an explicit bundle ID shared by copies of one bundle can be resolved safely.
+            if !packed || bundle.is_null() || send_compare(bundle,compare,key) != 0i64 { return -15i32 }
+            let first: Ptr = send_object(found,selector("bundleIdentifier"))
+            if first.is_null() || send_compare(first,compare,key) != 0i64 { return -15i32 }
+            shared = send_object(found,selector("bundleURL"))
+            let other: Ptr = send_object(app,selector("bundleURL"))
+            if shared.is_null() || other.is_null() || send_contains(shared,selector("isEqual:"),other) == 0u8 { return -15i32 }
+            continue
+        }
         found = app
     }
-    if !found.is_null() { return launched_window(found, name, running_timeout, out) }
+    if !shared.is_null() {
+        let path: Ptr = send_object(shared,selector("path"))
+        if path.is_null() { return -15i32 }
+        return launch_bundle_path(native_text(path),key,timeout,out)
+    }
+    if !found.is_null() { return launched_window(found, name, if packed { timeout } else { 0u64 }, out) }
     let suffix: bool = name.len() > 4u64 && fragment(name, name.len() - 4u64, name.len()) == ".app"
     let by_id: bool = !suffix && send_contains(key, selector("containsString:"), ns_string(".")) != 0u8 && send_contains(key, selector("containsString:"), ns_string(" ")) == 0u8
     let url: Ptr = Ptr.null()
@@ -137,7 +152,7 @@ pub fn launch_exact(name: str, timeout: u64, running_timeout: u64, out: Ptr) -> 
     return launch_resolved(workspace,url,actual,false,timeout,out)
 }
 
-pub fn launch_bundle_path(path: str, timeout: u64, out: Ptr) -> i32 {
+pub fn launch_bundle_path(path: str, expected_id: Ptr, timeout: u64, out: Ptr) -> i32 {
     if path.len() < 6u64 || path.byte(0u64) != 47u8 || path.byte(1u64) == 47u8 { return -10i32 }
     for i in 0..path.len() {
         if path.byte(i) < 32u8 || path.byte(i) == 127u8 { return -10i32 }
@@ -154,6 +169,7 @@ pub fn launch_bundle_path(path: str, timeout: u64, out: Ptr) -> i32 {
     if executable.is_null() || CFGetTypeID(executable) != CFStringGetTypeID() || native_text(executable) == "" { return -3i32 }
     let actual: Ptr = send_object(bundle,selector("bundleIdentifier"))
     if actual.is_null() || CFGetTypeID(actual) != CFStringGetTypeID() || native_text(actual) == "" || send_object(bundle,selector("executableURL")).is_null() { return -3i32 }
+    if !expected_id.is_null() && send_compare(actual,selector("caseInsensitiveCompare:"),expected_id) != 0i64 { return -15i32 }
     let package: Ptr = send_argument(bundle,selector("objectForInfoDictionaryKey:"),ns_string("CFBundlePackageType"))
     if package.is_null() || CFGetTypeID(package) != CFStringGetTypeID() || native_text(package) != "APPL" { return -3i32 }
     return launch_resolved(refreshed_workspace(),url,actual,true,timeout,out)
@@ -180,7 +196,7 @@ pub fn ad_launch_app_exact(adapter: Ptr, identifier: Ptr, timeout: u64, out: Ptr
     let name: str = Ptr.to_str(identifier)
     if !launch_identifier(name) { return abi_error(-10i32, "Expected an app name or bundle identifier") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let status: i32 = launch_exact(name, timeout, 0u64, out)
+    let status: i32 = launch_exact(name, timeout, false, out)
     objc_autoreleasePoolPop(pool)
     if status == -7i32 { return abi_diagnostic(status, "Application presented no window", "Wait for a window before reading it") }
     if status == -3i32 { return abi_error(status, "No application matches the requested identifier") }
