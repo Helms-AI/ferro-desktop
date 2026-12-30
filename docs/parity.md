@@ -5,7 +5,7 @@
 ## Combined functionality checklist
 
 > [!IMPORTANT]
-> **Working now · Window accessibility** — Run regression and package checks for `get_window_state` verbose diagnostics in 0.164.0. [PR #145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged · [Test results](#01640--verbose-cua-tree-reads)
+> **Working now · macOS window verification** — Reproduce missing partial inventory reports for invalid AppKit process IDs in `list-apps`. [PR #145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged · [Test results](#01640--verbose-cua-tree-reads)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -13,7 +13,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Window accessibility
 
-- [ ] **Working now · `get_window_state`** — Complete 0.164.0 regression and package checks for verbose reads.
+- [ ] Verify installed 0.164.0 verbose reads and package contents.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
@@ -25,6 +25,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify `open-system-surface`, `invoke_menu`, nested menus and protected surfaces.
 
 ### Apps and windows
+
+- [ ] **Working now · `list-apps`** — Report invalid AppKit process IDs in partial inventories. Verify the CLI and MCP against the pin.
+- [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
+- [ ] Recheck minimized inventory and window state after two failures of the pinned minimize command.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -117,7 +121,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.82.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.82.0) carries 0.163.0 via [#172](https://github.com/Helms-AI/ferro-marketplace/pull/172) and [#173](https://github.com/Helms-AI/ferro-marketplace/pull/173). A fresh Codex install matched the headers and platform runtimes, reported 65 tools and passed private clipboard checks. Marketplace main CI passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) merged in order after required checks passed, through 0.164.0. Package verification is tracked separately.
-- **Verification in progress** — [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) passed paired native and WebKit tree comparisons on a fresh run. All five related CLI checks passed across runs. Full macOS regression testing is underway.
+- **Verification in progress** — [#145](https://github.com/Helms-AI/ferro-desktop/pull/145) passed paired native and WebKit tree comparisons on a fresh run. All five related CLI checks passed across runs. The macOS regression run stopped at window placement. See the [active checks](#apps-and-windows).
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3149,3 +3153,16 @@ The pinned agent-desktop adapter returned -9 instead of -3 and session
 start timed out during the first regression run. All 15 session tests
 passed on rerun. Inventory, help, ABI checks, MCP sessions and Windows
 object compilation passed. Both upstream heads were unchanged.
+
+The clean checkout passed 15 session tests, the text-only comparison
+and nine embedded inventory checks. The placement suite reported six
+failures and three errors across 13 tests. The pinned driver failed two
+minimize calls. Ferro missed expected foreground windows and an activation
+field. App inventory deadline responses differed. The remaining macOS
+suites did not run in this pass.
+
+On focused retest, window focus and foreground activation passed.
+The pinned minimize command failed twice again. The app inventory
+comparison reproduced a missing partial result. The pin reported an
+invalid AppKit process ID of -1. Ferro omitted the record without
+marking the list incomplete. This needs a deterministic fixture.
