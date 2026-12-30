@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.123.0
+
+- The macOS native handle API now supports field focus, check, uncheck,
+  toggle, expand and collapse. Results distinguish a skipped step from
+  an action that changed the control.
+
 ## 0.122.0
 
 - macOS native handle clients can press buttons and links or set and

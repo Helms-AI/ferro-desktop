@@ -1,6 +1,7 @@
 """Exercise both app and window API families with independent C callers."""
 import json
 import os
+import selectors
 from pathlib import Path
 import subprocess
 import sys
@@ -24,6 +25,37 @@ def compile_client(header: Path, library: Path, target: Path, source: str = "inv
 
 
 class EmbeddedInventory(unittest.TestCase):
+    def test_native_controls(self) -> None:
+        cases = (
+            ("Windows", "field", ()),
+            ("Choices", "checkbox", ("Subscribe 1", "Subscribe 0", "Subscribe 1")),
+            ("Choices", "revert", ("Revert 0",)),
+            ("Disclosure", "disclosure", ("Details 1", "Details 0")),
+        )
+        for library, header in [(REFERENCE, PIN), (LIBRARY, PIN), (LIBRARY, ROOT / "embedded")]:
+            with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                client = Path(tmp, "controls")
+                compile_client(header, library, client, "native_controls.c")
+                for source, mode, events in cases:
+                    name = "FerroNative" + source
+                    with self.subTest(library=library.name, header=header.name, mode=mode):
+                        bundle = build_fixture(name, f"tests/fixtures/{source}.swift")
+                        fixture = Fixture(bundle, "--textfield")
+                        try:
+                            self.assertEqual(read_event(fixture), "ready")
+                            subprocess.run([client, name, mode, str(fixture.pid)], check=True, cwd=tmp,
+                                           env={"HOME":tmp, "PATH":os.defpath, "AGENT_DESKTOP_HOME":tmp,
+                                                "DO_NOT_TRACK":"1"}, timeout=18)
+                            with selectors.DefaultSelector() as selector:
+                                selector.register(fixture.stdout, selectors.EVENT_READ)
+                                observed = bytearray()
+                                while selector.select(0.12):
+                                    observed.extend(os.read(fixture.stdout.fileno(), 4096))
+                                self.assertEqual([line.split(" active=")[0] for line in observed.decode().splitlines()],
+                                                 list(events))
+                        finally:
+                            fixture.close()
+
     def test_native_actions(self) -> None:
         for library, header in [(REFERENCE, PIN), (LIBRARY, PIN), (LIBRARY, ROOT / "embedded")]:
             with self.subTest(library=library.name, header=header.name), tempfile.TemporaryDirectory(dir=BUILD) as tmp:

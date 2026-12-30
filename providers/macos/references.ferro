@@ -300,6 +300,10 @@ pub fn write_field(element: Ptr, input: str, command: str) -> str {
 extern fn flag_object(obj: Ptr, sel: Ptr, flag: u8) -> Ptr
 
 pub fn focus_control(element: Ptr) -> str {
+    focus_receipt(element,false)
+}
+
+pub fn focus_receipt(element: Ptr, allow_unverified: bool) -> str {
     let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()), selector("numberWithBool:"), 1u8)
     let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXFocused"), flag)
     let attempt: u64 = 0u64
@@ -314,6 +318,9 @@ pub fn focus_control(element: Ptr) -> str {
         }
         sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
         attempt = attempt + 1u64
+    }
+    if allow_unverified && status == 0i32 {
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify focus\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
 }
