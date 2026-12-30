@@ -32,7 +32,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "list_windows" {
         return HelpPage {
             path:"list_windows", usage:"ferro-desktop call list_windows '{}'",
-            options:"Optional positive pid and on_screen_only boolean.",
+            options:"Optional app substring, positive pid and on_screen_only boolean. A blank app matches all names.",
             argv:"[\"ferro-desktop\",\"call\",\"list_windows\",\"{}\"]",
             output:"Read windows for X11 IDs, titles and client bounds.",
             effects:"Reads window titles. Filter by PID to limit disclosure."

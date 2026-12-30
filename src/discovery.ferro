@@ -73,6 +73,11 @@ pub struct WindowQuery {
 }
 
 pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
+    parse_window_filters(raw,mut query,false)
+}
+
+pub fn parse_window_filters(raw: str, mut query: WindowQuery, allow_blank_app: bool) -> bool {
+    let has_app: bool = false
     let start: u64 = whitespace(raw, 0u64)
     if start >= raw.len() || raw.byte(start) != 123u8 { return false }
     let end: u64 = value_end(raw, start, 0u64)
@@ -89,13 +94,15 @@ pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
             if value.len() > 10u64 || digits_end(value, 0u64) != value.len() { return false }
             query.pid = decimal_digits(value)
             if query.pid == 0u64 || query.pid > 4294967295u64 { return false }
-        } else if key == "app" && query.app == "" && raw.byte(first) == 34u8 {
+        } else if key == "app" && !has_app && raw.byte(first) == 34u8 {
+            has_app = true
             let app: str = decode_target(value)
+            if app == "" && value.len() != 2u64 { return false }
             let left: u64 = whitespace(app, 0u64)
             let right: u64 = app.len()
             while right > left && whitespace(app, right - 1u64) == right { right = right - 1u64 }
             query.app = fragment(app, left, right)
-            if query.app == "" { return false }
+            if query.app == "" && !allow_blank_app { return false }
         } else if key == "on_screen_only" && !has_visible && (value == "true" || value == "false") {
             query.visible_only = value == "true"
             has_visible = true

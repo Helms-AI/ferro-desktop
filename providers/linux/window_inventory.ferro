@@ -66,6 +66,28 @@ pub fn x_signed(value: u64) -> i64 {
     value.to_i64()
 }
 
+extern fn g_utf8_get_char(text: Ptr) -> u32
+extern fn g_utf8_strdown(text: Ptr, length: i64) -> Ptr
+
+pub fn x_app_filter(value: str) -> str {
+    let first: u64 = value.len()
+    let end: u64 = 0u64
+    let i: u64 = 0u64
+    let base: Ptr = value.as_cstr()
+    while i < value.len() {
+        let start: u64 = i
+        let cp: u64 = g_utf8_get_char(Ptr.from_u64(base.to_u64()+i)).to_u64()
+        i = i + 1u64
+        while i < value.len() && value.byte(i) >= 128u8 && value.byte(i) < 192u8 { i = i + 1u64 }
+        if !unicode_space(cp) {
+            if first == value.len() { first = start }
+            end = i
+        }
+    }
+    if end == 0u64 { return "" }
+    take_text(g_utf8_strdown(Ptr.from_u64(base.to_u64()+first),(end-first).to_i64()))
+}
+
 pub fn x_inventory_row(source: XInventory, window: u32, query: WindowQuery, order: str, unmanaged: bool) -> str {
     let pid: u64 = x_window_pid(source,window)
     if query.pid != 0u64 && query.pid != pid { return "" }
@@ -85,7 +107,12 @@ pub fn x_inventory_row(source: XInventory, window: u32, query: WindowQuery, orde
     let x: i64 = x_signed(stat_field(translated,12u64,2u64))
     let y: i64 = x_signed(stat_field(translated,14u64,2u64))
     g_free(translated)
-    let name: str = quoted(x_window_label(source,window,67u32,31u32))
+    let app: str = x_window_label(source,window,67u32,31u32)
+    if query.app != "" {
+        let lower: str = take_text(g_utf8_strdown(app.as_cstr(),-1i64))
+        if strstr(lower.as_cstr(),query.app.as_cstr()).is_null() { return "" }
+    }
+    let name: str = quoted(app)
     let title: str = x_window_label(source,window,source.title,source.utf8)
     if title == "" { title = x_window_label(source,window,39u32,31u32) }
     if unmanaged && whitespace(title,0u64) == title.len() { return "" }
@@ -138,7 +165,8 @@ pub fn x_client_list(display: Ptr, connection: Ptr, query: WindowQuery) -> str {
 
 pub fn x_list_windows(raw: str) -> str {
     let query: WindowQuery = WindowQuery { pid:0u64, app:"", visible_only:false }
-    if raw != "" && (!parse_window_query(raw,mut query) || query.app != "") { return "" }
+    if raw != "" && !parse_window_filters(raw,mut query,true) { return "" }
+    query.app = x_app_filter(query.app)
     let failure: str = "{\"code\":\"unavailable\",\"tool\":\"list_windows\",\"detail\":\"X11 window inventory unavailable\"}"
     if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" { return failure }
     let display: Ptr = XOpenDisplay(Ptr.null())
