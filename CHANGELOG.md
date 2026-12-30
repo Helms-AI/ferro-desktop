@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.78.0
+
+- Capture a single X11 screen with the CLI or MCP. Return a PNG or
+  save it to a new private file. The Linux runtime now requires Cairo.
+
 ## 0.77.0
 
 - Show display size or pointer position in MCP text and CLI `--text`

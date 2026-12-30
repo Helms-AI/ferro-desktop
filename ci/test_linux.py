@@ -914,6 +914,69 @@ class LinuxDesktop(unittest.TestCase):
         self.scroll_fixture(os.environ["AGENT_DESKTOP_LINUX"])
 
     @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
+    def test_screenshot(self) -> None:
+        import gi
+        gi.require_version("GdkPixbuf","2.0")
+        from gi.repository import GdkPixbuf
+        def pixels(blob: bytes) -> bytes:
+            loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+            self.assertTrue(loader.write(blob))
+            self.assertTrue(loader.close())
+            image = loader.get_pixbuf()
+            self.assertEqual((image.get_width(),image.get_height()),(width,height))
+            self.assertEqual(image.get_n_channels(),3)
+            return bytes(image.get_pixels())
+
+        bounds = json.loads(self.cli("list-displays"))["data"][0]["bounds"]
+        width,height = bounds["width"],bounds["height"]
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
+            reference = os.environ.get("AGENT_DESKTOP_LINUX")
+            actual = json.loads(self.cli("screenshot","--screen","0"))
+            encoded = actual["data"].pop("data")
+            metadata = {"version":"2.6","command":"screenshot","ok":True,
+                        "data":{"format":"png","width":width,"height":height,"scale_factor":1.0}}
+            self.assertEqual(actual,metadata)
+            expected = pixels(base64.b64decode(encoded,validate=True))
+            self.assertNotEqual(expected.count(0),len(expected))
+            if reference:
+                other = json.loads(subprocess.check_output([reference,"screenshot"],timeout=12,env=env))
+                sample = pixels(base64.b64decode(other["data"].pop("data"),validate=True))
+                self.assertEqual(other,metadata)
+                self.assertTrue(sample==expected,"Decoded primary display differs from the pin")
+            target = Path(home)/"display 雪.png"
+            saved = json.loads(self.cli("screenshot",str(target)))["data"]
+            self.assertEqual(saved,{**metadata["data"],"path":str(target)})
+            self.assertEqual(target.stat().st_mode & 0o777,0o600)
+            self.assertTrue(pixels(target.read_bytes())==expected)
+            original = target.read_bytes()
+            for args in (["--screen","1"],["--app","missing"],["--window-id","bad"],[str(target)]):
+                refusal = subprocess.run([self.bin,"screenshot",*args],capture_output=True,timeout=8)
+                self.assertNotEqual(refusal.returncode,0)
+                self.assertNotIn(b"iVBOR",refusal.stdout)
+            self.assertEqual(target.read_bytes(),original)
+            destination = Path(home)/"mcp.png"
+            cases = [{"app":"missing"},{"screen":False},{"screen":0,"output_path":str(destination)},{}]
+            frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                                 "params":{"name":"desktop_screenshot","arguments":args}}) for i,args in enumerate(cases)]
+            result = subprocess.check_output([self.bin,"mcp"],input="\n".join(frames)+"\n",text=True,timeout=12)
+            replies = list(map(json.loads,result.splitlines()))
+            self.assertEqual([r["id"] for r in replies],list(range(len(cases))))
+            for failure in replies[:2]: self.assertEqual(failure["error"]["code"],-32602)
+            self.assertEqual(replies[2]["result"]["structuredContent"]["data"]["path"],str(destination))
+            self.assertTrue(pixels(destination.read_bytes())==expected)
+            inline = replies[3]["result"]
+            self.assertEqual(inline["structuredContent"],metadata)
+            text,image = inline["content"]
+            self.assertEqual(json.loads(text["text"]),metadata)
+            self.assertEqual((image["type"],image["mimeType"]),("image","image/png"))
+            self.assertTrue(pixels(base64.b64decode(image["data"],validate=True))==expected)
+            for values in ({"DISPLAY":""},{"XDG_SESSION_TYPE":"wayland"},{"WAYLAND_DISPLAY":"wayland-missing"}):
+                denied = subprocess.run([self.bin,"screenshot"],env={**env,**values},capture_output=True,timeout=5)
+                self.assertEqual(denied.returncode,1)
+                self.assertFalse(json.loads(denied.stdout)["ok"])
+
+    @unittest.skipUnless(os.environ.get("FERRO_PRIVATE_XVFB"),"Private X11 session required")
     def test_desktop_metadata(self) -> None:
         bounds = json.loads(self.cli("list-displays"))["data"][0]["bounds"]
         display = {"width":bounds["width"],"height":bounds["height"],"scale_factor":1.0}
@@ -1522,7 +1585,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll_to"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll_to"]["properties"]),{"ref_id","timeout_ms"})
         self.assertFalse(pages["desktop_snapshot"]["mutates_ui"])
-        self.assertFalse(any(p["may_capture_pixels"] for p in catalog["commands"]))
+        self.assertEqual([p["mcp_tool"] for p in catalog["commands"] if p["may_capture_pixels"]],["desktop_screenshot"])
         self.assertIn("AT-SPI",self.cli("snapshot","--help"))
         self.assertIn("ferro-desktop click",pages["desktop_click"]["usage"])
         self.assertIn("link",self.cli("click","--help"))
@@ -1532,7 +1595,7 @@ class LinuxDesktop(unittest.TestCase):
         self.assertTrue(pages["desktop_scroll"]["mutates_ui"])
         self.assertEqual(set(live["desktop_scroll"]["properties"]),{"ref_id","timeout_ms","direction","amount"})
         self.assertIn("--headed",self.cli("scroll","--help"))
-        self.assertEqual(len(pages),28)
+        self.assertEqual(len(pages),29)
         self.assertEqual(live["get_desktop_state"]["required"],["metadata_only"])
         self.assertEqual(live["get_desktop_state"]["properties"]["metadata_only"]["enum"],["display","pointer"])
         self.assertFalse(pages["get_desktop_state"]["mutates_ui"])
