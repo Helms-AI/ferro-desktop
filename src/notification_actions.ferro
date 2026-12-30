@@ -1,0 +1,95 @@
+namespace desktop;
+
+pub fn notification_action_schema() -> str {
+    let props: str = "{\"action\":{\"description\":\"Name of the action button to click (e.g., Reply, Open)\",\"type\":\"string\"},\"expected_app\":{\"description\":\"Expected app name at INDEX; one expected identity field is required\",\"type\":\"string\"},\"expected_title\":{\"description\":\"Expected title at INDEX; one expected identity field is required\",\"type\":\"string\"},\"index\":{\"description\":\"1-based notification index from list-notifications\",\"type\":\"integer\"}}"
+    "{\"name\":\"desktop_notification_action\",\"description\":\"Press a named action on a visible notification after checking its identity\",\"inputSchema\":{\"type\":\"object\",\"properties\":${props},\"required\":[\"index\",\"action\"],\"additionalProperties\":false}}"
+}
+
+pub struct NotificationTarget {
+    pub index: u32, pub action: str, pub app: str, pub title: str,
+    pub named: bool, pub by_app: bool, pub by_title: bool,
+}
+
+pub fn notification_target() -> NotificationTarget {
+    NotificationTarget { index:0u32,action:"",app:"",title:"",named:false,by_app:false,by_title:false }
+}
+
+pub fn notification_argument(key: str, value: str, mut target: NotificationTarget) -> bool {
+    if key == "index" && target.index == 0u32 && value != "" && value.len() <= 10u64 && digits_end(value,0u64) == value.len() {
+        let index: u64 = decimal_digits(value)
+        if index == 0u64 || index > 4294967295u64 { return false }
+        target.index = index.to_u32()
+        return true
+    }
+    for i in 0..value.len() { if value.byte(i) == 0u8 { return false } }
+    if key == "action" && !target.named { target.action = value; target.named = true; return true }
+    if key == "expected_app" && !target.by_app { target.app = value; target.by_app = true; return true }
+    if key == "expected_title" && !target.by_title { target.title = value; target.by_title = true; return true }
+    false
+}
+
+pub fn notification_action_cli(start: u64, end: u64, headed: bool) -> str {
+    let target: NotificationTarget = notification_target()
+    let i: u64 = start
+    while i < end {
+        let arg: str = std.sys.Env.raw_arg(i)
+        let key: str = if target.index == 0u32 { "index" } else { "action" }
+        if fragment(arg,0u64,2u64) == "--" {
+            if i+1u64 >= end || (arg != "--expected-app" && arg != "--expected-title") { break }
+            key = if arg == "--expected-app" { "expected_app" } else { "expected_title" }
+            i = i+1u64
+        }
+        if !notification_argument(key,std.sys.Env.raw_arg(i),mut target) { break }
+        i = i+1u64
+    }
+    if i != end || !target.named || target.index == 0u32 {
+        return reference_error("notification-action","INVALID_ARGS","Provide an index, action and identity")
+    }
+    notification_action_report(target,headed)
+}
+
+pub fn notification_action_call(request: RequestContext, args: str) -> str {
+    let target: NotificationTarget = notification_target()
+    let invalid: str = rpc_error(request.id,32602u32,"Invalid notification action arguments")
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return invalid }
+    let i: u64 = whitespace(args,1u64)
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        let start: u64 = whitespace(args,whitespace(args,end)+1u64)
+        let stop: u64 = value_end(args,start,0u64)
+        let value: str = fragment(args,start,stop)
+        let string: bool = args.byte(start) == 34u8
+        if string == (key == "index") || !notification_argument(key,if string { decode_target(value) } else { value },mut target) { return invalid }
+        i = whitespace(args,stop)
+        if i < args.len() && args.byte(i) == 44u8 { i = whitespace(args,i+1u64) }
+    }
+    if i+1u64 != args.len() || args.byte(i) != 125u8 || target.index == 0u32 || !target.named { return invalid }
+    tool_result(request,notification_action_report(target,request.headed))
+}
+
+pub fn notification_action_report(target: NotificationTarget, headed: bool) -> str {
+    let command: str = "notification-action"
+    if target.app == "" && target.title == "" {
+        return reference_error(command,"INVALID_ARGS","notification-action requires --expected-app or --expected-title")
+    }
+    if !headed { return reference_error(command,"POLICY_DENIED","Notification actions require an explicit --headed launch") }
+    let wanted: NotificationAction = NotificationAction { index:target.index,action:target.action,
+        app:if target.by_app { target.app.as_cstr() } else { Ptr.null() },
+        title:if target.by_title { target.title.as_cstr() } else { Ptr.null() },deadline:monotonic_ms()+5000u64 }
+    let out: str = buffer_of(ad_action_result_size())
+    let status: i32 = run_notification_action(wanted,out.as_cstr())
+    if status != 0i32 {
+        let code: str = if status == -11i32 { "NOTIFICATION_NOT_FOUND" } else if status == -5i32 { "ACTION_NOT_SUPPORTED" }
+            else if status == -9i32 { "TIMEOUT" } else if status == -12i32 { "INTERNAL" } else { "ACTION_FAILED" }
+        let disposition: str = buffer_of(8u64)
+        let _ = ad_last_error_delivery_semantics(disposition.as_cstr())
+        if abi_field(disposition.as_cstr(),4u64,4u64) == 2u64 {
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"notification-action\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Check the notification before retrying\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+        }
+        return reference_error(command,code,Ptr.to_str(ad_last_error_message()))
+    }
+    ad_free_action_result(out.as_cstr())
+    let action: str = quoted(target.action)
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"notification-action\",\"data\":{\"action\":${action},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+}

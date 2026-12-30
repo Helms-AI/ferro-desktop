@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.143.0
+
+- Invoke a named action in an open macOS Notification Center through
+  the headed CLI or MCP with an expected app or title.
+
+
 ## 0.142.0
 
 - Wait for new visible notifications from the macOS CLI, MCP and C.

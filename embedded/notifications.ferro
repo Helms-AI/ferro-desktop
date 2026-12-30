@@ -203,6 +203,10 @@ pub fn ad_notification_action(adapter: Ptr, request: Ptr, out: Ptr) -> i32 {
     }
     if policy == 0u64 { return notification_policy_denied() }
     let wanted: NotificationAction = NotificationAction { index:index,action:Ptr.to_str(action),app:app,title:title,deadline:monotonic_ms()+5000u64 }
+    run_notification_action(wanted,out)
+}
+
+pub fn run_notification_action(wanted: NotificationAction, out: Ptr) -> i32 {
     let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
     if lease.is_null() { return abi_error(-12i32,"Cannot open interaction lease") }
     let status: i32 = if session_sql(lease,"BEGIN IMMEDIATE") { find_notification_action(wanted,out) } else { abi_error(-9i32,"Interaction lease unavailable") }

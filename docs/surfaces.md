@@ -208,7 +208,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_mouse_up` | `button`, `modifiers`, `xy*` | — | `73c8f7f07c97` | absent |
 | `desktop_mouse_wheel` | `dx`, `dy`, `modifiers`, `x*`, `y*` | — | `2f99a4f77b6a` | absent |
 | `desktop_move_window` | `app`, `window_id`, `x*`, `y*` | — | `f1e27a94cc24` | same schema |
-| `desktop_notification_action` | `action*`, `expected_app`, `expected_title`, `index*` | — | `ae8e3d7c1acd` | absent |
+| `desktop_notification_action` | `action*`, `expected_app`, `expected_title`, `index*` | — | `ae8e3d7c1acd` | same schema |
 | `desktop_open_system_surface` | `surface*` | — | `421db07a3d0c` | absent |
 | `desktop_permissions` | `guide`, `request` | — | `40c5abee7181` | different schema |
 | `desktop_press` | `app`, `combo*`, `force`, `window_id` | — | `40cc9a9f2bda` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-53 advertised tools.
+54 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -406,6 +406,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_minimize` | `app`, `window_id` | — | `855eed88057f` | local schema |
 | `desktop_mouse_move` | `xy*` | — | `d28213b7a7e0` | local schema |
 | `desktop_move_window` | `app`, `window_id`, `x*`, `y*` | — | `f1e27a94cc24` | local schema |
+| `desktop_notification_action` | `action*`, `expected_app`, `expected_title`, `index*` | — | `ae8e3d7c1acd` | local schema |
 | `desktop_permissions` | — | — | `99334726611c` | local schema |
 | `desktop_resize_window` | `app`, `height*`, `width*`, `window_id` | — | `d23edf70888a` | local schema |
 | `desktop_restore` | `app`, `window_id` | — | `855eed88057f` | local schema |
