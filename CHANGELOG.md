@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.107.0
+
+- Report current macOS grant scope and Secure Event Input with
+  check_permissions in Cua legacy and text-only MCP sessions.
+  Refuse permission prompts and keep capture readiness separate.
+
 ## 0.106.0
 
 - Read field text from a pipe or file with set-value --stdin.

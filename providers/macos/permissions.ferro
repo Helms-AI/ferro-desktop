@@ -49,3 +49,46 @@ pub fn permission_data() -> str {
     let automation: str = permission_json(automation_state(), "Automation")
     "{\"accessibility\":${access},\"screen_recording\":${capture},\"automation\":${automation}}"
 }
+
+extern fn CGPreflightListenEventAccess() -> u8
+extern fn IsSecureEventInputEnabled() -> u8
+extern fn AXIsProcessTrustedWithOptions(options: Ptr) -> u8
+extern fn getppid() -> i32
+extern fn dlsym(handle: Ptr, symbol: Ptr) -> Ptr
+@link_name("memcpy")
+extern fn read_ax_constant(mut value: u64, source: Ptr, size: u64) -> Ptr
+
+pub fn ax_constant(symbol: str) -> Ptr {
+    // Optional exported CFString constants on systems with per-app trust.
+    let address: Ptr = dlsym(Ptr.from_u64(18446744073709551614u64),symbol.as_cstr())
+    if address.is_null() { return Ptr.null() }
+    let value: u64 = 0u64
+    let _ = read_ax_constant(mut value,address,8u64)
+    Ptr.from_u64(value)
+}
+
+pub fn trust_scope() -> str {
+    let key: Ptr = ax_constant("kAXTrustedCheckOptionTargetBundleIdentifier")
+    let target: Ptr = ax_constant("kAXTrustedCheckTargetAllApplications")
+    if key.is_null() || target.is_null() {
+        return if AXIsProcessTrusted() != 0u8 { "all_apps" } else { "none" }
+    }
+    let options: Ptr = new_map()
+    put(options,"AXTrustedCheckOptionPrompt",flag_object(objc_getClass("NSNumber".as_cstr()),selector("numberWithBool:"),0u8))
+    map_set(options,selector("setObject:forKey:"),target,key)
+    if AXIsProcessTrustedWithOptions(options) != 0u8 { return "all_apps" }
+    if AXIsProcessTrusted() != 0u8 { "per_app" } else { "none" }
+}
+
+pub fn permission_report() -> str {
+    let scope: str = trust_scope()
+    let access: str = if scope == "none" { "false" } else { "true" }
+    let screen: str = if CGPreflightScreenCaptureAccess() != 0u8 { "true" } else { "false" }
+    let listen: str = if CGPreflightListenEventAccess() != 0u8 { "true" } else { "false" }
+    let secure: str = if IsSecureEventInputEnabled() != 0u8 { "true" } else { "false" }
+    let pid: i32 = getpid()
+    let parent: i32 = getppid()
+    let source: str = "{\"direct_runtime\":true,\"embedded\":false,\"pid\":${pid},\"parent_pid\":${parent}}"
+    let data: str = "{\"accessibility\":${access},\"accessibility_scope\":\"${scope}\",\"screen_recording\":${screen},\"input_monitoring\":${listen},\"secure_event_input_enabled\":${secure},\"direct_capture_error\":null,\"direct_capture_status\":\"not_checked\",\"screen_recording_capturable\":null,\"source\":${source}}"
+    session_wire_ok("Accessibility scope ${scope}. Screen Recording granted ${screen}. Input Monitoring granted ${listen}. Secure Event Input active ${secure}. Direct capture was not tested.",data)
+}

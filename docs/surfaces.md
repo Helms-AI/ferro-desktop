@@ -294,7 +294,7 @@ Options shared across these pages include `-h, --help`.
 | `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `e1967ed7c6e6` | absent |
 | `browser_cdp` | `delivery_mode`, `method*`, `params`, `session`, `tab_id*`, `target_id*` | r2 | `12220b34ae98` | absent |
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
-| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | absent |
+| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | different schema |
 | `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | different schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | different schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | different schema |
@@ -338,7 +338,7 @@ Options shared across these pages include `-h, --help`.
 | `bring_to_front` | `pid*`, `session`, `window_id` | r1 | `e1967ed7c6e6` | absent |
 | `browser_cdp` | `delivery_mode`, `method*`, `params`, `session`, `tab_id*`, `target_id*` | r2 | `12220b34ae98` | absent |
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
-| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | absent |
+| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | different schema |
 | `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | different schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | different schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | different schema |
@@ -425,10 +425,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro legacy MCP
 
-13 advertised tools.
+14 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | — | `6522eeaa23c1` | same schema |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | same schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | same schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | same schema |
@@ -445,10 +446,11 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro text-only MCP
 
-13 advertised tools.
+14 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
+| `check_permissions` | `probe_direct_capture`, `prompt`, `session` | — | `6522eeaa23c1` | same schema |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | same schema |
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | same schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | same schema |

@@ -14,6 +14,14 @@ class SessionRow(TypedDict, total=False):
     idle_seconds: int
     expires_in_seconds: int
     sessions: list["SessionRow"]
+    accessibility: bool
+    accessibility_scope: str
+    screen_recording: bool
+    input_monitoring: bool
+    secure_event_input_enabled: bool
+    direct_capture_status: str
+    direct_capture_error: str | None
+    screen_recording_capturable: bool | None
 
 
 class DirectSessions(unittest.TestCase):
@@ -62,6 +70,10 @@ class DirectSessions(unittest.TestCase):
                     cases.append(("start_session",{"session":"badge","cursor_badge":badge}))
                 cases.extend([("start_session",{"session":"badge","unexpected":7}),
                               ("get_session",{"session":"badge"}),("end_session",{"session":"badge"})])
+                cases.extend([("check_permissions",{}),
+                              ("check_permissions",{"session":"fresh","prompt":False,"probe_direct_capture":False}),
+                              ("get_session",{"session":"fresh"}),("end_session",{"session":"fresh"}),
+                              ("check_permissions",{"session":"fresh"})])
                 results: list[str] = []
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
@@ -70,6 +82,13 @@ class DirectSessions(unittest.TestCase):
                     response = json.loads(reply())
                     self.assertEqual(response["id"],seq)
                     data: SessionRow = response["result"]["structuredContent"]
+                    if tool == "check_permissions" and "accessibility" in data:
+                        self.assertEqual(data["direct_capture_status"],"not_checked")
+                        self.assertIsNone(data["direct_capture_error"])
+                        self.assertIsNone(data["screen_recording_capturable"])
+                        results.append(json.dumps([data["accessibility"],data["accessibility_scope"],
+                            data["screen_recording"],data["input_monitoring"],data["secure_event_input_enabled"]]))
+                        continue
                     for row in data.get("sessions",[data]):
                         if "idle_seconds" in row:
                             self.assertIn(row.pop("idle_seconds"),range(10))

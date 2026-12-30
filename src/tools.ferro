@@ -35,7 +35,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement}"
     if legacy {
         let lifecycle: str = mcp_session_catalog()
-        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle}]}" }
+        let permissions_tool: str = permission_probe_schema()
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
