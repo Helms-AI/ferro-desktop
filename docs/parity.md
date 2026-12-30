@@ -19,7 +19,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
-- [ ] Repeat the Windows Edge accessibility comparison. The pinned agent-desktop snapshot timed out on the first #152 run.
+- [x] Windows Edge accessibility — The unchanged #152 Windows job passed on retry after the pinned agent-desktop snapshot timed out.
+- [ ] Recheck macOS WebKit search, tree output and navigation, waits, passive anchors, capture and pointer metadata after failures in the full 0.168.0 run.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -148,7 +149,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.88.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.88.0) carries 0.168.0 via [#185](https://github.com/Helms-AI/ferro-marketplace/pull/185) and [#186](https://github.com/Helms-AI/ferro-marketplace/pull/186). A clean install matched headers and runtimes and passed the 65-tool handshake, private clipboard, persistence and MCP checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#151](https://github.com/Helms-AI/ferro-desktop/pull/151) merged in order after required checks. The newest runtime on main is 0.169.0.
-- **Verification in progress** — 0.170.0 development, Windows Edge reference retry and outstanding macOS regressions.
+- **Verification in progress** — 0.170.0 development, 0.170.0 final CI check and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
