@@ -47,7 +47,15 @@ pub fn find_option(mut filter: FindOptions, key: str, value: str) -> bool {
     true
 }
 
+pub struct StateObservation {
+    pub property: str,
+    pub deadline: u64,
+    pub matched: bool,
+    pub value: bool,
+}
+
 pub struct Matches {
+    pub state: StateObservation,
     pub options: FindOptions,
     pub total: u64,
     pub rows: str,
@@ -57,7 +65,8 @@ pub struct Matches {
 }
 
 pub fn new_matches(options: FindOptions) -> Matches {
-    Matches { options: options, total: 0u64, rows: "", complete: false, first_role: "null", first_ref: "null" }
+    let state: StateObservation = StateObservation { property:"",deadline:0u64,matched:false,value:false }
+    Matches { state:state, options: options, total: 0u64, rows: "", complete: false, first_role: "null", first_ref: "null" }
 }
 
 pub fn find_envelope(matches: Matches, id: str, complete: bool) -> str {

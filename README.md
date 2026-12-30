@@ -577,6 +577,15 @@ Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the pu
 
 Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 63 of the 89 pinned agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 
+On macOS arm64, use `ad_is_exact` to check `enabled`, `disabled`,
+`focused` or `selected` in a window from `ad_list_windows_exact`.
+Keep the window list alive during the call. Zero-initialize `AdFindQuery`,
+set `control.version` to `AD_FIND_QUERY_VERSION`, then supply the identity
+fields. Strict selection requires one match. First, last and zero-based
+nth selection are also available. Check the result code before reading
+the boolean. On failure the output is false. State predicates, descendant
+text and nested filters are unsupported.
+
 On macOS, `ad_get_clipboard` returns an owned UTF-8 string. Free it with
 `ad_free_string` even when the pasteboard has no text and the result is empty.
 `ad_set_clipboard` replaces all formats with plain text. `ad_clear_clipboard`
