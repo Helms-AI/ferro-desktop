@@ -11,7 +11,7 @@ pub fn packed_message(request: RequestContext, message: str, failed: bool) -> st
 pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str {
     if !refs.packed.enabled { return "" }
     if method == "\"tools/list\"" {
-        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List visible apps or select a PID. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
+        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List apps, select a PID or launch by name. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"launch\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Launch and select by exact name or bundle identifier.\"},\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
     }
     if method != "\"tools/call\"" { return "" }
     if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
@@ -47,11 +47,11 @@ pub fn profile_response(request: RequestContext, method: str, params: str, mut r
     }
     if !sdk_optional_null(launch) {
         if !sdk_optional_null(raw) { return packed_message(request,"use either select or launch",true) }
-        return packed_message(request,"Launch is unavailable.",true)
+        return packed_launch(request,decode_target(launch),focus == "true",mut refs.packed)
     }
-    if sdk_optional_null(raw) { return packed_inventory(request,0i32,false,mut refs.packed) }
+    if sdk_optional_null(raw) { return packed_inventory(request,0i32,false,"",mut refs.packed) }
     if pid == 0u64 || pid > 2147483647u64 { return packed_missing(request) }
-    return packed_inventory(request,pid.to_i32(),focus == "true",mut refs.packed)
+    return packed_inventory(request,pid.to_i32(),focus == "true","",mut refs.packed)
 }
 
 pub fn packed_missing(request: RequestContext) -> str {
@@ -131,7 +131,7 @@ pub fn packed_row(all: Ptr, start: i64, pid: i32, app: str) -> str {
     "{\"pid\":${pid},\"app\":${name},\"windows\":[${windows}],\"window_id\":${front},\"title\":${label}${marker}}"
 }
 
-pub fn packed_inventory(request: RequestContext, target: i32, focus: bool, mut selection: PackedSelection) -> str {
+pub fn packed_inventory(request: RequestContext, target: i32, focus: bool, expected: str, mut selection: PackedSelection) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let all: Ptr = CGWindowListCopyWindowInfo(16u32,0u32)
     if all.is_null() {
@@ -140,14 +140,14 @@ pub fn packed_inventory(request: RequestContext, target: i32, focus: bool, mut s
     }
     let candidates: Ptr = packed_candidates(all,target)
     let response: str = if candidates.is_null() { packed_message(request,"Window inventory unavailable",true) }
-        else { packed_visible(request,candidates,target,focus,mut selection) }
+        else { packed_visible(request,candidates,target,focus,expected,mut selection) }
     if !candidates.is_null() { CFRelease(candidates) }
     CFRelease(all)
     objc_autoreleasePoolPop(pool)
     response
 }
 
-pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, focus: bool, mut selection: PackedSelection) -> str {
+pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, focus: bool, expected: str, mut selection: PackedSelection) -> str {
     let rows: str = ""
     let seen: [i32; 50] = [0i32; 50]
     let count: u64 = 0u64
@@ -159,7 +159,7 @@ pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, focus: boo
             let name: str = native_text(dictionary_value(info,"kCGWindowOwnerName"))
             if target == pid {
                 let instance: str = process_instance(pid)
-                if instance == "" { return packed_missing(request) }
+                if instance == "" || (expected != "" && instance != expected) { return packed_missing(request) }
                 if focus && !packed_on_screen(info) && i+1i64 < CFArrayGetCount(all) {
                     return packed_message(request,"ambiguous window order, cannot focus",true)
                 }
@@ -201,4 +201,32 @@ pub fn focus_packed_window(pid: i32, id: i64, instance: str) -> str {
         return "could not verify activation of this window"
     }
     ""
+}
+
+pub fn packed_launch(request: RequestContext, name: str, focus: bool, mut selection: PackedSelection) -> str {
+    let check_pool: Ptr = objc_autoreleasePoolPush()
+    let blank: bool = exact_trim(name) == ""
+    objc_autoreleasePoolPop(check_pool)
+    if blank { return packed_message(request,"empty app name",true) }
+    if !launch_identifier(name) { return packed_message(request,"launch failed: expected an app name or bundle identifier",true) }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let storage: str = buffer_of(96u64)
+    let window: Ptr = storage.as_cstr()
+    let status: i32 = launch_exact(name,3750u64,window)
+    if status != 0i32 {
+        objc_autoreleasePoolPop(pool)
+        if status == -7i32 { return packed_message(request,"No process to select yet. Call apps to list apps.",false) }
+        if status == -15i32 { return packed_message(request,"launch failed: multiple instances match",true) }
+        return packed_message(request,"launch failed: unable to verify application",true)
+    }
+    let pid: i32 = abi_field(window,32u64,4u64).to_i32()
+    let instance: Ptr = Ptr.from_u64(abi_field(window,80u64,8u64))
+    let result: str = if pid <= 0i32 || instance.is_null() || Ptr.to_str(instance) == "" {
+        packed_missing(request)
+    } else {
+        packed_inventory(request,pid,focus,Ptr.to_str(instance),mut selection)
+    }
+    ad_release_exact_window_fields(window)
+    objc_autoreleasePoolPop(pool)
+    result
 }

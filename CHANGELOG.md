@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.183.0
+
+- Launch a macOS app by exact name or bundle ID through packed MCP.
+  Verify the process instance before selection. A windowless result leaves
+  the previous selection unchanged.
+
 ## 0.182.0
 
 - Add optional macOS window focus to packed app selection. The host must
