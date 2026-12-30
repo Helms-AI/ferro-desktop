@@ -52,6 +52,7 @@ class EmbeddedInventory(unittest.TestCase):
                            str(int(item["is_focused"]))]) for item in items)
         self.assertEqual(len(expected),2)
         with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            baseline: list[str] | None = None
             for library, header in [(REFERENCE, PIN), (LIBRARY, PIN), (LIBRARY, ROOT / "embedded")]:
                 if not header.exists() or (library == REFERENCE and not REFERENCE.exists()):
                     continue
@@ -62,7 +63,15 @@ class EmbeddedInventory(unittest.TestCase):
                     if library == LIBRARY:
                         args.append("capture")
                     result = subprocess.check_output(args, text=True, timeout=20)
-                    self.assertEqual(sorted(result.splitlines()),expected)
+                    rows = sorted(result.splitlines())
+                    nodes = [row for row in rows if row.startswith("node\t")]
+                    self.assertEqual([row for row in rows if not row.startswith("node\t")],expected)
+                    self.assertTrue(nodes)
+                    if baseline is None:
+                        baseline = nodes
+                    else:
+                        self.maxDiff = None
+                        self.assertEqual(nodes,baseline)
 
 
 if __name__ == "__main__":

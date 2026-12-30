@@ -1,0 +1,184 @@
+namespace desktop;
+
+@link_name("objc_msgSend")
+extern fn tree_document(cls: Ptr, operation: Ptr, data: Ptr, options: u64, error: Ptr) -> Ptr
+@link_name("objc_msgSend")
+extern fn tree_coordinate(number: Ptr, operation: Ptr) -> f64
+@link_name("memmove")
+extern fn store_tree_coordinate(destination: Ptr, mut value: f64, length: u64) -> Ptr
+
+// Keep all buffers under one owner. Release never walks caller-modifiable
+// counts, child ranges, state arrays or strings.
+pub fn own_tree(nodes: Ptr, owner: Ptr) {
+    let host: Ptr = send_object(objc_getClass("NSProcessInfo".as_cstr()),selector("processInfo"))
+    let key: Ptr = selector("ferroDesktopOwnedTreesV1")
+    let id: Ptr = sdk_number(nodes.to_u64())
+    let _ = objc_sync_enter(host)
+    let map: Ptr = objc_getAssociatedObject(host,key)
+    if owner.is_null() {
+        append_object(map,selector("removeObjectForKey:"),id)
+    } else {
+        if map.is_null() {
+            map = new_map()
+            objc_setAssociatedObject(host,key,map,1u64)
+        }
+        map_set(map,selector("setObject:forKey:"),owner,id)
+    }
+    let _ = objc_sync_exit(host)
+}
+
+pub fn tree_index(slot: Ptr, offset: u64, value: u32) {
+    let index: u32 = value
+    let _ = write_id(address_at(slot,offset),mut index,4u64)
+}
+
+pub fn clear_tree(out: Ptr) {
+    output_pointer(out,Ptr.null())
+    tree_index(out,8u64,0u32)
+}
+
+pub fn ad_free_tree(out: Ptr) {
+    if out.is_null() { return }
+    let nodes: Ptr = Ptr.from_u64(abi_field(out,0u64,8u64))
+    clear_tree(out)
+    if nodes.is_null() { return }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    own_tree(nodes,Ptr.null())
+    objc_autoreleasePoolPop(pool)
+}
+
+pub fn tree_buffer(owner: Ptr, size: u64) -> Ptr {
+    let data: Ptr = inventory_storage(size)
+    if data.is_null() { return Ptr.null() }
+    let bytes: Ptr = CFDataGetMutableBytePtr(data)
+    publish_record(owner,data)
+    bytes
+}
+
+pub fn tree_text(owner: Ptr, slot: Ptr, value: Ptr) -> bool {
+    if value.is_null() { return true }
+    let text: str = native_text(value)
+    let storage: Ptr = tree_buffer(owner,text.len()+1u64)
+    if storage.is_null() { return false }
+    output_pointer(slot,store_label(storage,0u64,text))
+    true
+}
+
+pub fn tree_axis(rect: Ptr, key: str, slot: Ptr, offset: u64) {
+    let value: f64 = tree_coordinate(dictionary_value(rect,key),selector("doubleValue"))
+    let _ = store_tree_coordinate(address_at(slot,offset),mut value,8u64)
+}
+
+pub fn tree_content(owner: Ptr, slot: Ptr, row: Ptr) -> bool {
+    if !tree_text(owner,address_at(slot,8u64),dictionary_value(row,"role")) ||
+       !tree_text(owner,address_at(slot,16u64),dictionary_value(row,"name")) ||
+       !tree_text(owner,address_at(slot,24u64),dictionary_value(row,"value")) ||
+       !tree_text(owner,address_at(slot,32u64),dictionary_value(row,"description")) ||
+       !tree_text(owner,address_at(slot,40u64),dictionary_value(row,"hint")) { return false }
+    let rect: Ptr = dictionary_value(row,"bounds")
+    if !rect.is_null() {
+        tree_axis(rect,"x",slot,56u64)
+        tree_axis(rect,"y",slot,64u64)
+        tree_axis(rect,"width",slot,72u64)
+        tree_axis(rect,"height",slot,80u64)
+        tree_index(slot,92u64,1u32)
+    }
+    let states: Ptr = dictionary_value(row,"states")
+    let count: i64 = send_integer(states,selector("count"))
+    if count > 0i64 {
+        let items: Ptr = tree_buffer(owner,8u64*count.to_u64())
+        if items.is_null() { return false }
+        output_pointer(address_at(slot,48u64),items)
+        tree_index(slot,88u64,count.to_u32())
+        for i in 0..count.to_u64() {
+            if !tree_text(owner,address_at(items,8u64*i),CFArrayGetValueAtIndex(states,i.to_i64())) { return false }
+        }
+    }
+    true
+}
+
+pub fn export_tree(response: str, out: Ptr) -> i32 {
+    let bytes: Ptr = CFDataCreate(Ptr.null(),response.as_cstr(),response.len().to_i64())
+    if bytes.is_null() { return abi_error(-12i32,"Tree allocation failed") }
+    let document: Ptr = tree_document(objc_getClass("NSJSONSerialization".as_cstr()),selector("JSONObjectWithData:options:error:"),bytes,0u64,Ptr.null())
+    CFRelease(bytes)
+    let data: Ptr = dictionary_value(document,"data")
+    let root: Ptr = dictionary_value(data,"tree")
+    if root.is_null() {
+        let error: Ptr = dictionary_value(document,"error")
+        if error.is_null() { return abi_error(-12i32,"Tree unavailable") }
+        return abi_error(command_error_number(native_text(dictionary_value(error,"code"))),native_text(dictionary_value(error,"message")))
+    }
+    if send_integer(dictionary_value(data,"truncated"),selector("integerValue")) != 0i64 { return abi_error(-9i32,"Incomplete tree") }
+    let arrays: Ptr = objc_getClass("NSMutableArray".as_cstr())
+    let queue: Ptr = send_object(arrays,selector("array"))
+    let owner: Ptr = send_object(arrays,selector("array"))
+    append_object(queue,selector("addObject:"),root)
+    let cursor: i64 = 0i64
+    while cursor < CFArrayGetCount(queue) {
+        let row: Ptr = CFArrayGetValueAtIndex(queue,cursor)
+        let children: Ptr = dictionary_value(row,"children")
+        if !children.is_null() { append_object(queue,selector("addObjectsFromArray:"),children) }
+        cursor = cursor + 1i64
+    }
+    let count: u64 = cursor.to_u64()
+    let nodes: Ptr = tree_buffer(owner,count*112u64)
+    if nodes.is_null() { return abi_error(-12i32,"Node allocation failed") }
+    tree_index(nodes,96u64,4294967295u32)
+    let next: u64 = 1u64
+    for index in 0..count {
+        let row: Ptr = CFArrayGetValueAtIndex(queue,index.to_i64())
+        let slot: Ptr = address_at(nodes,index*112u64)
+        if !tree_content(owner,slot,row) { return abi_error(-12i32,"Node fields unavailable") }
+        let length: u64 = send_integer(dictionary_value(row,"children"),selector("count")).to_u64()
+        if length > 0u64 {
+            tree_index(slot,100u64,next.to_u32())
+            tree_index(slot,104u64,length.to_u32())
+            for child in 0..length {
+                tree_index(nodes,112u64*(next+child)+96u64,index.to_u32())
+            }
+            next = next + length
+        }
+    }
+    own_tree(nodes,owner)
+    output_pointer(out,nodes)
+    tree_index(out,8u64,count.to_u32())
+    0i32
+}
+
+pub fn read_raw_tree(adapter: Ptr, win: Ptr, options: Ptr, out: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() || options.is_null() { return abi_error(-10i32,"Missing tree arguments") }
+    let wanted: WindowSelection = no_selection()
+    let invalid: i32 = read_window_identity(win,mut wanted)
+    if invalid != 0i32 { return invalid }
+    let kind: u64 = abi_field(options,4u64,4u64)
+    if kind > 18u64 { return abi_error(-10i32,"Invalid tree surface") }
+    let query: SnapshotQuery = default_query()
+    query.view.surface = surface_name(kind.to_i32())
+    if query.view.surface == "" { return abi_error(-5i32,"Unsupported tree surface") }
+    query.depth = abi_field(options,0u64,1u64)
+    if query.depth > 50u64 { return abi_error(-10i32,"Tree depth exceeds 50") }
+    if abi_field(options,1u64,1u64) != 0u64 { query.bounds = "true" }
+    if abi_field(options,2u64,1u64) != 0u64 { query.view.interactive = "true" }
+    if abi_field(options,3u64,1u64) != 0u64 { query.view.compact = "true" }
+    if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
+    if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility permission required") }
+    let owner: WindowSelection = owned_window(wanted.pid,wanted.app,wanted.window)
+    if owner.matches != 1u64 || owner.instance != wanted.instance { return abi_error(-7i32,"Window identity changed") }
+    query.app = owner.app
+    query.window = owner.window
+    let refs: References = empty_refs()
+    let matches: Matches = new_matches(no_filter())
+    let response: str = capture_tree(owner,query,"",Ptr.null(),false,mut matches,mut refs)
+    discard(mut refs)
+    export_tree(response,out)
+}
+
+pub fn ad_get_tree_exact(adapter: Ptr, win: Ptr, options: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    clear_tree(out)
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = read_raw_tree(adapter,win,options,out)
+    objc_autoreleasePoolPop(pool)
+    result
+}

@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-67 of 89 declared names exported.
+69 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -54,10 +54,10 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_free_action_result` | `void (struct AdActionResult *)` | absent | absent |
 | `ad_free_handle` | `AdResult (const struct AdAdapter *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, AdNativeHandle *)` | exported |
 | `ad_free_string` | `void (char *)` | same spelling | exported |
-| `ad_free_tree` | `void (struct AdNodeTree *)` | absent | absent |
+| `ad_free_tree` | `void (struct AdNodeTree *)` | `void (AdNodeTree *)` | exported |
 | `ad_get` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const char *, char **)` | `AdResult (const struct AdAdapter *, const AdNativeHandle *, const char *, char **)` | exported |
 | `ad_get_clipboard` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |
-| `ad_get_tree_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdTreeOptions *, struct AdNodeTree *)` | absent | absent |
+| `ad_get_tree_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdTreeOptions *, struct AdNodeTree *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, const AdTreeOptions *, AdNodeTree *)` | exported |
 | `ad_image_buffer_data` | `const uint8_t *(const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_image_buffer_format` | `AdImageFormat (const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_image_buffer_free` | `void (struct AdImageBuffer *)` | same spelling | exported |

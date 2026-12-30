@@ -1689,3 +1689,23 @@ Upstream check on 2026-12-30. agent-desktop remained at 433a9ca.
 [Cua advanced nine commits](https://github.com/trycua/cua/compare/44e318e0f5009c9c853479b1e76f2ffdbb8d9ba1...115f42f8a318c9f2099fc21a4037084bbefe83aa)
 to 312 commits ahead of the source pin. The intervening diff has no
 changes under libs/cua-driver. The pinned baseline remains unchanged.
+
+## 0.82.0 · Embedded macOS accessibility trees
+
+Run ci/test_embedded_inventory.py with the pinned C library and headers
+as described above. The same C client reads both AppKit windows and
+compares the two libraries' node rows, including index, parent, children,
+role, name, value, description, hint, states and bounds to two decimal
+places. With bounds disabled it compares the relationships, roles and
+names for default, interactive, compact and depth-zero reads. It checks
+invalid surfaces, a stale process, missing output, absence of actionable
+refs, secure text, null release, repeated release and cleared records.
+
+Ferro converts the current window snapshot in memory and drops its
+transient references. It keeps all C buffers alive through a single
+owner. The traversal limit is 2,048 nodes and depth 50. Large trees,
+deep nesting, alternate surfaces, description and hint fidelity on
+richer controls, secure field variants, concurrent teardown and
+non-AppKit providers still require comparisons. Without the pinned
+library the local test checks the Ferro headers against each other
+and cannot establish differential behavior.

@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.82.0
+
+- Read a macOS accessibility tree as a breadth-first C array with
+  `ad_get_tree_exact`. Release the nodes, states and strings together
+  with `ad_free_tree`.
+
 ## 0.81.0
 
 - Find an element in an exact macOS window, read its live bounds or
