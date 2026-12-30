@@ -174,9 +174,9 @@ Options shared across these pages include `-h, --help`.
 | `desktop_check` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
 | `desktop_clear` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
 | `desktop_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | different schema |
-| `desktop_clipboard_clear` | — | — | `99334726611c` | absent |
-| `desktop_clipboard_get` | `format`, `out` | — | `6209ca1257ff` | absent |
-| `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `42d22b3bf120` | absent |
+| `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
+| `desktop_clipboard_get` | `format`, `out` | — | `6209ca1257ff` | different schema |
+| `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `42d22b3bf120` | different schema |
 | `desktop_close_app` | `app*`, `force` | — | `73010e4c9b8c` | absent |
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_cursor_overlay_disable` | — | — | `99334726611c` | absent |
@@ -253,8 +253,8 @@ Options shared across these pages include `-h, --help`.
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
 | `click` | `button`, `capture_id`, `count`, `delivery_mode*`, `element_token`, `session`, `target*`, `x`, `y` | — | `24eb5896958b` | different schema |
-| `clipboard_read` | `include_text`, `session` | — | `d5acd946f10d` | absent |
-| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | — | `44f081f1e566` | absent |
+| `clipboard_read` | `include_text`, `session` | — | `d5acd946f10d` | different schema |
+| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | — | `44f081f1e566` | different schema |
 | `drag` | `button`, `duration_ms`, `from_x*`, `from_y*`, `modifier`, `session`, `steps`, `target`, `to_x*`, `to_y*` | — | `58c82cc99ca1` | absent |
 | `end_session` | `session` | — | `0135c892456c` | absent |
 | `get_agent_cursor_state` | `session*` | — | `81439f4f84be` | absent |
@@ -296,8 +296,8 @@ Options shared across these pages include `-h, --help`.
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | absent |
 | `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | different schema |
-| `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | absent |
-| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | absent |
+| `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | different schema |
+| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | different schema |
 | `drag` | `button`, `capture_id`, `coordinate_space`, `delivery_mode`, `duration_ms`, `from_x`, `from_y`, `modifier`, `path`, `pid`, `post_action_wait`, `scope`, `session`, `steps`, `target`, `to_x`, `to_y`, `ui_tree_revision`, `window_id` | r1 | `4931048dc4ce` | absent |
 | `end_session` | `session` | r1 | `0135c892456c` | absent |
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
@@ -340,8 +340,8 @@ Options shared across these pages include `-h, --help`.
 | `browser_prepare` | `allow_launch`, `delivery_mode`, `pid`, `profile`, `session`, `strategy`, `window_id` | r2 | `004629257ff0` | absent |
 | `check_permissions` | `probe_direct_capture`, `prompt`, `session` | r2 | `502dd2a31d60` | absent |
 | `click` | `action`, `button`, `capture_id`, `coordinate_space`, `count`, `debug_image_out`, `delivery_mode`, `element_token`, `hold`, `modifier`, `pid`, `post_action_wait`, `scope`, `session`, `target`, `ui_tree_revision`, `window_id`, `x`, `y` | r1 | `715b111fe1b8` | different schema |
-| `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | absent |
-| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | absent |
+| `clipboard_read` | `include_text`, `session` | r2 | `d5acd946f10d` | different schema |
+| `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `44f081f1e566` | different schema |
 | `drag` | `button`, `capture_id`, `coordinate_space`, `delivery_mode`, `duration_ms`, `from_x`, `from_y`, `modifier`, `path`, `pid`, `post_action_wait`, `scope`, `session`, `steps`, `target`, `to_x`, `to_y`, `ui_tree_revision`, `window_id` | r1 | `4931048dc4ce` | absent |
 | `end_session` | `session` | r1 | `0135c892456c` | absent |
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
@@ -374,14 +374,19 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-32 advertised tools.
+37 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
 | `click` | `action`, `button`, `count`, `delivery_mode`, `element_token*`, `pid`, `post_action_wait`, `session`, `target`, `ui_tree_revision`, `window_id` | r1 | `434f5bfb5dec` | same schema |
+| `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | same schema |
+| `clipboard_write` | `session`, `text*` | r1 | `209bcdcbd159` | same schema |
 | `desktop_check` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_clear` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
 | `desktop_click` | `ref_id*` | — | `7fd080e9c3c6` | same schema |
+| `desktop_clipboard_clear` | — | — | `99334726611c` | same schema |
+| `desktop_clipboard_get` | `format` | — | `7e1799b7259b` | same schema |
+| `desktop_clipboard_set` | `text` | — | `3ec81bb53941` | same schema |
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `text`, `value`, `window_id` | — | `98dea3d6e1bd` | same schema |

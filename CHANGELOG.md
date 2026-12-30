@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.56.0
+
+- Read, replace and clear clipboard text on macOS through CLI and MCP.
+  Cua reads list available formats and omit text unless requested.
+  Pipe text with `clipboard-set --stdin` to preserve trailing newlines.
+
 ## 0.55.0
 
 - Read, replace and clear plain text through the embedded macOS clipboard

@@ -2,7 +2,7 @@
 
 A desktop automation engine written in [Ferro](https://github.com/Helms-AI/ferro). The goal is to let agents operate native apps and browse the web through the operating system's accessibility APIs, with verifiable results and explicit control over whose keyboard, pointer and windows may be affected.
 
-**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 32 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
+**Apple Silicon, experimental Linux ARM64 and Windows x64 support.** On macOS the CLI and stdio MCP server share 37 operations, including accessibility search and actions on selected controls. Named sessions let one client find a control and another use it. See the [implementation strategy](docs/strategy.md) and [parity inventory](docs/parity.md). Compare the [pinned CLI and MCP surfaces](docs/surfaces.md) with the current tool catalog.
 
 ## Universal plugin
 
@@ -305,6 +305,24 @@ The Linux cache uses a private `ferro-desktop` directory under the GLib user cac
 The Linux runtime has no physical pointer control, screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
 
 For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests. Run `sh ci/test-firefox.sh` next for an isolated Firefox ESR profile with a local test page.
+
+## Clipboard text on macOS
+
+Run `ferro-desktop call clipboard_read '{}'` to list formats without
+returning text. Set `include_text` to true only when the caller needs the
+contents. The agent-desktop command `ferro-desktop clipboard-get` reads
+text by default. Empty text and missing text are distinct results.
+
+Use `clipboard-set --stdin` to keep text out of process arguments. The
+limit is 128 KiB of UTF-8, including any trailing newline. Invalid UTF-8
+and NUL bytes are rejected before a write. `clipboard-set` without an
+argument writes empty text. `clipboard-clear` removes all formats.
+
+The MCP names are `desktop_clipboard_get`, `desktop_clipboard_set`,
+`desktop_clipboard_clear`, `clipboard_read` and `clipboard_write`.
+Only connect trusted clients. Sessions share the system pasteboard.
+A write replaces existing formats, including non-text data. Inspect the
+clipboard before retrying a failed mutation.
 
 ## CLI discovery for agents
 
