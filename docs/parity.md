@@ -2401,3 +2401,20 @@ The disabled disclosure CLI comparison on macOS also passed for
 expand and collapse at zero and 90 ms on both implementations. Cua
 HEAD ee40e507 is 369 commits ahead of the pin with no new driver
 changes since ce607812. The agent-desktop HEAD remains 433a9ca.
+
+### Embedded foreground activation (0.121.0)
+
+The macOS C client invokes bring_to_front directly and through a
+bound session. The pinned Cua SDK and Ferro with both headers passed
+on two disposable windows. The agent-desktop window list confirmed
+the exact focused ID after each activation and after rejecting session
+substitution. A bounded Ferro invocation denied access without moving
+focus. This does not verify other platforms or cancellation during delivery.
+
+Cua HEAD 433d1a6b is 378 commits beyond the source pin. New open gaps
+since ee40e507 include default and preferred application discovery on
+all three platforms, the list_apps default_apps envelope, ABI 1.2
+cua_driver_default_apps_v1 and its SDK bindings (32cdc78c), and delivery
+of the first click after reopening a Windows WinUI menu (e9af099f).
+Check policy filtering, completion and buffer ownership, and observe
+the menu action exactly once. The agent-desktop HEAD remains 433a9ca.

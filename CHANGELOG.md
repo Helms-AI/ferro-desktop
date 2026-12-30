@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.121.0
+
+- The embedded macOS SDK supports bring_to_front through a direct
+  driver or an authorized session. Calls that name a bound session
+  require its original handle.
+
 ## 0.120.0
 
 - On macOS bring_to_front checks ownership and focus, verifies the front

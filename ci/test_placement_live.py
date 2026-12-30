@@ -274,6 +274,40 @@ class LivePlacement(unittest.TestCase):
             self.assertEqual(read_event(app),"hidden")
             check_rows()
 
+    def test_embedded_activation(self) -> None:
+        from test_cua_sdk import LIBRARY, PIN, ROOT, UPSTREAM, client
+        pinned("deps/cuda-drivers")
+        name = "FerroSdkForeground"
+        app = Fixture(build_fixture(name,"tests/fixtures/Windows.swift"),"--window-ops")
+        self.addCleanup(app.close)
+        self.assertEqual(read_event(app),"ready")
+        first,second = sorted(windows(app.pid))
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            witness = Probe(AGENT,Path(directory))
+            def focused() -> list[str]:
+                rows = json.loads(witness.run("list-windows","--app",name))["data"]
+                return [str(w["id"]) for w in rows if w["is_focused"]]
+            for library,header in ((UPSTREAM,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")):
+                for mode,target,other in (("direct",first,second),("session",second,first)):
+                    with self.subTest(mode=mode,library=library.name,header=header.name):
+                        args = {"pid":app.pid,"window_id":target}
+                        wrong = {"pid":app.pid,"window_id":other}
+                        requests = ("activate",mode,json.dumps(args),json.dumps({**wrong,"session":"wrong"}),
+                                    json.dumps({**wrong,"session":"frame-test"}))
+                        live,substitution,bare = map(json.loads,client("cua_frame.c",header,library,requests))
+                        self.assertFalse(live.get("isError",False),live)
+                        facts = live["structuredContent"]
+                        self.assertTrue(facts["activated"])
+                        self.assertEqual(facts["front_window_id"],target)
+                        self.assertTrue(facts["exact_window_effect"]["verified"])
+                        for refusal in (substitution,bare):
+                            self.assertEqual(refusal["structuredContent"]["refusal"]["code"],"permission_denied")
+                        self.assertEqual(focused(),[f"w-{target}"])
+            restricted = json.dumps({"pid":app.pid,"window_id":first})
+            denied, = client("cua_frame.c",ROOT/"embedded",LIBRARY,("activate","restricted",restricted),bounded=True)
+            self.assertEqual(json.loads(denied)["structuredContent"]["refusal"]["code"],"permission_denied")
+            self.assertEqual(focused(),[f"w-{second}"])
+
     def test_embedded_frame(self) -> None:
         from test_cua_sdk import LIBRARY, PIN, ROOT, UPSTREAM, client
         pinned("deps/cuda-drivers")

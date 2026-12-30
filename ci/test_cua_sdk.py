@@ -127,6 +127,31 @@ class Sdk(unittest.TestCase):
                         self.assertFalse(result.get("isError",False))
                         self.assertEqual(content["windows"],[])
 
+    def test_activation_refusals(self) -> None:
+        window = {"pid":2147483647,"window_id":4294967294}
+        message = "the process is not running."
+        missing = {"content":[{"type":"text","text":message}],"isError":True,
+                   "structuredContent":{**window,"code":"operation_failed","effect":"none",
+                   "reason":"process_not_found","refusal":{"code":"operation_failed","message":message},
+                   "status":"failed"}}
+        for library,header in ((UPSTREAM,PIN),(LIBRARY,PIN),(LIBRARY,ROOT/"embedded")):
+            if not header.exists() or (library==UPSTREAM and not library.exists()):
+                continue
+            for mode in ("direct","session"):
+                with self.subTest(library=library.name,header=header.name,mode=mode):
+                    args = ("activate",mode,json.dumps(window),json.dumps({**window,"session":"wrong"}),
+                            json.dumps({**window,"session":"frame-test"}))
+                    absent,wrong,bare = map(json.loads,client("cua_frame.c",header,library,args))
+                    self.assertEqual(absent,missing)
+                    for denied,reason in ((wrong,"public session substitution is forbidden"),
+                                          (bare,"session requires its original handle")):
+                        self.assertTrue(denied["isError"])
+                        self.assertEqual(denied["structuredContent"]["refusal"],
+                                         {"code":"permission_denied","message":reason})
+        restricted, = client("cua_frame.c",ROOT/"embedded",LIBRARY,
+                             ("activate","restricted",json.dumps(window)),bounded=True)
+        self.assertEqual(json.loads(restricted)["structuredContent"]["refusal"]["code"],"permission_denied")
+
     def test_driver(self) -> None:
         version = json.loads(subprocess.check_output([BUILD/"ferro-desktop","version"]))["data"]["version"]
         for library, header in [(UPSTREAM, PIN), (LIBRARY, PIN), (LIBRARY, ROOT/"embedded")]:
@@ -145,7 +170,7 @@ class Sdk(unittest.TestCase):
                 self.assertEqual(len(names),len(set(names)))
                 self.assertIn("list_windows",names)
                 if library == LIBRARY:
-                    self.assertEqual(set(names),{"list_apps","list_windows","get_desktop_state","set_window_frame","list_sessions","get_session"})
+                    self.assertEqual(set(names),{"list_apps","list_windows","get_desktop_state","set_window_frame","bring_to_front","list_sessions","get_session"})
                     frame = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
                     result = json.loads(subprocess.check_output([BUILD/"ferro-desktop","mcp","--legacy-mcp"],
                                                                  input=frame,text=True))["result"]
