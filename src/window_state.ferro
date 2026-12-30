@@ -126,6 +126,12 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, mut re
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
         return discovery_failure("get_window_state", "invalid_arguments", "Specify a positive pid and window_id and request accessibility or an image")
     }
+    if refs.text_only {
+        query.screenshot = "false"
+        if query.tree == "false" && query.capture.path == "" {
+            return discovery_failure("get_window_state","invalid_arguments","A text-only call requires an accessibility tree or explicit screenshot destination")
+        }
+    }
     if !persist && query.tree != "false" && refs.history.is_null() {
         refs.history = connection_history()
         if refs.history.is_null() { return discovery_failure("get_window_state", "tool_invocation_failed", "Cannot allocate private snapshot history") }

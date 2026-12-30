@@ -20,6 +20,11 @@ class PinnedInventory(unittest.TestCase):
             row = next(line for line in legacy.splitlines() if line.startswith("| `"+name+"` |"))
             self.assertIn("same schema",row)
         self.assertIn("## Ferro legacy MCP",result.stdout)
+        self.assertIn("## Ferro text-only MCP",result.stdout)
+        text = result.stdout.split("## Cua text-only MCP",1)[1].split("## Ferro MCP",1)[0]
+        for name in ("start_session","list_sessions","get_session","end_session"):
+            row = next(line for line in text.splitlines() if line.startswith("| `"+name+"` |"))
+            self.assertIn("same schema",row)
         self.assertNotIn(str(Path.cwd()), result.stdout)
         self.assertEqual(result.stdout, Path("docs/surfaces.md").read_text())
 

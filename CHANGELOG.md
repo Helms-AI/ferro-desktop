@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.102.0
+
+- Add `mcp --text-only` for macOS Cua tools. Preserve accessibility
+  trees and element tokens without inline images. Explicit screenshot
+  file paths still request capture.
+- Return requested cursor badge settings on session start and reject
+  unknown fields with a specific diagnostic. Overlays remain unavailable.
+
 ## 0.101.0
 
 - Open legacy MCP sessions automatically on the first recognized

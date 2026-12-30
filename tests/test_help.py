@@ -101,7 +101,7 @@ class Help(unittest.TestCase):
             "call": ("--text", "stdin", "--screenshot-out-file", "set_value", "click"),
             "call click": ("ui_tree_revision", "element_token", "stale_element_token", "background"),
             "call get_window_state": ("include_screenshot", "tree_format", "query", "timeout_ms", "max_depth"),
-            "mcp": ("--legacy-mcp", "JSON-RPC", "stdio", "start_session", "end_session"),
+            "mcp": ("--legacy-mcp", "JSON-RPC", "stdio", "start_session", "end_session", "--text-only", "screenshot_out_file"),
             "set-value": ("focus", "secure", "verify"),
         }.items():
             detail = self.invoke("help", *topic.split())

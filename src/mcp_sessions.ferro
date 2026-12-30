@@ -120,8 +120,8 @@ pub fn session_operation(name: str) -> bool {
     name == "start_session" || name == "get_session" || name == "end_session" || name == "list_sessions"
 }
 
-pub fn lifecycle_fields(args: str, strict: bool, nested: bool) -> bool {
-    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+pub fn lifecycle_fields(args: str, strict: bool, nested: bool) -> str {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return session_input_error() }
     let pos: u64 = whitespace(args,1u64)
     let seen: u64 = 0u64
     while pos < args.len() && args.byte(pos) == 34u8 {
@@ -131,22 +131,29 @@ pub fn lifecycle_fields(args: str, strict: bool, nested: bool) -> bool {
         if nested && key == "show_session_label" { flag = 1u64 }
         else if !nested && key == "session" { flag = 2u64 }
         else if !nested && key == "cursor_badge" { flag = 4u64 }
-        else if strict { return false }
+        else if strict {
+            let expected: str = if nested { "`show_session_label`" } else { "`session` or `cursor_badge`" }
+            let detail: str = "unknown field `${key}`, expected ${expected}"
+            let text: str = quoted(detail)
+            let data: str = "{\"code\":\"invalid_arguments\",\"detail\":${text},\"tool\":\"start_session\"}"
+            return inventory_wire(DiscoveryResult { content:"start_session: invalid arguments: ${detail}",structured:data,failed:true })
+        }
         else if key == "limit" { flag = 8u64 }
         else if key == "cursor" { flag = 16u64 }
-        if (seen & flag) != 0u64 { return false }
+        if (seen & flag) != 0u64 { return session_input_error() }
         seen = seen | flag
         let start: u64 = whitespace(args,whitespace(args,end)+1u64)
         pos = whitespace(args,value_end(args,start,0u64))
         if pos < args.len() && args.byte(pos) == 44u8 { pos = whitespace(args,pos+1u64) }
     }
-    pos == args.len()-1u64
+    if pos == args.len()-1u64 { "" } else { session_input_error() }
 }
 
 pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
     if sessions.db.is_null() { return session_failure() }
     let args: str = if raw == "" { "{}" } else { raw }
-    if !lifecycle_fields(args,tool == "start_session",false) { return session_input_error() }
+    let invalid: str = lifecycle_fields(args,tool == "start_session",false)
+    if invalid != "" { return invalid }
     let now: u64 = monotonic_ms()
     if tool == "list_sessions" { return binding_page(sessions.db,args,now) }
     let value: str = member(args,"session")
@@ -157,7 +164,8 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
     let visible: str = ""
     if tool == "start_session" && !sdk_optional_null(badge) {
         if badge.byte(0u64) != 123u8 { return sdk_listing_argument(tool,badge,"struct CursorBadgeSelection") }
-        if !lifecycle_fields(badge,true,true) { return session_input_error() }
+        let problem: str = lifecycle_fields(badge,true,true)
+        if problem != "" { return problem }
         visible = member(badge,"show_session_label")
         if !sdk_optional_null(visible) && visible != "true" && visible != "false" { return sdk_listing_argument(tool,visible,"a boolean") }
     }
@@ -177,7 +185,12 @@ pub fn lifecycle_request(sessions: StdioSessions, tool: str, raw: str) -> str {
     if !write_binding(sessions.db,label,now,generation,true,visible) { return session_failure() }
     let revived: str = if binding.found && !binding.active { "true" } else { "false" }
     let name: str = quoted(label)
-    session_wire_ok("Session '${key}' active.","{\"session\":${name},\"active\":true,\"revived\":${revived}}")
+    let echo: str = ""
+    if !sdk_optional_null(badge) {
+        let field: str = if sdk_optional_null(visible) { "" } else { "\"show_session_label\":${visible}" }
+        echo = ",\"cursor_badge\":{${field}}"
+    }
+    session_wire_ok("Session '${key}' active.","{\"session\":${name},\"active\":true,\"revived\":${revived}${echo}}")
 }
 
 pub fn legacy_request(request: RequestContext, params: str, mut refs: References) -> str {
@@ -196,7 +209,7 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
         return rpc_result(request,sdk_listing_error("invalid_arguments","reserved session identifier"))
     }
     if session_operation(tool) { return rpc_result(request,lifecycle_request(sessions,tool,raw)) }
-    if (raw != "" && !lifecycle_fields(raw,false,false)) || label.len() > 1024u64 ||
+    if (raw != "" && lifecycle_fields(raw,false,false) != "") || label.len() > 1024u64 ||
         (!sdk_optional_null(field) && (field.byte(0u64) != 34u8 || (label == "" && field != "\"\""))) {
         return rpc_result(request,session_input_error())
     }
@@ -234,6 +247,7 @@ pub fn legacy_request(request: RequestContext, params: str, mut refs: References
     // A fresh generation never falls back to a previous token cache.
     let private_refs: References = empty_refs()
     private_refs.history = sessions.db
+    private_refs.text_only = refs.text_only
     let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,mut private_refs)
     // Keep only the bounded snapshot history between calls. Re-resolve native
     // elements against the current session generation on every action.

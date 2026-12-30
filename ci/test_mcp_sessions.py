@@ -17,10 +17,10 @@ class SessionRow(TypedDict, total=False):
 
 
 class DirectSessions(unittest.TestCase):
-    def exchange(self, binary: Path, home: str) -> list[str]:
+    def exchange(self, binary: Path, home: str, profile: str) -> list[str]:
         env = {"HOME":home,"CUA_HOME":home+"/.cua","PATH":os.defpath,"CUA_TELEMETRY":"0","DO_NOT_TRACK":"1"}
         options = ["--direct","--no-overlay"] if binary == CUA else []
-        with subprocess.Popen([binary,"mcp",*options,"--legacy-mcp"],cwd=home,env=env,
+        with subprocess.Popen([binary,"mcp",*options,profile],cwd=home,env=env,
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as server:
             assert server.stdin and server.stdout
             def reply() -> str:
@@ -37,9 +37,9 @@ class DirectSessions(unittest.TestCase):
                 server.stdin.flush()
                 self.assertEqual(json.loads(reply())["id"],1)
                 server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-                a: dict[str,str|int] = {"session":"A 🌳"}
-                b: dict[str,str|int] = {"session":"beta"}
-                cases: list[tuple[str,dict[str,str|int]]] = [("start_session",{"session":"__cua_runtime_reserved"}),
+                a: dict[str,str|int|dict[str,bool|int|None]] = {"session":"A 🌳"}
+                b: dict[str,str|int|dict[str,bool|int|None]] = {"session":"beta"}
+                cases: list[tuple[str,dict[str,str|int|dict[str,bool|int|None]]]] = [("start_session",{"session":"__cua_runtime_reserved"}),
                          ("get_session",{"session":"__cua_runtime_reserved"}),
                          ("list_sessions",{"session":"__cua_runtime_reserved"}),
                          ("end_session",{"session":"__cua_runtime_reserved"}),
@@ -55,8 +55,13 @@ class DirectSessions(unittest.TestCase):
                               ("get_session",{"session":"auto"}),("list_sessions",{}),("end_session",{"session":"auto"})])
                 frame = {"pid":2147483647,"window_id":42,"x":0,"y":-1,"width":8,"height":7}
                 for missing in frame:
-                    incomplete: dict[str,str|int] = {k:v for k,v in frame.items() if k != missing}
+                    incomplete: dict[str,str|int|dict[str,bool|int|None]] = {k:v for k,v in frame.items() if k != missing}
                     cases.append(("set_window_frame",incomplete))
+                for badge in ({},{"show_session_label":False},{"show_session_label":True},
+                              {"show_session_label":None},{"wrong":True},{"show_session_label":1}):
+                    cases.append(("start_session",{"session":"badge","cursor_badge":badge}))
+                cases.extend([("start_session",{"session":"badge","unexpected":7}),
+                              ("get_session",{"session":"badge"}),("end_session",{"session":"badge"})])
                 results: list[str] = []
                 for seq,(tool,args) in enumerate(cases,2):
                     request = {"jsonrpc":"2.0","method":"tools/call","id":seq,"params":{"name":tool,"arguments":args}}
@@ -82,12 +87,13 @@ class DirectSessions(unittest.TestCase):
 
     def test_direct(self) -> None:
         pinned("deps/cuda-drivers")
-        with tempfile.TemporaryDirectory(dir=BUILD) as first, tempfile.TemporaryDirectory(dir=BUILD) as second:
-            reference = self.exchange(CUA,first)
-            actual = self.exchange(FERRO,second)
-            for index,expected in enumerate(reference):
-                with self.subTest(step=index):
-                    self.assertEqual(actual[index],expected)
+        for profile in ("--legacy-mcp","--text-only"):
+            with tempfile.TemporaryDirectory(dir=BUILD) as first, tempfile.TemporaryDirectory(dir=BUILD) as second:
+                reference = self.exchange(CUA,first,profile)
+                actual = self.exchange(FERRO,second,profile)
+                for index,expected in enumerate(reference):
+                    with self.subTest(profile=profile,step=index):
+                        self.assertEqual(actual[index],expected)
 
 
 if __name__ == "__main__":
