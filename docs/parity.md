@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Run the full suite for focus-only app selection. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed app launch** — Compare launch, selection and refusal against pinned Cua. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -193,8 +193,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.179.0 synthetic macOS Spaces — All six combinations passed. An on-screen window took priority. Unconfirmed and hidden windows stayed out. Multiple unranked windows had no front ID.
 - [x] 0.179.0 live macOS windows — The two-window app comparison, invalid packed requests and ordinary Cua window inventory passed together.
 - [x] 0.182.0 packed app focus — Pinned Cua and Ferro focused the expected window with an explicit grant. Default denial, invalid flags and rejection of physical input passed.
-- [ ] **Working now · Packed app focus** — Verify the full suite and permission boundaries on other platforms.
-- [ ] Packed MCP `apps` — Verify live Space changes, launch, browser hints and other operating systems.
+- [x] 0.182.0 macOS focus-only grant — All 230 tests passed together in 291 seconds.
+- [ ] Check packed focus permissions and window activation on Windows and Linux.
+- [ ] **Working now · Packed app launch** — Compare exact name and identifier selection, unavailable apps and delayed windows.
+- [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -268,6 +270,7 @@ published archives separately from development results.
 | 0.179.0 | Packed apps on simulated macOS Spaces. | Live Space changes remain open. |
 | 0.180.0 | Typed checkbox state reads and one temporary preflight retry. | Intermittent WebKit behavior remains open. |
 | 0.181.0 | Focus verification through two parents and rejection of late responses. | All 228 macOS tests passed. |
+| 0.182.0 | Explicit macOS focus grant and exact window confirmation. | All 230 macOS tests passed. |
 
 The latest December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
