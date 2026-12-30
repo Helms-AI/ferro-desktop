@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.165.0
+
+- Report invalid macOS process IDs in partial CLI and MCP app lists.
+  Keep valid matches and preserve the original index of each skipped row.
+
 ## 0.164.0
 
 - Accept the verbose flag on macOS Cua window reads. Request walk counts

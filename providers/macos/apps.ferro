@@ -49,7 +49,7 @@ pub fn process_instance(pid: i32) -> str {
     "macos-proc-v1:${seconds}:${micros}"
 }
 
-pub fn app_record(app: Ptr, filter: Ptr, mut sink: InventorySink) -> str {
+pub fn app_record(app: Ptr, pid: i32, filter: Ptr, mut sink: InventorySink) -> str {
     let policy: i64 = send_integer(app, selector("activationPolicy"))
     if policy != 0i64 && policy != 1i64 { return "" }
     let name: Ptr = send_object(app, selector("localizedName"))
@@ -58,8 +58,7 @@ pub fn app_record(app: Ptr, filter: Ptr, mut sink: InventorySink) -> str {
         let contains: Ptr = selector("localizedCaseInsensitiveContainsString:")
         if send_contains(name, contains, filter) == 0u8 && send_contains(bundle, contains, filter) == 0u8 { return "" }
     }
-    let pid: i32 = send_pid(app, selector("processIdentifier"))
-    if pid <= 0i32 || name.is_null() { return "" }
+    if name.is_null() { return "" }
     let instance: str = process_instance(pid)
     if instance == "" { return "" }
     if !sink.records.is_null() {
@@ -80,7 +79,25 @@ pub fn collect_apps(query: str, mut sink: InventorySink) -> str {
     collect_apps_until(query,0u64,mut sink)
 }
 
+pub struct ApplicationSample {
+    pub data: str,
+    pub partial: bool,
+}
+
 pub fn collect_apps_until(query: str, deadline: u64, mut sink: InventorySink) -> str {
+    let first: ApplicationSample = sample_apps(query,deadline,mut sink)
+    if !first.partial || deadline == 0u64 { return first.data }
+    // A process can finish exiting while the workspace delivers its updates.
+    let now: u64 = monotonic_ms()
+    if now >= deadline { return first.data }
+    let remaining: u64 = deadline - now
+    pause_ms(if remaining < 5u64 { remaining } else { 5u64 })
+    if monotonic_ms() >= deadline { return first.data }
+    let refreshed: ApplicationSample = sample_apps(query,deadline,mut sink)
+    refreshed.data
+}
+
+pub fn sample_apps(query: str, deadline: u64, mut sink: InventorySink) -> ApplicationSample {
     let pool: Ptr = objc_autoreleasePoolPush()
     let workspace: Ptr = refreshed_workspace()
     let apps: Ptr = send_object(workspace, selector("runningApplications"))
@@ -89,22 +106,38 @@ pub fn collect_apps_until(query: str, deadline: u64, mut sink: InventorySink) ->
         filter = send_argument(objc_getClass("NSString".as_cstr()), selector("stringWithUTF8String:"), query.as_cstr())
     }
     let output: str = "{\"apps\":["
+    let skipped: str = ""
     let index: i64 = 0i64
     let count: i64 = CFArrayGetCount(apps)
     let comma: bool = false
     while index < count {
         if deadline != 0u64 && monotonic_ms() >= deadline { break }
-        let row: str = app_record(CFArrayGetValueAtIndex(apps, index), filter, mut sink)
+        let position: i64 = index
+        let app: Ptr = CFArrayGetValueAtIndex(apps, position)
+        index = index + 1i64
+        let pid: i32 = send_pid(app, selector("processIdentifier"))
+        // AppKit can retire a process during enumeration, before filtering.
+        if pid <= 0i32 {
+            if sink.records.is_null() {
+                if skipped != "" { skipped.push(",") }
+                let magnitude: i64 = 0i64 - pid.to_i64()
+                let value: str = if pid == 0i32 { "0" } else { "-${magnitude}" }
+                skipped.push("{\"field\":\"pid\",\"index\":${position},\"pid\":${value}}")
+            }
+            continue
+        }
+        let row: str = app_record(app, pid, filter, mut sink)
         if row != "" {
             if comma { output.push(",") }
             output.push(row)
             comma = true
         }
-        index = index + 1i64
     }
-    output.push("]}")
+    output.push("]")
+    if skipped != "" { output.push(",\"complete\":false,\"skipped\":[${skipped}]") }
+    output.push("}")
     objc_autoreleasePoolPop(pool)
-    output
+    ApplicationSample { data:output,partial:skipped != "" }
 }
 
 extern fn CFRunLoopRunInMode(mode: Ptr, seconds: f64, return_after_source: u8) -> i32

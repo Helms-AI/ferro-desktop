@@ -4,8 +4,10 @@
 
 ## Combined functionality checklist
 
+**Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
+
 > [!IMPORTANT]
-> **Working now · macOS app inventory** — Compare `list-apps` and `desktop_list_apps` deadlines against agent-desktop. [Current checks](#apps-and-windows) · [Test results](#01650--partial-macos-app-inventories)
+> **Working now · Installed window reads** — Compare the 0.164.0 marketplace installation with Cua on native and WebKit windows. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -14,7 +16,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Window accessibility
 
 - [x] 0.164.0 package contents and discovery matched a clean marketplace install.
-- [ ] Verify installed 0.164.0 verbose reads.
+- [ ] **Working now · `get_window_state`** — Verify installed 0.164.0 verbose reads.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
 - [x] `get_window_state` — macOS filtered references, full formats and eight partial walk limits. 0.161.0–0.163.0
 - [ ] Verify incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
@@ -27,7 +29,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
-- [ ] **Working now · `list-apps`** — Run live inventory deadline comparisons and regression checks.
+- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
 - [ ] Recheck minimized inventory and window state after two failures of the pinned minimize command.
@@ -163,7 +165,7 @@ published archives separately from development results.
 | [0.162.0](https://github.com/Helms-AI/ferro-desktop/pull/143) | Paired macOS MCP reads passed for both full_output values. The pin keeps both trees and omits tree_format even with a format override. A small CLI fixture passed all three overrides. Hosted checks passed. Local offline checks and Windows object compilation passed. | Initial Ferro output included an extra field. The corrected CLI build timed out under load on setup and then on the baseline read. Both the original CLI and paired MCP checks passed on fresh fixtures with unchanged deadlines. Additional diagnostics remain open. |
 | [0.163.0](https://github.com/Helms-AI/ferro-desktop/pull/144) | Eight macOS full-output checks matched the pinned roles, visited and pending counts, and stop reasons. | Two existing queries returned partial trees, a large CLI read timed out and a cross-process check returned STALE_REF. The reference passed on a fresh fixture. Overall regression checks remain open. |
 | 0.164.0 | Verbose Cua reads preserve format and node limits in seven tree tests. MCP parsing passed in three modes. | Native and WebKit comparisons passed at limits 1 and 3. Broader browser comparison passed on rerun after timeouts and missing observations. |
-| 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records passed. Live deadline comparisons pending. |
+| 0.165.0 | A synthetic invalid PID and a zero PID produced partial CLI and MCP results. | Mixed records and live deadlines passed. Other invalid fields and process churn remain open. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
 [6bd47116](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...6bd47116c0570aee6168f236e95b6c11d318d7ea),
@@ -3186,3 +3188,11 @@ fields and stability during process churn still need comparison.
 The [inventory fixture](../ci/test_app_inventory.py) also preserved a valid
 GUI application between two invalid process IDs. Both filtered transports
 passed with and without invalid rows. The plugin build runs this test.
+
+
+The first live comparison returned a partial result where the pin had
+already recovered. A transient invalid row reproduced the mismatch.
+Ferro now refreshes a partial result once within the original deadline.
+The fixture passed, followed by the live agent-desktop CLI and MCP
+deadline comparison and 31 interop tests. Full inventory stabilization
+across repeated changes is still open.
