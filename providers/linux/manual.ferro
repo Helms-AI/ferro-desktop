@@ -4,7 +4,7 @@ pub fn manual_platform() -> str { "linux-aarch64" }
 pub fn help_alias(tool: str, topic: str) -> bool { tool == topic }
 pub fn help_pixels(tool: str) -> str { "false" }
 pub fn help_mutation(tool: str) -> str {
-    if tool == "desktop_mouse_move" || tool == "desktop_scroll" || tool == "desktop_scroll_to" || disclosure_command(control_command(quoted(tool))) || choice_command(control_command(quoted(tool))) || tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
+    if tool == "desktop_clipboard_clear" || tool == "desktop_mouse_move" || tool == "desktop_scroll" || tool == "desktop_scroll_to" || disclosure_command(control_command(quoted(tool))) || choice_command(control_command(quoted(tool))) || tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
     "false"
 }
 pub fn extra_manual(mut book: Manual) {}
@@ -20,6 +20,24 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_clipboard_clear" {
+        return HelpPage {
+            path:"clipboard-clear", usage:"ferro-desktop clipboard-clear",
+            options:"No arguments. Requires an X11 session.",
+            argv:"[\"ferro-desktop\",\"clipboard-clear\"]",
+            output:"Check data.disposition before continuing.",
+            effects:"Removes all formats from the shared CLIPBOARD selection. Does not erase clipboard history. Do not retry automatically."
+        }
+    }
+    if tool == "desktop_clipboard_get" {
+        return HelpPage {
+            path:"clipboard-get", usage:"ferro-desktop clipboard-get [--format text]",
+            options:"X11 UTF-8 text only. Wayland and incremental transfers are unsupported.",
+            argv:"[\"ferro-desktop\",\"clipboard-get\"]",
+            output:"Read data.text. A missing format returns data.found false.",
+            effects:"Returns private clipboard text. Request only when authorized."
+        }
+    }
     if tool == "desktop_mouse_move" {
         return HelpPage {
             path:"mouse-move", usage:"ferro-desktop --headed mouse-move --xy X,Y",

@@ -111,7 +111,7 @@ pointer input, typing, screen capture and embedded libraries remain open.
 
 ## Linux ARM64
 
-Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 22 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
+Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX11, libXrandr, libXtst and libXext. Tests use Ubuntu 24.04 for GTK and Debian 13 for Firefox ESR. The CLI and MCP server expose 24 operations, including verified text edits. Use `ferro-desktop help --json` for the schemas available on this platform.
 
 1. Run `ferro-desktop list-apps --app NAME` to search registered applications by substring.
 2. Use `ferro-desktop list-windows --app NAME` with the exact app name. Verify the title and PID, then run `ferro-desktop snapshot --app NAME --window-id ID`. Without an ID, snapshot and find use the sole or uniquely focused window.
@@ -302,7 +302,16 @@ or browser toolbar can invalidate the tree. Never automatically replay a click.
 
 The Linux cache uses a private `ferro-desktop` directory under the GLib user cache. Each file holds a process ID, snapshot ID, AT-SPI window ID, depth, timestamp and identity digests for the window and each reference. A changed window, target address, index, label or role requires a fresh search. A sibling label change alone leaves other targets usable. Take a new snapshot after updating from 0.25.0 or earlier. Entries expire logically after 15 minutes and are overwritten on the next complete snapshot for that session. The cache stores no field values or labels. Do not pass sensitive values as process arguments.
 
-The Linux runtime has no physical pointer control, screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
+On X11, `clipboard-get` and `desktop_clipboard_get` read shared
+UTF-8 text from the CLIPBOARD selection. A missing owner returns
+`found: false`. Empty text returns an empty string. The read waits up
+to five seconds for the owner and only accepts direct transfers up to
+1 MiB. Incremental transfers, images, file references, setting text and
+Wayland clipboard access remain unsupported. With permission, use
+`clipboard-clear` or `desktop_clipboard_clear` to remove all CLIPBOARD
+formats. PRIMARY remains separate. Check the selection before retrying.
+
+The Linux runtime has no screen capture, Cua tools or embedded API yet. The commands below describe macOS unless stated otherwise.
 
 For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests. Run `sh ci/test-firefox.sh` next for an isolated Firefox ESR profile with a local test page.
 

@@ -201,6 +201,10 @@ if "--scroll" in sys.argv:
     viewport.get_vadjustment().connect("value-changed",moved)
 if "--negative-origin" in sys.argv:
     GLib.timeout_add(160,lambda: window.move(-40,-20))
+if "--clipboard" in sys.argv:
+    from gi.repository import Gdk
+    clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    clipboard.set_text("" if "--empty" in sys.argv else 'private "雪" 🌐\n',-1)
 window.show_all()
 window.get_accessible().get_parent().set_name("Decoy accessibility title")
 GLib.timeout_add(300, lambda: print("ready", flush=True))

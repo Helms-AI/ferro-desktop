@@ -1272,3 +1272,23 @@ resolution and revalidation. The tests run via `python3 -B ci/test_launch.py`.
 Pending checks include real PID reuse, blocked save dialogs, slow exit,
 cross-process interaction leases, richer error metadata, same-user
 permissions, CLI and MCP close and Linux and Windows providers.
+
+## 0.61.0 · Linux X11 clipboard reads and clearing
+
+[Linux tests](../ci/test_linux.py) use GTK and private Xvfb on arm64
+with the host display disconnected. Tests cover quoted Unicode text,
+trailing newline, empty content, absent owner, invalid arguments, CLI
+and MCP, missing display and Wayland refusal. A paused fixture owner
+must return TIMEOUT while the same MCP connection still answers a
+catalog query. Run `sh ci/linux-package.sh` to reproduce.
+
+Each read opens a private X connection and uses an unmapped requestor
+window. Replies are matched to the selection, target and property.
+The current direct transfer limit is 1 MiB. Incremental delivery,
+legacy text targets, images, file lists, clipboard ownership, native
+Wayland support and hard cancellation during X server stalls are open.
+The pinned executable and Ferro return matching JSON for three text
+read forms and a clear receipt. The pin clears a populated selection
+and Ferro clears the empty selection. A separate MCP test verifies
+clearing populated GTK content, invalid input and refusal on Wayland.
+Races with other owners and clipboard managers remain unverified.

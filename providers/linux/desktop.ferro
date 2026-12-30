@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.60.0" }
+pub fn product_version() -> str { "0.61.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -21,6 +21,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let surfaces: str = inventory_schema()
     let windows: str = tool_schema("desktop_list_windows", "List accessible Linux windows with focus and bounds", "{\"app\":{\"type\":\"string\"}}", false)
     let snap: str = tool_schema("desktop_snapshot", "Read one Linux window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
+    let release: str = tool_schema("desktop_clipboard_clear","Clear the X11 clipboard selection","{}",false)
+    let clipboard: str = tool_schema("desktop_clipboard_get","Read private UTF-8 clipboard text on X11","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\"]}}",false)
     let delay: str = wait_schema()
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
@@ -35,7 +37,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let clear: str = control_schema("desktop_clear", "Clear an editable field and verify its value")
     let get: str = property_schema("desktop_get", "Read text, value, title, role, bounds or states from a live reference")
     let state: str = property_schema("desktop_is", "Check focused, enabled, visible, checked, selected, expanded or editable state")
-    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
+    "{\"tools\":[${version},${apps},${windows},${displays},${clipboard},${release},${surfaces},${snap},${find},${scroll},${wheel},${mouse},${click},${choices},${expand},${collapse},${delay},${focus},${write},${clear},${get},${state}]}"
 }
 pub fn linux_version() -> str {
     let version: str = product_version()
@@ -43,6 +45,15 @@ pub fn linux_version() -> str {
 }
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params, "name"))
+    if name == "desktop_clipboard_clear" {
+        let arguments: str = member(params,"arguments")
+        if arguments != "" && arguments != "{}" { return rpc_error(request.id,32602u32,"clipboard-clear takes no arguments") }
+        return tool_result(request,linux_clipboard("clipboard-clear"))
+    }
+    if name == "desktop_clipboard_get" {
+        if !x11_clipboard_args(member(params,"arguments")) { return rpc_error(request.id,32602u32,"Expected optional text format") }
+        return tool_result(request,linux_clipboard("clipboard-get"))
+    }
     if name == "desktop_mouse_move" {
         let raw: str = pointer_value(member(params,"arguments"))
         if raw == "" { return rpc_error(request.id,32602u32,"Expected only xy as a string") }
@@ -113,6 +124,14 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
         search.filter.active = command == "find"
         if !search_cli(start, first + count, mut search) { return "" }
         return linux_find(search, session, mut refs)
+    }
+    if command == "clipboard-clear" && count == 1u64 { return linux_clipboard(command) }
+    if command == "clipboard-get" {
+        if count == 1u64 { return linux_clipboard("clipboard-get") }
+        let arg: str = std.sys.Env.raw_arg(start)
+        if count == 2u64 && arg.len() > 9u64 && fragment(arg,0u64,9u64) == "--format=" && x11_text_format(fragment(arg,9u64,arg.len())) { return linux_clipboard("clipboard-get") }
+        if count == 3u64 && arg == "--format" && x11_text_format(std.sys.Env.raw_arg(start + 1u64)) { return linux_clipboard("clipboard-get") }
+        return ""
     }
     if command == "list-displays" && count == 1u64 { return linux_displays() }
     if command == "list-surfaces" { return inventory_cli(start,first+count) }
