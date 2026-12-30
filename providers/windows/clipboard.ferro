@@ -58,6 +58,7 @@ pub fn win_clipboard_get() -> str {
             return win_error("clipboard-get","APP_UNRESPONSIVE","The clipboard owner is not processing messages")
         }
     }
+    if IsClipboardFormatAvailable(13u32) == 0i32 { return clipboard_missing(false) }
     for attempt in 0..5u64 {
         if attempt > 0u64 { pause_ms(5u64) }
         if OpenClipboard(Ptr.null()) != 0i32 {
@@ -66,5 +67,5 @@ pub fn win_clipboard_get() -> str {
             return result
         }
     }
-    win_clipboard_failure()
+    win_error("clipboard-get","TIMEOUT","The clipboard is still in use")
 }

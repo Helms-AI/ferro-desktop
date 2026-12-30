@@ -1416,7 +1416,14 @@ fixture requires a fresh, empty disposable clipboard. It checks missing
 text, lock contention, recovery, Unicode against the agent-desktop pin,
 invalid MCP input and the clipboard sequence after repeated reads.
 
-Open gaps include owner responsiveness, sequence changes during reads,
+In Windows run 52681521793 the pin returned APP_UNRESPONSIVE for
+a stalled window while Ferro reported missing data. A bounded WM_NULL
+probe now precedes format checks. A responsive owner can still stall
+later during delayed rendering. Run 52681764364 distinguished a held
+empty clipboard (missing text) from held Unicode data (TIMEOUT). The
+format is checked before opening and again inside the lock.
+
+Open gaps include sequence changes during reads,
 deadline and cancellation behavior, malformed and oversized payload
 fixtures, image and file formats, writes, clearing and Cua clipboard APIs.
 
