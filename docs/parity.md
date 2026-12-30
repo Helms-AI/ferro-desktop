@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Full-suite stability** — Run the macOS suite on 0.175.0 and review the browser and capture results. [Current checks](#window-accessibility)
+> **Working now · Partial Cua trees** — Reduce repeated WebKit reads while preserving depth and node limits, redaction and editable references. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] **Working now · Full-suite stability** — Run the full macOS suite on 0.175.0. In 0.174.0 the 224 tests reported 10 failures and three errors.
+- [ ] **Working now · Partial Cua trees** — Verify the 15-node and 22-node limits. The full run timed out before reaching the node budget. One retry missed the field.
+- [ ] Full-suite stability — 0.175.0 passed 223 of 226 tests. Both scrolling cases saw pointer movement and passed on a later retry. The source of the movement is unresolved.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -176,8 +177,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.93.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.93.0) carries 0.174.0 via [#196](https://github.com/Helms-AI/ferro-marketplace/pull/196) and [#197](https://github.com/Helms-AI/ferro-marketplace/pull/197). The installed headers and runtimes matched. All eight settings and MCP checks passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#156](https://github.com/Helms-AI/ferro-desktop/pull/156) merged in order after required checks. The newest runtime on main is 0.174.0.
-- **Verification in progress** — [#157](https://github.com/Helms-AI/ferro-desktop/pull/157) and macOS full-suite stability. Browser failures remain open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#157](https://github.com/Helms-AI/ferro-desktop/pull/157) merged in order after required checks. The newest runtime on main is 0.175.0.
+- **Verification in progress** — [0.175.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52843447187) and partial tree checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3496,3 +3497,5 @@ profiles, unchanged CLI field names and no output file on invalid input.
 The encoders may produce different compressed bytes.
 
 The first combined comparison received one content block instead of two on one request. The earlier log did not identify the driver. The diagnostic now includes driver, format, quality, limit and error code without image data. The three live checks passed together on retry and three more paired Cua runs passed.
+
+The 0.175.0 full macOS run completed 226 tests in 388 seconds with three failures. AppKit and WebKit cursor equality passed on a later run. The partial tree test passed on one retry and missed the field on another.
