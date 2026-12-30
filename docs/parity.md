@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed app launch** — Verify the 0.184.0 launch changes in the full macOS suite and CI. Next, compare delayed window selection. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed app launch** — Compare first-window selection when the app is already running and its window appears late. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -201,6 +201,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.183.0 launch regression — All 231 macOS tests passed in 294 seconds.
 - [x] 0.184.0 packed paths — Ferro and pinned Cua launched a disposable bundle with a space and trailing slash. Ferro rejected eight invalid inputs without exiting.
 - [x] 0.184.0 embedded launch — The exact-name API still rejects paths. All four launch tests and five packed app tests passed.
+- [x] 0.184.0 launch regression — All 231 macOS tests passed together in 298 seconds.
 - [ ] **Working now · Packed app launch** — Compare delayed windows, ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
@@ -219,7 +220,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.101.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.101.0) carries 0.182.0 via [#212](https://github.com/Helms-AI/ferro-marketplace/pull/212) and [#213](https://github.com/Helms-AI/ferro-marketplace/pull/213). The installed headers and runtimes matched. Eight settings and session checks and four packed app tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#165](https://github.com/Helms-AI/ferro-desktop/pull/165) merged in order after required checks. The newest runtime on main is 0.183.0.
-- **Verification in progress** — [0.183.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52859099357) and macOS regression checks.
+- **Verification in progress** — [0.183.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52859099357) and [PR #166](https://github.com/Helms-AI/ferro-desktop/pull/166) CI. The local macOS suite passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
