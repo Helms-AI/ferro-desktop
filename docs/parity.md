@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed MCP `apps`** — Recheck the live two-window fixture after adding Space membership checks. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed MCP `apps`** — Investigate WebKit form and clear-field failures in the full macOS run. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -32,6 +32,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.177.0 macOS production checks — All ten passed together, including cross-process CLI references, MCP lookup, WebKit field edits and refusal of unsafe targets.
 - [x] 0.177.0 macOS regression — All 226 tests passed together in 286 seconds on the PR build, including MCP image delivery.
 - [x] 0.177.0 WebKit — All 29 browser tests passed in the full macOS run, including field edits and rejection of a reference after navigation.
+- [ ] **Working now · WebKit field edits under load** — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -178,7 +179,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.178.0 packed discovery and refusals — The isolated catalog advertised only `apps`. Seven malformed requests and one default-only tool call returned invalid parameters. [Interface inventory](surfaces.md#ferro-packed-mcp)
 - [x] 0.178.0 macOS regression — All 228 tests passed together in 293 seconds, including both packed app cases.
 - [x] 0.179.0 synthetic macOS Spaces — All six combinations passed. An on-screen window took priority. Unconfirmed and hidden windows stayed out. Multiple unranked windows had no front ID.
-- [ ] **Working now · Packed MCP `apps`** — Verify live Space changes, focus, launch, browser hints and other operating systems.
+- [x] 0.179.0 live macOS windows — The two-window app comparison, invalid packed requests and ordinary Cua window inventory passed together.
+- [ ] Packed MCP `apps`** — Verify live Space changes, focus, launch, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
