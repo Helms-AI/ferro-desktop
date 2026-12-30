@@ -198,8 +198,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.97.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.97.0) carries 0.178.0 via [#204](https://github.com/Helms-AI/ferro-marketplace/pull/204) and [#205](https://github.com/Helms-AI/ferro-marketplace/pull/205). The installed headers and runtimes matched. Eight settings and session checks and both packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#160](https://github.com/Helms-AI/ferro-desktop/pull/160) merged in order after required checks. The newest runtime on main is 0.178.0.
-- **Verification in progress** — [#161](https://github.com/Helms-AI/ferro-desktop/pull/161) had failures in nine WebKit methods. All nine passed in one unchanged retry.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#161](https://github.com/Helms-AI/ferro-desktop/pull/161) merged in order after required checks. The newest runtime on main is 0.179.0.
+- **Verification in progress** — [0.179.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52852277578) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3572,3 +3572,5 @@ Five rounds of four tests ran in 47 seconds. Each test opened a fresh WebKit fix
 [The two-display fixture](../ci/test_window_spaces.py) reproduced a missing app with a window on another Space. All six combinations passed after filtering by membership and preferring on-screen windows. These cases simulate WindowServer replies. No active Space was switched.
 
 The 0.179.0 macOS run took 438 seconds. Of 228 methods, nine had failures or errors, all in WebKit. Reports included missing tree content, deadline failures, unreadable checkbox state and unverified focus. All nine passed in a fresh run. The cause remains unconfirmed.
+
+[PR #161](https://github.com/Helms-AI/ferro-desktop/pull/161) merged with all five checks passing. WebKit state reads remain under investigation.
