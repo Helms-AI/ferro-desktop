@@ -216,8 +216,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.101.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.101.0) carries 0.182.0 via [#212](https://github.com/Helms-AI/ferro-marketplace/pull/212) and [#213](https://github.com/Helms-AI/ferro-marketplace/pull/213). The installed headers and runtimes matched. Eight settings and session checks and four packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#164](https://github.com/Helms-AI/ferro-desktop/pull/164) merged in order after required checks. The newest runtime on main is 0.182.0.
-- **Verification in progress** — [#165](https://github.com/Helms-AI/ferro-desktop/pull/165) passed all 231 macOS tests.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#165](https://github.com/Helms-AI/ferro-desktop/pull/165) merged in order after required checks. The newest runtime on main is 0.183.0.
+- **Verification in progress** — [0.183.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52859099357) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3623,3 +3623,5 @@ The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a
 [The launch tests](../ci/test_launch.py) used a process-local resolver and unique disposable bundles. Both launch tests, all five packed app tests and the paired focus check passed. Selection checks the instance returned by the existing launch implementation. The paired focus check does not establish launch equivalence.
 
 Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and localized app names. The 0.183.0 implementation currently refuses paths. The embedded exact-name API retains its own input restrictions.
+
+[PR #165](https://github.com/Helms-AI/ferro-desktop/pull/165) merged after all five checks passed. Absolute app paths are next.
