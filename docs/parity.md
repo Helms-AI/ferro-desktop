@@ -197,7 +197,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.182.0 macOS focus-only grant — All 230 tests passed together in 291 seconds.
 - [ ] Check packed focus permissions and window activation on Windows and Linux.
 - [x] 0.183.0 packed macOS launch — Exact names and bundle IDs reused the running fixture. A fresh bundle opened, a missing identifier failed and a windowless launch left selection empty.
-- [ ] **Working now · Packed app launch** — Verify delayed windows, ambiguous instances and direct comparison with pinned Cua.
+- [ ] **Working now · Packed app launch** — Compare delayed windows, ambiguous instances, absolute `.app` paths and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -3618,3 +3618,5 @@ The first 0.181.0 run passed 227 of 228 methods. A new deadline guard rejected a
 ## 0.183.0 — Packed app launch
 
 [The launch tests](../ci/test_launch.py) used a process-local resolver and unique disposable bundles. Both launch tests, all five packed app tests and the paired focus check passed. Selection checks the instance returned by the existing launch implementation. The paired focus check does not establish launch equivalence.
+
+Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and localized app names. The 0.183.0 implementation currently refuses paths. The embedded exact-name API retains its own input restrictions.
