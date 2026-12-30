@@ -17,16 +17,6 @@ pub fn config_schema() -> str {
     "{\"name\":\"get_config\",\"description\":\"Return the current driver configuration.\",\"inputSchema\":${schema},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.read\"]}"
 }
 
-// Only read-only configuration treats a non-string label as absent.
-// Keep invalid JSON, duplicate keys and extra fields for normal rejection.
-pub fn config_read_arguments(raw: str) -> str {
-    let end: u64 = value_end(raw,whitespace(raw,0u64),0u64)
-    if end > raw.len() || whitespace(raw,end) != raw.len() { return raw }
-    let field: str = member(raw,"session")
-    if field == "" || field.byte(0u64) == 34u8 { return raw }
-    if session_payload(raw) == "{}" { "{}" } else { raw }
-}
-
 pub fn config_read(raw: str) -> DiscoveryResult {
     config_report(config_read_arguments(raw),driver_config(),false,"Driver configuration")
 }

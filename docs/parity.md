@@ -3234,3 +3234,9 @@ with a disposable home exposed a settings gap. Cua retained a default
 of 719 on the next connection. Ferro returned 1366. The named override
 of 717 stayed separate. The 46 interop and lifecycle tests and 15
 agent-desktop session tests passed.
+
+The first Linux CI run and the local Windows build failed because the
+shared session parser referenced a macOS-only source file. Moving the
+read argument helper into the shared module fixed the Windows build.
+The macOS paired comparison and all 46 interop and lifecycle tests
+passed again. Linux CI must confirm the correction.

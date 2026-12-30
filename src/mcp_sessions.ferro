@@ -224,6 +224,16 @@ pub fn session_payload(raw: str) -> str {
     raw
 }
 
+// Only read-only configuration treats a non-string label as absent.
+// Keep invalid JSON, duplicate keys and extra fields for normal rejection.
+pub fn config_read_arguments(raw: str) -> str {
+    let end: u64 = value_end(raw,whitespace(raw,0u64),0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return raw }
+    let field: str = member(raw,"session")
+    if field == "" || field.byte(0u64) == 34u8 { return raw }
+    if session_payload(raw) == "{}" { "{}" } else { raw }
+}
+
 pub fn legacy_request(request: RequestContext, params: str, mut refs: References) -> str {
     if refs.sessions.db.is_null() { refs.sessions = open_stdio_sessions() }
     let sessions: StdioSessions = refs.sessions
