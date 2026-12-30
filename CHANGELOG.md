@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.69.0
+
+- List Windows clipboard formats through `clipboard_read` in the CLI
+  and MCP. Request text explicitly with `include_text`.
+
 ## 0.68.0
 
 - Read Windows file references from CF_HDROP through the CLI and MCP.

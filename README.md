@@ -118,6 +118,11 @@ Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX1
 3. Confirm the window and target, then pass a complete snapshot's `ref_id` to `get`, `is`, `set-value`, `clear` or `click`. Use `--headed focus REF` only when an application focus change is authorized. Text replacement works through AT-SPI without moving keyboard focus.
 4. Use `--session NAME` or `FERRO_DESKTOP_SESSION` on both clients to share references between CLI and MCP. The newest complete snapshot replaces previous references. Without a name, CLI uses its own cache and each MCP connection is isolated.
 
+On Windows, use `ferro-desktop call clipboard_read '{}'` or the MCP tool
+`clipboard_read` to list formats. Only request `{"include_text":true}`
+when authorized. The structured response then includes available text.
+The MCP summary omits it. More than 256 formats returns unavailable.
+
 On Windows, request shared clipboard contents only with permission. Use
 `clipboard-get` or `desktop_clipboard_get` with the default text format.
 Missing Unicode text returns `found: false`. The limit is one million

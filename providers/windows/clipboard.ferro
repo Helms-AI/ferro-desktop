@@ -53,20 +53,32 @@ pub fn win_clipboard_opened(format: u32, files: bool) -> str {
 }
 
 pub fn win_clipboard_get(files: bool) -> str {
+    let catalog: ClipboardCatalog = clipboard_catalog(false)
+    win_clipboard_request(files,mut catalog)
+}
+
+pub fn win_clipboard_request(files: bool, mut catalog: ClipboardCatalog) -> str {
     let format: u32 = if files { 15u32 } else { 13u32 }
     // Probe before taking the lock. A stopped owner cannot render on request.
     let owner: Ptr = GetClipboardOwner()
-    if !owner.is_null() {
+    if (!catalog.enabled || catalog.include_text) && !owner.is_null() {
         let reply: u64 = 0u64
         if SendMessageTimeoutW(owner,0u32,0u64,Ptr.null(),2u32,500u32,mut reply) == 0i64 {
             return win_error("clipboard-get","APP_UNRESPONSIVE","The clipboard owner is not processing messages")
         }
     }
-    if IsClipboardFormatAvailable(format) == 0i32 { return clipboard_missing(files) }
+    if !catalog.enabled && IsClipboardFormatAvailable(format) == 0i32 { return clipboard_missing(files) }
     for attempt in 0..5u64 {
         if attempt > 0u64 { pause_ms(5u64) }
         if OpenClipboard(Ptr.null()) != 0i32 {
-            let result: str = win_clipboard_opened(format,files)
+            let result: str = win_clipboard_failure()
+            if !catalog.enabled || win_list_formats(mut catalog) {
+                if catalog.enabled && !catalog.include_text {
+                    result = clipboard_missing(false)
+                } else {
+                    result = win_clipboard_opened(format,files)
+                }
+            }
             if CloseClipboard() == 0i32 { return win_clipboard_failure() }
             return result
         }
