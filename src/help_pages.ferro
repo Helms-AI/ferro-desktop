@@ -1,6 +1,16 @@
 namespace desktop;
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "desktop_mouse_down" || tool == "desktop_mouse_up" {
+        let command: str = if tool == "desktop_mouse_down" { "mouse-down" } else { "mouse-up" }
+        return HelpPage {
+            path:command,usage:"ferro-desktop --headed ${command} --xy X,Y [--button BUTTON] [--modifiers KEY]...",
+            options:"Choose left, right or middle and distinct modifiers.",
+            argv:"[\"ferro-desktop\",\"--headed\",\"${command}\",\"--xy\",\"40,50\"]",
+            output:"Reports POLICY_DENIED without --headed and ACTION_NOT_SUPPORTED in headed mode.",
+            effects:"Stateless commands cannot guarantee release. No input is sent.",
+        }
+    }
     if tool == "desktop_dismiss_all_notifications" {
         return HelpPage {
             path:"dismiss-all-notifications",usage:"ferro-desktop --headed dismiss-all-notifications [--app APP]",

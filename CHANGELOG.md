@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.147.0
+
+- Validate mouse-down and mouse-up requests on macOS and explain why
+  stateless CLI and MCP clients cannot hold or release a button.
+
 ## 0.146.0
 
 - Recheck notification identity before fallback dismissal. Stop on an

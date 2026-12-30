@@ -1,0 +1,137 @@
+namespace desktop;
+
+pub fn hold_schema(name: str) -> str {
+    let fields: str = "{\"xy\":{\"type\":\"string\",\"description\":\"Absolute coordinates as x,y; requires --headed; write a negative value with = (--xy=-100,50)\"},\"button\":{\"type\":\"string\",\"default\":\"left\",\"description\":\"Mouse button: left, right, middle\"},\"modifiers\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Held modifiers: shift, meta, ctrl, alt (repeatable; cmd is accepted)\"}}"
+    "{\"name\":\"${name}\",\"description\":\"Stateless pointer holds are unavailable. Use an atomic click or drag.\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"required\":[\"xy\"],\"additionalProperties\":false}}"
+}
+
+pub fn coordinate_valid(raw: str) -> bool {
+    let s: str = exact_trim(raw)
+    let i: u64 = 0u64
+    if s.len() == 0u64 { return false }
+    if s.byte(i) == 43u8 || s.byte(i) == 45u8 { i = i+1u64 }
+    let start: u64 = i
+    while i < s.len() && digit(s.byte(i)) { i = i+1u64 }
+    if i < s.len() && s.byte(i) == 46u8 {
+        i = i+1u64
+        while i < s.len() && digit(s.byte(i)) { i = i+1u64 }
+        if i == start+1u64 { return false }
+    }
+    if i == start { return false }
+    if i < s.len() && (s.byte(i) == 101u8 || s.byte(i) == 69u8) {
+        i = i+1u64
+        if i < s.len() && (s.byte(i) == 43u8 || s.byte(i) == 45u8) { i = i+1u64 }
+        i = digits_end(s,i)
+    }
+    if i != s.len() { return false }
+    let value: f64 = strtod(s.as_cstr(),Ptr.null())
+    value-value == 0.0
+}
+
+pub fn hold_xy(xy: str) -> bool {
+    for i in 0..xy.len() {
+        if xy.byte(i) == 44u8 {
+            return coordinate_valid(fragment(xy,0u64,i)) && coordinate_valid(fragment(xy,i+1u64,xy.len()))
+        }
+    }
+    false
+}
+
+pub fn pointer_modifier(raw: str) -> u64 {
+    let key: str = ""
+    for i in 0..raw.len() {
+        let b: u8 = raw.byte(i)
+        key.push_byte(if b >= 65u8 && b <= 90u8 { b+32u8 } else { b })
+    }
+    if key == "shift" { return 1u64 }
+    if key == "meta" || key == "cmd" || key == "command" || key == "super" || key == "win" { return 2u64 }
+    if key == "ctrl" || key == "control" { return 4u64 }
+    if key == "alt" || key == "option" { return 8u64 }
+    0u64
+}
+
+pub fn hold_options(args: str) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let i: u64 = whitespace(args,1u64)
+    let xy: bool = false
+    let button: bool = false
+    let modifiers: bool = false
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        i = whitespace(args,whitespace(args,end)+1u64)
+        if i >= args.len() { return false }
+        if key == "modifiers" && !modifiers && args.byte(i) == 91u8 {
+            modifiers = true
+            let mask: u64 = 0u64
+            i = whitespace(args,i+1u64)
+            while i < args.len() && args.byte(i) == 34u8 {
+                let stop: u64 = string_end(args,i)
+                let flag: u64 = pointer_modifier(decode_target(fragment(args,i,stop)))
+                if flag == 0u64 || mask/flag%2u64 != 0u64 { return false }
+                mask = mask+flag
+                i = whitespace(args,stop)
+                if i >= args.len() || args.byte(i) != 44u8 { break }
+                i = whitespace(args,i+1u64)
+            }
+            if i >= args.len() || args.byte(i) != 93u8 { return false }
+            i = i+1u64
+        } else {
+            if args.byte(i) != 34u8 { return false }
+            let stop: u64 = string_end(args,i)
+            let value: str = decode_target(fragment(args,i,stop))
+            if key == "xy" && !xy && hold_xy(value) { xy = true }
+            else if key == "button" && !button && (value == "left" || value == "right" || value == "middle") { button = true }
+            else { return false }
+            i = stop
+        }
+        i = whitespace(args,i)
+        if i >= args.len() || args.byte(i) != 44u8 { break }
+        i = whitespace(args,i+1u64)
+    }
+    xy && i+1u64 == args.len() && args.byte(i) == 125u8
+}
+
+pub fn hold_result(command: str, headed: bool) -> str {
+    if !headed { return reference_error(command,"POLICY_DENIED","Physical input requires --headed") }
+    reference_error(command,"ACTION_NOT_SUPPORTED","${command} is unavailable in stateless mode. Use an atomic click or drag.")
+}
+
+pub fn hold_call(command: str, request: RequestContext, args: str) -> str {
+    if !hold_options(args) { return rpc_error(request.id,32602u32,"Expected xy, an optional button and distinct modifiers") }
+    tool_result(request,hold_result(command,request.headed))
+}
+
+pub fn hold_cli(command: str, start: u64, end: u64, headed: bool) -> str {
+    let invalid: str = reference_error(command,"INVALID_ARGS","Expected --xy X,Y, an optional button and distinct modifiers")
+    let fields: str = "{"
+    let mods: str = ""
+    let i: u64 = start
+    while i < end {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i+1u64
+        let split: u64 = 0u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split+1u64 }
+        let flag: str = fragment(arg,0u64,split)
+        let value: str = ""
+        if split < arg.len() { value = fragment(arg,split+1u64,arg.len()) }
+        else {
+            if i >= end { return invalid }
+            value = std.sys.Env.raw_arg(i)
+            i = i+1u64
+        }
+        if flag == "--modifiers" {
+            if mods.len() > 0u64 { mods.push(",") }
+            mods.push(quoted(value))
+        } else {
+            if flag != "--xy" && flag != "--button" { return invalid }
+            fields.push(quoted(fragment(flag,2u64,flag.len())))
+            fields.push(":")
+            fields.push(quoted(value))
+            fields.push(",")
+        }
+    }
+    fields.push("\"modifiers\":[${mods}]}")
+    if !hold_options(fields) { return invalid }
+    hold_result(command,headed)
+}

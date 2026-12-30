@@ -65,11 +65,13 @@ pub fn tool_catalog(legacy: bool) -> str {
     let focus: str = timed_ref_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = set_value_schema()
     let lifecycle: str = agent_lifecycle_catalog()
+    let down: str = hold_schema("desktop_mouse_down")
+    let up: str = hold_schema("desktop_mouse_up")
     let notifications: str = notification_catalog()
     let dismiss: str = dismiss_schema()
     let bulk: str = bulk_notification_schema()
     let notification_action: str = notification_action_schema()
-    "{\"tools\":[${version},${health},${lifecycle},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
+    "{\"tools\":[${version},${health},${lifecycle},${down},${up},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
@@ -101,6 +103,8 @@ pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, t
         return rpc_result(request, inventory_wire(cua_clipboard(decode_target(name), if raw == "" { "{}" } else { raw })))
     }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
+    if decode_target(name) == "desktop_mouse_down" { return hold_call("mouse-down",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_mouse_up" { return hold_call("mouse-up",request,member(params,"arguments")) }
     if decode_target(name) == "desktop_list_notifications" { return notification_call(request,member(params,"arguments")) }
     if decode_target(name) == "desktop_dismiss_all_notifications" { return bulk_notification_call(request,member(params,"arguments")) }
     if decode_target(name) == "desktop_dismiss_notification" { return notification_action_call("dismiss-notification",request,member(params,"arguments")) }

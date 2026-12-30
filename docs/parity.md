@@ -20,7 +20,7 @@ can ship together. Each release still needs platform and failure checks.
 | 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
 | 0.141.0–0.146.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. | Live alerts, automatic opening and focus restoration, Windows and Linux equivalents |
-| 0.147.0 | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. | Hosted and cross-platform checks remain open. |
+| 0.147.0 | macOS CLI and MCP stateless mouse hold refusals passed in the recorder. Both input schemas match the pin. | Hosted and cross-platform checks remain open. |
 
 ### Package verification
 
