@@ -81,6 +81,7 @@ pub struct WalkState {
     pub bounds: bool,
     pub remaining: u64,
     pub visited: u64,
+    pub pending: u64,
     pub complete: bool,
 }
 
@@ -233,8 +234,8 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     // A timed Cua search spends its budget on matching rows. Ancestors
     // supply context without consuming extra matches.
     let filtering: bool = walk.projection.query != ""
-    if filtering { walk.visited = walk.visited + 1u64 }
-    else { walk.remaining = walk.remaining - 1u64 }
+    walk.visited = walk.visited + 1u64
+    if !filtering { walk.remaining = walk.remaining - 1u64 }
     let values: Ptr = restore_values(element,walk.restore_keys)
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
     let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
@@ -323,20 +324,33 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
             let child_depth: u64 = if wrapper { depth } else { depth - 1u64 }
+            // Native containers reserve a small share for later siblings.
+            // Web content and linear query prefixes keep their traversal order.
+            let count: u64 = total.to_u64()
+            let held: u64 = 0u64
+            if projecting && walk.projection.limits.share_siblings && !next.web && count <= 16u64 {
+                held = if walk.remaining < count * 8u64 { walk.remaining } else { count * 8u64 }
+                walk.remaining = walk.remaining - held
+            }
             let index: i64 = 0i64
             while index < total {
+                if held > 0u64 {
+                    let extra: u64 = if index.to_u64() < held % count { 1u64 } else { 0u64 }
+                    walk.remaining = walk.remaining + held / count + extra
+                }
+                if projecting && monotonic_ms() >= walk.projection.deadline {
+                    walk.complete = false
+                    walk.pending = walk.pending + (total - index).to_u64()
+                    walk.projection.reason = "timeout"
+                    break
+                }
                 if walk.remaining == 0u64 {
                     cut = true
                     walk.complete = false
                     if projecting {
-                        let limit: u64 = walk.projection.limits.nodes
-                        walk.projection.reason = "Tree truncated at max_elements=${limit}"
+                        walk.pending = walk.pending + (total - index).to_u64()
+                        walk.projection.reason = "node_budget"
                     }
-                    break
-                }
-                if projecting && monotonic_ms() >= walk.projection.deadline {
-                    walk.complete = false
-                    walk.projection.reason = "Accessibility walk timed out"
                     break
                 }
                 let next_location: str = "${location}/${index}"
@@ -476,8 +490,9 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     refs.owner = owner
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
+    let started: u64 = monotonic_ms()
     let projection: TreeOutput = TreeOutput {
-        tokens: "", query: query.tree_query, limits: query.limits, deadline: monotonic_ms() + query.limits.timeout,
+        tokens: "", query: query.tree_query, limits: query.limits, deadline: started + query.limits.timeout,
         reason: "", observations: "", observed: 0u64, returned: 0u64, hits: 0u64,
         format: query.tree_format, count: 0u64, rows: "", markdown: "",
     }
@@ -497,9 +512,10 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     let walk: WalkState = WalkState {
         restore_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
-        id: id, refs: 0u64, visited: 0u64, remaining: budget, complete: true,
+        id: id, refs: 0u64, visited: 0u64, pending: 0u64, remaining: budget, complete: true,
     }
     let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
+    let elapsed: u64 = monotonic_ms() - started
     if !keys.is_null() { CFRelease(keys) }
     CFRelease(selected)
     if !focus.is_null() { CFRelease(focus) }
@@ -525,7 +541,8 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         refs.revision = "${revision}"
         let tokens: str = walk.projection.tokens
         refs.tokens = "{${tokens}}"
-        return projected_tree(walk.projection, id, walk.complete, refs.revision)
+        let stats: WalkDiagnostics = WalkDiagnostics { visited: walk.visited, pending: walk.pending, elapsed: elapsed }
+        return projected_tree(walk.projection, id, walk.complete, refs.revision, stats)
     }
     if filter.active { return find_envelope(matches, id, walk.complete) }
     let count: u64 = walk.refs
