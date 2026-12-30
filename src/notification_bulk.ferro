@@ -1,0 +1,100 @@
+namespace desktop;
+
+pub fn bulk_notification_schema() -> str {
+    tool_schema("desktop_dismiss_all_notifications","Dismiss the original matching alerts in an open Notification Center",
+        "{\"app\":{\"description\":\"Only dismiss notifications from this app\",\"type\":\"string\"}}",false)
+}
+
+pub fn bulk_notification_cli(start: u64, end: u64, headed: bool) -> str {
+    if start == end { return bulk_notification_report("",headed) }
+    if start+2u64 != end || std.sys.Env.raw_arg(start) != "--app" || exact_trim(std.sys.Env.raw_arg(start+1u64)) == "" {
+        return reference_error("dismiss-all-notifications","INVALID_ARGS","Provide a nonempty app filter")
+    }
+    bulk_notification_report(std.sys.Env.raw_arg(start+1u64),headed)
+}
+
+pub fn bulk_notification_call(request: RequestContext, raw: str) -> str {
+    let invalid: str = rpc_error(request.id,32602u32,"Expected only a nonempty app filter")
+    let args: str = if raw == "" { "{}" } else { raw }
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return invalid }
+    let i: u64 = whitespace(args,1u64)
+    let app: str = ""
+    if i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        if decode_target(fragment(args,i,end)) != "app" { return invalid }
+        let start: u64 = whitespace(args,whitespace(args,end)+1u64)
+        if start >= args.len() || args.byte(start) != 34u8 { return invalid }
+        let stop: u64 = string_end(args,start)
+        app = decode_target(fragment(args,start,stop))
+        if exact_trim(app) == "" { return invalid }
+        for j in 0..app.len() { if app.byte(j) == 0u8 { return invalid } }
+        i = whitespace(args,stop)
+    }
+    if i+1u64 != args.len() || args.byte(i) != 125u8 { return invalid }
+    tool_result(request,bulk_notification_report(app,request.headed))
+}
+
+pub fn bulk_notification_report(app: str, headed: bool) -> str {
+    let command: str = "dismiss-all-notifications"
+    if !headed { return reference_error(command,"POLICY_DENIED","Dismissal requires an explicit --headed launch") }
+    let deadline: u64 = monotonic_ms()+5000u64
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return reference_error(command,"INTERNAL","Cannot acquire the interaction lease") }
+    let response: str = if session_sql(lease,"BEGIN IMMEDIATE") { dismiss_initial_rows(app,deadline) }
+        else { reference_error(command,"TIMEOUT","Interaction lease unavailable") }
+    let _ = sqlite3_close(lease)
+    response
+}
+
+pub fn dismiss_initial_rows(app: str, deadline: u64) -> str {
+    let first: NotificationScan = dismissal_scan(app,0u32,deadline)
+    if list_visible_notifications(mut first) != 0i32 {
+        return reference_error("dismiss-all-notifications","ACTION_NOT_SUPPORTED","Cannot read an open Notification Center")
+    }
+    let left: u64 = inventory_count(first.records).to_u64()
+    let failed: u64 = 0u64
+    let done: u64 = 0u64
+    let failures: str = ""
+    while left > 0u64 {
+        left = left-1u64
+        let original: Ptr = inventory_item(first.records,left.to_u32())
+        let index: u64 = abi_field(original,0u64,4u64)
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let reason: str = dismiss_matching_row(original,app,deadline)
+        objc_autoreleasePoolPop(pool)
+        if reason == "" { done = done+1u64 }
+        else {
+            if failed > 0u64 { failures.push(",") }
+            failures.push(quoted("#${index}: ${reason}"))
+            failed = failed+1u64
+        }
+    }
+    let extra: str = if failed == 0u64 { "" } else { ",\"failed_count\":${failed},\"failures\":[${failures}]" }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"dismiss-all-notifications\",\"data\":{\"dismissed_count\":${done}${extra}}}"
+}
+
+pub fn dismiss_matching_row(original: Ptr, app: str, deadline: u64) -> str {
+    if inventory_expired(deadline) { return "Dismissal timed out" }
+    let latest: NotificationScan = dismissal_scan(app,0u32,deadline)
+    if list_visible_notifications(mut latest) != 0i32 { return "Cannot refresh notifications" }
+    for i in 0..inventory_count(latest.records).to_u64() {
+        let item: Ptr = inventory_item(latest.records,i.to_u32())
+        if same_alert(original,item) {
+            let index: u32 = abi_field(item,0u64,4u64).to_u32()
+            let fresh: NotificationScan = dismissal_scan(app,index,deadline)
+            let status: i32 = list_visible_notifications(mut fresh)
+            if fresh.row.is_null() { return "Notification disappeared" }
+            let reason: str = "Notification changed before dismissal"
+            if status == 0i32 && i < inventory_count(fresh.records).to_u64() {
+                let now: Ptr = inventory_item(fresh.records,i.to_u32())
+                if abi_field(now,0u64,4u64).to_u32() == index && same_alert(original,now) {
+                    let result: str = dismiss_row(fresh,now)
+                    reason = if member(result,"ok") == "true" { "" } else { "Could not confirm dismissal" }
+                }
+            }
+            CFRelease(fresh.row)
+            return reason
+        }
+    }
+    "Notification disappeared"
+}

@@ -18,7 +18,7 @@ can ship together. Each release still needs platform and failure checks.
 | 0.131.0–0.134.0 | Development tests cover error traces, callbacks and cleanup of ended runs. The 0.134.0 checks include live commands without tracing. | Ship the 0.133.0 cleanup changes with the 0.134.0 liveness fix. Verify installed behavior. |
 | 0.135.0–0.137.0 | Paired C argument checks and recorded macOS moves, clicks, wheel and drag sequences passed. | Physical delivery, cancellation and recovery on isolated desktops |
 | 0.138.0–0.140.0 | C notification validation, headless dismissal denial and synthetic action checks passed. All 89 agent-desktop and 15 Cua Driver pinned C names export on macOS arm64. | Verify actual effects, permissions and lifetime. Symbol counts alone do not establish parity. |
-| 0.141.0–0.144.0 | Synthetic notification listing, waits, named actions and direct dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. | Live alerts, automatic opening and focus restoration, Windows and Linux equivalents |
+| 0.141.0–0.145.0 | Synthetic notification listing, waits, named actions, single and bulk dismissal passed across CLI and MCP. The recorder uses an isolated interaction database. | Live alerts, automatic opening and focus restoration, Windows and Linux equivalents |
 
 ### Package verification
 
@@ -121,7 +121,7 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 
 - [ ] `list-notifications` — 0.138.0 C and 0.141.0 CLI and MCP pass synthetic macOS reads. Live layouts remain open.
 - [ ] `dismiss-notification` — 0.139.0 matches macOS C headless denial. 0.144.0 verifies direct dismissal on synthetic rows. Live dismissal remains open.
-- [ ] `dismiss-all-notifications` — 0.139.0 covers C filter validation and headless denial. Bulk outcomes remain open.
+- [ ] `dismiss-all-notifications` — 0.139.0 covers C filter validation and headless denial. 0.145.0 checks partial failures in headed synthetic runs. Live outcomes remain open.
 - [ ] `notification-action` — 0.140.0 C and 0.143.0 CLI and MCP cover visible synthetic rows. Automatic opening and live effects remain open.
 
 ### Clipboard
@@ -2777,3 +2777,16 @@ body. The unchanged fixture returns an uncertain outcome with unsafe
 retry. Missing identity, stale identity and headless requests fail.
 The test does not dismiss real notifications. Alternate accessibility
 actions, hover-only controls and focus restoration remain open.
+
+## 0.145.0 — Filtered macOS bulk notification dismissal
+
+The synthetic CLI and MCP tests start with two Mail alerts and one
+Calendar alert. A new Mail alert appears after the first dismissal.
+Only the two original Mail rows receive dismissal actions. A second
+scenario leaves one original row in place and reports one success and
+one failure against the original index. An unmatched filter returns
+zero. A headless request is denied.
+
+The current comparison uses app, title and body. A new alert identical
+to an old one can be indistinguishable. Real Notification Center behavior,
+alternate controls, cancellation and automatic restoration remain open.

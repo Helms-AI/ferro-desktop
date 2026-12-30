@@ -181,7 +181,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | same schema |
 | `desktop_cursor_overlay_disable` | — | — | `99334726611c` | absent |
 | `desktop_cursor_overlay_enable` | `accent`, `bow`, `dwell_ms`, `fill`, `hotspot`, `image`, `label`, `max_words`, `motion_seed`, `multi_agent`, `no_highlight`, `no_ripple`, `overshoot`, `pointer_hotspot`, `pointer_image`, `rim`, `size`, `travel_ms`, `tremor` | — | `bb8d518cb43b` | absent |
-| `desktop_dismiss_all_notifications` | `app` | — | `10801de2b230` | absent |
+| `desktop_dismiss_all_notifications` | `app` | — | `10801de2b230` | same schema |
 | `desktop_dismiss_notification` | `app`, `expected_app`, `expected_title`, `index*` | — | `03654f0f03b7` | same schema |
 | `desktop_double_click` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | absent |
 | `desktop_drag` | `drop_delay`, `duration`, `from`, `from_xy`, `timeout_ms`, `to`, `to_xy`, `wait_for_scope` | — | `63aa7f7c9d40` | absent |
@@ -374,7 +374,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro MCP
 
-55 advertised tools.
+56 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -390,6 +390,7 @@ Options shared across these pages include `-h, --help`.
 | `desktop_clipboard_get` | `format`, `out` | — | `7a28d30a6790` | local schema |
 | `desktop_clipboard_set` | `file_url`, `image`, `text` | — | `ce08e7956e03` | local schema |
 | `desktop_collapse` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
+| `desktop_dismiss_all_notifications` | `app` | — | `10801de2b230` | local schema |
 | `desktop_dismiss_notification` | `app`, `expected_app`, `expected_title`, `index*` | — | `03654f0f03b7` | local schema |
 | `desktop_expand` | `ref_id*`, `timeout_ms` | — | `97b37c6f1237` | local schema |
 | `desktop_find` | `app`, `count`, `description`, `exact`, `first`, `last`, `limit`, `name`, `native_id`, `nth`, `role`, `root`, `states`, `surface`, `text`, `timeout_ms`, `value`, `window_id` | — | `23c602f2e126` | local schema |

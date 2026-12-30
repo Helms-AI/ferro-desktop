@@ -136,5 +136,23 @@ class NotificationABI(unittest.TestCase):
                                           text=True,timeout=10,cwd=stage,env=env)
             self.assertEqual(json.loads(lines.splitlines()[-1])["result"]["structuredContent"]["data"],{"dismissed":row})
 
+            env["FIXTURE_BULK"]="1"
+            args=["dismiss-all-notifications","--app","Mail"]
+            blocked=subprocess.run([desktop,*args],capture_output=True,env=env,cwd=stage,text=True,timeout=10)
+            self.assertEqual(blocked.returncode,1)
+            self.assertEqual(json.loads(blocked.stdout)["error"]["code"],"POLICY_DENIED")
+            self.assertEqual(json.loads(invoke("--headed",*args))["data"],{"dismissed_count":2})
+            self.assertEqual(json.loads(invoke("--headed","dismiss-all-notifications","--app","missing"))["data"],{"dismissed_count":0})
+            env["FIXTURE_PARTIAL"]="1"
+            partial=json.loads(invoke("--headed",*args))["data"]
+            self.assertEqual((partial["dismissed_count"],partial["failed_count"]),(1,1))
+            self.assertTrue(partial["failures"][0].startswith("#2"))
+            del env["FIXTURE_PARTIAL"]
+            frames=frames[:2]+[{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+                "name":"desktop_dismiss_all_notifications","arguments":{"app":"Mail"}}}]
+            lines=subprocess.check_output([desktop,"--headed","mcp"],input="".join(json.dumps(f)+"\n" for f in frames),
+                                          text=True,timeout=10,cwd=stage,env=env)
+            self.assertEqual(json.loads(lines.splitlines()[-1])["result"]["structuredContent"]["data"],{"dismissed_count":2})
+
 if __name__ == "__main__":
     unittest.main()

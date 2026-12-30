@@ -3,11 +3,19 @@
 #include "recording_cache.h"
 #include <assert.h>
 static bool closed, dismissed;
+static int removed;
 static int presses, polls;
 static bool changed, fail_press;
 static int descriptions;
 int32_t fixturePress(NSDictionary *node,NSString *action) {
     if ([action isEqual:@"AXDismiss"]) {
+        if (getenv("FIXTURE_BULK")) {
+            assert(![[node objectForKey:@"AXDescription"] hasPrefix:@"Calendar,"]);
+            if (removed==0) assert([[node objectForKey:@"AXDescription"] hasPrefix:@"Mail, Second,"]);
+            else assert(removed==1 && [[node objectForKey:@"AXDescription"] hasPrefix:@"Mail, Hello,"]);
+            ++removed;
+            return 0;
+        }
         assert(!dismissed && [[node objectForKey:@"AXDescription"] hasPrefix:@"Mail,"]);
         dismissed=true;
         return 0;
@@ -30,6 +38,13 @@ CFArrayRef fixtureWindows(uint64_t deadline) {
         row(@"Calendar, Meeting",@"Meeting"),
         @{@"AXRole":@"AXGroup",@"AXChildren":@[row(@"Mail, Hello, Réview today",@"Hello")]},
         row(@"Unparseable",@"Missing")]}];
+    if (getenv("FIXTURE_BULK")) {
+        NSMutableArray *rows=[NSMutableArray arrayWithObject:row(@"Calendar, Meeting",@"Meeting")];
+        if (removed<2 || getenv("FIXTURE_PARTIAL")) [rows addObject:row(@"Mail, Hello, Réview today",@"Hello")];
+        if (!removed) [rows addObject:row(@"Mail, Second, Check",@"Second")];
+        if (removed) [rows insertObject:row(@"Mail, New, Untouched",@"New") atIndex:0];
+        windows=@[@{@"AXChildren":rows}];
+    }
     if (dismissed && !getenv("FIXTURE_NO_CHANGE"))
         windows=@[@{@"AXChildren":@[row(@"Calendar, Meeting",@"Meeting")]}];
     if (getenv("FIXTURE_WAIT") || polls) {

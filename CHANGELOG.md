@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.145.0
+
+- Dismiss matching macOS notifications through the headed CLI or MCP.
+  Recheck original rows and report partial failures.
+
+
 ## 0.144.0
 
 - Dismiss a single visible macOS notification using its original index
