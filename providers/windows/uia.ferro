@@ -28,7 +28,7 @@ pub fn search_window_key(value: str) -> bool {
 }
 
 pub fn win_error(command: str, code: str, message: str) -> str {
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    undelivered_error(command,code,message)
 }
 
 pub fn uia_release(address: u64) {

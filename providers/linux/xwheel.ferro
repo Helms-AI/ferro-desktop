@@ -69,7 +69,6 @@ pub fn wheel_receiver(display: Ptr, root: u64, atom: u64, target: MotionTarget) 
 
 
 pub struct Pixel { pub x: i32, pub y: i32 }
-pub struct ScreenPoint { pub x: f64, pub y: f64 }
 pub struct MotionState { pub sent: u64, pub shown: u64 }
 
 pub fn query_pointer(display: Ptr, root: u64, mut pixel: Pixel, mut mask: u32) -> bool {
