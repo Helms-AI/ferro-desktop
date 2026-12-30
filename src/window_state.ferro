@@ -168,6 +168,7 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config
         }
         request.limits = query.limits
         let search: bool = exact_trim(query.filter) != ""
+        request.limits.share_siblings = !search
         if request.limits.nodes == 0u64 {
             request.limits.nodes = if search || query.full == "true" { 2000u64 } else { config.limits.nodes }
         }

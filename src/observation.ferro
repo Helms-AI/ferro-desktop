@@ -1,13 +1,14 @@
 namespace desktop;
 
 pub struct TreeLimits {
+    pub share_siblings: bool,
     pub nodes: u64,
     pub depth: u64,
     pub timeout: u64,
 }
 
 pub fn no_limits() -> TreeLimits {
-    TreeLimits { nodes: 0u64, depth: 0u64, timeout: 0u64 }
+    TreeLimits { share_siblings: false, nodes: 0u64, depth: 0u64, timeout: 0u64 }
 }
 
 pub struct TreeView {

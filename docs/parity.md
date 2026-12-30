@@ -3110,3 +3110,9 @@ was nonnegative. Both drivers returned four indexed rows at 15 and ten
 at 22. The partial reference test checks both boundaries and resolves
 the text field at 22. A stale read passed on a fresh window. Further
 checks under load remain open.
+
+After integrating main through #143, a further macOS run timed out waiting
+for WebKit. Four CLI cases failed to observe the expected fixture text.
+One partial read reported a timeout before reaching its node budget.
+The offline suite and Windows object compilation passed. Live regression
+verification remains open.

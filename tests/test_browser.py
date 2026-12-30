@@ -201,6 +201,14 @@ class Browser(unittest.TestCase):
         args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
                 "max_elements": 15, "tree_format": "elements"}
         cmd = ("--session", "bounded-browser")
+        partial = json.loads(run_driver(*cmd, "call", "get_window_state", json.dumps(args)))
+        self.assertTrue(partial["truncated"])
+        self.assertEqual(partial["truncation_reason"], "node_budget")
+        self.assertEqual([e["role"] for e in partial["elements"]],
+                         ["AXWindow", "AXWebArea", "AXHeading", "AXStaticText"])
+        # At 15 nodes the pinned walker reserves the field's share for a native sibling.
+        # A 22-node read remains partial and also includes the editable field.
+        args["max_elements"] = 22
         data = json.loads(run_driver(*cmd, "call", "get_window_state", json.dumps(args)))
         self.assertTrue(data["truncated"])
         field = next(row for row in data["elements"] if row["role"] == "AXTextField")

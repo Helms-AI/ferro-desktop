@@ -146,7 +146,13 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
     Branch { indexed_depth: indexed_depth, parent: parent, role: role, web: web, depth: depth + 1u64 }
 }
 
-pub fn projected_tree(tree: TreeOutput, id: str, complete: bool, revision: str) -> str {
+pub struct WalkDiagnostics {
+    pub visited: u64,
+    pub pending: u64,
+    pub elapsed: u64,
+}
+
+pub fn projected_tree(tree: TreeOutput, id: str, complete: bool, revision: str, stats: WalkDiagnostics) -> str {
     let format: str = tree.format
     let n: u64 = tree.count
     let returned: u64 = if tree.query == "" { n } else { tree.returned }
@@ -157,7 +163,20 @@ pub fn projected_tree(tree: TreeOutput, id: str, complete: bool, revision: str) 
     let output: str = "\"snapshot_id\":\"${id}\"${presentation},\"element_count\":${n},\"returned_element_count\":${returned},\"total_element_count\":${n},\"elements_complete\":${done},\"truncated\":${truncated},\"ui_tree_revision\":${revision}"
     let timeout: u64 = tree.limits.timeout
     output.push(",\"timeout_ms\":${timeout}")
-    if tree.reason != "" { output.push(tree_field("truncation_hint", tree.reason)) }
+    if format == "full" {
+        let visited: u64 = stats.visited
+        let pending: u64 = stats.pending
+        let elapsed: u64 = stats.elapsed
+        output.push(",\"nodes_visited\":${visited},\"nodes_pending\":${pending},\"walk_elapsed_ms\":${elapsed}")
+    }
+    if tree.reason != "" {
+        output.push(tree_field("truncation_reason", tree.reason))
+        if format != "full" {
+            let limit: u64 = tree.limits.nodes
+            let hint: str = if tree.reason == "timeout" { "Accessibility walk timed out" } else { "Tree truncated at max_elements=${limit}" }
+            output.push(tree_field("truncation_hint", hint))
+        }
+    }
     if tree.query != "" { output.push(",\"filtered_element_count\":${returned}") }
     if format != "markdown" {
         output.push(",\"observations\":[")

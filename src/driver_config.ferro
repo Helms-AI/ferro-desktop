@@ -6,7 +6,7 @@ pub struct DriverConfig {
 }
 
 pub fn driver_config() -> DriverConfig {
-    DriverConfig { limits:TreeLimits { nodes:250u64,depth:25u64,timeout:1000u64 },maximum:1366u64 }
+    DriverConfig { limits:TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 },maximum:1366u64 }
 }
 
 pub fn config_schema() -> str {

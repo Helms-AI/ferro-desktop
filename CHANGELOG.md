@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.163.0
+
+- Report full macOS Cua walk counts, elapsed time and truncation reasons.
+  Reserve part of a native container’s budget for later siblings and
+  retain the traversal order for cached references.
+
 ## 0.162.0
 
 - Support both tree representations and the expanded walk budget for

@@ -13,6 +13,10 @@ from test_interop import run_driver
 
 class Tree(TypedDict):
     tree_format: NotRequired[str]
+    nodes_visited: NotRequired[int]
+    nodes_pending: NotRequired[int]
+    walk_elapsed_ms: NotRequired[int]
+    truncation_reason: NotRequired[str]
     truncated: bool
     timeout_ms: int
     elements_complete: bool
@@ -70,6 +74,23 @@ class TreeContract(unittest.TestCase):
                     self.assertEqual("elements" in tested, "elements" in reference)
                     self.assertEqual(tested["tree_markdown"], re.sub(' = "•+"', '', reference["tree_markdown"]))
                     self.assertEqual(tested["element_count"], reference["element_count"])
+            for maximum in (1, 3, 8, 15, 16, 22, 25, 50):
+                with self.subTest(max_elements=maximum, full_output=True):
+                    reference = tree(Probe(CUA, Path(directory)), browser.pid, key, "--direct", "--no-overlay",
+                                     full_output=True, max_elements=maximum, timeout_ms=10000)
+                    tested = tree(Probe(FERRO, Path(directory)), browser.pid, key, full_output=True,
+                                  max_elements=maximum, timeout_ms=10000)
+                    self.assertEqual([e["role"] for e in tested["elements"]],
+                                     [e["role"] for e in reference["elements"]])
+                    self.assertEqual(tested["nodes_visited"], reference["nodes_visited"])
+                    self.assertEqual(tested["nodes_pending"], reference["nodes_pending"])
+                    self.assertEqual(tested.get("truncation_reason"), reference.get("truncation_reason"))
+                    self.assertGreaterEqual(tested["walk_elapsed_ms"], 0)
+                    self.assertEqual(tested["truncated"], reference["truncated"])
+            for compact in (expected, actual):
+                self.assertNotIn("nodes_visited", compact)
+                self.assertNotIn("nodes_pending", compact)
+                self.assertNotIn("walk_elapsed_ms", compact)
             limits: list[dict[str, int]] = [{"max_depth": 1}, {"max_depth": 2}, {"max_elements": 1},
                                              {"max_elements": 3}, {"timeout_ms": 3000}]
             for bounds in limits:
