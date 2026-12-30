@@ -24,7 +24,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] **Working now · Full-suite stability** — Run all macOS tests on 0.174.0. The previous run passed 222 of 224, with errors in unfocused field delivery and menu dismissal.
+- [ ] **Working now · Full-suite stability** — Review the browser and text-only file capture failures in the 0.174.0 macOS run. The previous run passed 222 of 224, with errors in unfocused field delivery and menu dismissal.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -80,7 +80,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
-- [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed.
+- [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed in isolation and the full run.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment.
@@ -107,7 +107,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `dismiss-notification` and `dismiss-all-notifications` — Synthetic direct and fallback dismissals, filters and partial failure. 0.139.0, 0.144.0–0.146.0
 - [ ] Verify live notification layouts, opening, dismissal effects and transient alerts.
 - [x] `wait` — Element and lifecycle waits, synthetic notification waits and concurrent unnamed MCP timers. 0.19.0, 0.36.0–0.38.0, 0.142.0, 0.158.0
-- [x] 0.174.0 surface dismissal fixture — Five runs timed out with a fixed delay. Five retries passed after waiting for the second menu read. The five-second driver deadline and menu assertions are unchanged.
+- [x] 0.174.0 surface dismissal fixture — Five runs timed out with a fixed delay. Five retries passed after waiting for the second menu read. The full run also passed with the same five-second driver deadline and menu assertions.
 - [x] 0.173.0 window and surface events passed together on retry after errors in both preceding full runs.
 - [ ] Verify cancellation during desktop actions, mixed blocking calls, disconnect recovery and live timing.
 
