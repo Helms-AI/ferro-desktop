@@ -113,7 +113,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.167.0 settings recovery — Invalid values preserved previous settings. Writes refused foreign databases, corrupt files, unsafe modes, hard links and symlinks. Separate home directories remained isolated.
 - [x] 0.168.0 saved walk limits — Both MCP profiles passed macOS configuration, reset and rejection checks. Twelve live comparisons passed for ordinary, full and filtered reads, including explicit overrides.
 - [x] 0.168.0 macOS window trees — Close, zoom and minimize controls matched pinned Cua on subrole, label, enabled state, actions and depth in the test window.
-- [ ] **Working now · Settings regression checks** — Verify packaging, session persistence and the complete window tree suite.
+- [ ] **Working now · Settings regression checks** — Recheck missing WebKit observations and truncation details in isolation. Native comparisons and 50 session and interoperability tests passed.
 - [ ] Compare mixed screenshot and tree changes in one request, including failure and session isolation.
 - [ ] Verify cursor settings, recovery and other platforms.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
@@ -183,8 +183,8 @@ published archives separately from development results.
 | 0.168.0 | Twelve live macOS comparisons passed after correcting title bar controls and saved depth handling. | Broader regression checks are running. |
 
 On December 30, agent-desktop remained at 433a9ca. Cua reached
-[df7e742a](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...df7e742ad1e9110cfe0e176da13aa8c9af76c724),
-420 commits ahead of the pin. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
+[9f80b56b](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...9f80b56b04994518299b38dd099fcb8e011dcd07),
+422 commits ahead of the pin. The two newest commits affect spacesd. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
 [Driver change 11468](https://github.com/trycua/cua/pull/11468) adds macOS
 lock-state and Open/Save panel lookup behavior to verify separately
