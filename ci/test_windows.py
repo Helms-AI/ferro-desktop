@@ -299,6 +299,49 @@ class Windows(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
                          os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
                          "The Cua reference runs only on disposable hosted Windows")
+    def test_cua_desktop_metadata(self) -> None:
+        pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
+        frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+            "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
+            json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"})]
+        modes = ("display","pointer")
+        for index,mode in enumerate(modes,start=2):
+            frames.append(json.dumps({"jsonrpc":"2.0","id":index,"method":"tools/call",
+                                     "params":{"name":"get_desktop_state","arguments":{"metadata_only":mode}}}))
+        payload = ("\n".join(frames)+"\n").encode()
+        reference: list[str] = []
+        summaries: list[str] = []
+        for command in ([pin,"mcp","--direct","--legacy-mcp"],[self.binary,"mcp"]):
+            output = subprocess.check_output(command,input=payload,timeout=20)
+            replies = [json.loads(line) for line in output.splitlines()]
+            for index,mode in enumerate(modes,start=2):
+                reply = next(msg for msg in replies if msg.get("id")==index)
+                self.assertIn("result",reply,command[0].name)
+                data = reply["result"]["structuredContent"]
+                if mode=="display":
+                    self.assertGreater(data["width"],0)
+                    self.assertGreater(data["height"],0)
+                    self.assertGreater(data["scale_factor"],0)
+                else:
+                    self.assertEqual((data["x"],data["y"]),self.pointer)
+                if command[0]==pin:
+                    reference.append(json.dumps(data,sort_keys=True))
+                    summaries.append(reply["result"]["content"][0]["text"])
+                else:
+                    self.assertEqual(data,json.loads(reference[index-2]))
+                    self.assertEqual(reply["result"]["content"],[{"type":"text","text":summaries[index-2]}])
+        for mode,expected,summary in zip(modes,reference,summaries,strict=True):
+            for prefix in (["call","get_desktop_state"],["get_desktop_state"]):
+                actual = json.loads(self.cli(self.binary,*prefix,json.dumps({"metadata_only":mode})))
+                self.assertEqual(actual,json.loads(expected))
+                self.assertEqual(self.cli(self.binary,*prefix,"--text",json.dumps({"metadata_only":mode})).strip(),summary)
+        for raw in ('{}','{"metadata_only":false}','{"metadata_only":"display","include_screenshot":true}'):
+            self.assertEqual(subprocess.run([self.binary,"call","get_desktop_state",raw],
+                                            capture_output=True,timeout=8).returncode,2)
+
+    @unittest.skipUnless(os.environ.get("GITHUB_ACTIONS")=="true" and
+                         os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted",
+                         "The Cua reference runs only on disposable hosted Windows")
     def test_cua_window_inventory(self) -> None:
         pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
         frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
@@ -1043,7 +1086,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.76.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.77.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -1073,7 +1116,7 @@ class Windows(unittest.TestCase):
                 for bad in ({"include_text":1},{"extra":True},{"session":"../invalid"}):
                     invalid = json.dumps({"name":"clipboard_read","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",invalid))["error"]["code"],-32602)
-                self.assertEqual({t["name"] for t in tools},{"desktop_version","list_windows","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
+                self.assertEqual({t["name"] for t in tools},{"desktop_version","list_windows","get_desktop_state","clipboard_read","desktop_clipboard_get","desktop_scroll","desktop_scroll_to","desktop_list_displays","desktop_list_windows","desktop_list_surfaces","desktop_list_apps","desktop_snapshot","desktop_find","desktop_get","desktop_is","desktop_set_value","desktop_clear","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_focus","desktop_expand","desktop_collapse","desktop_wait"})
                 event = json.dumps({"name":"desktop_wait","arguments":{"app":"AbsentFerroFixture.exe","event":"app-terminated","timeout":1500}})
                 missing = json.loads(call("tools/call",event))["result"]["structuredContent"]["data"]
                 self.assertTrue(missing["target_unresolved"])

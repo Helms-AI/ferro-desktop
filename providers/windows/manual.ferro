@@ -41,6 +41,15 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_list_apps" {
         return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Supply the executable name or omit to enumerate visible apps.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
     }
+    if tool == "get_desktop_state" {
+        return HelpPage {
+            path:"get_desktop_state", usage:"ferro-desktop call get_desktop_state '{\"metadata_only\":\"display\"}'",
+            options:"Choose display or pointer for metadata_only. Optional session label. Use --text for a readable summary.",
+            argv:"[\"ferro-desktop\",\"call\",\"get_desktop_state\",\"{\\\"metadata_only\\\":\\\"display\\\"}\"]",
+            output:"Primary display dimensions and scale or pointer coordinates in physical pixels.",
+            effects:"Reads display or pointer metadata without capturing an image."
+        }
+    }
     if tool == "list_windows" {
         return HelpPage {
             path:"list_windows", usage:"ferro-desktop call list_windows '{}'",
