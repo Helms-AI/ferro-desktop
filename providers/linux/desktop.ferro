@@ -13,7 +13,7 @@ pub struct References {
 pub fn empty_refs() -> References { References { marker:Ptr.null(), since:0u64, root: Ptr.null(), id: "", window: Ptr.null(), instance: "", targets: Ptr.null(), labels: Ptr.null() } }
 pub fn close_connection(mut refs: References) { close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.66.0" }
+pub fn product_version() -> str { "0.67.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = tool_schema("desktop_list_apps", "List applications on the AT-SPI bus", "{\"app\":{\"type\":\"string\"}}", false)
@@ -65,7 +65,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     if name == "desktop_clipboard_get" {
         let files: bool = false
-        if !x11_clipboard_args(member(params,"arguments"),mut files) { return rpc_error(request.id,32602u32,"Expected text or file_urls format") }
+        if !clipboard_get_args(member(params,"arguments"),mut files) { return rpc_error(request.id,32602u32,"Expected text or file_urls format") }
         return tool_result(request,linux_clipboard("clipboard-get",files))
     }
     if name == "desktop_mouse_move" {
@@ -141,12 +141,8 @@ pub fn linux_arguments(command: str, count: u64, first: u64, session: str, heade
     }
     if command == "clipboard-clear" && count == 1u64 { return linux_clipboard(command,false) }
     if command == "clipboard-get" {
-        if count == 1u64 { return linux_clipboard(command,false) }
-        let arg: str = std.sys.Env.raw_arg(start)
-        let format: str = ""
-        if count == 2u64 && arg.len() > 9u64 && fragment(arg,0u64,9u64) == "--format=" { format = fragment(arg,9u64,arg.len()) }
-        if count == 3u64 && arg == "--format" { format = std.sys.Env.raw_arg(start + 1u64) }
-        if x11_file_format(format) || x11_text_format(format) { return linux_clipboard(command,x11_file_format(format)) }
+        let format: str = clipboard_cli_format(start,count - 1u64)
+        if clipboard_file_format(format) || clipboard_text_format(format) { return linux_clipboard(command,clipboard_file_format(format)) }
         return ""
     }
     if command == "list-displays" && count == 1u64 { return linux_displays() }

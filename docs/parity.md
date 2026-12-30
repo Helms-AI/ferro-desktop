@@ -1406,3 +1406,16 @@ multi-process launchers, overlapping window classes, desktop file
 symlinks, localized entries, missing window providers, race handling,
 restricted process visibility and native Wayland remain open. Never
 use a desktop entry or client-supplied PID to grant control.
+
+### Windows Unicode clipboard read
+
+The Windows provider borrows CF_UNICODETEXT and converts up to one
+million UTF-16 units. The CLI and MCP share format parsing with Linux.
+Only text is enabled on Windows. The hosted Windows.test_clipboard_get
+fixture requires a fresh, empty disposable clipboard. It checks missing
+text, lock contention, recovery, Unicode against the agent-desktop pin,
+invalid MCP input and the clipboard sequence after repeated reads.
+
+Open gaps include owner responsiveness, sequence changes during reads,
+deadline and cancellation behavior, malformed and oversized payload
+fixtures, image and file formats, writes, clearing and Cua clipboard APIs.

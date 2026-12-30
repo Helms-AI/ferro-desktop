@@ -41,6 +41,15 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_list_apps" {
         return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Supply the executable name or omit to enumerate visible apps.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
     }
+    if tool == "desktop_clipboard_get" {
+        return HelpPage {
+            path:"clipboard-get", usage:"ferro-desktop clipboard-get [--format text]",
+            options:"Read up to one million UTF-16 units of Unicode text.",
+            argv:"[\"ferro-desktop\",\"clipboard-get\"]",
+            output:"Read data.text. Missing text returns data.found false.",
+            effects:"Reads private clipboard contents. Request only when authorized."
+        }
+    }
     if tool == "desktop_list_displays" {
         return HelpPage { path: "list-displays", usage: "ferro-desktop list-displays", options: "No arguments. Use in the active Windows desktop session.", argv: "[\"ferro-desktop\",\"list-displays\"]", output: "data[] contains id, is_primary, bounds in physical pixels and scale (effective DPI / 96). Primary first, then ID. Origins may be negative. Refresh after display changes.", effects: "Reads monitor geometry without capturing pixels or moving focus or the pointer." }
     }

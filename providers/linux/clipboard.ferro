@@ -16,37 +16,6 @@ pub struct SelectionRead {
     pub property: u64,
 }
 
-pub fn x11_text_format(value: str) -> bool {
-    value == "text" || value == "plaintext" || value == "plain_text"
-}
-
-pub fn x11_clipboard_args(raw: str, mut files: bool) -> bool {
-    if raw == "" { return true }
-    let first: u64 = whitespace(raw, 0u64)
-    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
-    let end: u64 = value_end(raw, first, 0u64)
-    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
-    let key: u64 = whitespace(raw, first + 1u64)
-    if key == end - 1u64 { return true }
-    let stop: u64 = string_end(raw, key)
-    if decode_target(fragment(raw, key, stop)) != "format" { return false }
-    let start: u64 = whitespace(raw, whitespace(raw, stop) + 1u64)
-    if raw.byte(start) != 34u8 { return false }
-    let finish: u64 = string_end(raw, start)
-    let value: str = decode_target(fragment(raw,start,finish))
-    files = x11_file_format(value)
-    whitespace(raw, finish) == end - 1u64 && (files || x11_text_format(value))
-}
-
-pub fn x11_clipboard_success(data: str) -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"clipboard-get\",\"data\":${data}}"
-}
-
-pub fn x11_missing(files: bool) -> str {
-    if files { return x11_clipboard_success("{\"type\":\"file_urls\",\"found\":false}") }
-    x11_clipboard_success("{\"type\":\"text\",\"found\":false}")
-}
-
 pub fn x11_read_failed() -> str {
     linux_failure("clipboard-get", "ACTION_FAILED", "Clipboard owner changed or requested selection was unavailable")
 }
@@ -122,7 +91,7 @@ pub fn x11_transfer(query: SelectionRead, event: Ptr, start: u64, buffer: Ptr) -
 pub fn x11_utf8_result(data: Ptr, total: u64) -> str {
     if g_utf8_validate(data,total.to_i64(),Ptr.null()) == 0i32 { return x11_read_failed() }
     let value: str = quoted(Ptr.to_str(data))
-    x11_clipboard_success("{\"type\":\"text\",\"text\":${value}}")
+    clipboard_get_success("{\"type\":\"text\",\"text\":${value}}")
 }
 
 pub fn x11_preferred_target(query: SelectionRead, atoms: Ptr, count: u64) -> u64 {
@@ -157,7 +126,7 @@ pub fn x11_targets(query: SelectionRead, event: Ptr, start: u64, mut catalog: Cl
     let target: u64 = if valid { x11_preferred_target(query,atoms,count) } else { 0u64 }
     if !atoms.is_null() { let _ = XFree(atoms) }
     if !valid || XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
-    if target == 0u64 || (catalog.enabled && (!catalog.include_text || target != XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32))) { return x11_missing(query.files) }
+    if target == 0u64 || (catalog.enabled && (!catalog.include_text || target != XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32))) { return clipboard_missing(query.files) }
     let chosen: SelectionRead = SelectionRead {
         display: query.display, window: query.window, selection: query.selection,
         owner: query.owner, files: query.files, target: target, property: query.property,
@@ -174,7 +143,7 @@ pub fn x11_wait_selection(query: SelectionRead, event: Ptr, start: u64, listing:
         if stat_field(event,32u64,8u64) != query.window || stat_field(event,40u64,8u64) != query.selection || stat_field(event,48u64,8u64) != query.target { continue }
         if XGetSelectionOwner(query.display, query.selection) != query.owner { return x11_read_failed() }
         let property: u64 = stat_field(event,56u64,8u64)
-        if property == 0u64 { return x11_missing(query.files) }
+        if property == 0u64 { return clipboard_missing(query.files) }
         if property != query.property { return x11_read_failed() }
         if listing { return x11_targets(query,event,start,mut catalog) }
         let buffer: Ptr = g_string_sized_new(256u64)
@@ -189,7 +158,7 @@ pub fn x11_read_clipboard(display: Ptr, files: bool, mut catalog: ClipboardCatal
     let selection: u64 = XInternAtom(display, "CLIPBOARD".as_cstr(), 0i32)
     let owner: u64 = XGetSelectionOwner(display, selection)
     if owner == 0u64 && catalog.enabled { return x11_read_failed() }
-    if owner == 0u64 { return x11_missing(files) }
+    if owner == 0u64 { return clipboard_missing(files) }
     let window: u64 = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0i32, 0i32, 1u32, 1u32, 0u32, 0u64, 0u64)
     if window == 0u64 { return x11_read_failed() }
     let query: SelectionRead = SelectionRead {

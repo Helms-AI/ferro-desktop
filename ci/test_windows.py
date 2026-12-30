@@ -818,11 +818,23 @@ class Windows(unittest.TestCase):
                          "Only a disposable hosted runner may seed a clipboard")
     def test_clipboard_get(self) -> None:
         self.assertEqual(self.user.CountClipboardFormats(),0,"A fresh test clipboard is required")
+        empty = json.loads(self.cli(self.binary,"clipboard-get"))
+        self.assertEqual(empty["data"],{"type":"text","found":False})
+        self.assertIn("UTF-16",self.cli(self.binary,"clipboard-get","--help"))
+        self.assertTrue(self.user.OpenClipboard(None))
+        try:
+            busy = subprocess.run([self.binary,"clipboard-get"],capture_output=True,timeout=5)
+            self.assertNotEqual(busy.returncode,0)
+            self.assertEqual(json.loads(busy.stdout)["error"]["code"],"ACTION_FAILED")
+        finally:
+            self.assertTrue(self.user.CloseClipboard())
         expected = 'Ferro "雪" 🌐'
         with tempfile.TemporaryDirectory() as home:
-            script = ("import tkinter as tk; r=tk.Tk(); r.withdraw(); r.clipboard_clear(); "
-                      "r.clipboard_append("+repr(expected)+"); r.update(); r.destroy()")
-            subprocess.run([sys.executable,"-c",script],check=True,timeout=10)
+            script = ("Add-Type -AssemblyName System.Windows.Forms; "
+                      "[System.Windows.Forms.Clipboard]::SetText($env:FIXTURE_TEXT)")
+            subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Sta","-Command",script],
+                           env={**os.environ,"FIXTURE_TEXT":expected},check=True,timeout=15)
+            self.assertTrue(self.user.IsClipboardFormatAvailable(13))
             sequence = self.user.GetClipboardSequenceNumber()
             env = {**os.environ,"AGENT_DESKTOP_HOME":home,"DO_NOT_TRACK":"1"}
             for args in ([],["--format","text"],["--format=plaintext"]):
@@ -841,7 +853,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.66.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.67.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
