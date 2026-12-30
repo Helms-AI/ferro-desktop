@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed app launch** — Verify delayed first-window selection across the launch suite and check that embedded launch still returns immediately for a running app. [Current checks](#interfaces-and-runtime)
+> **Working now · Duplicate app instances** — Compare two running copies with the same name and bundle ID. Check which process is selected and whether a refusal preserves the previous selection. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -164,6 +164,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.184.0 — Marketplace 0.103.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks and five packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.183.0 — Marketplace 0.102.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks and five packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.182.0 — Marketplace 0.101.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and four packed app tests. Linux and Windows binaries matched CI.
 - [x] Installed 0.181.0 — Marketplace 0.100.0 passed clean installation, 65-tool discovery, two clipboard header checks eight settings and session checks and both packed app tests. Linux and Windows binaries matched CI.
@@ -204,7 +205,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.184.0 embedded launch — The exact-name API still rejects paths. All four launch tests and five packed app tests passed.
 - [x] 0.184.0 launch regression — All 231 macOS tests passed together in 298 seconds.
 - [x] 0.185.0 packed macOS launch — A running fixture exposed its first window after two seconds. Pinned Cua and Ferro selected the original PID by bundle ID.
-- [ ] **Working now · Packed app launch** — Check launch regressions, then compare ambiguous instances and localized names with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [x] 0.185.0 focused checks — Five launch tests, five packed app tests and 53 interoperability and session tests passed.
+- [x] 0.185.0 regression — All 231 macOS tests passed together in 303 seconds. Linux and Windows passed in PR CI.
+- [ ] **Working now · Duplicate app instances** — Compare launch by name and bundle ID with [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/apps/mod.rs#L644-L665).
+- [ ] Packed launch by localized name — Compare localized display names and equally ranked matches.
+- [ ] Packed launch restrictions — Verify [host app protection](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/platform-macos/src/os/launch.rs#L129-L135) and [remote-debugging flag refusal](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L41-L55) using inert fixtures. Check that rejection preserves the current selection.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -220,9 +225,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.102.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.102.0) carries 0.183.0 via [#214](https://github.com/Helms-AI/ferro-marketplace/pull/214) and [#215](https://github.com/Helms-AI/ferro-marketplace/pull/215). The installed headers and runtimes matched. Eight settings and session checks and five packed app tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#166](https://github.com/Helms-AI/ferro-desktop/pull/166) merged in order after required checks. The newest runtime on main is 0.184.0.
-- **Verification in progress** — [0.184.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52860622268) and 0.185.0 launch regression checks.
+- **Marketplace** — [0.103.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.103.0) carries 0.184.0 via [#216](https://github.com/Helms-AI/ferro-marketplace/pull/216) and [#217](https://github.com/Helms-AI/ferro-marketplace/pull/217). The installed headers and runtimes matched. Eight settings and session checks and five packed app tests passed.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#167](https://github.com/Helms-AI/ferro-desktop/pull/167) merged in order after required checks. The newest runtime on main is 0.185.0.
+- **Verification in progress** — [0.185.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52862057078) is running. All 231 local macOS tests passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3642,3 +3647,5 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 ## 0.185.0 — Delayed first window
 
 [The paired test](../ci/test_launch.py) starts a private app and waits for its readiness signal. The app displays a window after two seconds. Pinned Cua selected its PID. Ferro initially returned “No process to select yet.” With the same 3.75-second allowance as a new process, Ferro selected the original PID and retained it on the next list call. The embedded launch path keeps its immediate check for running applications.
+
+[PR #167](https://github.com/Helms-AI/ferro-desktop/pull/167) merged after all five checks passed. Duplicate instance selection is next.
