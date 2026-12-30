@@ -17,15 +17,27 @@ pub fn encode_capture(data: Ptr) -> str {
 }
 
 pub fn encode_png(image: Ptr, mut shot: Captured) -> i32 {
+    encode_pixels(image,0u64,mut shot)
+}
+
+pub fn encode_pixels(image: Ptr, quality: u64, mut shot: Captured) -> i32 {
     if image.is_null() { return -12i32 }
     let width: u64 = CGImageGetWidth(image)
     let height: u64 = CGImageGetHeight(image)
     if height == 0u64 || width == 0u64 || width > 100000000u64 / height { return -12i32 }
     let data: Ptr = CFDataCreateMutable(Ptr.null(), 0i64)
     if data.is_null() { return -12i32 }
-    let dest: Ptr = CGImageDestinationCreateWithData(data, ns_string("public.png"), 1u64, Ptr.null())
+    let kind: str = if quality == 0u64 { "public.png" } else { "public.jpeg" }
+    let options: Ptr = Ptr.null()
+    if quality != 0u64 {
+        options = new_map()
+        let number: Ptr = boxed_double(objc_getClass("NSNumber".as_cstr()),selector("numberWithDouble:"),quality.to_f64() / 100.0)
+        if options.is_null() || number.is_null() { CFRelease(data); return -12i32 }
+        put(options,"kCGImageDestinationLossyCompressionQuality",number)
+    }
+    let dest: Ptr = CGImageDestinationCreateWithData(data, ns_string(kind), 1u64, Ptr.null())
     if dest.is_null() { CFRelease(data); return -12i32 }
-    CGImageDestinationAddImage(dest, image, Ptr.null())
+    CGImageDestinationAddImage(dest, image, options)
     let ok: u8 = CGImageDestinationFinalize(dest)
     CFRelease(dest)
     if ok == 0u8 || CFDataGetLength(data) > 67108864i64 || CFDataGetLength(data) < 24i64 {
@@ -147,7 +159,7 @@ pub fn window_capture(q: CaptureQuery, mut shot: Captured) -> i32 {
     let after: Captured = empty_capture()
     let status: i32 = -7i32
     if inspect_window(id, mut after) && after.owner.pid == shot.owner.pid && after.owner.instance == shot.owner.instance && after.owner.title == shot.owner.title && same_frame(shot.bounds, after.bounds) {
-        status = encode_window(image, q.maximum, mut shot)
+        status = encode_window(image, q.maximum, q.jpeg_quality, mut shot)
     }
     CFRelease(image)
     status
@@ -247,13 +259,13 @@ pub fn rect_json(rect: ScreenRect) -> str {
     "{\"x\":${x},\"y\":${y},\"width\":${w},\"height\":${h}}"
 }
 
-pub fn encode_window(image: Ptr, limit: u64, mut shot: Captured) -> i32 {
+pub fn encode_window(image: Ptr, limit: u64, quality: u64, mut shot: Captured) -> i32 {
     let width: u64 = CGImageGetWidth(image)
     let height: u64 = CGImageGetHeight(image)
     shot.original_width = width
     shot.original_height = height
     let edge: u64 = if width > height { width } else { height }
-    if limit == 0u64 || edge <= limit { return encode_png(image, mut shot) }
+    if limit == 0u64 || edge <= limit { return encode_pixels(image,quality,mut shot) }
     if height == 0u64 || width == 0u64 || width > 100000000u64 / height { return -12i32 }
     let w: u64 = (width * limit + edge / 2u64) / edge
     let h: u64 = (height * limit + edge / 2u64) / edge
@@ -269,7 +281,7 @@ pub fn encode_window(image: Ptr, limit: u64, mut shot: Captured) -> i32 {
     let scaled: Ptr = CGBitmapContextCreateImage(ctx)
     CFRelease(ctx)
     if scaled.is_null() { return -12i32 }
-    let status: i32 = encode_png(scaled, mut shot)
+    let status: i32 = encode_pixels(scaled,quality,mut shot)
     CFRelease(scaled)
     status
 }

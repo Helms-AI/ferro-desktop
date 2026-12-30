@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.175.0
+
+- Request PNG or JPEG in macOS `get_window_state` over CLI or MCP.
+  JPEG quality accepts 1 through 95 and defaults to 85. Read
+  `screenshot_mime_type` before decoding the CLI's `screenshot_png_b64`.
+  JPEG responses omit the action capture ID. PNG remains the default.
+
 ## 0.174.0
 
 - Stop polling for macOS field changes when the write verification
