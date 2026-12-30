@@ -140,3 +140,23 @@ pub fn linux_write(obj: Ptr, command: str, input: str) -> str {
     }
     semantic_delivery(command, "EditableText.SetTextContents", verified, false)
 }
+
+extern fn isatty(fd: i32) -> i32
+pub struct FieldBuffer {
+    pub base: Ptr,
+    pub capacity: u64,
+}
+extern fn readv(fd: i32, mut slot: FieldBuffer, count: i32) -> i64
+
+pub fn field_buffer() -> Ptr {
+    if isatty(0i32) != 0i32 { return Ptr.null() }
+    g_malloc0(131073u64)
+}
+pub fn release_field_buffer(buffer: Ptr) { g_free(buffer) }
+pub fn field_read(output: Ptr, capacity: u64) -> i64 {
+    let slot: FieldBuffer = FieldBuffer { base: output, capacity: capacity }
+    readv(0i32,mut slot,1i32)
+}
+pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
+    g_utf8_validate(buffer,size.to_i64(),Ptr.null()) != 0i32
+}

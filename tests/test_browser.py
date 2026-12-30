@@ -201,6 +201,20 @@ class Browser(unittest.TestCase):
         tree = json.loads(raw)["data"]["tree"]
         self.assertEqual(reference(tree, "textfield", "Private field"), "")
 
+    def test_field_stdin(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        self.assertTrue(reference(tree, "textfield", "Search catalog"))
+        snap = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture"))
+        field = reference(snap["data"]["tree"], "textfield", "Search catalog")
+        self.assertTrue(field)
+        run_driver("focus", field)
+        for value in ("private-query Δ", "", "--timeout-ms=10"):
+            result = run_driver("set-value", field, "--timeout-ms=500", "--stdin", stdin=value)
+            self.assertNotIn("private-query", result)
+            self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], value)
+        run_driver("set-value", field, "--", "--stdin")
+        self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], "--stdin")
+
     def test_cli_search(self) -> None:
         deadline = time.monotonic() + 5
         field = ""

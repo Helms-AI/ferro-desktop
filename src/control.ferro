@@ -28,11 +28,12 @@ pub struct ControlArgs {
     pub token: str,
     pub value: str,
     pub has_value: bool,
+    pub piped: bool,
     pub timeout: str,
 }
 
 pub fn control_args(token: str, value: str) -> ControlArgs {
-    ControlArgs { token: token, value: value, has_value: false, timeout: "" }
+    ControlArgs { token: token, value: value, has_value: false, piped: false, timeout: "" }
 }
 
 pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {
@@ -170,6 +171,12 @@ pub fn timed_ref_args(command: str, start: u64, limit: u64, mut input: ControlAr
     while i < limit {
         let arg: str = std.sys.Env.raw_arg(i)
         i = i + 1u64
+        if command == "set-value" && arg == "--stdin" {
+            if input.has_value { return false }
+            input.piped = true
+            input.has_value = true
+            continue
+        }
         if command == "set-value" && arg == "--" && token != "" && !input.has_value && i < limit {
             if i + 1u64 != limit { return false }
             input.value = std.sys.Env.raw_arg(i)
@@ -216,4 +223,25 @@ pub fn disabled_deadline(command: str, budget: u64) -> str {
 
 pub fn waits_for_enablement(command: str) -> bool {
     command == "click" || choice_command(command) || command == "clear" || command == "set-value"
+}
+
+pub fn field_input_error(message: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"set-value\",\"error\":{\"code\":\"INVALID_ARGS\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub fn read_field_input(buffer: Ptr, mut args: ControlArgs) -> str {
+    if buffer.is_null() { return field_input_error("--stdin requires a pipe or redirected file") }
+    let size: u64 = 0u64
+    while size <= 131072u64 {
+        let count: i64 = field_read(Ptr.from_u64(buffer.to_u64()+size),131073u64-size)
+        if count < 0i64 { return field_input_error("Could not read text from stdin") }
+        if count == 0i64 {
+            if !field_utf8(buffer,size) { return field_input_error("stdin must contain valid UTF-8 text without NUL bytes") }
+            args.value = Ptr.to_str(buffer)
+            if args.value.len() != size { return field_input_error("stdin text cannot contain NUL bytes") }
+            return ""
+        }
+        size = size+count.to_u64()
+    }
+    field_input_error("stdin text exceeds the 128 KiB limit")
 }

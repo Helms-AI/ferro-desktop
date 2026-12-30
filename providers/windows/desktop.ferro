@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.105.0" }
+pub fn product_version() -> str { "0.106.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -218,7 +218,10 @@ pub fn main() -> u8 {
     } else if timed_reference(command) {
         let args: ControlArgs = control_args("","")
         if !timed_ref_args(command,start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
-        response = win_resolve(session,command,args,headed,mut refs)
+        let buffer: Ptr = if args.piped { field_buffer() } else { Ptr.null() }
+        let error: str = if args.piped { read_field_input(buffer,mut args) } else { "" }
+        response = if error == "" { win_resolve(session,command,args,headed,mut refs) } else { error }
+        if !buffer.is_null() { release_field_buffer(buffer) }
     } else if command == "get" || command == "is" || win_mutation(command) {
         if count <= start { return help_error() }
         let token: str = std.sys.Env.raw_arg(start)

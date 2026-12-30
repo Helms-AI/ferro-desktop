@@ -111,3 +111,25 @@ pub fn win_write(walk: WinWalk, mut refs: References) -> str {
     let _ = LocalFree(wide)
     result
 }
+
+extern fn GetStdHandle(kind: i32) -> Ptr
+extern fn GetFileType(handle: Ptr) -> u32
+extern fn ReadFile(handle: Ptr, output: Ptr, size: u32, mut count: u32, overlapped: Ptr) -> i32
+
+pub fn field_buffer() -> Ptr {
+    let kind: u32 = GetFileType(GetStdHandle(-10i32))
+    if kind != 1u32 && kind != 3u32 { return Ptr.null() }
+    LocalAlloc(64u32,131073u64)
+}
+pub fn release_field_buffer(buffer: Ptr) { let _ = LocalFree(buffer) }
+pub fn field_read(output: Ptr, capacity: u64) -> i64 {
+    let count: u32 = 0u32
+    if ReadFile(GetStdHandle(-10i32),output,capacity.to_u32(),mut count,Ptr.null()) == 0i32 {
+        if GetLastError() == 109u32 { return 0i64 }
+        return -1i64
+    }
+    count.to_u64().to_i64()
+}
+pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
+    size == 0u64 || MultiByteToWideChar(65001u32,8u32,buffer,size.to_i64().to_i32(),Ptr.null(),0i32) > 0i32
+}

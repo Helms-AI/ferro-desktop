@@ -1959,6 +1959,16 @@ class LinuxDesktop(unittest.TestCase):
                                           (["clear","--timeout-ms","500",token],"")):
                         self.assertEqual(json.loads(run(*args))["data"]["disposition"]["delivery"],"delivered_verified")
                         self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],expected)
+                    for raw in (b"private-marker\xff",b"private-marker\x00",b"x"*131073,"private-marker Δ".encode(),b""):
+                        piped = subprocess.run([binary,"set-value",token,"--stdin"],input=raw,env=env,
+                                               capture_output=True,timeout=8)
+                        self.assertNotIn(b"private-marker",piped.stdout+piped.stderr)
+                        if raw in (b"","private-marker Δ".encode()):
+                            self.assertEqual(piped.returncode,0)
+                            self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],raw.decode())
+                        else:
+                            self.assertEqual(json.loads(piped.stdout)["error"]["code"],"INVALID_ARGS")
+                            self.assertEqual(json.loads(run("get",token,"--property","value"))["data"]["value"],"")
                     disabled = tree["children"][0]["children"][1]["ref_id"]
                     for ms in ("0","90"):
                         attempt = json.loads(run("--headed","focus",disabled,"--timeout-ms="+ms))["data"]

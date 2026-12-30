@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.106.0
+
+- Read field text from a pipe or file with set-value --stdin.
+  Reject malformed and oversized input before dispatch and omit
+  field text from CLI receipts.
+
 ## 0.105.0
 
 - Carry explicit wait budgets separately from field content on set-value
