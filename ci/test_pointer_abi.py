@@ -72,6 +72,29 @@ class PointerABI(unittest.TestCase):
                     self.assertEqual(error["code"],"ACTION_NOT_SUPPORTED" if prefix else "POLICY_DENIED")
                     self.assertEqual(error["disposition"]["delivery"],"not_delivered")
 
+            wheel=["mouse-wheel","--x","90","--y","50"]
+            for binary in (pin,desktop):
+                denied=subprocess.run([binary,*wheel],cwd=stage,env=env,timeout=10,text=True,capture_output=True)
+                self.assertEqual(denied.returncode,1)
+                self.assertEqual(json.loads(denied.stdout)["error"]["code"],"POLICY_DENIED")
+            for dx,dy,key in [(0,-3,"default"),(11.5,0,"horizontal")]:
+                options=["--dx","11.5","--modifiers","cmd"] if dx else []
+                inputs={"dx":11.5,"modifiers":["meta"]} if dx else {}
+                driven={**env,"CHECK_WHEEL":key}
+                result=subprocess.check_output([desktop,"--headed",*wheel,*options],cwd=stage,env=driven,timeout=10,text=True)
+                data=json.loads(result)["data"]
+                self.assertEqual((data["dx"],data["dy"]),(dx,dy))
+                self.assertEqual(data["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+                rpc_wheel={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_mouse_wheel",
+                           "arguments":{"x":90,"y":50,**inputs}}}
+                reply=subprocess.check_output([desktop,"--headed","mcp"],cwd=stage,env=driven,timeout=10,
+                                              input=json.dumps(rpc_wheel)+"\n",text=True)
+                self.assertEqual(json.loads(reply)["result"]["structuredContent"]["data"],data)
+            for delta in ("0","1000.5","NaN"):
+                failed=subprocess.run([desktop,"--headed",*wheel,"--dy",delta],
+                                      cwd=stage,env=env,timeout=10,text=True,capture_output=True)
+                self.assertEqual(json.loads(failed.stdout)["error"]["code"],"INVALID_ARGS")
+
             click=["mouse-click","--xy","40,50","--button","right","--count","2","--modifiers","shift"]
             for binary in (pin,desktop):
                 denied=subprocess.run([binary,*click],cwd=stage,env=env,timeout=10,text=True,capture_output=True)

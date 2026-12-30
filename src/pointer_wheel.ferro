@@ -1,0 +1,70 @@
+namespace desktop;
+
+pub struct WheelOptions {
+    pub x: str, pub y: str, pub dx: str, pub dy: str, pub flags: u64,
+}
+
+pub fn new_wheel() -> WheelOptions {
+    WheelOptions { x:"", y:"", dx:"", dy:"", flags:0u64 }
+}
+
+pub fn mouse_wheel_schema() -> str {
+    let coordinates: str = "\"x\":{\"type\":\"number\",\"description\":\"Absolute X coordinate for wheel event; write a negative value with = (--x=-100)\"},\"y\":{\"type\":\"number\",\"description\":\"Absolute Y coordinate for wheel event; write a negative value with = (--y=-100)\"}"
+    let lines: str = "\"dx\":{\"default\":0.0,\"type\":\"number\",\"description\":\"Horizontal wheel lines; positive scrolls right, negative scrolls left\"},\"dy\":{\"type\":\"number\",\"description\":\"Vertical wheel lines; positive scrolls up, negative scrolls down (default -3 when --dx is absent, else 0)\"}"
+    let keys: str = "\"modifiers\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Held modifiers: shift, meta, ctrl, alt (repeatable; cmd is accepted)\"}"
+    "{\"name\":\"desktop_mouse_wheel\",\"description\":\"Scroll at a screen point with --headed. Inspect the application to verify the effect.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{${coordinates},${lines},${keys}},\"required\":[\"x\",\"y\"],\"additionalProperties\":false}}"
+}
+
+pub fn read_wheel(args: str, mut wheel: WheelOptions) -> bool {
+    if args.len() < 2u64 || args.byte(0u64) != 123u8 { return false }
+    let i: u64 = whitespace(args,1u64)
+    let modifiers: bool = false
+    while i < args.len() && args.byte(i) == 34u8 {
+        let end: u64 = string_end(args,i)
+        let key: str = decode_target(fragment(args,i,end))
+        i = whitespace(args,whitespace(args,end)+1u64)
+        if i >= args.len() { return false }
+        if key == "modifiers" && !modifiers && args.byte(i) == 91u8 {
+            let flags: u64 = 0u64
+            if !read_pointer_modifiers(args,mut i,mut flags) { return false }
+            wheel.flags = flags
+            modifiers = true
+        } else {
+            let stop: u64 = number_end(args,i)
+            if stop > args.len() { return false }
+            let value: str = fragment(args,i,stop)
+            if !coordinate_valid(value) { return false }
+            if key == "x" && wheel.x == "" { wheel.x = value }
+            else if key == "y" && wheel.y == "" { wheel.y = value }
+            else if key == "dx" && wheel.dx == "" { wheel.dx = value }
+            else if key == "dy" && wheel.dy == "" { wheel.dy = value }
+            else { return false }
+            i = stop
+        }
+        i = whitespace(args,i)
+        if i >= args.len() || args.byte(i) != 44u8 { break }
+        i = whitespace(args,i+1u64)
+    }
+    wheel.x != "" && wheel.y != "" && i+1u64 == args.len() && args.byte(i) == 125u8
+}
+
+pub fn wheel_call(request: RequestContext, args: str) -> str {
+    let wheel: WheelOptions = new_wheel()
+    if !read_wheel(args,mut wheel) { return rpc_error(request.id,32602u32,"Expected numeric x and y, optional dx and dy, and distinct modifiers") }
+    tool_result(request,wheel_result(wheel,request.headed))
+}
+
+pub fn wheel_result(wheel: WheelOptions, headed: bool) -> str {
+    if !headed { return reference_error("mouse-wheel","POLICY_DENIED","Physical input requires --headed") }
+    let dx: f64 = if wheel.dx == "" { 0.0 } else { placement_number(wheel.dx) }
+    let dy: f64 = if wheel.dy != "" { placement_number(wheel.dy) } else if dx == 0.0 { -3.0 } else { 0.0 }
+    if (dx == 0.0 && dy == 0.0) || !(dx > -1000.5 && dx < 1000.5 && dy > -1000.5 && dy < 1000.5) {
+        return reference_error("mouse-wheel","INVALID_ARGS","Specify nonzero motion with at most 1000 rounded lines per axis")
+    }
+    let point: ScreenPoint = ScreenPoint { x:placement_number(wheel.x),y:placement_number(wheel.y) }
+    let input: PointerRequest = PointerRequest { point:point,button:0u32,clicks:0u32,flags:wheel.flags,
+        horizontal:wheel_lines(dx),vertical:wheel_lines(dy) }
+    let horizontal: str = screen_number(dx)
+    let vertical: str = screen_number(dy)
+    pointer_at_point("mouse-wheel",input,"\"dx\":${horizontal},\"dy\":${vertical}")
+}

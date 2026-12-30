@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.149.0
+
+- Add headed macOS wheel input with horizontal and vertical deltas,
+  held modifiers and explicit reporting of unverified application effects.
+
 ## 0.148.0
 
 - Add macOS coordinate clicks to the CLI and MCP with explicit headed
