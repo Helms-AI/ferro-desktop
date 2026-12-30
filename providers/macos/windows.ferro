@@ -24,10 +24,17 @@ pub fn dictionary_value(dictionary: Ptr, key: str) -> Ptr {
 
 // Returns an owned CF object only when its type matches the requested attribute.
 pub fn ax_copy(element: Ptr, key: str, expected: u64) -> Ptr {
+    let status: i32 = 0i32
+    copy_attribute(element,key,expected,mut status)
+}
+
+pub fn copy_attribute(element: Ptr, key: str, expected: u64, mut status: i32) -> Ptr {
+    status = 0i32
     if element.is_null() { return Ptr.null() }
     let slot: str = ""
     while slot.len() < 8u64 { slot.push_byte(0u8) }
-    if AXUIElementCopyAttributeValue(element, ns_string(key), slot.as_cstr()) != 0i32 { return Ptr.null() }
+    status = AXUIElementCopyAttributeValue(element, ns_string(key), slot.as_cstr())
+    if status != 0i32 { return Ptr.null() }
     let value: Ptr = Ptr.from_u64(little_word(slot, 0u64))
     if value.is_null() { return Ptr.null() }
     if CFGetTypeID(value) != expected {

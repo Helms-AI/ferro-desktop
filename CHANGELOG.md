@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.177.0
+
+- Recheck the macOS target window once when reading its parent returns
+  a temporary accessibility transport error. Preserve ownership checks
+  and reject changed or persistently unavailable targets.
+
 ## 0.176.0
 
 - Batch structural reads in macOS Cua accessibility trees below the
