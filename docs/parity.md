@@ -2080,3 +2080,21 @@ A failed operation can leave a visible session. A closed session refuses
 later operations until restarted. Timing under a busy transport, expiry
 during actions, complete badge behavior, automatic session activity on
 other platforms and error ordering with multiple invalid fields remain open.
+
+### Cua text-only MCP on macOS arm64 (0.102.0)
+
+[Paired window checks](../ci/test_text_only.py) identify one owned
+fixture window by PID and numeric window ID. With inline screenshots
+requested, both drivers return text, a snapshot ID and no capture ID.
+With an explicit file destination both write PNG bytes while returning
+only text blocks. [Capture checks](../tests/test_capture.py) decode the
+PNG to verify the right window and reject a request with no output.
+[WebKit checks](../tests/test_tokens.py) exercise a link with a text-only
+token and refuse the same token in another session.
+
+The [session probe](../ci/test_mcp_sessions.py) compares 49 responses per
+profile including optional badge selection, omitted fields and invalid
+inputs. The [inventory](surfaces.md) pairs each Cua profile with its own
+Ferro catalog. Only supported window capture is covered. Full desktop
+capture, image resources from future tools, overlays, packed discovery,
+badge rendering and other operating systems remain open.

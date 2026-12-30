@@ -69,6 +69,21 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(len(rows[11]["sessions"]),2)
         self.assertEqual(self.calls(("list_sessions",{})),[{"sessions":[],"next_cursor":None}])
 
+    def test_text_only_profile(self) -> None:
+        listing = '{"jsonrpc":"2.0","method":"tools/list","id":1}\n'
+        def tools(flag: str) -> set[str]:
+            result = json.loads(run_driver("mcp",flag,stdin=listing))["result"]
+            return {tool["name"] for tool in result["tools"]}
+        self.assertEqual(tools("--text-only"),tools("--legacy-mcp"))
+        self.assertNotIn("desktop_screenshot",tools("--text-only"))
+
+    def test_text_only_refuses_implicit_capture(self) -> None:
+        frame = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_window_state",
+                 "arguments":{"pid":2147483647,"window_id":33,"include_accessibility_tree":False,"include_screenshot":True}}}
+        reply = json.loads(run_driver("mcp","--text-only",stdin=json.dumps(frame)+"\n"))["result"]
+        self.assertEqual(reply["structuredContent"]["code"],"invalid_arguments")
+        self.assertEqual([block["type"] for block in reply["content"]],["text"])
+
     def test_reserved(self) -> None:
         for tool in ("start_session","get_session","list_sessions","end_session","get_window_state"):
             bad,listing = self.calls((tool,{"session":"__cua_runtime_reserved"}),("list_sessions",{}))

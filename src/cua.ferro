@@ -70,6 +70,10 @@ pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope
         else if tool == "set_window_frame" { set_window_frame(raw) }
         else if tool == "click" || tool == "set_value" { token_action(tool, raw, scope, persist, refs) }
         else { discover_inventory(tool, if raw == "" { "{}" } else { raw }) }
+    if !image.is_null() && refs.text_only {
+        CFRelease(image)
+        return rpc_result(request,inventory_wire(result))
+    }
     if !image.is_null() {
         let data: str = result.structured
         let text: str = quoted(result.content)

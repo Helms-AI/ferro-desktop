@@ -171,6 +171,18 @@ class Tokens(unittest.TestCase):
         self.assertFalse(result.get("isError"), result)
         self.assertEqual(read_event(self.browser), "fixture://catalog/new active=false")
 
+    def test_text_only_token_click(self) -> None:
+        self.start("--text-only")
+        self.assertFalse(self.request("start_session",session="text").get("isError"))
+        args = {**self.args,"include_screenshot":True}
+        result = self.request("get_window_state",**args,session="text")
+        self.assertEqual([block["type"] for block in result["content"]],["text"])
+        token = link(result["structuredContent"])
+        denied = self.request("click",session="sibling",element_token=token)
+        self.assertEqual(denied["structuredContent"]["refusal"]["code"],"stale_element_token")
+        self.assertFalse(self.request("click",session="text",element_token=token).get("isError"))
+        self.assertEqual(read_event(self.browser),"fixture://catalog/new active=false")
+
     def test_private_session_preserves_cli_handoff(self) -> None:
         self.start("--legacy-mcp","--session","cua-local")
         self.assertFalse(self.request("start_session",session="private").get("isError"))

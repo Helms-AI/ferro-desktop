@@ -151,6 +151,31 @@ class Capture(unittest.TestCase):
             self.assertIn(meta["capture_id"], text["text"])
             self.assertNotEqual(meta["capture_id"], data["capture_id"])
 
+    def test_text_only_tree(self) -> None:
+        base = {"pid":self.owner.pid,"window_id":int(self.red[2:])}
+        for extra in ({},{"include_screenshot":True},{"include_screenshot":False}):
+            reply = json.loads(rpc("get_window_state",{**base,**extra},"--text-only"))["result"]
+            self.assertEqual([block["type"] for block in reply["content"]],["text"])
+            meta = reply["structuredContent"]
+            self.assertIn('AXWindow "Red"',meta["tree_markdown"])
+            self.assertIn("snapshot_id",meta)
+            self.assertNotIn("capture_id",meta)
+            self.assertNotIn("screenshot_png_b64",meta)
+        failed = json.loads(rpc("get_window_state",{**base,"include_screenshot":True,
+                            "include_accessibility_tree":False},"--text-only"))["result"]
+        self.assertTrue(failed["isError"])
+        self.assertEqual([block["type"] for block in failed["content"]],["text"])
+
+    def test_text_only_explicit_file(self) -> None:
+        path = self.directory / "explicit.png"
+        args = {"pid":self.owner.pid,"window_id":int(self.red[2:]),"include_screenshot":True,
+                "include_accessibility_tree":False,"screenshot_out_file":str(path)}
+        reply = json.loads(rpc("get_window_state",args,"--text-only"))["result"]
+        self.assertEqual([block["type"] for block in reply["content"]],["text"])
+        self.assertNotIn("screenshot_png_b64",reply["structuredContent"])
+        self.assertEqual(reply["structuredContent"]["screenshot_file_path"],str(path))
+        self.assertEqual(sample(self.bundle,path.read_bytes())[2],"Red")
+
     def test_cua_tree_default(self) -> None:
         args = {"pid": self.owner.pid, "window_id": int(self.red[2:])}
         reply = json.loads(rpc("get_window_state", args, "--legacy-mcp"))["result"]

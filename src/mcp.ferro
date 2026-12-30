@@ -50,6 +50,10 @@ pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut ref
 
 pub fn serve(session: str, legacy: bool, headed: bool) -> u8 {
     let refs: References = empty_refs()
+    serve_connection(session,legacy,headed,mut refs)
+}
+
+pub fn serve_connection(session: str, legacy: bool, headed: bool, mut refs: References) -> u8 {
     while true {
         match std.sys.Stdio.read_line() {
             .Some(line) => {
