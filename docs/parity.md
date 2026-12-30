@@ -29,12 +29,14 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Apps and windows
 
-- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID and passed the live CLI and MCP deadline comparison.
+- [x] `list-apps` — 0.165.0 recovered from a transient invalid ID. Source and installed builds passed the live CLI and MCP deadline comparison.
 - [x] `list-apps` and `desktop_list_apps` — 0.165.0 reports invalid process IDs and original row indices before filtering. The unfiltered CLI kept the valid application. Complete filtered inventories retain the existing response.
 - [x] `focus-window` and `bring_to_front` — Both 0.164.0 macOS checks passed on fresh windows after initial failures.
 - [x] The 0.164.0 paired CLI and MCP minimize, restore and maximize sequence passed on a fresh fixture. The window event check also passed again.
 - [x] Minimized inventory — Both drivers returned matching rows before, during and after Ferro minimized and restored a macOS fixture in 0.164.0. The sibling remained unchanged.
-- [ ] Verify reference-driven minimized inventory and embedded window operations. The pin timed out reading `AXMinimized`.
+- [x] Installed 0.164.0 — Nine embedded inventory checks, embedded window operations and seven placement checks passed.
+- [x] Installed 0.164.0 — Reference-driven minimized inventory and window state passed separately. Launch, four surface checks and seven SDK checks passed.
+- [ ] Verify stable window state across repeated runs. When run together, both comparisons again failed at the pinned minimize call. The pin previously timed out reading `AXMinimized`.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
 - [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
@@ -128,9 +130,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.83.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.83.0) carries 0.164.0 via [#175](https://github.com/Helms-AI/ferro-marketplace/pull/175) and [#176](https://github.com/Helms-AI/ferro-marketplace/pull/176). A fresh Codex install matched headers and platform runtimes and reported 65 tools.
+- **Marketplace** — [0.84.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.84.0) carries 0.165.0 via [#177](https://github.com/Helms-AI/ferro-marketplace/pull/177) and [#178](https://github.com/Helms-AI/ferro-marketplace/pull/178). A clean Codex install matched headers and platform runtimes, reported 65 tools and passed private clipboard and live app inventory deadline checks.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#147](https://github.com/Helms-AI/ferro-desktop/pull/147) merged in order after required checks. The newest runtime on main is 0.165.0.
-- **Verification in progress** — 0.166.0 configuration read isolation, 0.165.0 package checks and outstanding macOS regressions.
+- **Verification in progress** — 0.166.0 hosted checks, screenshot setting lifetimes and outstanding macOS regressions.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3239,4 +3241,19 @@ The first Linux CI run and the local Windows build failed because the
 shared session parser referenced a macOS-only source file. Moving the
 read argument helper into the shared module fixed the Windows build.
 The macOS paired comparison and all 46 interop and lifecycle tests
-passed again. Linux CI must confirm the correction.
+passed again. Linux CI and the hosted Windows object check passed on the corrected commit.
+
+### Open configuration cases from the Cua reference
+
+In a disposable home, three direct stdio connections confirmed that
+the unnamed screenshot limit survives reconnection, including zero.
+A named override of 808 took precedence over a default of 640. Ending
+and restarting that named session restored 640.
+
+The pinned macOS driver accepted saved element limits of 1–2000,
+depth limits of 1–25 and timeout limits of 100–120000 ms according to
+its validation messages. It accepted decimal strings. Zero, null and
+`default` reset the depth. An invalid timeout rejected the entire update,
+including a valid element limit. A named change to the walk limits
+affected an unnamed read and a later connection. These are reference
+observations. The corresponding Ferro checks remain open.
