@@ -16,7 +16,7 @@ pub fn close_connection(mut refs: References) {
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db); refs.sessions.db = Ptr.null() }
     close_indicator(refs.marker,refs.since); clear_targets(mut refs); if !refs.root.is_null() { g_object_unref(refs.root) } }
 extern fn g_object_unref(obj: Ptr)
-pub fn product_version() -> str { "0.160.0" }
+pub fn product_version() -> str { "0.161.0" }
 pub fn tool_catalog(legacy: bool) -> str {
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let apps: str = app_list_schema()

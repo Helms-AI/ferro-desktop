@@ -80,6 +80,7 @@ pub struct WalkState {
     pub refs: u64,
     pub bounds: bool,
     pub remaining: u64,
+    pub visited: u64,
     pub complete: bool,
 }
 
@@ -229,7 +230,11 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         walk.remaining = 0u64
         return ""
     }
-    walk.remaining = walk.remaining - 1u64
+    // A timed Cua search spends its budget on matching rows. Ancestors
+    // supply context without consuming extra matches.
+    let filtering: bool = walk.projection.query != ""
+    if filtering { walk.visited = walk.visited + 1u64 }
+    else { walk.remaining = walk.remaining - 1u64 }
     let values: Ptr = restore_values(element,walk.restore_keys)
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
     let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
@@ -262,7 +267,6 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let next: Branch = branch
-    let filtering: bool = walk.projection.query != ""
     let prefix: TreePrefix = TreePrefix { rows: walk.projection.rows, markdown: walk.projection.markdown, count: walk.projection.count, hits: walk.projection.hits }
     if filtering {
         walk.projection.markdown = ""
@@ -275,6 +279,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     let indexed: bool = walk.projection.count > prefix.count
     if filtering && tree_match(walk.projection.markdown, walk.projection.query) {
         walk.projection.hits = walk.projection.hits + 1u64
+        walk.remaining = walk.remaining - 1u64
     }
     let emitted: bool = false
     let cut: bool = false
@@ -492,7 +497,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     let walk: WalkState = WalkState {
         restore_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
-        id: id, refs: 0u64, remaining: budget, complete: true,
+        id: id, refs: 0u64, visited: 0u64, remaining: budget, complete: true,
     }
     let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
     if !keys.is_null() { CFRelease(keys) }
@@ -514,6 +519,8 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         return ""
     }
     if query.tree_format != "" {
+        // Restore the same traversal prefix without caching the query or labels.
+        if query.tree_query != "" { refs.limits.nodes = walk.visited }
         let revision: u64 = std.perf.now_ns() / 1000u64
         refs.revision = "${revision}"
         let tokens: str = walk.projection.tokens
