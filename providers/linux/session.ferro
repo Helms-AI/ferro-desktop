@@ -203,7 +203,7 @@ pub fn linux_dispatch(session: str, refs: References, command: str, args: Contro
     if invalid != "" { return invalid }
     let token: str = args.token
     let input: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
-    if !disclosure_command(command) && !(waits_for_enablement(command) && args.timeout != "") { return linux_attempt(session,refs,command,token,input,headed) }
+    if !disclosure_command(command) && !waits_for_enablement(command) { return linux_attempt(session,refs,command,token,input,headed) }
     let budget: u64 = timed_ref_budget(args.timeout)
     let end: u64 = g_get_monotonic_time().to_u64()/1000u64 + budget
     loop {
@@ -212,6 +212,7 @@ pub fn linux_dispatch(session: str, refs: References, command: str, args: Contro
         let now: u64 = g_get_monotonic_time().to_u64()/1000u64
         if now >= end { return disabled_deadline(command,budget) }
         g_usleep(if end-now < 25u64 { (end-now)*1000u64 } else { 25000u64 })
+        if g_get_monotonic_time().to_u64()/1000u64 >= end { return disabled_deadline(command,budget) }
     }
 }
 

@@ -201,10 +201,12 @@ pub fn control_result(refs: References, command: str, args: ControlArgs) -> str 
         let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(args.timeout) }
         return execute_semantic(refs,request,command)
     }
-    if waits_for_enablement(command) && args.timeout != "" {
+    if waits_for_enablement(command) {
         let budget: u64 = timed_ref_budget(args.timeout)
         let end: u64 = monotonic_ms() + budget
-        let stats: LeaseStats = LeaseStats { bounded:true,remaining:budget,conflicts:0u64,held:0u64 }
+        // Preserve the existing default lease and visibility policy. Only
+        // pre-delivery enablement uses the default five-second budget.
+        let stats: LeaseStats = LeaseStats { bounded:args.timeout != "",remaining:budget,conflicts:0u64,held:0u64 }
         loop {
             let result: str = measured_control(refs,command,token,input,false,"",Ptr.null(),mut stats)
             if !disabled_before_delivery(result) { return result }
@@ -212,7 +214,8 @@ pub fn control_result(refs: References, command: str, args: ControlArgs) -> str 
             if now >= end { return disabled_deadline(command,budget) }
             pause_ms(if end-now < 25u64 { end-now } else { 25u64 })
             let next: u64 = monotonic_ms()
-            stats.remaining = if next < end { end-next } else { 0u64 }
+            if next >= end { return disabled_deadline(command,budget) }
+            stats.remaining = end-next
         }
     }
     if command == "focus" {

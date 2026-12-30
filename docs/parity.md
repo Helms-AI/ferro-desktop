@@ -2291,3 +2291,19 @@ never falls back to the main display's Space.
 Physical multi-display transitions, full-screen changes, enumeration
 during Space switching, popup classification and performance on large
 desktops still need live comparisons.
+
+### Default enablement waits (0.115.0)
+
+The Linux and Windows pins waited about 5 seconds on an unavailable button while
+Ferro refused immediately. The macOS pin waited 5.06 seconds on an
+unavailable checkbox. The Linux MCP fixture also exposed a skipped
+delivery when the checkbox became available after the request began.
+Ferro uses the advertised 5000 ms enablement budget when the caller
+omits it. A known disabled result must also report no delivery before
+the driver can resolve the control again. Zero and explicit positive
+budgets keep distinct refusal codes.
+
+The macOS interaction lease retains its default contention behavior.
+This is a preflight wait. It does not interrupt a native call already
+in flight. Full actionability, cancellation, detailed recovery evidence
+and active-session fairness still require separate checks.
