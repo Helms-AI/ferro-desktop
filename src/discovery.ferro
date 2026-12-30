@@ -58,3 +58,10 @@ pub fn tool_result(request: RequestContext, data: str) -> str {
     let failed: str = if member(data, "ok") == "false" { "true" } else { "false" }
     rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data},\"isError\":${failed}}")
 }
+
+pub fn cua_clipboard_read_schema() -> str {
+    let read_schema: str = "{\"type\":\"object\",\"properties\":{\"include_text\":{\"type\":\"boolean\",\"default\":false},\"session\":{\"type\":\"string\"}},\"additionalProperties\":false}"
+    let read_hints: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
+    let read_risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "{\"name\":\"clipboard_read\",\"description\":\"List available formats. Request private text only when authorized.\",\"inputSchema\":${read_schema},\"annotations\":${read_hints},\"capabilities\":[\"clipboard.read\",\"clipboard.types\"],\"risk\":${read_risk}}"
+}

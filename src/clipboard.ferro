@@ -285,10 +285,7 @@ pub fn clipboard_schemas() -> str {
 }
 
 pub fn cua_clipboard_schemas() -> str {
-    let read_schema: str = "{\"type\":\"object\",\"properties\":{\"include_text\":{\"type\":\"boolean\",\"default\":false},\"session\":{\"type\":\"string\"}},\"additionalProperties\":false}"
-    let read_hints: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
-    let read_risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    let read_tool: str = "{\"name\":\"clipboard_read\",\"description\":\"List available formats. Request private text only when authorized.\",\"inputSchema\":${read_schema},\"annotations\":${read_hints},\"capabilities\":[\"clipboard.read\",\"clipboard.types\"],\"risk\":${read_risk}}"
+    let read_tool: str = cua_clipboard_read_schema()
     let schema: str = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"image_path\":{\"type\":\"string\"},\"file_path\":{\"type\":\"string\"},\"session\":{\"type\":\"string\"}},\"oneOf\":[{\"required\":[\"text\"]},{\"required\":[\"file_path\"]},{\"required\":[\"image_path\"]}],\"additionalProperties\":false}"
     let annotations: str = "{\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false}"
     let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"

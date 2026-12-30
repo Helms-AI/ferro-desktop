@@ -20,6 +20,15 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "clipboard_read" {
+        return HelpPage {
+            path:"clipboard_read", usage:"ferro-desktop call clipboard_read '{}'",
+            options:"Optional include_text boolean and session label.",
+            argv:"[\"ferro-desktop\",\"call\",\"clipboard_read\",\"{}\"]",
+            output:"Check supported and types. Text is null by default.",
+            effects:"Requests private text only with include_text enabled."
+        }
+    }
     if tool == "desktop_clipboard_clear" {
         return HelpPage {
             path:"clipboard-clear", usage:"ferro-desktop clipboard-clear",

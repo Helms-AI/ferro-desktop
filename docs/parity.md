@@ -1327,3 +1327,38 @@ without partial data and requesting text after a file read.
 The reader never opens or normalizes a path. Mixed-target priority,
 auto format selection, image handling, encoded NUL, owner replacement
 and native Wayland remain open. See [the Linux suite](../ci/test_linux.py).
+
+## 0.64.0 · Linux clipboard_read privacy
+
+The [pinned contract](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/contract/manifest.json)
+and core backend distinguish clipboard types from text disclosure.
+The GTK fixture traces requests for the text target. With include_text
+absent or false, the trace remains empty, the list is sorted and unique
+and structured text is null. With explicit opt-in, only the structured
+result carries the text. A simulated Wayland session returns unavailable
+and the connection answers the next catalog request. See the
+[Linux tests](../ci/test_linux.py).
+
+The [Cua Driver Linux arm64 release](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.87.0)
+is a second reference at 58fd2cf7. It differs from source pin 52924366.
+Both use clipboard-rs 0.3.5 and the same Linux clipboard backend file.
+The core registration and input parsing changed. The release binary
+archive SHA-256 is
+`3891e5b76ecb86f8247401942aecf3a82b31945206a0191abf8e8754fc104003`.
+
+In network-isolated Xvfb with private HOME, start the reference daemon
+with `cua-driver serve`. Run each CLI with `call clipboard_read '{}'`
+and again with `'{"include_text":true}'` against the same GTK fixture.
+Exit status and decoded JSON matched for all 16 calls per binary.
+The eight cases were no owner, empty text, standard GTK text, UTF8_STRING, STRING, text/plain,
+text/plain;charset=utf-8 and text/uri-list. The reference omits TARGETS,
+MULTIPLE, SAVE_TARGETS and TIMESTAMP and reads text only for an advertised
+UTF8_STRING among those offers. The agent-desktop interface separately
+supports the three alternate text targets.
+
+Exact source-pin runtime behavior, malformed atom handling, large catalogs,
+permission policy, cancellation, telemetry auditing and isolation across
+display servers still need evidence. The clipboard is shared across
+session labels. An absent owner returns clipboard_unavailable, while an
+empty text offer returns an empty string on request. Native Wayland and
+Windows remain open.

@@ -1,0 +1,109 @@
+namespace desktop;
+
+extern fn g_list_insert_before(list: Ptr, sibling: Ptr, data: Ptr) -> Ptr
+extern fn g_strcmp0(left: Ptr, right: Ptr) -> i32
+
+pub struct ClipboardCatalog {
+    pub enabled: bool,
+    pub include_text: bool,
+    pub types: str,
+    pub count: u64,
+}
+
+pub fn clipboard_catalog(enabled: bool) -> ClipboardCatalog {
+    ClipboardCatalog { enabled: enabled, include_text: false, types: "[]", count: 0u64 }
+}
+
+pub fn parse_clipboard_read(raw: str, mut catalog: ClipboardCatalog) -> bool {
+    if raw == "" { return true }
+    let first: u64 = whitespace(raw,0u64)
+    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
+    let end: u64 = value_end(raw,first,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw,first+1u64)
+    let labeled: bool = false
+    let supplied: bool = false
+    while pos < end - 1u64 {
+        let stop: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,stop))
+        let start: u64 = whitespace(raw,whitespace(raw,stop)+1u64)
+        let finish: u64 = value_end(raw,start,0u64)
+        let value: str = fragment(raw,start,finish)
+        if key == "session" && !labeled && raw.byte(start) == 34u8 && valid_session(decode_target(value)) {
+            labeled = true
+        } else if key == "include_text" && !supplied && (value == "true" || value == "false") {
+            catalog.include_text = value == "true"
+            supplied = true
+        } else { return false }
+        pos = whitespace(raw,whitespace(raw,finish)+1u64)
+    }
+    true
+}
+
+pub fn x11_type_names(display: Ptr, atoms: Ptr, count: u64, mut catalog: ClipboardCatalog) -> bool {
+    let list: Ptr = Ptr.null()
+    let index: u64 = 0u64
+    let valid: bool = true
+    while index < count {
+        let atom: u64 = stat_field(atoms,index * 8u64,8u64)
+        if atom == 0u64 { valid = false; break }
+        let name: Ptr = XGetAtomName(display,atom)
+        if name.is_null() { valid = false; break }
+        if g_utf8_validate(name,-1i64,Ptr.null()) == 0i32 { let _ = XFree(name); valid = false; break }
+        // Protocol operations are not transferable clipboard formats.
+        let label: str = Ptr.to_str(name)
+        if label == "TARGETS" || label == "MULTIPLE" || label == "TIMESTAMP" || label == "SAVE_TARGETS" {
+            let _ = XFree(name)
+            index = index + 1u64
+            continue
+        }
+        let node: Ptr = list
+        let duplicate: bool = false
+        while !node.is_null() {
+            let cmp: i32 = g_strcmp0(name,Ptr.from_u64(stat_field(node,0u64,8u64)))
+            if cmp <= 0i32 { duplicate = cmp == 0i32; break }
+            node = Ptr.from_u64(stat_field(node,8u64,8u64))
+        }
+        if duplicate { let _ = XFree(name) }
+        else { list = g_list_insert_before(list,node,name) }
+        index = index + 1u64
+    }
+    let names: str = "["
+    let item: Ptr = list
+    while !item.is_null() {
+        let value: Ptr = Ptr.from_u64(stat_field(item,0u64,8u64))
+        if catalog.count > 0u64 { names.push(",") }
+        names.push(quoted(Ptr.to_str(value)))
+        catalog.count = catalog.count + 1u64
+        let _ = XFree(value)
+        item = Ptr.from_u64(stat_field(item,8u64,8u64))
+    }
+    g_list_free(list)
+    names.push("]")
+    catalog.types = names
+    valid
+}
+
+pub fn linux_clipboard_read(mut catalog: ClipboardCatalog) -> str {
+    let response: str = linux_selection("clipboard-get",false,mut catalog)
+    let privacy: str = "\"privacy_sensitive\":true,\"content_redacted_from_telemetry\":true"
+    if member(response,"ok") != "true" {
+        return "{\"supported\":false,\"capability\":\"clipboard.read\",\"status\":\"unavailable\",\"error_code\":\"clipboard_unavailable\",${privacy}}"
+    }
+    let data: str = member(response,"data")
+    let field: str = if catalog.include_text { member(data,"text") } else { "" }
+    let content: str = if field == "" { "null" } else { field }
+    let types: str = catalog.types
+    "{\"supported\":true,\"types\":${types},\"text\":${content},${privacy}}"
+}
+
+pub fn clipboard_read_rpc(request: RequestContext, args: str) -> str {
+    let catalog: ClipboardCatalog = clipboard_catalog(true)
+    if !parse_clipboard_read(args,mut catalog) { return rpc_error(request.id,32602u32,"Expected optional include_text boolean and session label") }
+    let output: str = linux_clipboard_read(mut catalog)
+    let count: u64 = catalog.count
+    let mode: str = if catalog.include_text { "requested" } else { "omitted" }
+    let failed: str = if member(output,"supported") == "true" { "false" } else { "true" }
+    let summary: str = if failed == "true" { "Clipboard read is unavailable." } else { "Clipboard read succeeded (${count} available type(s); text ${mode})." }
+    rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
+}
