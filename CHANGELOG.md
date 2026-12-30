@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.93.0
+
+- Set deadlines for Windows and Linux accessibility searches and
+  snapshots. A timed-out read preserves previously issued references.
+
 ## 0.92.0
 
 - Set macOS accessibility deadlines with `snapshot --timeout-ms` and

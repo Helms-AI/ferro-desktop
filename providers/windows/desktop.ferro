@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.92.0" }
+pub fn product_version() -> str { "0.93.0" }
 
 pub fn tool_catalog(legacy: bool) -> str {
     let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
@@ -22,8 +22,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     let state: str = property_schema("desktop_is","Check visible, enabled, focused, selected, expanded or checked state")
     let version: str = tool_schema("desktop_version", "Show the driver version and Windows architecture", "{}", false)
     let apps: str = app_list_schema()
-    let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
-    let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
+    let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 3000)\"},\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
+    let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 5000)\"},\"window_id\":{\"type\":\"string\"},"),true)
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
     let windows: str = window_list_schema()
@@ -103,7 +103,7 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         let search: SnapshotQuery = default_query()
         search.filter.active = name == "desktop_find"
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
-        return tool_result(request,win_search(search,recording(request.session),mut refs))
+        return tool_result(request,win_observation(search,recording(request.session),mut refs))
     }
     if name == "desktop_list_windows" || name == "desktop_list_apps" {
         let command: str = if name == "desktop_list_apps" { "list-apps" } else { "list-windows" }
@@ -206,7 +206,7 @@ pub fn main() -> u8 {
         let search: SnapshotQuery = default_query()
         search.filter.active = command == "find"
         if !search_cli(start,count,mut search) { return help_error() }
-        response = win_search(search,recording(session),mut refs)
+        response = win_observation(search,recording(session),mut refs)
     } else if command == "scroll" {
         let options: ScrollOptions = scroll_options()
         if !parse_scroll_cli(start,count,mut options) || fragment(options.token,0u64,2u64) != "@s" { return help_error() }

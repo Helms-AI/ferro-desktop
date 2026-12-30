@@ -127,7 +127,10 @@ pub fn linux_query_until(command: str, query: str, requested: str, options: Snap
     let selected_name: str = ""
     let matches: i32 = 0i32
     while i < count {
-        if !atspi_window_budget(deadline) { return "" }
+        if !atspi_window_budget(deadline) {
+            if !selected.is_null() { g_object_unref(selected) }
+            return ""
+        }
         let child: Ptr = atspi_accessible_get_child_at_index(refs.root, i, Ptr.null())
         i = i + 1i32
         if child.is_null() { continue }
@@ -222,7 +225,7 @@ pub fn linux_group(raw: str) -> bool {
     raw == "filler" || raw == "panel" || raw == "section" || raw == "group"
 }
 
-pub struct LinuxWalk { pub view: TreeView, pub depth: u64, pub bounds: bool, pub matches: Matches, pub id: str, pub refs: u64, pub nodes: u64, pub complete: bool, pub checked_link: bool, pub targets: Ptr, pub labels: Ptr }
+pub struct LinuxWalk { pub deadline: u64, pub view: TreeView, pub depth: u64, pub bounds: bool, pub matches: Matches, pub id: str, pub refs: u64, pub nodes: u64, pub complete: bool, pub checked_link: bool, pub targets: Ptr, pub labels: Ptr }
 
 pub fn linux_button(raw: str) -> bool {
     raw == "push button" || raw == "button"
@@ -254,6 +257,7 @@ pub fn linux_click_index(obj: Ptr, raw: str, first_link: bool) -> i32 {
 }
 
 pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: LinuxWalk) -> str {
+    if !atspi_window_budget(walk.deadline) { walk.complete = false; return "" }
     walk.nodes = walk.nodes + 1u64
     let raw: str = take_text(atspi_accessible_get_role_name(obj, Ptr.null()))
     let role: str = raw
@@ -323,7 +327,7 @@ pub fn linux_node(obj: Ptr, depth: u64, logical: u64, path: str, mut walk: Linux
     let i: i32 = 0i32
     let children: str = ""
     while !cut && i < count {
-        if depth >= 50u64 || walk.nodes >= 2048u64 || i >= 2048i32 { walk.complete = false; break }
+        if !atspi_window_budget(walk.deadline) || depth >= 50u64 || walk.nodes >= 2048u64 || i >= 2048i32 { walk.complete = false; break }
         let child: Ptr = atspi_accessible_get_child_at_index(obj, i, Ptr.null())
         i = i + 1i32
         if child.is_null() { walk.complete = false; continue }
@@ -354,7 +358,7 @@ pub fn linux_tree(app: Ptr, name: str, command: str, requested: str, options: Sn
     let seed: u32 = g_random_int()
     let id: str = "s100${seed}"
     let filter: FindOptions = options.filter
-    let walk: LinuxWalk = LinuxWalk { view: options.view, depth: linux_depth(options), bounds: options.bounds == "true", matches: new_matches(filter), id: id, refs: 0u64, nodes: 0u64, complete: true, checked_link: false, targets: Ptr.null(), labels: Ptr.null() }
+    let walk: LinuxWalk = LinuxWalk { deadline:options.deadline, view: options.view, depth: linux_depth(options), bounds: options.bounds == "true", matches: new_matches(filter), id: id, refs: 0u64, nodes: 0u64, complete: true, checked_link: false, targets: Ptr.null(), labels: Ptr.null() }
     let title: str = quoted(take_text(atspi_accessible_get_name(window, Ptr.null())))
     let wid: str = quoted(linux_window_id(window))
     let tree: str = linux_node(window, 0u64, 0u64, "", mut walk)

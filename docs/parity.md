@@ -1917,3 +1917,22 @@ does not replace the previous references. The read budget covers window
 lookup and tree traversal before reference publication. It cannot
 interrupt every native call or guarantee a bound on saving a session.
 Linux, Windows, partial trees and browser-specific settling remain open.
+
+### Windows and Linux traversal deadlines (0.93.0)
+
+The [GTK suite](../ci/test_linux.py) checks immediate and excessive
+budgets against agent-desktop and pauses only its own process on private
+X11. The previous reference must work in another process after recovery.
+The [Windows fixture](../ci/test_windows.py) checks the same CLI and MCP
+error envelopes and named-session continuity. A count leaves existing
+references available. Individual UI Automation and AT-SPI calls may
+overrun the budget. Timing under large trees, contention, cross-process
+interruption and independent browser processes need more evidence.
+
+[Upstream changes since the preceding check](https://github.com/trycua/cua/compare/2b181474c5e4bc318468a4a0e1b100f77140ce07...abd063bfc1bab35bd52d8d76e760bc66746fb4f7)
+on 2026-12-30 put Cua 339 commits ahead of the pin. Live plans now
+check clipped 65 × 65 regions around named points, including both drag
+endpoints in mixed plans. Scroll checks surface freshness and dimensions.
+Experimental push clients retain a broader frame check. Repaints inside
+and outside those regions and the separate push behavior remain unverified
+in Ferro. The agent-desktop head stayed at 433a9ca. Both pins are unchanged.
