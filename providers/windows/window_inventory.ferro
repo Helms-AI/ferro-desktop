@@ -1,0 +1,95 @@
+namespace desktop;
+
+extern fn GetCurrentProcessId() -> u32
+extern fn GetWindowTextLengthW(window: Ptr) -> i32
+@link_name("DwmGetWindowAttribute")
+extern fn frame_attribute(window: Ptr, attribute: u32, rectangle: Ptr, size: u32) -> i32
+
+pub struct WindowSurvey {
+    pub query: WindowQuery,
+    pub wide: Ptr,
+    pub utf8: Ptr,
+    pub records: str,
+    pub legacy: str,
+    pub count: u64,
+}
+
+pub fn survey_window(window: Ptr, mut survey: WindowSurvey) -> bool {
+    if IsWindowVisible(window) == 0i32 { return true }
+    let pid: u32 = win_owner(window)
+    if pid == 0u32 || pid == GetCurrentProcessId() { return true }
+    if survey.query.pid != 0u64 && survey.query.pid != pid.to_u64() { return true }
+    let name: str = ""
+    let process: Ptr = OpenProcess(4096u32,0i32,pid)
+    if !process.is_null() {
+        name = win_image(process,survey.wide,survey.utf8)
+        let _ = win_close(process)
+    }
+    if survey.query.app != "" && !win_fold(name).contains(win_fold(survey.query.app)) { return true }
+    let length: i32 = GetWindowTextLengthW(window)
+    if length <= 0i32 || length >= 32768i32 { return true }
+    let units: i32 = GetWindowTextW(window,survey.wide,32768i32)
+    let title: str = win_text(survey.wide,survey.utf8,units)
+    if whitespace(title,0u64) == title.len() { return true }
+    let iconic: bool = IsIconic(window) != 0i32
+    let cloak: u32 = 0u32
+    let hidden: bool = DwmGetWindowAttribute(window,14u32,mut cloak,4u32) == 0i32 && cloak != 0u32
+    let frame: Ptr = survey.wide
+    let bounds: str = ""
+    if frame_attribute(window,9u32,frame,16u32) == 0i32 { bounds = win_bounds(frame) }
+    else { bounds = win_rect(window,frame) }
+    if win_owner(window) != pid { return false }
+    let visible: bool = !iconic && !hidden && bounds != ""
+    if survey.query.visible_only && !visible { return true }
+    if bounds == "" { bounds = pixel_bounds(0i64,0i64,0i64,0i64) }
+    let shown: str = if visible { "true" } else { "false" }
+    let minimized: str = if iconic { "true" } else { "false" }
+    let handle: u64 = window.to_u64()
+    let label: str = quoted(title)
+    let app: str = quoted(name)
+    survey.records.push("{\"window_id\":${handle},\"pid\":${pid},\"app_name\":${app},\"title\":${label},\"bounds\":${bounds},\"layer\":0,\"minimized\":${minimized},\"is_on_screen\":${shown}}")
+    if survey.count > 0u64 { survey.legacy.push(",") }
+    survey.legacy.push(fragment(bounds,0u64,bounds.len()-1u64))
+    survey.legacy.push(",\"window_id\":${handle},\"pid\":${pid},\"title\":${label},\"is_on_screen\":${shown},\"minimized\":${minimized}}")
+    survey.count = survey.count + 1u64
+    true
+}
+
+pub fn survey_output(survey: WindowSurvey) -> str {
+    // Rank only retained windows, without rereading the desktop between passes.
+    let rows: str = "{\"current_space_id\":null,\"windows\":["
+    let pos: u64 = 0u64
+    for index in 0..survey.count {
+        let end: u64 = value_end(survey.records,pos,0u64)
+        if end <= pos || end > survey.records.len() { return "" }
+        let rank: u64 = survey.count - index - 1u64
+        if index > 0u64 { rows.push(",") }
+        rows.push(fragment(survey.records,pos,end-1u64))
+        rows.push(",\"z_index\":${rank}}")
+        pos = end
+    }
+    rows.push("],\"_legacy_windows\":[")
+    rows.push(survey.legacy)
+    rows.push("]}")
+    rows
+}
+
+pub fn win_list_windows(args: str) -> str {
+    let query: WindowQuery = WindowQuery { pid:0u64, app:"", visible_only:false }
+    if args != "" && !parse_window_query(args,mut query) { return "" }
+    let failure: str = "{\"code\":\"unavailable\",\"tool\":\"list_windows\",\"detail\":\"Windows inventory unavailable\"}"
+    let buffer: Ptr = LocalAlloc(0u32,196608u64)
+    if buffer.is_null() { return failure }
+    let survey: WindowSurvey = WindowSurvey { query:query, wide:buffer, utf8:Ptr.from_u64(buffer.to_u64()+65536u64), records:"", legacy:"", count:0u64 }
+    let window: Ptr = GetTopWindow(Ptr.null())
+    let steps: u64 = 0u64
+    while !window.is_null() && steps < 4096u64 {
+        let next: Ptr = GetWindow(window,2u32)
+        if !survey_window(window,mut survey) { break }
+        window = next
+        steps = steps + 1u64
+    }
+    let _ = LocalFree(buffer)
+    if !window.is_null() { return failure }
+    survey_output(survey)
+}

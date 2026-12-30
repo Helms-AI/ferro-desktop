@@ -41,6 +41,15 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_list_apps" {
         return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Supply the executable name or omit to enumerate visible apps.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "Inspect data.apps for name, pid, process_instance and presentation. Use the exact name with list-windows.", effects: "Reads process names and window ownership. No input or capture." }
     }
+    if tool == "list_windows" {
+        return HelpPage {
+            path:"list_windows", usage:"ferro-desktop call list_windows '{}'",
+            options:"Optional pid, app substring and on_screen_only boolean.",
+            argv:"[\"ferro-desktop\",\"call\",\"list_windows\",\"{}\"]",
+            output:"Read numeric window_id, bounds, minimized and z_index. Higher values are nearer the front.",
+            effects:"Discloses window titles including tool palettes. Filter by pid to limit disclosure."
+        }
+    }
     if tool == "clipboard_read" {
         return HelpPage {
             path:"clipboard_read", usage:"ferro-desktop call clipboard_read '{}'",

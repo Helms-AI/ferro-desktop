@@ -1482,3 +1482,21 @@ checks sorted distinct names and the privacy flags on Unicode text.
 The 256-format ceiling is a Ferro limit. Registered format edge cases,
 owner changes, cancellation, failures, unavailable sessions and writes
 remain open. The tests exercise a disposable interactive runner only.
+
+### 0.70.0 Windows window inventory
+
+Run 52683974749 established that the Cua reference includes the visible
+tool palette omitted by agent-desktop. Run 52684377337 reproduced the
+missing list_windows tool after checking the fixture PID and the empty
+case. The driver at 0.87.0 returns _legacy_windows in addition to
+windows and current_space_id. The pinned wire projection omits the
+legacy array. Ferro retains it for compatibility with the live release.
+
+The Windows provider filters the PID before reading titles, checks
+ownership again after observing bounds and ranks the resulting rows
+front to back. DWM extended frame bounds take precedence. The walk is
+limited to 4,096 top-level handles. The live test compares structured
+MCP and CLI results, including a visible tool palette, a hidden window
+and an absent PID. Immersive shell order, restricted processes, Unicode
+case folding in app filters, minimized geometry, recycled handles, exact
+summary text and multiple displays remain open.
