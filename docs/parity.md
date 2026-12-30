@@ -1858,3 +1858,10 @@ blocked call and recovery from a stalled provider remain unverified.
 [Three subsequent Cua commits](https://github.com/trycua/cua/compare/4d1b360de3b70dca0f005f0a88e12163df21195f...8fa3b1286cd9711b095a48529753dc7d5c66e5f9)
 left libs/cua-driver unchanged on 2026-12-30. The repository was 326
 commits ahead of the pin. agent-desktop remained at 433a9ca.
+
+The paired Openbox test exposed integer JSON bounds where the pin emits
+floating-point coordinates. Linux window rows now retain the decimal
+part. The standalone Xvfb probe without a window manager also exposed
+an open difference. For the same GTK fixture the pin returns
+`ACTION_NOT_SUPPORTED` with `native_window_unproven`, while Ferro
+returns AT-SPI rows. Native frame identification needs further testing.

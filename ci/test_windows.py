@@ -429,7 +429,7 @@ class Windows(unittest.TestCase):
             expected: list[Window] = []
             for binary in (self.pin,self.binary):
                 result = subprocess.run([binary,"list-windows","--app",self.app,"--timeout-ms",str(timeout)],
-                                        text=True,capture_output=True,timeout=10)
+                                        encoding="utf-8",capture_output=True,timeout=10)
                 self.assertEqual(result.returncode,1 if code else 0,(binary.name,timeout))
                 payload = json.loads(result.stdout)
                 if code:
@@ -444,7 +444,7 @@ class Windows(unittest.TestCase):
                         self.assertEqual(owned,expected)
         frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
                  "params":{"name":"desktop_list_windows","arguments":{"app":self.app,"timeout_ms":0}}}
-        reply = json.loads(subprocess.check_output([self.binary,"mcp"],text=True,input=json.dumps(frame)+"\n",timeout=8))
+        reply = json.loads(subprocess.check_output([self.binary,"mcp"],encoding="utf-8",input=json.dumps(frame)+"\n",timeout=8))
         self.assertEqual(reply["result"]["structuredContent"]["error"]["code"],"TIMEOUT")
 
     def test_inventory(self) -> None:
