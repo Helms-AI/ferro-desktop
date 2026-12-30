@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Partial Cua trees** — Reduce repeated WebKit reads while preserving depth and node limits, redaction and editable references. [Current checks](#window-accessibility)
+> **Working now · Cua tree regressions** — Check reference ownership, token isolation and cold WebKit reads. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -24,7 +24,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.173.0 macOS control states — AppKit calls fell from 32 to 28 and WebKit from 81 to 71. Snapshot trees matched the rejected and short batch fallbacks. Neither fixture needed separate focus reads.
 - [x] 0.173.0 Cua tree CLI and browser navigation — Both passed in the targeted run and full suite with target validation intact.
 - [ ] Recheck reference stability across repeated cold starts. The 0.172.0 full run returned stale references on both paths.
-- [ ] **Working now · Partial Cua trees** — Verify the 15-node and 22-node limits. The full run timed out before reaching the node budget. One retry missed the field.
+- [x] 0.176.0 partial Cua trees — The 22-node fixture used 77 calls versus 137 on each fallback path. Editable field and role order matched. All six production tree tests passed, including the 15-node limit.
+- [ ] **Working now · Cua tree regressions** — Check token isolation and repeat the complete provider suite. Two earlier attempts failed while waiting for the WebKit label.
 - [ ] Full-suite stability — 0.175.0 passed 223 of 226 tests. Both scrolling cases saw pointer movement and passed on a later retry. The source of the movement is unresolved.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -79,6 +80,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Controls and text
 
+- [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
 - [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed in isolation and the full run.
@@ -129,6 +132,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
 ### Configuration and permissions
+
+- [ ] Review [Cua security prompt handling](https://github.com/trycua/cua/pull/11517) with synthetic fixtures. Preserve user approvals and leave real security dialogs untouched.
 
 - [x] `get_config` and `set_config` — macOS defaults and session screenshot limits. 0.159.0–0.160.0
 - [x] `get_config` — 0.166.0 treats non-string labels as unnamed reads. CLI tests and paired legacy and text-only MCP comparisons passed. Numeric 42 and the string "42" select different settings.
@@ -229,8 +234,14 @@ published archives separately from development results.
 | 0.173.0 | AppKit and WebKit state reads matched both scalar fallback paths. | 222 of 224 macOS tests passed. Unfocused writes and surface dismissal remain open. |
 | 0.174.0 | Write verification stops starting reads after expiry. | Five WebKit field checks and a surface event retry passed. |
 | 0.175.0 | macOS per-request window JPEG and PNG compared with pinned Cua. | Packed MCP images remain open. |
+| 0.176.0 | Structural batches below the Cua depth boundary preserved 22-node role order. | Cold WebKit readiness remains open. |
 
-On December 30, agent-desktop remained at 433a9ca. Cua reached
+The latest December 30 check found 32 more agent-desktop commits
+through 8b256fa, including new test cases and text styles on all three
+platforms. [Cua advanced 14 commits](https://github.com/trycua/cua/compare/8236758d1fee8b751accc135b8bf1c5439fcdd23...9cd018cdfa5ded4d08bbed37b67cf568b77a46fc)
+through 9cd018cd. The verification pins are unchanged.
+
+Earlier on December 30, agent-desktop was at 433a9ca. Cua reached
 [8236758d](https://github.com/trycua/cua/compare/529243667397abaec5f178035920cc041aed98c6...8236758d1fee8b751accc135b8bf1c5439fcdd23),
 432 commits ahead of the pin. The five latest commits changed only the Rust lockfile under `libs/cua-driver`. The installer now targets 0.90.0. [Cua Driver 0.90.0](https://github.com/trycua/cua/commit/d77ca9bbc71dcbf73db3d5035f93cfec2cb9d248)
 adds further comparison work. The pinned runtime remains 0.87.0.
@@ -3499,3 +3510,13 @@ The encoders may produce different compressed bytes.
 The first combined comparison received one content block instead of two on one request. The earlier log did not identify the driver. The diagnostic now includes driver, format, quality, limit and error code without image data. The three live checks passed together on retry and three more paired Cua runs passed.
 
 The 0.175.0 full macOS run completed 226 tests in 388 seconds with three failures. AppKit and WebKit cursor equality passed on a later run. The partial tree test passed on one retry and missed the field on another.
+
+
+## 0.176.0 — Partial tree reads
+
+The [instrumented partial tree](../ci/test_snapshot_batches.py) originally
+used individual reads only. With batching below the depth boundary,
+the 22-node traversal made 77 calls versus 137 individual calls in both
+fallback modes. Two combined runs failed before the comparison while
+waiting for WebKit readiness. The isolated comparison and all six
+production Cua tree cases passed with the original deadlines.
