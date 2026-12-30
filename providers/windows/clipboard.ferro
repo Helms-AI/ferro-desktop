@@ -1,5 +1,6 @@
 namespace desktop;
 
+extern fn GetClipboardSequenceNumber() -> u32
 extern fn GetClipboardOwner() -> Ptr
 extern fn OpenClipboard(owner: Ptr) -> i32
 extern fn CloseClipboard() -> i32
@@ -53,8 +54,15 @@ pub fn win_clipboard_opened(format: u32, files: bool) -> str {
 }
 
 pub fn win_clipboard_get(files: bool) -> str {
-    let catalog: ClipboardCatalog = clipboard_catalog(false)
-    win_clipboard_request(files,mut catalog)
+    // A responsive owner can replace the contents between the probe and lock.
+    // Discard a changed observation and allow one fresh read, never a write.
+    for attempt in 0..2u64 {
+        let before: u32 = GetClipboardSequenceNumber()
+        let catalog: ClipboardCatalog = clipboard_catalog(false)
+        let result: str = win_clipboard_request(files,mut catalog)
+        if member(result,"ok") != "true" || GetClipboardSequenceNumber() == before { return result }
+    }
+    win_error("clipboard-get","TIMEOUT","Clipboard contents changed during both reads")
 }
 
 pub fn win_clipboard_request(files: bool, mut catalog: ClipboardCatalog) -> str {
