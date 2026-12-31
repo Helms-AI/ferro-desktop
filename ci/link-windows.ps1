@@ -32,3 +32,10 @@ if ($LASTEXITCODE) { throw "Unavailable-state fixture compilation failed" }
 [string[]]$unavailableLink = $desktopLink -replace '^\.build/uia\.obj$', '.build/unavailable.obj'
 & link.exe @unavailableLink /out:.build/unavailable-state.exe
 if ($LASTEXITCODE) { throw "Unavailable-state fixture link failed" }
+
+# Keep formatting failures outside the plugin runtime.
+& cl.exe /nologo /c /W4 /WX /O2 /MT /Fo.build/interrupted.obj tests/fixtures/InterruptedStyles.cpp
+if ($LASTEXITCODE) { throw "Style fixture compilation failed" }
+[string[]]$styleLink = $desktopLink -replace '^\.build/uia\.obj$', '.build/interrupted.obj'
+& link.exe @styleLink /out:.build/interrupted-styles.exe
+if ($LASTEXITCODE) { throw "Style fixture link failed" }
