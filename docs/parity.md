@@ -52,7 +52,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
 - [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability.
 - [x] 0.203.0 candidate · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
-- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Check full, combined and Markdown-only formats and the expanded tree.
+- [x] 0.203.0 candidate · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
+- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Compare the expanded tree with 0.202.0 on one window. Check filtered queries and partial references.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -163,7 +164,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
 - [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
 - [x] 0.172.0 token checks — All 11 passed in the full run, including all seven prior errors across filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
-- [ ] Installed 0.202.0 — 57 of 74 checks passed. Recheck six browser, seven token and four capture cases under the original deadlines. Search timed out on the initial snapshot before editing.
+- [ ] Installed 0.202.0 — 57 of 74 checks passed. Of those 17, eleven passed unchanged on rerun. Checkbox discovery, tree budget, initial field snapshot, token label, cross-client retirement and saved image limits remain open. Search timed out on the initial snapshot before editing.
 - [ ] 0.202.0 token tests — Seven cases encountered fixture setup or MCP response timeouts. Four also timed out during cleanup. Three still timed out in a separate run. Recheck cross-session isolation, label retirement and token actions.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
@@ -423,7 +424,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
-| 0.203.0 | Group macOS window tree state and geometry reads. | Elements matched fallback results. Other formats pending. |
+| 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Large-window verification pending. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4006,3 +4007,7 @@ The unchanged rerun passed 13 of 17 tests. Three token tests timed out and the c
 The old WebKit fixture recorded no grouped metadata reads for ten elements. After an initial timeout, the candidate completed the same fixture with ten grouped calls and two individual metadata reads. The fallback used 42 individual metadata reads. The output matched for all five paths, including a malformed position with misleading flags.
 
 The 0.202.0 install run took 501.32 seconds. Four of the 17 failed tests also reported cleanup errors. The capture failures involved a saved image limit, session image limits, JPEG and the legacy MCP client. Both upstream heads remained unchanged at 00:09 EST on December 31.
+
+All eight initial large-window comparisons exceeded the five-second client deadline. A diagnostic run measured 236 ms for 236 nodes and 1,208 ms for 282 nodes, with one 25-node section taking 631 ms. All eleven token tests passed with the separate metadata groups, but a filtered query timed out and a partial reference was stale.
+
+The combined fixture first observed zero combined requests for 15 visited nodes. After an initial timeout, the new traversal passed all formats and six response paths with unchanged deadlines in 23.21 seconds. The normal path used 37 native attribute calls compared with 47 when metadata was a separate group. Neither request includes field values. At a depth boundary the driver still avoids fetching children.
