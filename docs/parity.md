@@ -158,7 +158,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.204.0 · macOS tests verified stale identity rejection before the URL read, 65,536 UTF-8 bytes, embedded NUL, five native error records, a delayed permission denial and no further identity reads after expiry.
 - [x] 0.204.0 · [Windows](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821822370) and [Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821697480) returned `PLATFORM_NOT_SUPPORTED` for a URL read on a valid field. Both logs confirmed `test_form_wait_element` passed.
 - [x] Installed 0.204.0 · CLI and MCP link destinations passed on an unchanged rerun. Same-name links returned distinct URLs without navigation.
-- [ ] Link read timing · The initial installed CLI read for the second link exceeded the five-second client deadline. The 0.205.0 install failed the link check on both attempts. Verify the shared deadline under load and isolate native calls that can outlast it.
+- [ ] Link read timing · The initial installed CLI read for the second link exceeded the five-second client deadline. The 0.205.0 install failed the link check on both attempts. Verify the shared deadline under load and isolate native calls that can outlast it. Ten installed 0.218.0 reads passed. A stalled app timed out at 177 ms for a 150 ms CLI budget and recovered with the same reference. Delayed identity and URL calls suppressed late results. A delayed window lookup still started a second accessibility read after expiry.
 - [x] Text style range tests · Valid offset and limit flags reach reference lookup. Invalid limits and options on unrelated properties fail. Seven unit tests passed for range bounds, neighboring styles, the 256-run cap, character boundaries, alignment and color conversion.
 - [x] macOS AppKit · The CLI matched agent-desktop on two mixed runs, the page ending inside an emoji, the next page, the empty final page and an unsupported button. MCP returned the CLI formatting in the same session and refused the other session.
 - [x] 0.205.0 · Native attribute tests covered empty text, plain text, missing counts, permission denial, stale references, timeouts, wrong types and oversized responses. The URL regression passed alongside these checks.
@@ -452,9 +452,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 31.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.137.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.137.0) carries 0.218.0 via [#289](https://github.com/Helms-AI/ferro-marketplace/pull/289) and [#290](https://github.com/Helms-AI/ferro-marketplace/pull/290). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.138.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.138.0) carries 0.219.0 via [#291](https://github.com/Helms-AI/ferro-marketplace/pull/291) and [#292](https://github.com/Helms-AI/ferro-marketplace/pull/292). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#203](https://github.com/Helms-AI/ferro-desktop/pull/203) merged in order after required checks. The newest runtime on main is 0.220.0.
-- **Verification in progress** — [0.218.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52960713339) passed. A clean Codex install exposed 65 default tools and passed three preparation and two native Chrome checks. [Desktop #202](https://github.com/Helms-AI/ferro-desktop/pull/202) passed five checks and merged. [0.219.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52962545751) is underway.
+- **Verification in progress** — [0.219.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52962545751) passed. A clean Codex install exposed 65 default tools and passed three preparation and two native Chrome checks. [Desktop #203](https://github.com/Helms-AI/ferro-desktop/pull/203) passed five checks and merged. [0.220.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52964336651) is underway.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -631,6 +631,8 @@ The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop s
 The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
+
+The 0.219.0 plugin (desktop source `995f9fd`) archived with `git archive v0.138.0 plugins/ferro-desktop` had SHA-256 `87d71bcb708283b17f6548dffdaa2f6546b4aa861f2180d38e6b5139857798f9`.
 
 The 0.218.0 plugin (desktop source `6af3a86`) archived with `git archive v0.137.0 plugins/ferro-desktop` had SHA-256 `9e23bb3a12acb817a40655c2b9db1d92c2c289e7d449fdd23a657dd41a8cad95`.
 
