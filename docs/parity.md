@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Text styles** — Run the macOS 0.205.0 candidate through regression and packaging checks. Native Windows and Linux reads remain open. [Current checks](#controls-and-text)
+> **Working now · Text styles** — Verify [#187](https://github.com/Helms-AI/ferro-desktop/pull/187) against the macOS suite and platform CI. Native Windows and Linux reads remain open. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -123,7 +123,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.204.0 · [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/commands/get.rs) and Ferro returned the same two link destinations and null for the button on one WebKit page. Neither navigated. Both returned `TIMEOUT` at zero milliseconds and `INVALID_ARGS` at 86,400,001.
 - [x] 0.204.0 · macOS tests verified stale identity rejection before the URL read, 65,536 UTF-8 bytes, embedded NUL, five native error records, a delayed permission denial and no further identity reads after expiry.
 - [x] 0.204.0 · [Windows](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821822370) and [Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821697480) returned `PLATFORM_NOT_SUPPORTED` for a URL read on a valid field. Both logs confirmed `test_form_wait_element` passed.
-- [ ] Link destinations · [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged — Verify the installed CLI and MCP tool against the same-name WebKit links. Check timing under full-suite load.
+- [x] Installed 0.204.0 · CLI and MCP link destinations passed on an unchanged rerun. Same-name links returned distinct URLs without navigation.
+- [ ] Link read timing · The initial installed CLI read for the second link exceeded the five-second client deadline. Verify the shared deadline under load and isolate native calls that can outlast it.
 - [x] Text style range tests · Valid offset and limit flags reach reference lookup. Invalid limits and options on unrelated properties fail. Seven unit tests passed for range bounds, neighboring styles, the 256-run cap, character boundaries, alignment and color conversion.
 - [x] macOS AppKit · The CLI matched agent-desktop on two mixed runs, the page ending inside an emoji, the next page, the empty final page and an unsupported button. MCP returned the CLI formatting in the same session and refused the other session.
 - [x] 0.205.0 candidate · Native attribute tests covered empty text, plain text, missing counts, permission denial, stale references, timeouts, wrong types and oversized responses. The URL regression passed alongside these checks.
@@ -375,7 +376,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.123.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.123.0) carries 0.204.0 via [#258](https://github.com/Helms-AI/ferro-marketplace/pull/258) and [#259](https://github.com/Helms-AI/ferro-marketplace/pull/259). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged in order after required checks. The newest runtime on main is 0.204.0.
-- **Verification in progress** — [0.204.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915919982) passed. The installed suite passed 59 of 77 tests on the first run. The failed installed and local checks are running again without changes.
+- **Verification in progress** — [0.204.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915919982) passed. The installed suite passed 59 of 77 tests on the first run. Fifteen of the 18 failed installed cases passed unchanged. [#187](https://github.com/Helms-AI/ferro-desktop/pull/187) is in CI.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4061,6 +4062,8 @@ The 0.204.0 macOS run took 1,031.78 seconds. The link case passed. Nineteen test
 
 The clean 0.204.0 install passed 59 of 77 tests in 686.35 seconds. Three packed-app tests failed in the pinned Cua driver. The remaining failures involved capture, session tokens, WebKit budget and the second link read.
 
+The 18 installed retests took 136.41 seconds. Fifteen passed, including both CLI and MCP URL reads. The session image limit and concurrent window capture still failed, and the pinned Cua driver timed out during debugging refusal.
+
 ## 0.205.0 — Text styles
 
 The supplemental agent-desktop binary read two runs from the AppKit field. The text used nine UTF-16 units. A page ending inside the emoji returned the preceding characters, and a new page at offset three read the whole emoji. The button returned `ACTION_NOT_SUPPORTED`. Ferro accepted the flags after the parser change but still returned `INVALID_ARGS` on a live field.
@@ -4068,3 +4071,5 @@ The supplemental agent-desktop binary read two runs from the AppKit field. The t
 After implementing the native read, the AppKit test passed in 4.54 seconds. The side-by-side comparison returned matching Helvetica runs at 15 and 18 points, red and blue foregrounds, left alignment, bold and underline changes, and matching UTF-16 offsets. The CLI and MCP discovery and argument checks passed. Windows and Linux objects compiled with the shared parser. Their native style implementations remain open.
 
 The instrumented tests for text styles and link destinations passed together in 21.48 seconds. The plain run had exactly the requested three characters and the correct offset, with no invented formatting. An empty result skipped the native range call. A response containing more than the requested range returned no text.
+
+[PR #187](https://github.com/Helms-AI/ferro-desktop/pull/187) starts from the merge of #186. The local checks passed for all 57 protocol and session tests, inventory, help, ABI, notification, MCP and Windows object builds. The clean checkout also passed discovery and direct session verification.
