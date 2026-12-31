@@ -42,6 +42,19 @@ pub fn main() -> u8 {
     let writer: i32 = decimal_digits(std.sys.Env.raw_arg(3u64)).to_i32()
     let now: u64 = monotonic_ms()
     if !write_binding(sessions.db,"one",now,"first",true,"") { return 2u8 }
+    if mode == "retitled" {
+        let entry: Ptr = new_map()
+        put(entry,"owner",ns_string("one"))
+        put(entry,"generation",ns_string("first"))
+        put(entry,"instance",ns_string(process_instance(getpid())))
+        let channel: BrowserPipe = browser_pipe(fd,writer)
+        let result: str = inspect_private_page(mut channel,entry,sessions,getpid(),19u64,"{}","Prior title")
+        std.sys.Stdio.write_out(result)
+        release_browser_pipe(mut channel)
+        let _ = sqlite3_close(sessions.db)
+        objc_autoreleasePoolPop(pool)
+        return 0u8
+    }
     let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short"
     if group || mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
         let entry: Ptr = new_map()
@@ -282,6 +295,12 @@ pub fn main() -> u8 {
                 self.assertNotIn("tabs",denied)
                 if mode!="switch":
                     self.assertNotIn("Accessibility.getFullAXTree",calls)
+
+    def test_native_title_changes_before_publication(self) -> None:
+        text,_ = self.observe("retitled")
+        result = json.loads(text)["structuredContent"]
+        self.assertEqual(result.get("code"),"browser_binding_stale",result)
+        self.assertNotIn("tabs",result)
 
     def test_bound_pipe(self) -> None:
         for mode in ("normal","other_event"):

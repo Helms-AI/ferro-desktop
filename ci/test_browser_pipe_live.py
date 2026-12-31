@@ -128,6 +128,7 @@ os.execv(sys.argv[2],sys.argv[2:])"""
                 self.assertEqual(len({identifier(t,"tab_id") for t in tabs}),2)
                 active, = [identifier(t,"tab_id") for t in tabs if field(t,"active") is True]
                 for read in (first,second,selected):
+                    self.assertEqual(read.get("status") if isinstance(read,dict) else None,"ok",read)
                     self.assertEqual(identifier(read,"tab_id"),active)
                     self.assertEqual(identifier(read,"target_id"),identifier(first,"target_id"))
                 self.assertIn("Edition Beta",identifier(first,"snapshot"))
@@ -178,7 +179,9 @@ os.execv(sys.argv[3],sys.argv[3:])"""
                     self.assertIn(f'description="Edition {expected}"',text)
                     self.assertIn('StaticText "Yesterday"',text)
                 chrome.send("Target.closeTarget",targetId=first.page)
-                for _ in range(100):
+                until = time.monotonic()+5
+                while time.monotonic()<until:
+                    time.sleep(0.05)
                     pages = field(chrome.send("Target.getTargets"),"targetInfos")
                     if isinstance(pages,list) and all(identifier(t,"targetId")!=first.page for t in pages):
                         break

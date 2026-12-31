@@ -140,7 +140,6 @@ pub fn inspect_private_page(mut pipe: BrowserPipe, entry: Ptr, sessions: StdioSe
     let info: Ptr = sole_browser_window(pid,native)
     if info.is_null() { return stale_browser() }
     let final_title: str = native_text(dictionary_value(info,"kCGWindowName"))
-    let title: str = native_text(dictionary_value(info,"kCGWindowName"))
     CFRelease(info)
     let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64,dimension:"" }
     if title != final_title || process_instance(pid) != browser_string(entry,"instance") || monotonic_ms() >= deadline ||
