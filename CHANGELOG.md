@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.198.0
+
+- Keep the original image format and JPEG quality for each packed macOS
+  MCP connection. New connections pick up changes to the saved defaults.
+
 ## 0.197.0
 
 - Use the macOS window capture utility for one-shot CLI `get_window_state`
