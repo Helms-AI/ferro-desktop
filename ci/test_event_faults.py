@@ -22,7 +22,7 @@ class InterruptedEvents(unittest.TestCase):
         root = Path(temp.name)
         cls.driver = root/"probe"
         obj = root/"probe.o"
-        subprocess.run(["ferro","build","--target","linux-aarch64","--plugger","plugger.lock",
+        subprocess.run(["ferro","build","--target","linux-aarch64","--emit","obj","--plugger","plugger.lock",
                         "providers/linux","-o",obj],check=True,timeout=45)
         flags: list[str] = json.loads(Path("plugger.lock").read_text())["targets"]["linux-aarch64"]["link_flags"]
         subprocess.run(["clang","-std=c11","-Wall","-Wextra","-Werror",obj,
