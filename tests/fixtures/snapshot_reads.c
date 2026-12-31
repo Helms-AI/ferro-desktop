@@ -14,6 +14,14 @@ static int choiceReady = 0;
 static int bound = 0;
 static unsigned enabledReads;
 static uint64_t editStart;
+static int waitExpired;
+static int waitFallback;
+static void finishLate(void) {
+    struct timespec delay = {2, 200000000};
+    nanosleep(&delay, NULL);
+    fputs("late response\n",stderr);
+    waitExpired = 1;
+}
 
 AXError fixtureAction(AXUIElementRef node, CFStringRef action) {
     if (CFEqual(action,kAXPressAction)) fputs("press attempt\n",stderr);
@@ -63,7 +71,15 @@ AXError fixtureAttributed(AXUIElementRef node, CFStringRef key, CFTypeRef param,
 
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
+    if (waitExpired) {
+        fputs("read after expiry\n", stderr);
+        return kAXErrorCannotComplete;
+    }
     const char *mode = getenv("FIXTURE_READS");
+    if (waitFallback && CFEqual(key,kAXSubroleAttribute)) {
+        finishLate();
+        return kAXErrorCannotComplete;
+    }
     if (mode && !strncmp(mode,"style-",6) && CFEqual(key,CFSTR("AXNumberOfCharacters"))) {
         if (!strcmp(mode,"style-count-denied")) return kAXErrorAPIDisabled;
         if (!strcmp(mode,"style-count-missing")) return kAXErrorNoValue;
@@ -287,6 +303,11 @@ AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttribu
             return kAXErrorSuccess;
         }
     }
+    if (mode && !strcmp(mode,"wait-batch")) {
+        finishLate();
+        return kAXErrorCannotComplete;
+    }
+    if (mode && !strcmp(mode,"wait-scalar")) { waitFallback = 1; return kAXErrorNotImplemented; }
     static int delayed = 0;
     if (mode && strcmp(mode, "slow") == 0 && !delayed) {
         delayed = 1;

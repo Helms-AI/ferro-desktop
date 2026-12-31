@@ -259,12 +259,29 @@ pub fn accessibility_flags(element: Ptr, subrole: str, value: str, walk: WalkSta
     flags
 }
 
+// Each fallback is another native message. Its budget is what remains
+// after the preceding batch or scalar read.
+pub fn wait_attribute(element: Ptr, key: str, deadline: u64) -> str {
+    if !limit_ax_read(element,deadline) { return "" }
+    ax_text(element,key)
+}
+
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
-    if matches.state.deadline != 0u64 && monotonic_ms() >= matches.state.deadline {
+    let deadline: u64 = matches.state.deadline
+    let waiting: bool = matches.options.selection == "wait" && deadline != 0u64
+    if inventory_expired(deadline) || (waiting && !limit_ax_read(element,deadline)) {
         walk.complete = false
         walk.remaining = 0u64
         return ""
     }
+    let budget: u64 = if waiting { deadline } else { 0u64 }
+    let result: str = read_tree_node(element, depth, mut walk, mut matches, path, location, branch, raw, budget)
+    // A reference retained for the next request must not inherit this timeout.
+    if waiting { let _ = fd_ax_timeout(element,0.0) }
+    result
+}
+
+pub fn read_tree_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64, deadline: u64) -> str {
     // A timed Cua search spends its budget on matching rows. Ancestors
     // supply context without consuming extra matches.
     let filtering: bool = walk.projection.query != ""
@@ -280,20 +297,28 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         if !walk.combined_keys.is_null() { values = tree_values(element,walk.combined_keys,false) }
         if values.is_null() { values = tree_values(element,walk.structural_keys,false) }
     }
-    let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
-    let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
+    let subrole: str = if values.is_null() { wait_attribute(element,"AXSubrole",deadline) } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
+    let native: str = if values.is_null() { wait_attribute(element,"AXRole",deadline) } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
-    let title: str = if values.is_null() { ax_text(element,"AXTitle") } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) }
+    let title: str = if values.is_null() { wait_attribute(element,"AXTitle",deadline) } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) }
     let needs_description: bool = title == "" || walk.projection.format != "" || matches.options.selection == "wait"
     let description: str = if !values.is_null() { optional_text(CFArrayGetValueAtIndex(values,3i64)) }
-        else if needs_description { ax_text(element, "AXDescription") } else { "" }
+        else if needs_description { wait_attribute(element,"AXDescription",deadline) } else { "" }
     let name: str = accessible_name(subrole, title, description)
     let value: str = ""
     if read_text_value(walk.plan,role,subrole,name) {
-        value = ax_text(element, "AXValue")
+        value = wait_attribute(element,"AXValue",deadline)
         if name == "" && role == "statictext" { name = value }
     }
-    if !walk.plan.identity_only && (choice_role(role) || role == "disclosure") { value = choice_value(element) }
+    if !walk.plan.identity_only && (choice_role(role) || role == "disclosure") && limit_ax_read(element,deadline) {
+        value = choice_value(element)
+    }
+    if inventory_expired(deadline) {
+        if !values.is_null() { CFRelease(values) }
+        walk.complete = false
+        walk.remaining = 0u64
+        return ""
+    }
     let projecting: bool = walk.projection.format != ""
     let render: bool = walk.plan.serialize
     let wrapper: bool = walk.plan.structural && layout_group(element, role, subrole, name)
@@ -358,7 +383,7 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let boundary: bool = projecting && indexed && branch.indexed_depth >= walk.projection.limits.depth
-    if values.is_null() && !walk.plan.structural && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    if values.is_null() && !walk.plan.structural && !boundary && limit_ax_read(element,deadline) { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && stop {

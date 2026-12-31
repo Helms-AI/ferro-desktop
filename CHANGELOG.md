@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.210.0
+
+- On macOS, text waits now give each accessibility read the remaining
+  wait time. A late batch or individual attribute response no longer
+  starts another fallback read after the deadline.
+
 ## 0.209.0
 
 - Include visible untitled Windows app windows in Cua PID queries and
