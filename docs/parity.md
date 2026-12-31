@@ -160,6 +160,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment. The 0.204.0 `set-value` feedback retest exceeded ten seconds. Check delayed enablement separately after the missing result on rerun.
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
+- [x] 0.211.0 candidate · A 650 ms enablement read with a 500 ms limit previously sent a press. The isolated provider now observes zero presses. Late acknowledgement and uncertain delivery each triggered one press with no replay. A busy private lock timed out in 509 ms without input.
 - [ ] **Working now · macOS disclosure stability** — In 0.208.0 CLI expansion failed confirmation and the MCP response timed out. Verify both in the same run.
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
 - [x] 0.173.0 disclosure retries — CLI, MCP, rejection, native triangle and timeout checks passed together. Full-run stability remains open.
@@ -479,6 +480,7 @@ published archives separately from development results.
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
 | [0.210.0](https://github.com/Helms-AI/ferro-desktop/pull/193) | Bound macOS accessibility reads during text waits. | All 18 focused macOS tests passed, including recovery and WebKit waits. |
+| 0.211.0 candidate | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks pending. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4195,3 +4197,7 @@ A private traversal test used the same accessibility read functions as the comma
 [PR #193 verification](https://github.com/Helms-AI/ferro-desktop/actions/runs/52934846405) passed. Local protocol, session, help, embedded API and Windows object checks passed.
 
 [PR #193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged after all five checks passed. The targeted macOS suite passed 18 tests in 59.665 seconds, including the late batch, late scalar, recovery, previous reference and WebKit cases.
+
+## 0.211.0 — Disclosure deadlines
+
+The pinned [agent-desktop disclosure implementation](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/macos/src/actions/chain/chain_disclosure_steps.rs) applies a shared deadline to delivery and verification. Ferro previously let preflight exhaust the timeout and then started a separate interaction wait. A private fixture reproduced delivery after expiry. With the fix a late enablement check returns `not_delivered`. Late acknowledgement returns `delivered_unverified` and an uncertain native reply remains `unknown`. Neither case repeats the press. The original WebKit failures still need a live recheck.
