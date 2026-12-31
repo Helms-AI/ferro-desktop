@@ -1,0 +1,79 @@
+namespace desktop;
+
+@link_name("objc_msgSend")
+extern fn start_capture_task(task: Ptr, operation: Ptr, error: Ptr) -> u8
+
+pub fn allow_capture_tool() -> bool {
+    let env: Ptr = send_object(class_call("NSProcessInfo","processInfo"),selector("environment"))
+    !env.is_null() && native_text(dictionary_value(env,"CUA_DRIVER_DISABLE_SCREENCAPTURE")) != "1"
+}
+
+extern fn mkdtemp(template: Ptr) -> Ptr
+
+// Only the one-shot CLI uses the system tool. An existing MCP connection
+// can stall a second process inside CGWindowListCreateImage.
+pub fn capture_window_file(id: u32, path: str, limit: u64) -> bool {
+    let task: Ptr = class_call("NSTask","new")
+    if task.is_null() { return false }
+    let args: Ptr = class_call("NSMutableArray","array")
+    let add: Ptr = selector("addObject:")
+    append_object(args,add,ns_string("-x"))
+    append_object(args,add,ns_string("-o"))
+    append_object(args,add,ns_string("-a"))
+    append_object(args,add,ns_string("-l"))
+    append_object(args,add,ns_string("${id}"))
+    append_object(args,add,ns_string(path))
+    let sink: Ptr = class_call("NSFileHandle","fileHandleWithNullDevice")
+    set_object(task,selector("setStandardInput:"),sink)
+    set_object(task,selector("setStandardOutput:"),sink)
+    set_object(task,selector("setStandardError:"),sink)
+    set_object(task,selector("setLaunchPath:"),ns_string("/usr/sbin/screencapture"))
+    set_object(task,selector("setArguments:"),args)
+    let ok: bool = false
+    if start_capture_task(task,selector("launchAndReturnError:"),Ptr.null()) != 0u8 {
+        while send_flag(task,selector("isRunning")) != 0u8 && monotonic_ms() < limit { pause_ms(10u64) }
+        if send_flag(task,selector("isRunning")) != 0u8 {
+            perform_void(task,selector("terminate"))
+            let grace: u64 = monotonic_ms()+300u64
+            while send_flag(task,selector("isRunning")) != 0u8 && monotonic_ms() < grace { pause_ms(10u64) }
+        } else { ok = send_pid(task,selector("terminationStatus")) == 0i32 }
+    }
+    CFRelease(task)
+    ok
+}
+
+pub fn cli_window_image(id: u32, original: Captured) -> Ptr {
+    let limit: u64 = monotonic_ms()+3200u64
+    let first: Ptr = window_tool_attempt(id,limit)
+    if !first.is_null() || monotonic_ms()+250u64 >= limit { return first }
+    // A newly visible window can be listed before it yields a frame.
+    pause_ms(75u64)
+    if CGPreflightScreenCaptureAccess() == 0u8 || !same_capture_window(id,original) || monotonic_ms() >= limit { return Ptr.null() }
+    window_tool_attempt(id,limit)
+}
+
+pub fn window_tool_attempt(id: u32, limit: u64) -> Ptr {
+    // _CS_DARWIN_USER_TEMP_DIR, independent of user-supplied output paths.
+    let buffer: str = buffer_of(1024u64)
+    let size: u64 = confstr(65537i32,buffer.as_cstr(),buffer.len())
+    if size < 2u64 || size > buffer.len() { return Ptr.null() }
+    let root: str = Ptr.to_str(buffer.as_cstr())
+    let pid: i32 = getpid()
+    let template: str = "${root}ferro-window-${pid}-XXXXXX"
+    let created: Ptr = mkdtemp(template.as_cstr())
+    if created.is_null() { return Ptr.null() }
+    let directory: str = Ptr.to_str(created)
+    let path: str = "${directory}/window.png"
+    let bytes: Ptr = Ptr.null()
+    if capture_window_file(id,path,limit) { bytes = load_clipboard_png(path,false) }
+    let _ = remove(path.as_cstr())
+    let cleaned: bool = remove(directory.as_cstr()) == 0i32
+    if bytes.is_null() { return Ptr.null() }
+    if !cleaned { CFRelease(bytes); return Ptr.null() }
+    let source: Ptr = CGImageSourceCreateWithData(bytes,Ptr.null())
+    CFRelease(bytes)
+    if source.is_null() { return Ptr.null() }
+    let image: Ptr = CGImageSourceCreateImageAtIndex(source,0u64,Ptr.null())
+    CFRelease(source)
+    image
+}

@@ -145,14 +145,20 @@ pub fn frame_metadata(shot: Captured, path: str, extra: str, tree: str, elapsed:
     DiscoveryResult { content: content, structured: data, failed: false }
 }
 
-pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, mut refs: References, mut image: Ptr) -> DiscoveryResult {
-    read_window_frame(raw,output,session,persist,config,false,mut refs,mut image)
+pub struct FrameDelivery {
+    pub retain_data: bool,
+    pub cli_window: bool,
 }
 
-pub fn read_window_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, retain_data: bool, mut refs: References, mut image: Ptr) -> DiscoveryResult {
+pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, mut refs: References, mut image: Ptr) -> DiscoveryResult {
+    read_window_frame(raw,output,session,persist,config,FrameDelivery { retain_data:false,cli_window:false },mut refs,mut image)
+}
+
+pub fn read_window_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, delivery_mode: FrameDelivery, mut refs: References, mut image: Ptr) -> DiscoveryResult {
     let start: u64 = monotonic_ms()
     let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", full: "", verbose: "", filter: "", limits: no_limits(), screenshot: "", encoding: "", quality: "", limit_set: false, label: "" }
     query.capture.frame_only = true
+    query.capture.cli_window = delivery_mode.cli_window
     query.capture.maximum = config.maximum
     if !parse_frame_query(raw, mut query) || (output != "" && query.capture.path != "") {
         return discovery_failure("get_window_state", "invalid_arguments", "Specify a positive pid and window_id and request accessibility or an image")
@@ -216,7 +222,7 @@ pub fn read_window_frame(raw: str, output: str, session: str, persist: bool, con
     }
     let delivery: Ptr = objc_autoreleasePoolPush()
     if pixels && path == "" {
-        image = if retain_data { CFRetain(shot.data) } else { encoded_bytes(shot.data) }
+        image = if delivery_mode.retain_data { CFRetain(shot.data) } else { encoded_bytes(shot.data) }
         if image.is_null() { status = -12i32 }
     } else if pixels && !save_capture(shot.data, path) { status = -10i32 }
     if pixels { CFRelease(shot.data) }

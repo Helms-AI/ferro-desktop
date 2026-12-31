@@ -131,6 +131,11 @@ pub fn inspect_window(id: u32, mut shot: Captured) -> bool {
     found
 }
 
+pub fn same_capture_window(id: u32, shot: Captured) -> bool {
+    let after: Captured = empty_capture()
+    inspect_window(id, mut after) && after.owner.pid == shot.owner.pid && after.owner.instance == shot.owner.instance && after.owner.title == shot.owner.title && same_frame(shot.bounds, after.bounds)
+}
+
 pub fn window_capture(q: CaptureQuery, mut shot: Captured) -> i32 {
     let requested: str = q.window
     let expected: WindowSelection = no_selection()
@@ -154,11 +159,10 @@ pub fn window_capture(q: CaptureQuery, mut shot: Captured) -> i32 {
     let infinity: f64 = strtod("inf".as_cstr(), Ptr.null())
     let automatic: ScreenRect = ScreenRect { x: infinity, y: infinity, width: 0.0, height: 0.0 }
     let flags: u32 = if q.frame_only { 9u32 } else { 8u32 }
-    let image: Ptr = CGWindowListCreateImage(automatic, 8u32, id, flags)
+    let image: Ptr = if q.cli_window { cli_window_image(id,shot) } else { CGWindowListCreateImage(automatic, 8u32, id, flags) }
     if image.is_null() { return -12i32 }
-    let after: Captured = empty_capture()
     let status: i32 = -7i32
-    if inspect_window(id, mut after) && after.owner.pid == shot.owner.pid && after.owner.instance == shot.owner.instance && after.owner.title == shot.owner.title && same_frame(shot.bounds, after.bounds) {
+    if same_capture_window(id,shot) {
         status = encode_window(image, q.maximum, q.jpeg_quality, mut shot)
     }
     CFRelease(image)

@@ -256,7 +256,7 @@ pub fn observe_computer(request: RequestContext, params: str, mut refs: Referenc
     }
     let image: Ptr = Ptr.null()
     release_packed_view(mut refs)
-    let result: DiscoveryResult = read_window_frame(fields,"","",false,config,true,mut refs,mut image)
+    let result: DiscoveryResult = read_window_frame(fields,"","",false,config,FrameDelivery { retain_data:true,cli_window:false },mut refs,mut image)
     if process_instance(pid) != refs.packed.instance {
         if !image.is_null() { CFRelease(image) }
         clear_packed_target(mut refs)
