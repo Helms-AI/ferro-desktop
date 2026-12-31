@@ -179,6 +179,51 @@ class SnapshotReads(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "TIMEOUT")
         self.assertEqual(result.stderr.count("batch\n"), 1)
 
+    def test_edit_enablement(self) -> None:
+        name = "FerroEnableEditor"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "fixture://catalog/ active=false")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        subprocess.run([self.binary, "wait", "--app", name, "--text", "Search catalog", "--timeout", "4000"],
+                       env=env, capture_output=True, check=True, timeout=5)
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        field = reference(json.loads(snap.stdout)["data"]["tree"], "textfield", "Search catalog")
+        self.assertTrue(field)
+        # WebKit accepts AXValue writes only after the field has focus.
+        subprocess.run([self.binary, "focus", field], env=env, capture_output=True, check=True, timeout=5)
+        for mode, reads in (("once", 2), ("busy", 2), ("invalid", 1), ("moved", 1), ("secure", 1),
+                            ("zero", 1), ("clear", 2), ("late", 0), ("long", 0)):
+            with self.subTest(mode=mode):
+                args = ["clear", field] if mode == "clear" else ["set-value", field, "--stdin"]
+                if mode == "zero":
+                    args.append("--timeout-ms=0")
+                if mode == "late":
+                    args.append("--timeout-ms=500")
+                if mode == "long":
+                    args.append("--timeout-ms=600000")
+                result = subprocess.run([self.binary, *args],
+                                        env={**env, "FIXTURE_READS": "edit-late" if mode == "long" else "edit-" + mode},
+                                        input=None if mode == "clear" else "fixture-edit", capture_output=True, text=True, timeout=5)
+                reply = json.loads(result.stdout)
+                self.assertNotIn("fixture-edit", result.stdout + result.stderr)
+                delivered = mode in ("once", "clear", "late", "long")
+                if mode in ("late", "long"):
+                    self.assertGreater(result.stderr.count("edit readback\n"), 1)
+                    self.assertLessEqual(result.stderr.count("edit readback\n"), 25)
+                self.assertEqual(result.stderr.count("edit attempt\n"), int(delivered))
+                self.assertEqual(result.stderr.count("edit enabled\n"), reads)
+                if delivered:
+                    self.assertTrue(reply["ok"], reply)
+                    self.assertEqual(reply["data"]["disposition"]["delivery"], "delivered_verified")
+                else:
+                    self.assertEqual(reply["error"]["code"], "STALE_REF")
+                if mode == "moved":
+                    self.assertIn("changed window", result.stderr)
+                if mode == "secure":
+                    self.assertIn("changed identity", result.stderr)
+
     def test_delegated_focus(self) -> None:
         name = "FerroFocusEditor"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))

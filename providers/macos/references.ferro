@@ -128,7 +128,7 @@ pub fn empty_target() -> Target {
 // Revalidate a live reference after checking its owning window. Fetch only
 // identity attributes, never child lists or field values. Keep the enabled
 // check separate immediately before delivery.
-pub fn focus_attributes(element: Ptr) -> Ptr {
+pub fn control_attributes(element: Ptr) -> Ptr {
     let role: Ptr = ns_string("AXRole")
     let subrole: Ptr = ns_string("AXSubrole")
     let title: Ptr = ns_string("AXTitle")
@@ -157,8 +157,8 @@ pub fn focus_attributes(element: Ptr) -> Ptr {
     values
 }
 
-pub fn focus_identity(element: Ptr) -> NodeIdentity {
-    let values: Ptr = focus_attributes(element)
+pub fn control_identity(element: Ptr) -> NodeIdentity {
+    let values: Ptr = control_attributes(element)
     if !values.is_null() {
         let identity: NodeIdentity = NodeIdentity {
             role:optional_text(CFArrayGetValueAtIndex(values,0i64)),
@@ -202,8 +202,8 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
     if !confirm_target_window(refs, element) { return reference_error(command, "STALE_REF", "The target or window changed") }
     let label: str = ""
-    if command == "focus" {
-        let identity: NodeIdentity = focus_identity(element)
+    if command == "focus" || command == "set-value" || command == "clear" {
+        let identity: NodeIdentity = control_identity(element)
         if identity.role == "" || identity.subrole == "AXSecureTextField" || normalized_role(identity.role,identity.subrole) != role {
             return reference_error(command, "STALE_REF", "The target or window changed")
         }
@@ -224,7 +224,7 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
 }
 
 pub fn resolve_control(refs: References, command: str, token: str, input: str, policy: LeaseStats) -> str {
-    let focus_end: u64 = if command == "focus" && policy.remaining > 0u64 { monotonic_ms() + policy.remaining } else { 0u64 }
+    let end: u64 = if policy.remaining > 0u64 { monotonic_ms() + policy.remaining } else { 0u64 }
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
     if error != "" { return error }
@@ -250,7 +250,18 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
     if !disclosure_command(command) && !choice_command(command) && command != "focus" && ((command != "click" && !editing) || editing != (role == "textfield")) {
         return reference_error(command, "INVALID_ARGS", "Unsupported operation")
     }
-    let enabled: Ptr = ax_copy(element, "AXEnabled", CFBooleanGetTypeID())
+    let status: i32 = 0i32
+    let enabled: Ptr = copy_attribute(element,"AXEnabled",CFBooleanGetTypeID(),mut status)
+    // Retry a transient read once under the same lease, before any input.
+    // Recheck the owning window, field identity and secure subrole first.
+    let recovering: bool = editing && status == -25204i32 && monotonic_ms() < end
+    if recovering {
+        let failure: str = resolve_target(refs,command,token,mut target)
+        if failure != "" { return failure }
+        if monotonic_ms() < end {
+            enabled = copy_attribute(element,"AXEnabled",CFBooleanGetTypeID(),mut status)
+        }
+    }
     if enabled.is_null() { return reference_error(command, "STALE_REF", "Cannot confirm control state") }
     let ready: bool = CFBooleanGetValue(enabled) != 0u8
     CFRelease(enabled)
@@ -262,7 +273,11 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
     let after_focus: bool = command == "focus" && policy.bounded && dictionary_value(headed_settings(),"ferro.desktop.headed").is_null()
     let panel: Ptr = if after_focus { Ptr.null() } else { control_feedback(refs.owner,element) }
     let result: str = if command == "focus" && policy.bounded {
-        focus_until(element,false,focus_end)
+        focus_until(element,false,end)
+    } else if recovering {
+        let now: u64 = monotonic_ms()
+        if now >= end { reference_error(command,"TIMEOUT","Edit deadline expired before delivery") }
+        else { write_field(element,input,command,end-now) }
     } else if editing && policy.bounded {
         write_field(element,input,command,policy.remaining)
     } else { deliver_control(element,role,command,input,editing) }
@@ -389,7 +404,12 @@ pub fn write_field(element: Ptr, input: str, command: str, budget: u64) -> str {
         attempt = attempt + 1u64
         let now: u64 = monotonic_ms()
         if now >= deadline || attempt >= 25u64 { break }
-        pause_ms(if deadline-now < 10u64 { deadline-now } else { 10u64 })
+        // Keep the first retry responsive. Spread later reads across the
+        // remaining budget so a delayed update can appear before the cap.
+        let interval: u64 = (deadline-now)/(26u64-attempt)
+        // A long enablement timeout must not stall readback under the lease.
+        let ceiling: u64 = if attempt == 1u64 { 10u64 } else { 50u64 }
+        pause_ms(if interval > ceiling { ceiling } else if interval == 0u64 { 1u64 } else { interval })
     }
     if !verified {
         let delivery: str = if status == 0i32 { "delivered_unverified" } else { "unknown" }

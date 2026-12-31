@@ -93,6 +93,11 @@ are `desktop_set_value` with `ref_id` and `value`, and `desktop_clear` with
 provider can focus the field. No typing or clipboard fallback is used.
 Field edits wait up to 5000 ms for enablement by default. Override this
 with `--timeout-ms 500` or MCP `timeout_ms`. Zero checks once.
+If macOS temporarily cannot read the enabled state, Ferro rechecks window
+ownership and field identity before trying that read once more within the
+remaining budget. It never repeats a write to recover from a failed read.
+After delivery, Ferro checks the value up to 25 times within the verification
+deadline. A delivered but unverified edit may already have changed the field.
 Use `set-value REF -- --timeout-ms=10` to enter the literal text
 `--timeout-ms=10`. Clearing always writes an empty string.
 

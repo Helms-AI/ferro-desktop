@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.202.0
+
+- Recover from a transient macOS enabled-state read before `set-value` and
+  `clear`. Check the window, field label and secure subrole again before
+  retrying the read. Preserve single delivery and zero-timeout behavior.
+- Give delayed WebKit values time to appear after an edit. Keep the same
+  deadline and 25-read limit, with at most 50 ms between reads.
+
 ## 0.201.0
 
 - Accept Cua shorthand clicks and two-item edits in packed macOS MCP.
