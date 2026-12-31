@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.204.0
+
+- Read a macOS link destination without navigation using `get REF --property url`
+  or `desktop_get`. Report missing destinations as null and reject invalid
+  attribute types and oversized values.
+- Share the macOS `get` deadline across reference lookup and live reads.
+  The CLI accepts `--timeout-ms` and defaults to five seconds.
+
 ## 0.203.0
 
 - Read macOS window element state and geometry together. Discard malformed

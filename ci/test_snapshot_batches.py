@@ -151,6 +151,73 @@ class SnapshotReads(unittest.TestCase):
                 elif mode == "native":
                     self.assertNotIn("individual identifier", result.stderr)
 
+    def test_destination_attributes(self) -> None:
+        name = "FerroDestinationAttributes"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Disclosure.swift"), "--refusals")
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        token = reference(json.loads(snap.stdout)["data"]["tree"], "disclosure", "Details")
+        self.assertTrue(token)
+        values: dict[str, str | None] = {"relative": "fixture://catalog/new", "string": 'fixture://catalog/Δ?q="new"',
+                                        "empty": None, "missing": None, "unsupported": None,
+                                        "null": None, "nul": "a\x00b", "boundary": "Δ" * 32768}
+        errors = {"type": "ACTION_FAILED", "large": "ACTION_FAILED", "denied": "PERM_DENIED",
+                  "stale": "STALE_REF", "timeout": "TIMEOUT"}
+        native_codes = {"type": -2147483648, "large": -2147483647, "denied": -25211,
+                        "stale": -25202, "timeout": -25204}
+        for mode in [*values, *errors]:
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary, "get", token, "--property", "url"],
+                                        env={**env, "FIXTURE_READS": "url-" + mode},
+                                        capture_output=True, text=True, timeout=5)
+                self.assertNotIn("fixture-only-sentinel", result.stdout + result.stderr)
+                self.assertNotIn("press attempt", result.stderr)
+                reply = json.loads(result.stdout)
+                if mode in errors:
+                    self.assertEqual(reply["error"]["code"], errors[mode])
+                    self.assertEqual(reply["error"]["details"], {
+                        "attribute": "AXURL", "kind": "surface_read", "complete": False,
+                        "ax_error": native_codes[mode], "retryable": mode == "timeout"})
+                else:
+                    self.assertEqual(reply["data"]["value"], values[mode])
+                self.assertEqual(result.stderr.count("read destination"), 1)
+
+        self.assertGreaterEqual(snap.stderr.count("reference attributes"), 2)
+        stale = subprocess.run([self.binary, "get", token, "--property=url"],
+                               env={**env, "FIXTURE_READS": "reference-changed"},
+                               capture_output=True, text=True, timeout=5)
+        self.assertEqual(json.loads(stale.stdout)["error"]["code"], "STALE_REF")
+        self.assertNotIn("read destination", stale.stderr)
+        self.assertNotIn("fixture-only-sentinel", stale.stdout + stale.stderr)
+        with self.subTest(deadline="permission"):
+            denied = subprocess.run([self.binary, "get", token, "--property=url", "--timeout-ms=1000"],
+                                    env={**env, "FIXTURE_READS": "url-denied-late"},
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(json.loads(denied.stdout)["error"]["code"], "PERM_DENIED")
+        with self.subTest(deadline="lookup"):
+            lookup = subprocess.run([self.binary, "get", token, "--property=url", "--timeout-ms=1000"],
+                                    env={**env, "FIXTURE_READS": "url-lookup-late"},
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(json.loads(lookup.stdout)["error"]["code"], "TIMEOUT")
+            self.assertEqual(lookup.stderr.count("reference attributes"), 1)
+            self.assertNotIn("read destination", lookup.stderr)
+        with self.subTest(deadline="native"):
+            late = subprocess.run([self.binary, "get", token, "--property=url", "--timeout-ms=1000"],
+                                  env={**env, "FIXTURE_READS": "url-late"},
+                                  capture_output=True, text=True, timeout=5)
+            self.assertIn("read destination", late.stderr)
+            self.assertNotIn("fixture-only-sentinel", late.stdout + late.stderr)
+            self.assertEqual(json.loads(late.stdout)["error"]["code"], "TIMEOUT")
+        with self.subTest(deadline="expired"):
+            expired = subprocess.run([self.binary, "get", "--timeout-ms", "0", token, "--property=url"],
+                                     env={**env, "FIXTURE_READS": "url-string"},
+                                     capture_output=True, text=True, timeout=5)
+            self.assertNotIn("read destination", expired.stderr)
+            self.assertEqual(json.loads(expired.stdout)["error"]["code"], "TIMEOUT")
+
     def test_partial_tree(self) -> None:
         name = "FerroBatchPartial"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))

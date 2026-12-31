@@ -71,6 +71,7 @@ pub fn linux_text(obj: Ptr) -> str {
 }
 
 pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states: Ptr) -> str {
+    if input == "url" { return linux_failure("get","PLATFORM_NOT_SUPPORTED","URL reads require macOS") }
     let field: bool = raw == "text" || raw == "entry"
     let key: str = if input == "" { "text" } else { input }
     let value: str = title

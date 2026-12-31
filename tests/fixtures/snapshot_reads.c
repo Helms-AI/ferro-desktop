@@ -43,6 +43,49 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     const char *mode = getenv("FIXTURE_READS");
+    if (CFEqual(key,CFSTR("AXURL"))) fputs("read destination\n",stderr);
+    if (mode && !strncmp(mode,"url-",4) && CFEqual(key,CFSTR("AXURL"))) {
+        if (!strcmp(mode,"url-late") || !strcmp(mode,"url-denied-late")) {
+            struct timespec delay = {1, 100000000};
+            nanosleep(&delay,NULL);
+            if (!strcmp(mode,"url-denied-late")) return kAXErrorAPIDisabled;
+            *result = CFRetain(CFSTR("fixture-only-sentinel"));
+            return kAXErrorSuccess;
+        }
+        if (!strcmp(mode,"url-null")) {
+            *result = NULL;
+            return kAXErrorSuccess;
+        }
+        if (!strcmp(mode,"url-nul")) {
+            const UniChar units[] = {'a',0,'b'};
+            *result = CFStringCreateWithCharacters(NULL,units,3);
+            return kAXErrorSuccess;
+        }
+        if (!strcmp(mode,"url-boundary")) {
+            CFMutableStringRef text = CFStringCreateMutable(NULL,0);
+            CFStringPad(text,CFSTR("Δ"),32768,0);
+            *result = text;
+            return kAXErrorSuccess;
+        }
+        if (!strcmp(mode,"url-unsupported")) return kAXErrorAttributeUnsupported;
+        if (!strcmp(mode,"url-missing")) return kAXErrorNoValue;
+        if (!strcmp(mode,"url-denied")) return kAXErrorAPIDisabled;
+        if (!strcmp(mode,"url-stale")) return kAXErrorInvalidUIElement;
+        if (!strcmp(mode,"url-timeout")) return kAXErrorCannotComplete;
+        if (!strcmp(mode,"url-type")) *result = CFRetain(kCFBooleanTrue);
+        else if (!strcmp(mode,"url-empty")) *result = CFRetain(CFSTR(""));
+        else if (!strcmp(mode,"url-relative")) {
+            CFURLRef base = CFURLCreateWithString(NULL,CFSTR("fixture://catalog/"),NULL);
+            *result = CFURLCreateWithString(NULL,CFSTR("new"),base);
+            CFRelease(base);
+        } else if (!strcmp(mode,"url-large")) {
+            CFMutableStringRef text = CFStringCreateMutable(NULL,0);
+            CFStringAppend(text,CFSTR("fixture-only-sentinel"));
+            CFStringPad(text,CFSTR("Δ"),33000,0);
+            *result = text;
+        } else *result = CFRetain(CFSTR("fixture://catalog/Δ?q=\"new\""));
+        return kAXErrorSuccess;
+    }
     if (mode && !strncmp(mode,"focus-",6) && !focusTarget) {
         if (CFEqual(key,kAXWindowAttribute)) bound = 1;
         if (bound && CFEqual(key,kAXSubroleAttribute)) {
@@ -158,6 +201,10 @@ AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttribu
         && CFEqual(CFArrayGetValueAtIndex(keys,1),CFSTR("AXDOMIdentifier"))
         && CFEqual(CFArrayGetValueAtIndex(keys,2),kAXSubroleAttribute)) {
         fputs("reference attributes\n",stderr);
+        if (mode && !strcmp(mode,"url-lookup-late")) {
+            struct timespec delay = {1, 100000000};
+            nanosleep(&delay,NULL);
+        }
         if (mode && !strcmp(mode,"reference-unsupported")) return kAXErrorNotImplemented;
         if (mode && !strcmp(mode,"reference-short")) {
             *result = CFArrayCreate(NULL,NULL,0,&kCFTypeArrayCallBacks);

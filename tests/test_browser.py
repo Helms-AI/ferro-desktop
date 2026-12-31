@@ -284,6 +284,34 @@ class Browser(unittest.TestCase):
         self.assertEqual(json.loads(run_driver("get",field,"--property","value"))["data"]["value"],"")
         self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
 
+    def test_link_destination(self) -> None:
+        tree = json.loads(self.observe("Open edition"))["data"]["tree"]
+
+        def editions(node: object) -> list[str]:
+            if not isinstance(node, dict):
+                return []
+            if node.get("role") == "link" and node.get("name") == "Open edition":
+                return [str(node["ref_id"])]
+            return [ref for child in node.get("children", []) for ref in editions(child)]
+
+        old, new = editions(tree)
+        self.assertNotEqual(old, new)
+        button = reference(tree, "button", "Search")
+        self.assertTrue(button)
+        for token, expected in ((old, "fixture://catalog/old"), (new, "fixture://catalog/new"), (button, None)):
+            data = json.loads(self.call("desktop_get", ref_id=token, property="url"))["data"]
+            self.assertEqual(data, {"ref": token, "property": "url", "value": expected})
+
+        snap = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture"))
+        _, current = editions(snap["data"]["tree"])
+        result = json.loads(run_driver("get", current, "--property", "url"))
+        self.assertEqual(result["data"]["value"], "fixture://catalog/new")
+        self.assertEqual(len(editions(json.loads(self.observe("Open edition"))["data"]["tree"])), 2)
+        assert self.browser.stdout
+        with selectors.DefaultSelector() as events:
+            events.register(self.browser.stdout, selectors.EVENT_READ)
+            self.assertFalse(events.select(0.1), "Reading a destination navigated the fixture")
+
     def test_readable_field_text(self) -> None:
         tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
         field = reference(tree,"textfield","Search catalog")

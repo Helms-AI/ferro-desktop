@@ -354,6 +354,16 @@ Use the screen rectangle only when `data.live` is true. Read current flags with
 or `is REF --property selected`. Check `data.applicable` before using `data.result`.
 In MCP, pass the same property and `ref_id` to `desktop_get` or `desktop_is`.
 
+On macOS, `get --timeout-ms 5000 REF` shares the default five seconds
+between reference lookup and the live read. Adjust the CLI budget from
+0 to 86,400,000 milliseconds. A late response is discarded.
+
+On macOS, `get REF --property url` reads the current accessibility URL
+without opening it. In MCP, pass `property="url"` to `desktop_get`.
+An absent or empty URL returns null. A malformed URL attribute or a
+value larger than 65,536 UTF-8 bytes fails with `ACTION_FAILED`.
+Windows and Linux return `PLATFORM_NOT_SUPPORTED` for this property.
+
 On macOS, `get REF` returns readable text. A blank text field falls
 back to its accessible name, or null if it has no name. Use
 `get REF --property value` to verify the exact contents after editing,

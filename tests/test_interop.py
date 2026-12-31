@@ -203,7 +203,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.203.0",
+                "version": "0.204.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -287,7 +287,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.203.0"})
+                             {"name": "ferro-desktop", "version": "0.204.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -309,6 +309,32 @@ class Interop(unittest.TestCase):
                                         text=True, timeout=3)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("INVALID_ARGS", result.stdout)
+
+    @unittest.skipUnless(platform.system() == "Darwin", "macOS reference deadlines")
+    def test_get_deadline_options(self) -> None:
+        for options in (["--timeout-ms=200"], ["--timeout-ms", "200"], ["--timeout-ms", "0"], ["--timeout-ms=86400000"]):
+            result = subprocess.run([BINARY, "get", *options, "@sneverhere:e1", "--property", "url"],
+                                    capture_output=True, timeout=3)
+            self.assertIn(b"SNAPSHOT_NOT_FOUND", result.stdout, result.stderr)
+        for options in (["--timeout-ms=-1"], ["--timeout-ms=1", "--timeout-ms", "2"], ["--timeout-ms="]):
+            result = subprocess.run([BINARY, "get", "@sneverhere:e1", *options], capture_output=True, timeout=3)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"INVALID_ARGS", result.stdout)
+        for ms in (86400001, 1000000000):
+            result = subprocess.run([BINARY, "get", "@sneverhere:e1", f"--timeout-ms={ms}"],
+                                    capture_output=True, timeout=3)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"INVALID_ARGS", result.stdout)
+            self.assertEqual(json.loads(result.stdout)["error"]["details"],
+                             {"timeout_ms": ms, "max_timeout_ms": 86400000})
+
+    def test_link_property_discovery(self) -> None:
+        request = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+        tools = json.loads(run_driver("mcp", stdin=request))["result"]["tools"]
+        get = next(tool for tool in tools if tool["name"] == "desktop_get")
+        self.assertIn("url", get["description"])
+        self.assertEqual(set(get["inputSchema"]["properties"]), {"ref_id", "property"})
+        self.assertIn("url", run_driver("get", "--help"))
 
     def test_wait_duration_and_schema(self) -> None:
         import time
