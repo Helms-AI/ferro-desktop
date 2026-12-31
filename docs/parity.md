@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit field edits under load** — Trace the failed standard-input edit and checkbox sequence in the macOS regression run. [Current checks](#window-accessibility)
+> **Working now · WebKit field edits under load** — Reproduce a failed enabled-state read. Verify the window and field again before any edit. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -41,11 +41,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.181.0 focus verification — All six production checks passed for disabled controls, navigation, field edits and focus events. [Pinned behavior](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/macos/src/actions/activation_effect.rs)
 - [x] 0.181.0 zero-budget focus — The original CLI search failure passed on the corrected build, as did all eight instrumented focus cases.
 - [x] 0.181.0 corrected macOS build — All 228 tests passed together, including CLI search, disclosure and page feedback.
-- [x] 0.201.0 candidate · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
-- [x] 0.201.0 candidate · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
-- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun.
-- [x] 0.201.0 candidate · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
-- [ ] **Working now · WebKit field edits under load** — Standard-input editing and the checkbox sequence failed in the full run. Reproduce both without changing deadlines. Three earlier search trials failed during editing.
+- [x] 0.201.0 · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
+- [x] 0.201.0 · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
+- [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
+- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
+- [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
+- [ ] **Working now · WebKit field edits under load** — Standard-input editing and the checkbox sequence failed in the full run. Test transient enabled-state reads without extending deadlines or repeating edits. Three earlier search trials failed during editing.
 - [ ] WebKit tree budget — Investigate the error in the 0.201.0 default-budget test for `get_window_state`.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -263,8 +264,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.200.0 · Named controls in the packed MCP schema — Both click and set advertise the name form. Duplicate, mixed and incorrectly typed selectors were refused.
 - [x] 0.200.0 · Packed named clicks and edits — Pinned Cua and Ferro edited a Unicode field, retained a numbered target, preferred an exact button, refused ambiguous prefixes and timed out on a mid-word fragment.
 - [x] 0.200.0 · Named control delivery — Paired checks matched requested, attempted, completed and skipped counts for six batches. A stale view and a later blank name each prevented all input.
-- [x] 0.201.0 candidate · Packed shorthand parsing — Numeric rows, names and two-item edits reached selection checks. Oversized rows, malformed pairs and duplicate selectors were refused.
-- [x] 0.201.0 candidate · Packed shorthand delivery — Both drivers applied bare numeric and named clicks and two-item edits. Quoted numeric and bracketed selectors stopped both batches before input.
+- [x] 0.201.0 · Packed shorthand parsing — Numeric rows, names and two-item edits reached selection checks. Oversized rows, malformed pairs and duplicate selectors were refused.
+- [x] 0.201.0 · Packed shorthand delivery — Both drivers applied bare numeric and named clicks and two-item edits. Quoted numeric and bracketed selectors stopped both batches before input.
 - [ ] Check lookup on other platforms, points, typing, late control appearance and display-only labels.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
@@ -317,7 +318,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.199.0 MCP window capture deadline — Concurrent default and legacy clients, JPEG, opt-out and session overrides passed.
 - [x] 0.200.0 · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
 - [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
-- [ ] Session image limits — Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests.
+- [x] 0.201.0 · File, inline, JPEG and multi-client capture passed in the full run.
+- [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests.
 - [x] Installed 0.200.0 from marketplace 0.119.0 — Runtime, headers and CI artifacts matched. MCP listed 65 tools.
 - [x] Saved image size — 0.200.0 passed the saved-size case in both the full run and the clean marketplace install. The earlier 0.199.0 failure remains unexplained.
 - [x] Installed 0.200.0 packed controls — Both image defaults and multi-step progress passed on rerun after pinned Cua timed out on the first attempt.
