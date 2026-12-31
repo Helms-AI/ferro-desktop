@@ -1,0 +1,145 @@
+namespace desktop;
+
+// Borrow the private socket pair from the session owner. The owner closes
+// descriptors after the last observation or immediately on transport loss.
+pub struct BrowserPipe {
+    pub identity: str, pub reader: i32, pub writer: i32, pub storage: Ptr, pub pending: u64,
+    pub sequence: u64, pub aligned: bool, pub error: str,
+}
+
+pub fn browser_pipe(reader: i32, writer: i32) -> BrowserPipe {
+    BrowserPipe { identity:connection_label(), reader:reader, writer:writer, storage:message_buffer(8388609u64), pending:0u64, sequence:0u64, aligned:true, error:"" }
+}
+
+pub fn release_browser_pipe(mut pipe: BrowserPipe) {
+    if !pipe.storage.is_null() { release_field_buffer(pipe.storage) }
+    pipe.identity = ""
+    pipe.storage = Ptr.null()
+}
+
+// Connected Darwin sockets use no peer address. MSG_DONTWAIT (0x80)
+// keeps the deadline in the poll loop. MSG_NOSIGNAL (0x80000) keeps a
+// disconnected browser from terminating the host.
+@link_name("recvfrom")
+extern fn browser_receive(fd: i32, data: Ptr, size: u64, flags: i32, peer: Ptr, length: Ptr) -> i64
+@link_name("sendto")
+extern fn browser_send(fd: i32, data: Ptr, size: u64, flags: i32, peer: Ptr, length: u32) -> i64
+
+pub fn browser_ready(fd: i32, events: i16, deadline: u64) -> bool {
+    let now: u64 = monotonic_ms()
+    if now >= deadline || deadline-now > 2147483647u64 { return false }
+    let item: InputPoll = InputPoll { fd:fd, events:events, revents:0i16 }
+    poll_input(mut item,1u32,(deadline-now).to_i32()) > 0i32 && (item.revents & events) != 0i16 && monotonic_ms() < deadline
+}
+
+pub fn browser_write(writer: i32, packet: str, deadline: u64) -> bool {
+    let sent: u64 = 0u64
+    // Chrome's pipe protocol includes a terminating NUL.
+    let size: u64 = packet.len()+1u64
+    while sent < size {
+        if !browser_ready(writer,4i16,deadline) { return false }
+        let n: i64 = browser_send(writer,address_at(packet.as_cstr(),sent),size-sent,524416i32,Ptr.null(),0u32)
+        if n <= 0i64 { return false }
+        sent = sent+n.to_u64()
+    }
+    true
+}
+
+pub fn browser_packet(mut pipe: BrowserPipe, deadline: u64) -> Ptr {
+    let scanned: u64 = 0u64
+    while monotonic_ms() < deadline {
+        let end: Ptr = message_find(address_at(pipe.storage,scanned),0i32,pipe.pending-scanned)
+        if !end.is_null() {
+            let length: u64 = end.to_u64()-pipe.storage.to_u64()
+            if length == 0u64 || !message_utf8(pipe.storage,length) { return Ptr.null() }
+            let packet: Ptr = browser_parse(Ptr.to_str(pipe.storage))
+            pipe.pending = pipe.pending-length-1u64
+            let _ = message_copy(pipe.storage,address_at(end,1u64),pipe.pending)
+            if !browser_type(packet,CFDictionaryGetTypeID()) { return Ptr.null() }
+            return packet
+        }
+        scanned = pipe.pending
+        if scanned >= 8388609u64 || !browser_ready(pipe.reader,1i16,deadline) { break }
+        let n: i64 = browser_receive(pipe.reader,address_at(pipe.storage,scanned),8388609u64-scanned,128i32,Ptr.null(),Ptr.null())
+        if n <= 0i64 { break }
+        pipe.pending = scanned+n.to_u64()
+    }
+    Ptr.null()
+}
+
+pub fn browser_string(row: Ptr, key: str) -> str {
+    native_text(browser_field(row,key,CFStringGetTypeID()))
+}
+
+pub fn browser_event(packet: Ptr, attachment: str) -> str {
+    let method: str = browser_string(packet,"method")
+    let params: Ptr = browser_field(packet,"params",CFDictionaryGetTypeID())
+    if method == "Target.detachedFromTarget" && browser_string(params,"sessionId") == attachment {
+        return "browser_binding_stale"
+    }
+    if browser_string(packet,"sessionId") != attachment { return "" }
+    if method == "Page.javascriptDialogOpening" { return "browser_action_unavailable" }
+    if method == "Page.frameRequestedNavigation" && browser_string(params,"disposition") == "currentTab" {
+        return "browser_binding_stale"
+    }
+    if method == "Page.frameStartedLoading" || method == "Page.frameStartedNavigating" ||
+       method == "Page.frameNavigated" || method == "Page.navigatedWithinDocument" || method == "Page.frameDetached" ||
+       method == "Inspector.detached" || method == "Inspector.targetCrashed" { return "browser_binding_stale" }
+    ""
+}
+
+pub enum BrowserRead { Events, Target, Window, Frame, Tree }
+
+pub fn browser_call(mut pipe: BrowserPipe, tab: BrowserTab, read: BrowserRead, deadline: u64) -> Ptr {
+    let method: str = match read {
+        .Events => "Page.enable",
+        .Target => "Target.getTargetInfo",
+        .Window => "Browser.getWindowForTarget",
+        .Frame => "Page.getFrameTree",
+        .Tree => "Accessibility.getFullAXTree",
+    }
+    if pipe.error != "" { return Ptr.null() }
+    pipe.error = "browser_action_unavailable"
+    if pipe.storage.is_null() || monotonic_ms() >= deadline { return Ptr.null() }
+    pipe.sequence = pipe.sequence+1u64
+    let serial: u64 = pipe.sequence
+    let session: str = quoted(tab.attachment)
+    let page: str = quoted(tab.page)
+    let window: bool = method == "Browser.getWindowForTarget"
+    let scope: str = if window { "\"params\":{\"targetId\":${page}}" } else { "\"sessionId\":${session},\"params\":{}" }
+    let packet: str = "{\"id\":${serial},\"method\":\"${method}\",${scope}}"
+    pipe.aligned = false
+    let invalidated: bool = false
+    if !browser_write(pipe.writer,packet,deadline) { return Ptr.null() }
+    while monotonic_ms() < deadline {
+        let reply: Ptr = browser_packet(mut pipe,deadline)
+        if reply.is_null() { break }
+        if dictionary_value(reply,"id").is_null() {
+            let failure: str = browser_event(reply,tab.attachment)
+            // Consume the pending response before allowing a fresh read.
+            // A modal dialog can block the command indefinitely.
+            if failure == "browser_binding_stale" { invalidated = true }
+            else if failure != "" { pipe.error = failure; break }
+            continue
+        }
+        let id: Ptr = browser_field(reply,"id",CFNumberGetTypeID())
+        let expected: str = if window { "" } else { tab.attachment }
+        if native_text(send_object(id,selector("stringValue"))) != "${serial}" || browser_string(reply,"sessionId") != expected {
+            pipe.error = "browser_binding_stale"
+            break
+        }
+        pipe.aligned = true
+        if invalidated { pipe.error = "browser_binding_stale"; break }
+        let failure: Ptr = browser_field(reply,"error",CFDictionaryGetTypeID())
+        let code: Ptr = browser_field(failure,"code",CFNumberGetTypeID())
+        if native_text(send_object(code,selector("stringValue"))) == "-32001" {
+            pipe.error = "browser_binding_stale"
+            break
+        }
+        let result: Ptr = browser_field(reply,"result",CFDictionaryGetTypeID())
+        if result.is_null() || !dictionary_value(reply,"error").is_null() { break }
+        pipe.error = ""
+        return result
+    }
+    Ptr.null()
+}

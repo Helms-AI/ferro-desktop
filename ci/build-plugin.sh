@@ -11,6 +11,7 @@ python3 -B ci/test_clipboard.py
 python3 -B ci/test_window_spaces.py
 python3 -B ci/test_app_inventory.py
 python3 -B ci/test_browser_snapshot.py
+python3 -B ci/test_browser_binding.py
 .build/release/ferro test src/capture_timing.ferro
 .build/release/ferro test src/highlight_timing.ferro
 .build/release/ferro test src/tree_reads.ferro
