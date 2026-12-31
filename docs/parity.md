@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit waits on macOS** — Stop individual accessibility reads after a late reply. Check recovery and diagnose cold browser waits. [Current checks](#window-accessibility)
+> **Working now · macOS disclosure stability** — Reproduce the failed CLI expansion and MCP timeout on the same fixture. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -44,9 +44,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
 - [x] 0.201.0 · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
-- [x] 0.210.0 candidate · In an isolated traversal, a late failed batch triggered five extra reads and a late individual read triggered four. Both now stop without another attribute request.
-- [ ] **Working now · WebKit waits on macOS** — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Check failure recovery against live fixtures and collect error codes and elapsed time on cold launches. Keep the ten-second wait.
-- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
+- [x] 0.210.0 · In an isolated traversal, a late failed batch triggered five extra reads and a late individual read triggered four. Both now stop without another attribute request.
+- [x] 0.209.0 · Ten cold fixture launches found “Open edition” in 0.439–1.447 seconds. Five used the local build and five used the installed runtime. All ten matched the fixture PID.
+- [x] 0.210.0 · All 18 macOS wait, recovery, WebKit and token tests passed. Live batch and scalar failures stopped at the original deadline and the next request succeeded.
+- [ ] Intermittent cold WebKit waits — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Cold launches passed in 0.209.0 and the focused 0.210.0 run passed. Check the installed build under load and retain the error details if this recurs.
+- [x] 0.208.0 · All 11 token tests passed in both the full macOS and installed suites before the wait deadline change. The 0.207.0 failures remain intermittent.
+- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run. Profile feedback failed again in 0.208.0 during focus, value changes, scrolling and clicking.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
 - [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
 - [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
@@ -86,7 +89,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Recheck focus and foreground detection. The pinned focus and embedded minimize calls failed again, and the witness reported no focused row after a Ferro request. Timing and geometry under load remain open.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
-- [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
+- [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms. [Cua #10666](https://github.com/trycua/cua/pull/10666) changes macOS behavior for quiet launches, cold Chromium starts and existing apps. Check foreground restoration and window readiness.
 - [x] `list-apps` / `list_apps` — macOS GUI inventory, X11 discovery and filters, Windows inventory and deadline checks. 0.4.0, 0.29.0, 0.66.0, 0.75.0, 0.89.0
 - [ ] Compare aliases, helper processes and partial inventories.
 - [x] `list-windows` / `list_windows` — Visible, minimized and hidden macOS windows, inventory deadlines on three platforms, unmanaged X11 and macOS Spaces. 0.86.0–0.88.0, 0.90.0, 0.114.0
@@ -106,7 +109,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
-- [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
+- [ ] [Filtered menu bar capture](https://github.com/trycua/cua/pull/11564) — Default `include_menu_bar` to false. Reject a simultaneous window allowlist. On filtered macOS displays, omit the bar when an excluded app could own it or a status item. Check session policy, window captures and other platforms.
+- [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery. Compare [window resizing and alpha handling](https://github.com/trycua/cua/pull/11565) on translucent edges.
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
@@ -156,6 +160,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment. The 0.204.0 `set-value` feedback retest exceeded ten seconds. Check delayed enablement separately after the missing result on rerun.
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
+- [ ] **Working now · macOS disclosure stability** — In 0.208.0 CLI expansion failed confirmation and the MCP response timed out. Verify both in the same run.
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
 - [x] 0.173.0 disclosure retries — CLI, MCP, rejection, native triangle and timeout checks passed together. Full-run stability remains open.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
@@ -367,6 +372,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
+- [x] Installed 0.208.0 · All 78 macOS checks passed in 282.180 seconds, including the eleven token cases.
 - [x] Installed 0.208.0 from [marketplace 0.127.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.127.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.209.0 from [marketplace 0.128.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.128.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.203.0 from [marketplace 0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -389,6 +395,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
 - [x] Installed 0.198.0 from marketplace 0.117.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [x] Installed 0.198.0 packed image defaults and overrides — All 34 installed checks passed, including the paired connection test for format, quality, dimensions, overrides and isolation across clients.
+- [ ] [Python SDK transfers](https://github.com/trycua/cua/pull/11570) — Verify empty and large binary payloads, byte fidelity, ownership and failure recovery across the native boundary.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
@@ -399,8 +406,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.128.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.128.0) carries 0.209.0 via [#268](https://github.com/Helms-AI/ferro-marketplace/pull/268) and [#269](https://github.com/Helms-AI/ferro-marketplace/pull/269). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged in order after required checks. The newest runtime on main is 0.209.0.
-- **Verification in progress** — [0.209.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52931795547) passed. [Shell controls](https://github.com/Helms-AI/ferro-desktop/pull/192) merged. Investigating macOS WebKit waits and running 0.208.0 regression checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged in order after required checks. The newest runtime on main is 0.210.0.
+- **Verification in progress** — [0.210.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52935837253) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -471,7 +478,7 @@ published archives separately from development results.
 | [0.207.0](https://github.com/Helms-AI/ferro-desktop/pull/189) | Read Windows UI Automation character ranges. | All 68 Windows tests passed, including the scroll regression. Marketplace 0.126.0 installed and verified. |
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
-| 0.210.0 candidate | Bound macOS accessibility reads during text waits. | Isolated timeout checks passed. Live recovery and cold WebKit checks remain open. |
+| [0.210.0](https://github.com/Helms-AI/ferro-desktop/pull/193) | Bound macOS accessibility reads during text waits. | All 18 focused macOS tests passed, including recovery and WebKit waits. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -486,6 +493,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 03:57 EST on December 31, agent-desktop remained at `8b256fa`. [Six additional Cua commits](https://github.com/trycua/cua/compare/7ebc7e1f1f13e761700705572f65ea6b00014d76...70b01d273459ad3d16ea902dd462fae6fb06be03) include the 0.91.0 release and installer update. The combined checklist tracks changes to launch timing, menu bar privacy, image processing and Python transfers. The original comparison pins remain unchanged.
 
 At 02:45 EST on December 31 agent-desktop was still at `8b256fa`. [Three new Cua Driver changes](https://github.com/trycua/cua/compare/80ddf2ccb22cd25ebea3ba36ff3d24e1f668b7f0...7ebc7e1f1f13e761700705572f65ea6b00014d76) affect lock handling, untitled windows and macOS click confirmation. All three remain open. The baseline pins are unchanged.
 
@@ -4155,6 +4164,10 @@ The local menu dismissal check failed twice. The separate event timeout check sa
 
 Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reported 65 MCP tools. The installed Linux GTK formatting check passed in 1.063 seconds.
 
+The 0.208.0 macOS suite passed 261 of 264 tests in 612.294 seconds. Both disclosure methods and the profile feedback method generated six reports. The CLI failed to confirm expansion. The MCP case timed out. Profile feedback encountered a focus error, stale references and a scroll timeout. All 11 token tests passed in the full run and the installed run without the 0.210.0 change.
+
+The installed 0.208.0 package passed all 78 macOS checks in 282.180 seconds.
+
 ## 0.209.0 — Untitled Windows applications
 
 [Cua #9855](https://github.com/trycua/cua/pull/9855) allows visible untitled windows in process queries and exact handle lookups. The Windows fixture tests empty titles, ASCII and Unicode whitespace, owned windows, tool palettes, minimized windows and hidden windows. It also checks that global and app-only queries exclude blank titles.
@@ -4173,6 +4186,12 @@ Marketplace 0.128.0 installed from its verified tag. The 0.209.0 runtime reporte
 
 [PR #192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged after all five checks passed. This fixture and evidence update leaves the runtime at 0.209.0.
 
+Ten 0.209.0 cold browser launches alternated between local and installed builds. Each launch loaded the background fixture, found “Open edition” within the original ten-second budget and selected only the fixture process. Local waits took 0.439–0.676 seconds. Installed waits took 0.556–1.447 seconds.
+
 ## 0.210.0 — macOS text waits
 
 A private traversal test used the same accessibility read functions as the command, with delayed replies from a test provider. A failed batch incurred five extra individual reads after the deadline. A stalled first individual read incurred four. Both paths stopped at the late reply after the fix. This result alone does not explain the seven installed status-1 exits. The token setup now records the wait error and elapsed time.
+
+[PR #193 verification](https://github.com/Helms-AI/ferro-desktop/actions/runs/52934846405) passed. Local protocol, session, help, embedded API and Windows object checks passed.
+
+[PR #193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged after all five checks passed. The targeted macOS suite passed 18 tests in 59.665 seconds, including the late batch, late scalar, recovery, previous reference and WebKit cases.
