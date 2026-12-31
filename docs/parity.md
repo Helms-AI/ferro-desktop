@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed image defaults** — Change saved settings from another client and compare the current connection with a fresh connection. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed image defaults** — Verify regression and installed behavior after comparing existing and fresh connections. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -300,7 +300,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
 - [x] Installed 0.196.0 from marketplace 0.115.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [ ] Installed 0.196.0 repaint stability — 31 of 33 passed. Pinned Cua missed progress events and Ferro reported an extra still frame. The progress case passed on repeat. Two of three repaint repeats passed. One JPEG scan changed. Isolate the fixture from unrelated window changes.
-- [ ] **Working now · Packed image defaults** — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
+- [x] 0.198.0 packed image defaults — Paired macOS checks verified JPEG and PNG signatures, 150 and 175 pixel widths, distinct quality 37 and 91 quantization tables and one-call overrides.
+- [x] 0.198.0 settings isolation — Both drivers kept the original settings after another client changed them, including after stop and reselection. A fresh connection picked up the new format and quality.
+- [ ] **Working now · Packed image defaults** — Run regressions and verify the installed package.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
@@ -376,6 +378,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.198.0 | Keep image defaults per packed macOS MCP connection. | Cross-platform comparisons remain open. |
 | 0.197.0 | One-shot macOS CLI window images while MCP is open. | File output, interruption and installed behavior need verification. |
 | 0.196.0 | Lossless macOS repaint checks after JPEG output. | Transient changes and continuous preview history remain open. |
 | 0.195.0 | Packed text expectations on macOS. | Long reads, wakeups and batch deadlines need comparison. |
@@ -3867,3 +3870,7 @@ A separate CLI read stalled after the MCP server captured the private fixture. K
 The CLI candidate uses a private temporary PNG with Apple's capture utility. It checks access and window identity before a bounded retry. A process-event test verified the opt-out launches no helper. All 17 capture checks passed with the retry. One intervening run failed file delivery during a rebuild. All 17 passed again on the next run. Forced termination can leave temporary data. MCP and embedded paths remain in process.
 
 [PR #179](https://github.com/Helms-AI/ferro-desktop/pull/179) merged after all five checks passed. The full macOS run passed all 251 tests with the original five-second CLI deadline.
+
+## 0.198.0 — Packed image defaults
+
+A second client changed the saved format from JPEG to PNG and quality from 37 to 91. Pinned Cua retained the first connection’s JPEG defaults. Ferro returned PNG on the next read before the fix. Both now retain the initial settings across a stop and reselection. PNG and quality overrides lasted for one observation. A new connection returned PNG, used the new quality when asked for JPEG, then returned PNG again.
