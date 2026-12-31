@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.220.0
+
+- Recheck one empty, unnamed top-level accessibility group on macOS
+  when a snapshot has time remaining. This lets a newly launched WebKit
+  window expose its controls on the first request.
+
 ## 0.219.0
 
 - Include clipped CSS bounds and unique selectors for supported controls

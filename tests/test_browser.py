@@ -457,8 +457,10 @@ class Browser(unittest.TestCase):
         self.assertIsNone(matches[1]["value"])
 
     def test_find_checkbox_states(self) -> None:
-        self.observe("Include archived")
+        # The first read must discover the checkbox without client polling.
         app = "FerroBrowserFixture"
+        first = self.call("desktop_snapshot",app=app)
+        self.assertIn("Include archived",first)
         for states,count in ((["checked"],0),(["disabled=false","checked=0"],1),
                              (["checked=false","checked=1"],0),(["focused=0"],1)):
             args = [part for flag in states for part in ("--state",flag)]
