@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed action receipts** — Compare per-step timing, stopped sessions, stale views and partial delivery with pinned Cua. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed action receipts** — Run regression and installed checks for packed receipts. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -265,7 +265,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.192.0 focused checks — 16 packed tests, seven launch tests, 53 session and interoperability tests, clean-clone inventory and session checks and the Windows object build passed.
 - [x] 0.192.0 change regression — Both wait forms passed in the full suite. Four isolated scroll reruns passed. Cursor movement was also observed during both two-second intervals without a driver. The original cause remains unresolved.
 - [ ] Verify explicit and implicit change waits in the installed package.
-- [ ] **Working now · Packed action receipts** — Verify timing, privacy, unattempted actions, view identity and stopped sessions.
+- [x] 0.193.0 action receipts — Paired macOS tests verified view and window identity, action names, per-step timing, success, unattempted counts, stop and stale requests. The fixture text and button title stayed out of the timeline.
+- [x] 0.193.0 wait receipts — Both drivers recorded movement timing and sampled repaint history. A refused 3001 ms wait invalidated the view. A replay sent no click.
+- [x] 0.193.0 lost view and modern MCP — Ferro retained completed steps when refresh failed. The modern stop response contains both server information and the receipt under one metadata key.
+- [ ] **Working now · Packed action receipts** — Run full regression and installed checks for standard and modern MCP.
+- [ ] Compare cancellation during dispatch, missing receipts, progress notifications and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -346,6 +350,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.193.0 | Packed receipts and sampled repaint timing. | Cancellation, missing receipts and continuous preview history remain open. |
 | 0.192.0 | Explicit and implicit waits for changes in a packed view. | Transient frames, replay and detailed receipts remain open. |
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
@@ -3782,3 +3787,8 @@ A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison diffe
 [Paired tests](../tests/test_packed_apps.py) delayed a private button title update by 250 ms. Before implementation Ferro waited the entire deadline for an explicit change and rejected a positive wait alone. Both forms now return the changed title before the deadline. Ferro retains one encoded image for the selected view, compares subsequent samples using the same dimensions and quality and releases it on view disposal. Sampling cannot verify every transient frame.
 
 [PR #174](https://github.com/Helms-AI/ferro-desktop/pull/174) merged after all five CI checks passed. Both packed change forms and JPEG capture passed locally. AppKit and WebKit scroll delivery succeeded but the global cursor position differed across each test.
+
+
+## 0.193.0 — Packed action receipts
+
+[The paired tests](../tests/test_packed_apps.py) exposed missing metadata on observation, stop, stale input, a lost view and partially delivered actions. Ferro now records step names, outcomes and monotonic offsets. The response distinguishes attempts from completions and clears the view identity when a refresh fails. The history describes actual samples during the wait. A running call cannot yet report an interrupted step with a missing receipt.
