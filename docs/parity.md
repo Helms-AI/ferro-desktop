@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Link destinations** — Verify platform responses, run regression tests and check the installed build. [Current checks](#controls-and-text)
+> **Working now · Link destinations** — Verify [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) on Windows and Linux and check the installed build. The macOS link test passed in the suite. Search and navigation failed. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -370,7 +370,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) carries 0.203.0 via [#256](https://github.com/Helms-AI/ferro-marketplace/pull/256) and [#257](https://github.com/Helms-AI/ferro-marketplace/pull/257). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#185](https://github.com/Helms-AI/ferro-desktop/pull/185) merged in order after required checks. The newest runtime on main is 0.203.0.
-- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) passed. The 0.204.0 candidate is under test.
+- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) passed. [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) is running [platform checks](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629) alongside the macOS suite.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4044,3 +4044,5 @@ On December 31, the reference heads were [agent-desktop 8b256fa](https://github.
 The new deadline fixture observed two identity reads despite expiry after the first. A late permission denial returned `TIMEOUT`. The initial native reader also mishandled null, embedded NUL and error details. The pinned inventory flagged a changed input description. After moving URL guidance into the tool description, the live `desktop_get` input schema matched `860aa36c6f85` again.
 
 The candidate now stops before a second identity read after expiry, discards late results and preserves a delayed permission denial. Five targeted tests passed in 39.42 seconds after correcting the sign of native error numbers. The first successful side-by-side comparison revealed that an excessive budget printed CLI help. After the argument fix, both binaries returned the same error codes at zero and 86,400,001 milliseconds. Both links and the button matched in both successful comparisons. No navigation event occurred.
+
+The first protocol run after adding structured timeout errors caught a changed syntax exit code. After restoring exit code 2, all 55 protocol and session cases passed. Live inventory, help, agent sessions, embedded API, notification and MCP checks passed. The Windows object compiled. A clean checkout passed the live inventory and direct MCP checks. The full suite passed the live URL test and default WebKit budget but reported a search and navigation failure.
