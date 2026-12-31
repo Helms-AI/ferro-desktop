@@ -100,6 +100,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Compare aliases, helper processes and partial inventories.
 - [x] `list-windows` / `list_windows` — Visible, minimized and hidden macOS windows, inventory deadlines on three platforms, unmanaged X11 and macOS Spaces. 0.86.0–0.88.0, 0.90.0, 0.114.0
 - [ ] Verify ambiguous titles, stalled native calls, overlays and window diagnostics.
+  - Upstream change · [Cua #11585](https://github.com/trycua/cua/pull/11585) requires a safe refusal when WindowServer stalls during a pixel lookup for click, scroll, drag or hover. Distinguish caller deadlines from internal lookup limits.
 - [x] 0.209.0 · [Untitled Windows applications](https://github.com/trycua/cua/pull/9855) — PID searches include eligible blank and whitespace-only titles. Global and app-only searches omit them. Owned, tool, minimized and hidden windows were excluded.
 - [x] 0.209.0 · Exact handles — Frame requests succeeded for blank and whitespace-only titles and failed for untitled owned and tool windows.
 - [x] 0.209.0 · Windows shell exclusions — [72 Windows tests passed](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932807983/job/163879622584). PID listings and exact frame requests excluded mixed-case variants of `WorkerW`, `Shell_TrayWnd` and `Shell_SecondaryTrayWnd`. A similar app class remained accessible. Focus and pointer position were preserved.
@@ -540,6 +541,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 05:58 EST on December 31, agent-desktop remained at `8b256fa`. [Cua advanced two commits](https://github.com/trycua/cua/compare/64146cf16b87abedd6b295a96a20c1577411e121...daed777d775a0ee1c2506160db91ea971178775b). The WindowServer fix extends the existing stalled-call check. The Lume connection change is outside the driver. Pins are unchanged.
 
 At 05:23 EST on December 31, agent-desktop remained at `8b256fa`. [Three new Cua commits](https://github.com/trycua/cua/compare/76a950fc5e1e630af8f3624bd53353cd9b8cdef3...64146cf16b87abedd6b295a96a20c1577411e121) included [macOS window dictionary key caching](https://github.com/trycua/cua/pull/11577) and two package releases. Continue testing window inventory deadlines. No new browser tool surfaced. The comparison pins are unchanged.
 
@@ -4348,3 +4351,5 @@ Headless timing · A diagnostic run spent 1,828 ms reading visibility and then e
 The real native window test ran against two files in a temporary Chrome profile. Both explicit tab reads returned the matching tooltip and the same visible tab. The native title regression first returned an incorrect success when the title changed. It now returns `browser_binding_stale`.
 
 [PR #199](https://github.com/Helms-AI/ferro-desktop/pull/199) passed staged discovery, browser argument checks, all 13 binding tests and MCP session checks before submission. The offline build and 57 interoperability and session checks passed.
+
+A 35-tab fixture reproduced a missing selection with two matching titles and 33 unrelated tabs. The candidate counted every page against the visibility limit. Two smaller cases attached to unrelated tabs even when a single title was sufficient. Three additional unmodified headless diagnostic runs passed, so timing stability remains unproven.
