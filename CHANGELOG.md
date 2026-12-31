@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.199.0
+
+- Use the macOS capture utility for standalone MCP `get_window_state` images
+  while other clients hold a capture. A private temporary PNG is removed
+  after reading. Set `CUA_DRIVER_DISABLE_SCREENCAPTURE=1` before starting
+  the server to opt out. Packed and embedded capture stay in process.
+
 ## 0.198.0
 
 - Keep the original image format and JPEG quality for each packed macOS

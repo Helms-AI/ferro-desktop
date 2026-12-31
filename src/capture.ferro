@@ -9,7 +9,7 @@ pub struct CaptureQuery {
     pub instance: str,
     pub maximum: u64,
     pub frame_only: bool,
-    pub cli_window: bool,
+    pub use_capture_tool: bool,
     pub jpeg_quality: u64,
 }
 
@@ -25,7 +25,7 @@ pub struct Captured {
 }
 
 pub fn new_capture() -> CaptureQuery {
-    CaptureQuery { app: "", window: "", screen: "", path: "", pid: 0i32, instance: "", maximum: 0u64, frame_only: false, cli_window: false, jpeg_quality: 0u64 }
+    CaptureQuery { app: "", window: "", screen: "", path: "", pid: 0i32, instance: "", maximum: 0u64, frame_only: false, use_capture_tool: false, jpeg_quality: 0u64 }
 }
 
 pub fn empty_capture() -> Captured {

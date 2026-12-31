@@ -10,8 +10,7 @@ pub fn allow_capture_tool() -> bool {
 
 extern fn mkdtemp(template: Ptr) -> Ptr
 
-// Only the one-shot CLI uses the system tool. An existing MCP connection
-// can stall a second process inside CGWindowListCreateImage.
+// An existing MCP connection can stall a second process inside CGWindowListCreateImage.
 pub fn capture_window_file(id: u32, path: str, limit: u64) -> bool {
     let task: Ptr = class_call("NSTask","new")
     if task.is_null() { return false }
@@ -42,7 +41,7 @@ pub fn capture_window_file(id: u32, path: str, limit: u64) -> bool {
     ok
 }
 
-pub fn cli_window_image(id: u32, original: Captured) -> Ptr {
+pub fn capture_tool_image(id: u32, original: Captured) -> Ptr {
     let limit: u64 = monotonic_ms()+3200u64
     let first: Ptr = window_tool_attempt(id,limit)
     if !first.is_null() || monotonic_ms()+250u64 >= limit { return first }

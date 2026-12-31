@@ -75,7 +75,7 @@ pub fn headed_server(session: str) -> u8 {
         let start: u64 = monotonic_ms()
         session_set("ferro.desktop.session",panels)
         session_set("ferro.desktop.since",ns_string("${start}"))
-        status = serve(session,false,true)
+        status = serve_desktop(session,false,true,false)
         let since: u64 = decimal_digits(native_text(dictionary_value(headed_settings(),"ferro.desktop.since")))
         let now: u64 = monotonic_ms()
         if since+5000u64 > now { pause_ms(since+5000u64-now) }
