@@ -662,6 +662,7 @@ class Windows(unittest.TestCase):
         control, *shells = json.loads(self.fixture.stdout.readline())
         self.assertEqual(len(set([control,*shells])),4)
         self.assertTrue(all([control,*shells]))
+        self.assertEqual(self.foreground,self.user.GetForegroundWindow(),"shell fixture setup changed focus")
         pid = self.fixture.pid
         rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps({"pid":pid})))["windows"]
         listed = {row["window_id"]:row for row in rows if row["pid"] == pid}
@@ -2365,9 +2366,10 @@ if __name__ == "__main__":
                                    instance=instance,name=name)
                 if not ui.RegisterClassW(ctypes.byref(spec)):
                     break
-                handle = create(0x08000000,name,"",0x90000000,30,30,160,100,None,None,instance,None)
+                handle = create(0x08000000,name,"",0x80000000,30,30,160,100,None,None,instance,None)
                 if not handle:
                     break
+                ui.ShowWindow(wintypes.HWND(handle),4)  # SW_SHOWNOACTIVATE
                 handles.append(handle)
             print(json.dumps(handles),flush=True)
 
