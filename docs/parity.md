@@ -285,9 +285,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.110.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.110.0) carries 0.191.0 via [#230](https://github.com/Helms-AI/ferro-marketplace/pull/230) and [#231](https://github.com/Helms-AI/ferro-marketplace/pull/231). All 24 installed tests passed. Runtime files and headers matched the tag and Windows and Linux artifacts matched CI.
+- **Marketplace** — [0.111.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.111.0) carries 0.192.0 via [#232](https://github.com/Helms-AI/ferro-marketplace/pull/232) and [#233](https://github.com/Helms-AI/ferro-marketplace/pull/233). A clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#174](https://github.com/Helms-AI/ferro-desktop/pull/174) merged in order after required checks. The newest runtime on main is 0.192.0.
-- **Verification in progress** — [0.192.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52877684983) is running. The local suite passed 240 of 242 cases. Both scroll cursor checks remain open.
+- **Verification in progress** — Installed 0.192.0 behavior checks and [0.193.0 action receipts](https://github.com/Helms-AI/ferro-desktop/pull/175). The macOS suite reported a JPEG error.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -405,6 +405,8 @@ The local archive of the 0.189.0 plugin at marketplace tag `v0.108.0` (desktop s
 The local archive of the 0.190.0 plugin at marketplace tag `v0.109.0` (desktop source `feb47a1`) had SHA-256 `c293e66416bb7932bf1d2da21ca640024a4aa1a0902c90f8e11f339f4750589f`.
 
 The local archive of the 0.191.0 plugin at marketplace tag `v0.110.0` (desktop source `d584eea`) had SHA-256 `1df33306cdad443f937033489fdcab911c407308fa50b8d0f48b58fbf0026611`.
+
+The local archive of the 0.192.0 plugin at marketplace tag `v0.111.0` (desktop source `97d6947`) had SHA-256 `61c8030e72a64cabf1d9d96a245ce523f9eff9d4ad5ac666b1a8520bd267b331`.
 
 ## Parity inventory
 
