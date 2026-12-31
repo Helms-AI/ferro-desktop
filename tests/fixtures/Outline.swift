@@ -67,8 +67,32 @@ struct Outline {
                 }
             }
         }
-        window.orderBack(nil)
-        FileHandle.standardOutput.write(Data("ready active=\(app.isActive)\n".utf8))
+        if CommandLine.arguments.contains("--defer-window") {
+            let gate = URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
+                .appendingPathComponent("show")
+            Task { @MainActor in
+                while !FileManager.default.fileExists(atPath: gate.path) {
+                    do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+                }
+                window.orderBack(nil)
+            }
+        } else {
+            window.orderBack(nil)
+        }
+        Task { @MainActor in
+            while true {
+                if let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [NSDictionary],
+                   rows.contains(where: {
+                       $0[kCGWindowNumber as String] as? Int == window.windowNumber &&
+                       $0[kCGWindowOwnerPID as String] as? Int32 == getpid() &&
+                       $0[kCGWindowLayer as String] as? Int == 0
+                   }) {
+                    FileHandle.standardOutput.write(Data("ready active=\(app.isActive)\n".utf8))
+                    return
+                }
+                do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+            }
+        }
         app.run()
     }
 }

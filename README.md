@@ -894,6 +894,15 @@ delivery and stops when a control becomes unavailable. Check the receipt
 and refreshed view before retrying. A sent click can have an effect even
 if the next image fails.
 
+Use `{"view":3,"actions":[{"click":{"name":"Save"}}]}` or
+`{"view":3,"actions":[{"set":{"name":"Title","value":"Draft"}}]}` for
+named controls. Ferro reads a fresh accessibility tree without replacing
+the original row numbers. It prefers an exact label, then a word prefix,
+ignoring case. When labels tie, visible controls with a suitable role
+take priority. An unresolved tie stops the batch. A missing control can
+take up to three seconds to resolve within the shared ten-second budget.
+A native call can outlast that budget. Use one selector per action.
+
 Use `{"view":3,"actions":[{"expect":"Saved"}]}` to wait for text in one
 accessibility row of the selected window. This works after an image-only
 view. Each read uses a fresh tree and preserves the original row numbers.

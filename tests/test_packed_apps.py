@@ -291,11 +291,27 @@ class PackedApps(unittest.TestCase):
                 self.assertTrue(replies[index]["isError"])
                 self.assertTrue(all(part["type"]=="text" for part in replies[index]["content"]))
 
+    def test_named_schema(self) -> None:
+        frame = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+        reply = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input=frame,text=True,timeout=6)
+        catalog = json.loads(reply)["result"]["tools"]
+        computer, = [tool for tool in catalog if tool["name"] == "computer"]
+        variants = computer["inputSchema"]["properties"]["actions"]["items"]["oneOf"]
+        for action in ("click","set"):
+            variants_for_action = [v["properties"][action] for v in variants if action in v["properties"]]
+            expected = ["name","value"] if action == "set" else ["name"]
+            named = [v for v in variants_for_action if v["required"] == expected]
+            self.assertEqual(len(named),1,action)
+            self.assertFalse(named[0]["additionalProperties"])
+            self.assertEqual(named[0]["properties"]["name"]["type"],"string")
+
     def test_computer_argument_refusals(self) -> None:
         invalid = ['{"stop":true,"stop":false}','{"format":1}','{"window":-1}','{"image_only":0}',
                    '{"max_width":"1"}','{"pid":1}','{"actions":[{"click":[0,0]}]}','[]']
         click = '{"click":{"row":1}}'
         invalid.extend('{"view":1,"actions":['+click+','+step+']}' for step in [
+            '{"click":{"name":"Save","row":1}}','{"click":{"name":false}}','{"click":{"name":"a","name":"b"}}',
+            '{"set":{"name":"Save","row":1,"value":"x"}}','{"set":{"name":"a","value":42}}',
             '{"expect":false}','{"set":{"row":2}}','{"click":{"row":1,"row":1}}','{"click":{"row":1,"pid":1}}',
             '{"set":{"row":1,"value":false}}','{"click":{"row":1},"click":{"row":2}}'])
         invalid.extend(['{"wait_for":"paint"}','{"wait_for":true}','{"wait_ms":-1}',
@@ -648,6 +664,62 @@ class PackedApps(unittest.TestCase):
                     self.assertIsNone(info["timeline"]["history"])
                     self.assertIsNone(info["timeline"]["window_change_ms"])
                     self.assertGreaterEqual(info["timeline"]["duration_ms"],0)
+
+    def test_named_controls(self) -> None:
+        bundle = build_fixture("FerroNames"+uuid.uuid4().hex[:12], "tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree, bundle)
+        for driver in (PIN, BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(bundle, "--textfield", "--named-controls")
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(app.stdout, selectors.EVENT_READ)
+                        self.assertTrue(selector.select(5))
+                        self.assertEqual(app.stdout.readline().strip(), "ready")
+                        edit: RowAction = {"set":{"name":"  PRIVÉ  ", "value":"Private value"}}
+                        exact: RowAction = {"click":{"name":"REVIEW"}}
+                        blank: RowAction = {"click":{"name":"  "}}
+                        ambiguous: RowAction = {"click":{"name":"rev"}}
+                        absent: RowAction = {"click":{"name":"elect"}}
+                        row: RowAction = {"click":{"row":1}}
+                        turns: list[Turn] = [
+                            ("apps",{"select":app.pid}), ("computer",{}),
+                            ("computer",{"view":1,"actions":[edit, row]}),
+                            ("computer",{"view":2,"actions":[ambiguous, exact]}),
+                            ("computer",{"view":3,"actions":[absent]}),
+                            ("computer",{"view":4,"actions":[exact]}),
+                            ("computer",{"view":4,"actions":[row]}),
+                            ("computer",{"view":6,"actions":[row,blank]}),
+                            ("computer",{"stop":True})]
+                        elapsed: dict[int,float] = {}
+                        replies = {json.loads(line)["id"]: json.loads(line) for line in
+                                   exchange(driver,app.pid,turns=turns,elapsed=elapsed) if "id" in json.loads(line)}
+                        for i, requested, attempted, count in ((12,2,2,2),(13,2,1,0),(14,1,1,0),
+                                                                (15,1,1,1),(16,1,0,0),(17,2,0,0)):
+                            self.assertIn("result", replies[i], str(replies[i])[:140])
+                            result = replies[i]["result"]
+                            info = result["_meta"]["ai.cua/live"]
+                            self.assertEqual(info["completed"],count,(i,str(result["content"][0])[:140]))
+                            self.assertEqual((info["requested"],info["attempted"],info["unattempted"]),
+                                             (requested,attempted,requested-attempted),i)
+                            self.assertEqual(len(info["timeline"]["steps"]),attempted,i)
+                            self.assertEqual(result["isError"],count == 0)
+                            self.assertNotIn("Private value",json.dumps(info))
+                            self.assertNotIn("PRIVÉ",json.dumps(info,ensure_ascii=False))
+                        self.assertIn("Private value",str(replies[12]["result"]["content"]))
+                        self.assertGreater(elapsed[14],2.0)
+                        events = b""
+                        while events.count(b"\n") < 2:
+                            self.assertTrue(selector.select(2))
+                            events += os.read(app.stdout.fileno(), 1024)
+                        first, second = events.decode().splitlines()
+                        self.assertRegex(first,r"^1 Select (One|Two) active=")
+                        self.assertRegex(second,r"^2 Review active=")
+                        self.assertFalse(selector.select(0.2))
+                finally:
+                    app.close()
 
     def test_row_delivery(self) -> None:
         bundle = build_fixture("FerroAction"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")

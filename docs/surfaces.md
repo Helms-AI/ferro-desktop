@@ -451,7 +451,7 @@ Options shared across these pages include `-h, --help`.
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
 | `apps` | `focus`, `launch`, `select` | — | `aaad97c542f3` | local schema |
-| `computer` | `actions`, `format`, `image_only`, `max_width`, `quality`, `query`, `stop`, `view`, `wait_for`, `wait_ms`, `window` | — | `9096dbab7dae` | local schema |
+| `computer` | `actions`, `format`, `image_only`, `max_width`, `quality`, `query`, `stop`, `view`, `wait_for`, `wait_ms`, `window` | — | `a69ad701c0fb` | local schema |
 
 ## Ferro legacy MCP
 
