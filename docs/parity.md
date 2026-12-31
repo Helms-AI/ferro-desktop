@@ -370,8 +370,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) carries 0.203.0 via [#256](https://github.com/Helms-AI/ferro-marketplace/pull/256) and [#257](https://github.com/Helms-AI/ferro-marketplace/pull/257). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#185](https://github.com/Helms-AI/ferro-desktop/pull/185) merged in order after required checks. The newest runtime on main is 0.203.0.
-- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) passed. [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) is running [platform checks](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629) alongside the macOS suite.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged in order after required checks. The newest runtime on main is 0.204.0.
+- **Verification in progress** — [0.204.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915919982) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4047,3 +4047,5 @@ The new deadline fixture observed two identity reads despite expiry after the fi
 The candidate now stops before a second identity read after expiry, discards late results and preserves a delayed permission denial. Five targeted tests passed in 39.42 seconds after correcting the sign of native error numbers. The first successful side-by-side comparison revealed that an excessive budget printed CLI help. After the argument fix, both binaries returned the same error codes at zero and 86,400,001 milliseconds. Both links and the button matched in both successful comparisons. No navigation event occurred.
 
 The first protocol run after adding structured timeout errors caught a changed syntax exit code. After restoring exit code 2, all 55 protocol and session cases passed. Live inventory, help, agent sessions, embedded API, notification and MCP checks passed. The Windows object compiled. A clean checkout passed the live inventory and direct MCP checks. The full suite passed the live URL test and default WebKit budget but reported a search and navigation failure.
+
+[PR #186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged after all five required checks passed. Both hosted platforms verified unsupported URL reads and the macOS fixture passed the same-name link test. Installed verification is pending.
