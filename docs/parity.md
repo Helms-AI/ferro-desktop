@@ -259,7 +259,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.200.0 · Named controls in the packed MCP schema — Both click and set advertise the name form. Duplicate, mixed and incorrectly typed selectors were refused.
 - [x] 0.200.0 · Packed named clicks and edits — Pinned Cua and Ferro edited a Unicode field, retained a numbered target, preferred an exact button, refused ambiguous prefixes and timed out on a mid-word fragment.
 - [x] 0.200.0 · Named control delivery — Paired checks matched requested, attempted, completed and skipped counts for six batches. A stale view and a later blank name each prevented all input.
-- [ ] Compare named lookup on other platforms, shorthand inputs, points, typing, late control appearance and display-only labels.
+- [x] 0.201.0 candidate · Packed shorthand parsing — Numeric rows, names and two-item edits reached selection checks. Oversized rows, malformed pairs and duplicate selectors were refused.
+- [ ] Compare shorthand delivery and numeric string refusal with pinned Cua. Check lookup on other platforms, points, typing, late control appearance and display-only labels.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
@@ -3933,3 +3934,9 @@ Six paired batches verified lookup receipts and stale-view refusal. A blank name
 In isolated builds, a test helper delayed only the first window capture. The original 3.2-second first attempt exhausted the shared budget. Limiting it to 1.8 seconds allowed the retry after termination, permission and identity checks. The test verified all three images at saved, overridden and restored limits. This demonstrates recovery from a stall. It cannot identify the cause of the earlier intermittent package failure.
 
 [PR #182](https://github.com/Helms-AI/ferro-desktop/pull/182) merged after all five required checks passed. The separate macOS regression suite flagged search, the delayed link wait, profile page highlighting and session-specific capture.
+
+## 0.201.0 — Packed shorthand and session capture
+
+At 22:39 EST on December 30, agent-desktop remained at `8b256fa`. [Cua #11555](https://github.com/trycua/cua/pull/11555) advanced its head to `612e616` with changes to CI and a Hyprland release test. The comparison builds remain pinned.
+
+0.200.0 rejected a bare numeric click before application selection. The candidate accepts the shorthand wire forms alongside the advertised objects. With no selected app, all seven valid forms reached the selection check and all nine malformed forms returned invalid arguments.
