@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Interrupted formatting reads** — Preserve completed runs on timeout, reject other native failures and verify recovery. [Current checks](#controls-and-text)
+> **Working now · Interrupted formatting reads** — Verify early and late timeouts and lost UI Automation elements on Windows in [#190](https://github.com/Helms-AI/ferro-desktop/pull/190). [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -136,7 +136,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Linux comparison · The installed 0.206.0 CLI matched [agent-desktop at 8b256fa](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) on every field of the complete GTK page, a three-character page from the emoji and the empty final page.
 - [x] Installed Linux styles · The same [GTK test](../ci/test_linux.py) that failed with `INVALID_ARGS` on 0.205.0 passed on 0.206.0 via [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0). CLI and MCP returned the same page, including the emoji, both weights and color. Password masking invalidated the reference.
 - [x] [Windows RichEdit](https://github.com/Helms-AI/ferro-desktop/actions/runs/52923242330/job/163848282603) · The first implementation separated Alpha and Beta into two runs. Beta reported bold, italic, 14 points and `#1234AB`. The native field remained unchanged.
-- [ ] **Working now · Interrupted formatting reads** — [Reference behavior](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/tree/text_style.rs) · Keep completed runs on a timeout after progress and return an error for other native failures. On Linux 0.206.0, a timeout after the first run dropped that run. A missing second attribute table incorrectly returned success. An initial timeout correctly failed. Verify recovery and repeat on Windows.
+- [x] Linux fault tests · An early timeout returned no text. Both an expired read and a late success at the second run retained only the first five characters with `truncated` set. A missing second attribute table returned `ACTION_NOT_SUPPORTED`. Each subsequent clean read recovered both runs.
+- [ ] **Working now · Interrupted formatting reads** — [Reference behavior](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/tree/text_style.rs) · Keep completed runs on a timeout after progress and return an error for other native failures. Verify the [Windows fault tests](https://github.com/Helms-AI/ferro-desktop/pull/190) and both hosted builds.
 - [x] [Windows source comparison](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925012175/job/163854030335) · Unformatted and mixed RichEdit data matched agent-desktop at `8b256fa`. CLI paging, MCP, unsupported buttons and argument limits passed.
 - [x] [Windows classic Edit](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925790787/job/163856589604) · The bounded client matched the source driver on all seven characters of Initial and a partial page. Both RichEdit tests and MCP also passed.
 - [x] [Windows formatting and focus](https://github.com/Helms-AI/ferro-desktop/actions/runs/52926470911/job/163858815807) · Restricting the bounded client to text styles passed classic Edit, both RichEdit tests, MCP and both ancestor scroll checks. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
@@ -457,7 +458,7 @@ published archives separately from development results.
 | [0.204.0](https://github.com/Helms-AI/ferro-desktop/pull/186) | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Windows and Linux passed. The full macOS run passed 242 of 261 tests. Sixteen of 19 passed on rerun. Late enablement, set-value feedback and AppKit scrolling still failed. |
 | [0.205.0](https://github.com/Helms-AI/ferro-desktop/pull/187) | Read macOS formatted text with CLI pagination and MCP first-page support. | Marketplace 0.124.0 verified. The macOS run passed 245 of 264 tests, including mixed styles. |
 | [0.206.0](https://github.com/Helms-AI/ferro-desktop/pull/188) | Read Linux formatting in Unicode code points. | 92 Linux tests passed and 21 skipped. Three window checks and two fault tests passed. Installed Linux styles passed on marketplace 0.125.0. |
-| 0.207.0 candidate | Read Windows UI Automation character ranges. | [PR #189](https://github.com/Helms-AI/ferro-desktop/pull/189) reproduced CLI and MCP failures. Windows validation is running. |
+| [0.207.0](https://github.com/Helms-AI/ferro-desktop/pull/189) | Read Windows UI Automation character ranges. | All 68 Windows tests passed, including the scroll regression. Packaging in progress. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4109,7 +4110,7 @@ Seventeen of 19 full-suite failures passed unchanged on rerun. Window JPEG captu
 
 The published v1.4.1 binary predates formatting support and returned `INVALID_ARGS`. An isolated arm64 build from `8b256fa` with the locked dependencies matched the installed Ferro Linux binary on all three test pages in 5.877 seconds. The original v1.3.1 comparison remains separate.
 
-The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 17 errors covered 40 distinct tests. Fourteen browser tests, eight token tests, seven packed tests, three captures, three disclosures, two event tests, two feedback tests and one scroll test need rechecking. Mixed text styles passed. Host load was high. The cause of each failure remains unverified.
+The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 17 errors covered 40 distinct tests. Fourteen browser tests, eight token tests, seven packed tests, three captures, three disclosures, two event tests, two feedback tests and one scroll test need rechecking. Mixed text styles passed. Host load was high. The installed 0.206.0 run passed 51 of 78 tests, including mixed styles. The 27 failing tests generated 29 failure or error reports. Retests are queued.
 
 ## 0.207.0 — Windows text styles
 
@@ -4118,3 +4119,7 @@ The initial [Windows regression run](https://github.com/Helms-AI/ferro-desktop/a
 The [bounded client run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925790787/job/163856589604) matched classic Edit through CLI and MCP. Both RichEdit tests passed. The scroll ancestor fixture reported a foreground change. The [next revision](https://github.com/Helms-AI/ferro-desktop/actions/runs/52926470911/job/163858815807) limited the new client to formatting reads. The Windows suite passed all 68 tests including the original scroll assertion.
 
 [PR #189](https://github.com/Helms-AI/ferro-desktop/pull/189) merged after all five checks passed. Packaging and installed checks remain open.
+
+## 0.208.0 — Interrupted formatting reads
+
+A Linux timeout after the first run discarded completed text on 0.206.0 and 0.207.0. A missing second attribute table returned false success. The candidate passed four interruption scenarios with clean recovery and both existing event tests in 14.13 seconds. Windows is pending.
