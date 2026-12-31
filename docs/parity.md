@@ -362,8 +362,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) carries 0.202.0 via [#254](https://github.com/Helms-AI/ferro-marketplace/pull/254) and [#255](https://github.com/Helms-AI/ferro-marketplace/pull/255). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged in order after required checks. The newest runtime on main is 0.202.0.
-- **Verification in progress** — 0.203.0 macOS regression suite and package verification.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#185](https://github.com/Helms-AI/ferro-desktop/pull/185) merged in order after required checks. The newest runtime on main is 0.203.0.
+- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4020,3 +4020,5 @@ The combined build passed all 14 tree and token tests in 39.35 seconds at lower 
 The old reference test recorded no grouped reads. Grouping the three identity attributes reduced the fixture’s normal attribute calls from 37 to 31 and passed the stale-identity and fallback checks. The subsequent combined, Markdown and full format subtests timed out in that run.
 
 The final candidate passed both instrumented fixtures in 25.12 seconds and all 14 live tree and session-token tests in 50.57 seconds. The package build checks, CLI and embedded API checks and Windows object build passed. The original deadlines were unchanged.
+
+[PR #185](https://github.com/Helms-AI/ferro-desktop/pull/185) merged after all five checks passed. The full macOS run passed full formats, partial references, standard-input editing and session image limits. Default tree budget, saved-size capture, window events and profile highlighting reported failures or errors.
