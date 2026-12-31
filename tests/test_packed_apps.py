@@ -16,7 +16,8 @@ import uuid
 from fixture_app import Fixture, build_fixture
 from test_interop import BINARY
 
-RowAction: TypeAlias = dict[str,str | dict[str,int | str]]
+Control: TypeAlias = int | str | dict[str,int | str]
+RowAction: TypeAlias = dict[str,Control | list[Control]]
 Turn: TypeAlias = tuple[str,Mapping[str,str | int | bool | list[RowAction]]]
 
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
@@ -321,6 +322,26 @@ class PackedApps(unittest.TestCase):
                   (index,args) for index,args in enumerate(invalid)]
         result = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input="\n".join(frames)+"\n",text=True,timeout=6)
         self.assertEqual([json.loads(line)["error"]["code"] for line in result.splitlines()],[-32602]*len(frames))
+
+    def test_control_shorthand(self) -> None:
+        valid = ['{"click":1}', '{"click":0}', '{"click":"Review"}','{"set":["Title","new"]}',
+                 '{"set":[2,""]}', '{"set":[{"row":2},"new"]}', '{"set":[{"name":"3"},"new"]}']
+        invalid = ['{"click":4294967296}', '{"click":{"row":4294967296}}','{"click":-1}',
+                   '{"set":[2]}','{"set":[2,0]}','{"set":[2,"x","y"]}','{"set":[true,"x"]}',
+                   '{"set":[{"row":2,"name":"a"},"x"]}', '{"set":[{"name":"a","name":"b"},"x"]}']
+        frames = ['{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"computer",'
+                  '"arguments":{"view":1,"actions":[%s]}}}' % (i,step)
+                  for i,step in enumerate(valid+invalid)]
+        raw = subprocess.check_output([BINARY,"mcp","--packed-mcp"],
+            input="\n".join(frames)+"\n",text=True,timeout=6)
+        replies = [json.loads(line) for line in raw.splitlines()]
+        self.assertEqual(len(replies),len(frames))
+        for step,reply in zip(valid+invalid,replies,strict=True):
+            if step in valid:
+                self.assertIn("result",reply,step)
+                self.assertIn("No app selected",reply["result"]["content"][0]["text"])
+            else:
+                self.assertEqual(reply.get("error",{}).get("code"),-32602,step)
 
     def test_change_contract(self) -> None:
         frames = [
@@ -664,6 +685,55 @@ class PackedApps(unittest.TestCase):
                     self.assertIsNone(info["timeline"]["history"])
                     self.assertIsNone(info["timeline"]["window_change_ms"])
                     self.assertGreaterEqual(info["timeline"]["duration_ms"],0)
+
+    def test_shorthand_delivery(self) -> None:
+        bundle = build_fixture("FerroShort"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(bundle,"--textfield","--named-controls")
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(app.stdout,selectors.EVENT_READ)
+                        self.assertTrue(selector.select(5))
+                        self.assertEqual(app.stdout.readline().strip(),"ready")
+                        row: RowAction = {"click":1}
+                        named: RowAction = {"click":"Review"}
+                        turns: list[Turn] = [
+                            ("apps",{"select":app.pid}),("computer",{}),
+                            ("computer",{"view":1,"actions":[row,{"click":"  [1] "}]}),
+                            ("computer",{"view":2,"actions":[row,{"set":["2","hidden"]}]}),
+                            ("computer",{"view":3,"actions":[{"set":[5,"Row edit"]},named]}),
+                            ("computer",{"view":4,"actions":[{"set":["Résumé privé","Name edit"]},row]}),
+                            ("computer",{"stop":True})]
+                        replies = {json.loads(line)["id"]:json.loads(line) for line in
+                                   exchange(driver,app.pid,turns=turns) if "id" in json.loads(line)}
+                        for index,done in ((12,0),(13,0),(14,2),(15,2)):
+                            self.assertIn("result",replies[index],index)
+                            result = replies[index]["result"]
+                            info = result["_meta"]["ai.cua/live"]
+                            self.assertEqual((info["requested"],info["attempted"],info["completed"]),
+                                             (2,done,done),index)
+                            self.assertEqual(result["isError"],done == 0)
+                            self.assertNotIn("edit",json.dumps(info))
+                        def view_text(index: int) -> str:
+                            return "\n".join(part["text"] for part in replies[index]["result"]["content"]
+                                             if part["type"] == "text")
+                        self.assertIn("[5] AXTextField",view_text(13))
+                        self.assertIn("Row edit",view_text(14))
+                        self.assertIn("Name edit",view_text(15))
+                        events = b""
+                        while events.count(b"\n") < 2:
+                            self.assertTrue(selector.select(2))
+                            events += os.read(app.stdout.fileno(),1024)
+                        first,second = events.decode().splitlines()
+                        self.assertRegex(first,r"^1 Review active=")
+                        self.assertRegex(second,r"^2 Select (One|Two) active=")
+                        self.assertFalse(selector.select(0.2))
+                finally:
+                    app.close()
 
     def test_named_controls(self) -> None:
         bundle = build_fixture("FerroNames"+uuid.uuid4().hex[:12], "tests/fixtures/Windows.swift")

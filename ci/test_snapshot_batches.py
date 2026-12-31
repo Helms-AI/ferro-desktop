@@ -191,7 +191,16 @@ class SnapshotReads(unittest.TestCase):
                               text=True, check=True, timeout=5)
         field = reference(json.loads(snap.stdout)["data"]["tree"], "textfield", "Search catalog")
         self.assertTrue(field)
-        for mode,verified in (("child",True),("grandchild",True),("uncertain",True),
+        for mode in ("secure","renamed"):
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary,"focus",field,"--timeout-ms=500"],
+                                        env={**env,"FIXTURE_READS":"focus-"+mode},
+                                        capture_output=True,text=True,timeout=5)
+                self.assertEqual(result.stderr.count("bound identity\n"),1)
+                self.assertNotIn("focus attempt",result.stderr)
+                self.assertNotIn("unguarded value",result.stderr)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"],"STALE_REF")
+        for mode,verified in (("feedback",True),("delayed",True),("short",True),("child",True),("grandchild",True),("uncertain",True),
                               ("missing",False),("invalid",False),("deep",False),("late",False),("zero",True)):
             with self.subTest(mode=mode):
                 result = subprocess.run([self.binary,"focus",field,"--timeout-ms=0" if mode == "zero" else "--timeout-ms=500"],env={**env,"FIXTURE_READS":"focus-"+mode},
@@ -202,6 +211,13 @@ class SnapshotReads(unittest.TestCase):
                 receipt = reply["data" if verified else "error"]["disposition"]
                 self.assertEqual(receipt["retry"],"unsafe")
                 self.assertEqual(receipt["delivery"],"delivered_verified" if verified else "unknown")
+                if mode == "feedback":
+                    self.assertIn("feedback geometry",result.stderr)
+                    self.assertLess(result.stderr.index("focus attempt"),result.stderr.index("feedback geometry"))
+                if mode in ("delayed","short"):
+                    self.assertEqual(result.stderr.count("bound identity\n"),1)
+                    self.assertEqual(result.stderr.count("scalar identity\n"),int(mode == "short"))
+                    self.assertNotIn("unguarded value",result.stderr)
                 if mode == "invalid":
                     self.assertNotIn("focus witness",result.stderr)
                 if mode == "late":
