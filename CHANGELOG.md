@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.213.0
+
+- Bind internal macOS Chrome observations to the session, pipe, window,
+  tab and document. Discard the read if the target changes and keep
+  stale replies out of later snapshots. Public browser preparation and
+  state tools remain open.
+
 ## 0.212.0
 
 - Add an internal macOS renderer for Chrome accessibility snapshots. It

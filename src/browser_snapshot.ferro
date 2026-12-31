@@ -287,8 +287,11 @@ pub fn browser_parse(frame: str) -> Ptr {
 
 // The caller owns the request's autorelease pool and validates the tab binding.
 pub fn browser_snapshot(frame: str, view: str, query: str) -> BrowserTree {
+    browser_snapshot_data(browser_parse(frame),browser_parse(view),query)
+}
+
+pub fn browser_snapshot_data(root: Ptr, view: Ptr, query: str) -> BrowserTree {
     let failure: BrowserTree = BrowserTree { text:"", failed:true }
-    let root: Ptr = browser_parse(frame)
     let nodes: Ptr = browser_field(root,"nodes",CFArrayGetTypeID())
     if nodes.is_null() { return failure }
     let index: BrowserIndex = BrowserIndex {
@@ -297,5 +300,5 @@ pub fn browser_snapshot(frame: str, view: str, query: str) -> BrowserTree {
         linked:class_call("NSMutableDictionary","dictionary"), roots:name_array()
     }
     if !browser_index(nodes,index) { return failure }
-    browser_render(index,browser_bounds(browser_parse(view),nodes),query)
+    browser_render(index,browser_bounds(view,nodes),query)
 }
