@@ -42,8 +42,9 @@ pub fn capture_window_file(id: u32, path: str, limit: u64) -> bool {
 }
 
 pub fn capture_tool_image(id: u32, original: Captured) -> Ptr {
-    let limit: u64 = monotonic_ms()+3200u64
-    let first: Ptr = window_tool_attempt(id,limit)
+    let start: u64 = monotonic_ms()
+    let limit: u64 = start+3200u64
+    let first: Ptr = window_tool_attempt(id,first_window_attempt(start,limit))
     if !first.is_null() || monotonic_ms()+250u64 >= limit { return first }
     // A newly visible window can be listed before it yields a frame.
     pause_ms(75u64)

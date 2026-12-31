@@ -37,7 +37,10 @@ pub fn packed_count(actions: str) -> u64 {
                 if packed_arity(edit) != 2u64 || value == "" || value.byte(0u64) != 34u8 { return 0u64 }
             }
             let row: str = member(control,"row")
-            if row != "0" && sdk_decimal(row) == 0u64 { return 0u64 }
+            let label: str = member(control,"name")
+            if label != "" {
+                if label.byte(0u64) != 34u8 || row != "" { return 0u64 }
+            } else if row != "0" && sdk_decimal(row) == 0u64 { return 0u64 }
         }
         n = n + 1u64
         i = whitespace(actions,end)
@@ -64,7 +67,12 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
     let checked: u64 = 0u64
     while reason == "" && checked < count {
         let end: u64 = value_end(actions,scan,0u64)
-        let wanted: str = member(fragment(actions,scan,end),"expect")
+        let pending: str = fragment(actions,scan,end)
+        let wanted: str = member(pending,"expect")
+        let edit: str = member(pending,"set")
+        let target: str = if edit == "" { member(pending,"click") } else { edit }
+        let label: str = member(target,"name")
+        if label != "" && exact_trim(decode_target(label)) == "" { reason = "empty control name" }
         if wanted != "" {
             has_expect = true
             if exact_trim(decode_target(wanted)) == "" { reason = "empty expectation" }
@@ -88,9 +96,21 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
         let started: u64 = monotonic_ms()
         let wanted: str = member(step,"expect")
         if wanted != "" {
-            reason = packed_expect(refs.packed,decode_target(wanted),report.start)
+            reason = packed_lookup(refs.packed,decode_target(wanted),report.start,"","")
             record_packed_step(mut report,"expect",started,reason == "")
             if reason != "" { break }
+            if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
+            continue
+        }
+        let value: str = member(control,"value")
+        let extra: str = if edit == "" { "" } else { ",\"value\":${value}" }
+        let label: str = member(control,"name")
+        if label != "" {
+            reason = packed_lookup(refs.packed,decode_target(label),report.start,tool,extra)
+            if reason == "window set changed" { record_window_change(mut report) }
+            record_packed_step(mut report,name,started,reason == "")
+            if reason != "" { break }
+            report.note.push("${name} sent\n")
             if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
             continue
         }
@@ -99,8 +119,6 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
             reason = "control [${row}] unavailable"
             break
         }
-        let value: str = member(control,"value")
-        let extra: str = if edit == "" { "" } else { ",\"value\":${value}" }
         let raw: str = "{\"element_token\":\"${snapshot}:${row}\",\"pid\":${pid},\"window_id\":${id},\"post_action_wait\":\"none\"${extra}}"
         let result: DiscoveryResult = token_action(tool,raw,"",false,refs)
         record_packed_step(mut report,name,started,!result.failed)

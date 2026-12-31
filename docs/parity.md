@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · MCP window capture deadline** — Run the 0.199.0 regression suite and verify the installed package under the same five-second deadline. [Current checks](#interfaces-and-runtime)
+> **Working now · Saved image size** — Verify capture recovery in the 0.200.0 suite and clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -255,6 +255,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.190.0 isolated retests — Browser snapshot, JPEG capture and both disclosure tests passed unchanged in 10.6 seconds. The first timeout occurred before the browser budget assertions.
 - [x] 0.190.0 regression — All 238 macOS tests passed in 307 seconds on the unchanged [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) tree. The cause of the four initial timeouts remains unknown.
 - [x] Installed 0.190.0 — All 22 tests passed, including packed edits, single-click delivery, stale views and lost-window receipts.
+- [x] 0.200.0 candidate · Named controls in the packed MCP schema — Both click and set advertise the name form. Duplicate, mixed and incorrectly typed selectors were refused.
+- [x] 0.200.0 candidate · Packed named clicks and edits — Pinned Cua and Ferro edited a Unicode field, retained a numbered target, preferred an exact button, refused ambiguous prefixes and timed out on a mid-word fragment.
+- [x] 0.200.0 candidate · Named control delivery — Paired checks matched requested, attempted, completed and skipped counts for six batches. A stale view and a later blank name each prevented all input.
+- [ ] Compare named lookup on other platforms, shorthand inputs, points, typing, late control appearance and display-only labels.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
@@ -298,8 +302,17 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.197.0 concurrent CLI — The CLI read between MCP requests returned the right window and removed its temporary directory.
 - [x] Installed 0.197.0 retests — Five native checks and four launcher checks passed, including the corrected sRGB fixture and capture opt-out after launcher startup.
 - [x] 0.199.0 simultaneous macOS clients — Default and legacy MCP both timed out before the fix. Both delivered JPEGs within five seconds with the fix.
-- [ ] Investigate intermittent macOS compact snapshot window lookup and CLI JPEG failure. Both failed in the 0.198.0 suite (250 of 252 passed) and passed unchanged on immediate rerun.
-- [ ] **Working now · MCP window capture deadline** — Verify the 0.199.0 suite and installed behavior. The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [x] 0.200.0 candidate · Deferred macOS window — The fixture announced readiness with its window hidden. It now waits for its exact on-screen window, owner and layer. The deferred compact read preserved bounds and the Sections child.
+- [x] 0.200.0 candidate · Compact snapshot window lookup — All 19 shape, condition and event tests passed, including the original compact bounds case and deferred-window case.
+- [ ] Investigate intermittent CLI JPEG failure. It and the compact snapshot failed in 0.198.0 (250 of 252 passed) and passed unchanged on immediate rerun.
+- [x] 0.199.0 macOS checks — 18 capture, 24 packed-app and seven launch tests passed. All 18 capture cases passed again in the full suite. The clean checkout also passed live inventory and session checks.
+- [x] Installed 0.199.0 from marketplace 0.118.0 — The clean install matched the tagged runtime and headers and listed 65 tools. All 253 tests passed in the source checkout.
+- [x] Installed 0.199.0 MCP window capture deadline — Concurrent default and legacy clients, JPEG, opt-out and session overrides passed.
+- [x] 0.200.0 candidate · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
+- [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
+- [ ] **Working now · Saved image size** — Check the full 0.200.0 regression suite and clean install. The original 0.199.0 installed failure returned no image. Its cause remains unconfirmed.
+
+Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
@@ -309,7 +322,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.198.0 settings isolation — Both drivers kept the original settings after another client changed them, including after stop and reselection. A fresh connection picked up the new format and quality.
 - [x] 0.198.0 focused checks — 24 packed, seven launch, 53 session and interoperability, two clean-clone checks and Windows object compilation passed.
 - [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
-- [ ] Verify installed 0.198.0 packed image defaults and overrides.
+- [x] Installed 0.198.0 from marketplace 0.117.0 — Runtime and headers matched the tag. The handshake found 65 tools.
+- [x] Installed 0.198.0 packed image defaults and overrides — All 34 installed checks passed, including the paired connection test for format, quality, dimensions, overrides and isolation across clients.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
@@ -319,9 +333,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.116.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.116.0) carries 0.197.0 via [#243](https://github.com/Helms-AI/ferro-marketplace/pull/243) and [#244](https://github.com/Helms-AI/ferro-marketplace/pull/244). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged in order after required checks. The newest runtime on main is 0.198.0.
-- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) is in progress. Two macOS failures passed on rerun.
+- **Marketplace** — [0.118.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.118.0) carries 0.199.0 via [#247](https://github.com/Helms-AI/ferro-marketplace/pull/247) and [#248](https://github.com/Helms-AI/ferro-marketplace/pull/248). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#181](https://github.com/Helms-AI/ferro-desktop/pull/181) merged in order after required checks. The newest runtime on main is 0.199.0.
+- **Verification in progress** — 0.199.0 passed all 253 source tests and 51 of 52 installed tests. The saved-size failure passed three reruns. The 0.200.0 candidate reserves time for a retry.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -385,7 +399,8 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
-| 0.199.0 | Concurrent macOS MCP window images. | Installed package and regression checks pending. |
+| 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | Full regression and installed checks pending. |
+| 0.199.0 | Concurrent macOS MCP window images. | Installed concurrent clients passed. One CLI saved-size capture failed. |
 | 0.198.0 | Keep image defaults per packed macOS MCP connection. | Cross-platform comparisons remain open. |
 | 0.197.0 | One-shot macOS CLI window images while MCP is open. | File output, interruption and installed behavior need verification. |
 | 0.196.0 | Lossless macOS repaint checks after JPEG output. | Transient changes and continuous preview history remain open. |
@@ -461,6 +476,10 @@ The local archive of the 0.195.0 plugin at marketplace tag `v0.114.0` (desktop s
 The local archive of the 0.196.0 plugin at marketplace tag `v0.115.0` (desktop source `3bb59bd`) had SHA-256 `fedfb5d209711731aa85f4593732bbfbe7300241cdc1c3abc0b96a4fabb03e73`.
 
 The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop source `8acfd83`) had SHA-256 `49ebefdc316396eba5bae4c184c22d62d7c229e09ac6424c945e988b8fe55135`.
+
+The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
+
+The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
 
 ## Parity inventory
 
@@ -3896,3 +3915,17 @@ The initial installed comparison missed progress events on pinned Cua and report
 With one client using native capture, a second default or legacy MCP client exceeded the five-second JPEG deadline. Both passed after standalone macOS servers began using the system capture utility for window images. The test checks which window appears and whether temporary files are removed. The utility may prompt for permission and abrupt termination can leave a private PNG behind.
 
 Packed previews and embedded callers still capture in process. With `CUA_DRIVER_DISABLE_SCREENCAPTURE=1`, the fork monitor starts after the package launcher enters the native executable. This excludes setup commands that also ran with empty input.
+
+[PR #181](https://github.com/Helms-AI/ferro-desktop/pull/181) merged after all five checks passed. All 18 capture checks passed again in the full suite.
+
+## 0.200.0 — Compact snapshots and named controls
+
+At 22:14 EST on December 30 the upstream heads were unchanged at agent-desktop `8b256fa` and Cua `e05aaa9`. The comparisons still use the pinned builds.
+
+The deferred-window case reproduced premature readiness before the fixture fix. It does not prove the cause of every intermittent window miss. The driver still returns an error when there is no matching visible window.
+
+Pinned Cua accepted named input and 0.199.0 returned invalid arguments. The candidate passed the paired macOS case using a fresh accessibility tree with no screenshot for each lookup. Two fixture callbacks confirmed the intended buttons were pressed in order.
+
+Six paired batches verified lookup receipts and stale-view refusal. A blank name after a valid action stopped both actions before input. Neither action arguments nor field values appeared in the checked receipt metadata.
+
+In isolated builds, a test helper delayed only the first window capture. The original 3.2-second first attempt exhausted the shared budget. Limiting it to 1.8 seconds allowed the retry after termination, permission and identity checks. The test verified all three images at saved, overridden and restored limits. This demonstrates recovery from a stall. It cannot identify the cause of the earlier intermittent package failure.

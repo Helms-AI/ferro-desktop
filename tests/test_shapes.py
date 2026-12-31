@@ -1,6 +1,7 @@
 """Check filtered trees and the native paths behind their public references."""
 import json
 import platform
+import selectors
 import subprocess
 import unittest
 from test_browser import read_event, reference
@@ -97,6 +98,24 @@ class Shape(unittest.TestCase):
             self.assertEqual("Open manual" in body, not enabled)
             self.assertEqual("Reading progress" in body, not enabled)
             self.assertIn("Manuals", body)
+
+
+@unittest.skipUnless(platform.system() == "Darwin", "Requires AppKit")
+class WindowReadiness(unittest.TestCase):
+    def test_compact_after_deferred_window(self) -> None:
+        name = "FerroDeferredOutline"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Outline.swift"), "--defer-window")
+        self.addCleanup(fixture.close)
+        with selectors.DefaultSelector() as events:
+            events.register(fixture.stdout, selectors.EVENT_READ)
+            self.assertFalse(events.select(0.25), "Fixture signaled readiness with no visible window")
+        fixture.lease.with_name("show").touch()
+        self.assertEqual(read_event(fixture), "ready active=false")
+        result = json.loads(run_driver("--session", f"deferred-{fixture.pid}", "snapshot",
+                                       "--app", name, "--compact", "--include-bounds"))
+        group = result["data"]["tree"]["children"][0]
+        self.assertIn("bounds", group)
+        self.assertEqual(group["children"][0]["name"], "Sections")
 
 
 class ShapeBudget(unittest.TestCase):

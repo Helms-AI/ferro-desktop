@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.200.0
+
+- Select macOS packed MCP controls by name for background clicks and
+  value edits. Keep numbered targets available across lookups and
+  reject ambiguous matches before sending input.
+- Reserve time for a second macOS window capture if the first system
+  helper stalls. Check permission and window identity before retrying.
+
 ## 0.199.0
 
 - Use the macOS capture utility for standalone MCP `get_window_state` images

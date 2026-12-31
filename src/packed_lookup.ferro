@@ -17,12 +17,13 @@ pub fn packed_tree_matches(tree: str, wanted: str) -> bool {
 }
 
 // Lookup snapshots must never replace the numbered view used by later steps.
-pub fn packed_expect(selection: PackedSelection, text: str, batch: u64) -> str {
+pub fn packed_lookup(selection: PackedSelection, text: str, batch: u64, tool: str, extra: str) -> str {
     let pid: i32 = selection.pid
     let id: i64 = selection.window
     let raw: str = "{\"pid\":${pid},\"window_id\":${id},\"full_output\":true,\"include_screenshot\":false}"
     let wanted: str = packed_fold(text)
-    let deadline: u64 = monotonic_ms()+1500u64
+    let budget: u64 = if tool == "" { 1500u64 } else { 3000u64 }
+    let deadline: u64 = monotonic_ms()+budget
     if deadline > batch+10000u64 { deadline = batch+10000u64 }
     let delay: u64 = 15u64
     while monotonic_ms() < deadline {
@@ -32,12 +33,37 @@ pub fn packed_expect(selection: PackedSelection, text: str, batch: u64) -> str {
         let isolated: References = empty_refs()
         let image: Ptr = Ptr.null()
         let result: DiscoveryResult = discover_frame(raw,"","",false,driver_config(),mut isolated,mut image)
-        let found: bool = !result.failed && packed_tree_matches(decode_target(member(result.structured,"tree_markdown")),wanted)
+        let found: bool = false
+        let failure: str = ""
+        if !result.failed && tool == "" {
+            found = packed_tree_matches(decode_target(member(result.structured,"tree_markdown")),wanted)
+        } else if !result.failed {
+            let choice: PackedMatch = packed_control(result.structured,wanted,tool == "set_value")
+            failure = choice.failure
+            if choice.token != "" {
+                let current: PackedWindow = choose_packed_window(selection,"")
+                if current.id != id || current.inventory != selection.inventory || process_instance(pid) != selection.instance {
+                    failure = "window set changed"
+                } else if member(result.structured,"elements_complete") != "true" {
+                    failure = "incomplete control list"
+                } else if monotonic_ms() >= deadline {
+                    failure = "control lookup timed out"
+                } else {
+                    let token: str = quoted(choice.token)
+                    let action: str = "{\"element_token\":${token},\"pid\":${pid},\"window_id\":${id},\"post_action_wait\":\"none\"${extra}}"
+                    let sent: DiscoveryResult = token_action(tool,action,"",false,isolated)
+                    // Only a missing target can be polled again. Never repeat dispatch.
+                    if sent.failed { failure = if sent.content == "" { "control action failed" } else { sent.content } }
+                    else { found = true }
+                }
+            }
+        }
         if !image.is_null() { CFRelease(image) }
         close_connection(mut isolated)
         objc_autoreleasePoolPop(pool)
         if process_instance(pid) != selection.instance { return "process ended" }
         if result.failed { return "accessibility read failed" }
+        if failure != "" { return failure }
         if found { return "" }
         let now: u64 = monotonic_ms()
         let cost: u64 = now-started
@@ -47,5 +73,94 @@ pub fn packed_expect(selection: PackedSelection, text: str, batch: u64) -> str {
         pause_ms(if pause > left { left } else { pause })
         delay = if delay >= 50u64 { 100u64 } else { delay*2u64 }
     }
-    "no element with expected text"
+    if tool == "" { "no element with expected text" } else { "no element named by this action" }
+}
+
+extern fn CFCharacterSetIsLongCharacterMember(set: Ptr, character: u32) -> u8
+
+// A partial match must begin a word, including after non-ASCII punctuation.
+pub fn packed_word(text: str, wanted: str) -> bool {
+    if wanted == "" || wanted.len() > text.len() { return false }
+    let letters: Ptr = class_call("NSCharacterSet","alphanumericCharacterSet")
+    if letters.is_null() { return false }
+    let i: u64 = 0u64
+    let boundary: bool = true
+    while i+wanted.len() <= text.len() {
+        if boundary && text.byte(i) == wanted.byte(0u64) {
+            let j: u64 = 1u64
+            while j < wanted.len() && text.byte(i+j) == wanted.byte(j) { j = j+1u64 }
+            if j == wanted.len() { return true }
+        }
+        let cp: u64 = text.byte(i).to_u64()
+        i = i+1u64
+        if cp >= 128u64 {
+            let tail: u64 = if cp < 224u64 { 1u64 } else if cp < 240u64 { 2u64 } else { 3u64 }
+            if i+tail > text.len() { return false }
+            cp = cp % (64u64 >> tail)
+            let end: u64 = i+tail
+            while i < end {
+                cp = cp*64u64 + text.byte(i).to_u64()%64u64
+                i = i+1u64
+            }
+        }
+        boundary = CFCharacterSetIsLongCharacterMember(letters,cp.to_u32()) == 0u8
+    }
+    false
+}
+
+pub fn packed_usable(role: str, edit: bool) -> bool {
+    if !edit { return role != "AXStaticText" && role != "AXImage" && role != "AXGroup" && role != "AXLabel" && role != "AXIcon" }
+    role == "AXTextField" || role == "AXTextArea" || role == "AXSearchField" || role == "AXSecureTextField" ||
+        role == "AXPopUpButton" || role == "AXComboBox" || role == "AXMenuButton" || role == "AXCheckBox" || role == "AXSlider"
+}
+
+pub fn packed_positive(side: str) -> bool {
+    if side == "" || side == "null" { return true }
+    if side.byte(0u64) == 45u8 { return false }
+    let i: u64 = 0u64
+    while i < side.len() {
+        if side.byte(i) >= 49u8 && side.byte(i) <= 57u8 { return true }
+        i = i+1u64
+    }
+    false
+}
+
+pub struct PackedMatch {
+    pub token: str,
+    pub failure: str,
+}
+
+pub fn packed_control(data: str, wanted: str, edit: bool) -> PackedMatch {
+    let rows: str = member(data,"elements")
+    let best: u64 = 0u64
+    let token: str = ""
+    let tied: bool = false
+    let i: u64 = whitespace(rows,1u64)
+    while i < rows.len() && rows.byte(i) != 93u8 {
+        let end: u64 = value_end(rows,i,0u64)
+        let element: str = fragment(rows,i,end)
+        i = whitespace(rows,end)
+        if i < rows.len() && rows.byte(i) == 44u8 { i = whitespace(rows,i+1u64) }
+        if member(element,"display_only") == "true" { continue }
+        let label: str = packed_fold(decode_target(member(element,"label")))
+        let exact: bool = label == wanted
+        if !exact && !packed_word(label,wanted) { continue }
+        // Each preference outranks every combination of lower preferences.
+        let rank: u64 = if exact { 5u64 } else { 1u64 }
+        let frame: str = member(element,"frame")
+        if packed_positive(member(frame,"w")) && packed_positive(member(frame,"h")) { rank = rank+2u64 }
+        if packed_usable(decode_target(member(element,"role")),edit) { rank = rank+1u64 }
+        if rank == best { tied = true }
+        if rank > best {
+            best = rank
+            tied = false
+            token = decode_target(member(element,"element_token"))
+        }
+    }
+    if tied { return PackedMatch { token:"",failure:"ambiguous control name" } }
+    if best != 0u64 && token == "" { return PackedMatch { token:"",failure:"control cannot be addressed" } }
+    if best == 0u64 && packed_word(packed_fold(decode_target(member(data,"tree_markdown"))),wanted) {
+        return PackedMatch { token:"",failure:"text is shown but is not a control" }
+    }
+    PackedMatch { token:token,failure:"" }
 }

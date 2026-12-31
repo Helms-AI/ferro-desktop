@@ -95,6 +95,14 @@ struct Windows {
             if CommandLine.arguments.contains("--textfield") {
                 let field = NSTextField(string: "café \(name)")
                 field.frame = NSRect(x: 40, y: 88, width: 220, height: 24)
+                if CommandLine.arguments.contains("--named-controls") {
+                    field.setAccessibilityLabel("Résumé privé")
+                    for (offset, title) in ["Review copy", "Review draft", "Review"].enumerated() {
+                        let alternate = NSButton(title: title, target: counter, action: #selector(Counter.selectButton(_:)))
+                        alternate.frame = NSRect(x: 10 + 100 * offset, y: 5, width: 100, height: 22)
+                        window.contentView?.addSubview(alternate)
+                    }
+                }
                 field.setAccessibilityIdentifier("plain")
                 window.contentView?.addSubview(field)
                 if CommandLine.arguments.contains("--unreadable") {

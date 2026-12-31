@@ -374,6 +374,7 @@ class Capture(unittest.TestCase):
         reply = json.loads(rpc("get_window_state",args,"--text-only"))["result"]
         self.assertEqual([block["type"] for block in reply["content"]],["text"])
         self.assertNotIn("screenshot_png_b64",reply["structuredContent"])
+        self.assertFalse(reply.get("isError"),str(reply["content"])[:240])
         self.assertEqual(reply["structuredContent"]["screenshot_file_path"],str(path))
         self.assertEqual(sample(self.bundle,path.read_bytes())[2],"Red")
 

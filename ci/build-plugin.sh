@@ -10,6 +10,7 @@ sh ci/ferro-macos.sh
 python3 -B ci/test_clipboard.py
 python3 -B ci/test_window_spaces.py
 python3 -B ci/test_app_inventory.py
+.build/release/ferro test src/capture_timing.ferro
 .build/release/ferro test src/highlight_timing.ferro
 .build/release/ferro test src/tree_reads.ferro
 .build/release/ferro test embedded/ref_layout.ferro
