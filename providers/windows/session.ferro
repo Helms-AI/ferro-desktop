@@ -46,6 +46,8 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
 }
 
 pub struct WinRead {
+    pub offset: u64,
+    pub limit: u64,
     pub headed: bool,
     pub command: str,
     pub property: str,
@@ -56,7 +58,7 @@ pub struct WinRead {
 }
 
 pub fn recording(session: str) -> WinRead {
-    WinRead { headed: false, command: "", property: "", token: "", signature: "", session: session, record: "" }
+    WinRead { offset:0u64, limit:4096u64, headed: false, command: "", property: "", token: "", signature: "", session: session, record: "" }
 }
 
 pub fn win_hex(buffer: Ptr, length: u64) -> str {
@@ -139,6 +141,12 @@ pub fn save_win_tree(walk: WinWalk, row: str, mut refs: References) -> bool {
 }
 
 pub fn win_attempt(session: str, command: str, token: str, property: str, headed: bool, mut refs: References) -> str {
+    win_attempt_until(session,command,control_args(token,property),headed,0u64,mut refs)
+}
+
+pub fn win_attempt_until(session: str, command: str, args: ControlArgs, headed: bool, deadline: u64, mut refs: References) -> str {
+    let token: str = args.token
+    let property: str = args.value
     if command == "focus" && !headed { return win_error(command,"POLICY_DENIED","Focus can activate a window. Use --headed only with permission.") }
     let data: str = win_session(session,"",mut refs)
     let id: str = decode_target(member(data,"id"))
@@ -160,15 +168,35 @@ pub fn win_attempt(session: str, command: str, token: str, property: str, headed
     query.depth = 50u64
     if !search_window_key(query.window) || keys.len() < limit { return win_error(command,"STALE_REF","Unknown window or element") }
     let signature: str = fragment(keys,limit-64u64,limit)
-    let read: WinRead = WinRead { headed: headed, command: command, property: property, token: token, signature: signature, session: session, record: data }
+    query.deadline = deadline
+    let length: u64 = if args.limit == "" { 4096u64 } else { decimal_digits(args.limit) }
+    let read: WinRead = WinRead { offset:decimal_digits(args.offset), limit:length, headed: headed, command: command, property: property, token: token, signature: signature, session: session, record: data }
     win_search(query,read,mut refs)
 }
 
 pub fn win_resolve(session: str, command: str, args: ControlArgs, headed: bool, mut refs: References) -> str {
-    let invalid: str = property_error(command,args.value,false)
+    let styles: bool = command == "get" && args.value == "text-styles"
+    if !styles && (args.offset != "" || args.limit != "") {
+        return win_error(command,"INVALID_ARGS","--offset and --limit apply only to --property text-styles")
+    }
+    if styles && args.limit != "" && (decimal_digits(args.limit) == 0u64 || decimal_digits(args.limit) > 16384u64) {
+        return win_error(command,"INVALID_ARGS","--limit must be from 1 to 16384 characters")
+    }
+    let invalid: str = if styles { "" } else { property_error(command,args.value,false) }
     if invalid != "" { return invalid }
     let token: str = args.token
     let property: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
+    if command == "get" {
+        let start: u64 = monotonic_ms()
+        let duration: u64 = timed_ref_budget(args.timeout)
+        if duration > 86400000u64 { return inventory_deadline_error(command,duration,0u64) }
+        let result: str = win_attempt_until(session,command,args,headed,start+duration,mut refs)
+        let elapsed: u64 = monotonic_ms()-start
+        if elapsed >= duration && member(member(result,"error"),"code") != quoted("SNAPSHOT_NOT_FOUND") {
+            return inventory_deadline_error(command,duration,elapsed)
+        }
+        return result
+    }
     if !disclosure_command(command) && !waits_for_enablement(command) { return win_attempt(session,command,token,property,headed,mut refs) }
     let budget: u64 = timed_ref_budget(args.timeout)
     let end: u64 = GetTickCount64()+budget

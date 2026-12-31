@@ -189,7 +189,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     let token: str = ""
     let scrollable: bool = !secure && fd_scroll_available(element) != 0i32
     if scrollable { result.push(",\"available_actions\":[\"Scroll\"]") }
-    if !secure && (scrollable || role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
+    if !secure && (scrollable || role == "document" || role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
         let runtime: str = runtime_identity(element)
         let identity: str = quoted(name)
         let automation: str = quoted(native)
@@ -202,6 +202,9 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
                     let _ = fd_retain(element)
                     walk.target = element.to_u64()
                     walk.reply = "pending"
+                } else if walk.read.command == "get" && walk.read.property == "text-styles" {
+                    let styles: str = win_styles(element,walk.read,walk.buffer,walk.deadline)
+                    walk.reply = if win_target_matches(element,walk,code) { styles } else { win_error("get","STALE_REF","The text control changed") }
                 } else { walk.reply = win_property(walk.read,element,walk.buffer,role,name,flags) }
             }
         } else { walk.keys.push(signature) }

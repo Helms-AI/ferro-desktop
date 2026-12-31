@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.207.0
+
+- Read Windows UI Automation formatting through `get --property text-styles`
+  and `desktop_get`. Use the end of the last run as the next CLI offset.
+- Enforce the Windows `get` deadline during window lookup and range traversal.
+  Reject stale references and omit unsupported formatting attributes.
+
 ## 0.206.0
 
 - Read Linux text formatting over AT-SPI with `get REF --property text-styles`
