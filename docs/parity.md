@@ -161,9 +161,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment. The 0.204.0 `set-value` feedback retest exceeded ten seconds. Check delayed enablement separately after the missing result on rerun.
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
-- [x] 0.211.0 candidate · A 650 ms enablement read with a 500 ms limit previously sent a press. The isolated provider now observes zero presses. Late acknowledgement and uncertain delivery each triggered one press with no replay. A busy private lock timed out in 509 ms without input.
+- [x] 0.211.0 · A 650 ms enablement read with a 500 ms limit previously sent a press. The isolated provider now observes zero presses. Late acknowledgement and uncertain delivery each triggered one press with no replay. A busy private lock timed out in 509 ms without input.
 - [x] 0.209.0 · Both WebKit disclosure methods, native triangle, timeout, rejection and three protocol tests passed together before the deadline fix.
-- [x] 0.211.0 candidate · macOS disclosure tests passed for CLI, MCP, embedded C, native triangles, slow reads, uncertain delivery and recovery. The disabled-control test passed five times after adjusting the timer.
+- [x] 0.211.0 · macOS disclosure tests passed for CLI, MCP, embedded C, native triangles, slow reads, uncertain delivery and recovery. The disabled-control test passed five times after adjusting the timer.
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
 - [x] 0.173.0 disclosure retries — CLI, MCP, rejection, native triangle and timeout checks passed together. Full-run stability remains open.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
@@ -412,8 +412,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.129.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.129.0) carries 0.210.0 via [#270](https://github.com/Helms-AI/ferro-marketplace/pull/270) and [#271](https://github.com/Helms-AI/ferro-marketplace/pull/271). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged in order after required checks. The newest runtime on main is 0.210.0.
-- **Verification in progress** — [0.210.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52935837253) passed on retry. [PR #194](https://github.com/Helms-AI/ferro-desktop/pull/194) and macOS 0.210.0 regressions are running.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#194](https://github.com/Helms-AI/ferro-desktop/pull/194) merged in order after required checks. The newest runtime on main is 0.211.0.
+- **Verification in progress** — [0.211.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52938909873) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -485,7 +485,7 @@ published archives separately from development results.
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
 | [0.210.0](https://github.com/Helms-AI/ferro-desktop/pull/193) | Bound macOS accessibility reads during text waits. | All 18 focused macOS tests passed, including recovery and WebKit waits. |
-| [0.211.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/194) | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks passed. |
+| [0.211.0](https://github.com/Helms-AI/ferro-desktop/pull/194) | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks passed. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4220,3 +4220,5 @@ The pinned [agent-desktop disclosure implementation](https://github.com/vercel-l
 The live CLI, MCP and embedded WebKit cases passed. The first disabled-control run returned a timeout without the enabled-state report. A repeat passed. [The reference action dispatcher](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/core/src/commands/helpers.rs) loads the saved entry before starting the action timer. The revision preserves the existing cache restore path and starts the shared deadline at live target validation.
 
 The revised candidate passed the delayed reply test, all eight disclosure tests and the embedded C WebKit comparison. A test module name collision required running the C check in a separate process. Four additional disabled-control runs passed without changing the 90 ms budget.
+
+[PR #194](https://github.com/Helms-AI/ferro-desktop/pull/194) merged after all five checks passed. CLI, MCP, native timeout and embedded disclosure tests passed. The separate full 0.210.0 regression run has disclosure and profile glow failures under investigation.
