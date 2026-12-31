@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Session image limits** — Isolate the failing macOS MCP request and check its response under the original deadline. [Current checks](#interfaces-and-runtime)
+> **Working now · WebKit focus** — Reduce the work required to verify a field before the 120 ms focus deadline. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -41,7 +41,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.181.0 focus verification — All six production checks passed for disabled controls, navigation, field edits and focus events. [Pinned behavior](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/macos/src/actions/activation_effect.rs)
 - [x] 0.181.0 zero-budget focus — The original CLI search failure passed on the corrected build, as did all eight instrumented focus cases.
 - [x] 0.181.0 corrected macOS build — All 228 tests passed together, including CLI search, disclosure and page feedback.
-- [ ] 0.200.0 WebKit regression — Investigate failures in search and navigation, the cross-process delayed link wait and profile page highlighting. Preserve timeout and inactive-window checks.
+- [ ] **Working now · WebKit focus** — The original and repeated search test timed out before focus delivery. Keep the 120 ms deadline, owner checks and secure-field refusal.
+- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun.
 - [ ] WebKit field edits under load — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -260,7 +261,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.200.0 · Packed named clicks and edits — Pinned Cua and Ferro edited a Unicode field, retained a numbered target, preferred an exact button, refused ambiguous prefixes and timed out on a mid-word fragment.
 - [x] 0.200.0 · Named control delivery — Paired checks matched requested, attempted, completed and skipped counts for six batches. A stale view and a later blank name each prevented all input.
 - [x] 0.201.0 candidate · Packed shorthand parsing — Numeric rows, names and two-item edits reached selection checks. Oversized rows, malformed pairs and duplicate selectors were refused.
-- [ ] Compare shorthand delivery and numeric string refusal with pinned Cua. Check lookup on other platforms, points, typing, late control appearance and display-only labels.
+- [x] 0.201.0 candidate · Packed shorthand delivery — Both drivers applied bare numeric and named clicks and two-item edits. Quoted numeric and bracketed selectors stopped both batches before input.
+- [ ] Check lookup on other platforms, points, typing, late control appearance and display-only labels.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
@@ -312,7 +314,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.199.0 MCP window capture deadline — Concurrent default and legacy clients, JPEG, opt-out and session overrides passed.
 - [x] 0.200.0 · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
 - [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
-- [ ] **Working now · Session image limits** — Investigate session-specific image limits in the 0.200.0 suite. The other 17 capture tests passed, including explicit file output and saved dimensions.
+- [ ] Session image limits — Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. Verify installed behavior and investigate latency.
+- [x] Installed 0.200.0 from marketplace 0.119.0 — Runtime, headers and CI artifacts matched. MCP listed 65 tools.
 - [ ] Saved image size — The saved-size case passed in the 0.200.0 suite. Verify it on a clean install. The original 0.199.0 installed failure returned no image. Its cause remains unconfirmed.
 
 Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
@@ -336,9 +339,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.118.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.118.0) carries 0.199.0 via [#247](https://github.com/Helms-AI/ferro-marketplace/pull/247) and [#248](https://github.com/Helms-AI/ferro-marketplace/pull/248). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.119.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.119.0) carries 0.200.0 via [#249](https://github.com/Helms-AI/ferro-marketplace/pull/249) and [#250](https://github.com/Helms-AI/ferro-marketplace/pull/250). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#182](https://github.com/Helms-AI/ferro-desktop/pull/182) merged in order after required checks. The newest runtime on main is 0.200.0.
-- **Verification in progress** — [0.200.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52894957346) and macOS regression checks.
+- **Verification in progress** — 251 of 256 macOS checks passed on 0.200.0. Four of five failures passed on rerun. WebKit focus timed out again. Clean-install tests are running.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -402,7 +405,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
-| 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | Full regression and installed checks pending. |
+| 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Installed checks running. |
 | 0.199.0 | Concurrent macOS MCP window images. | Installed concurrent clients passed. One CLI saved-size capture failed. |
 | 0.198.0 | Keep image defaults per packed macOS MCP connection. | Cross-platform comparisons remain open. |
 | 0.197.0 | One-shot macOS CLI window images while MCP is open. | File output, interruption and installed behavior need verification. |
@@ -483,6 +486,8 @@ The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop s
 The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
+
+The local archive of the 0.200.0 plugin at marketplace tag `v0.119.0` (desktop source `2bdd843`) had SHA-256 `30b8259b29e0fe5f5413e6b31d196c1610a6c82f32fef6f895f7dd5aa3023341`.
 
 ## Parity inventory
 
@@ -3940,3 +3945,5 @@ In isolated builds, a test helper delayed only the first window capture. The ori
 At 22:39 EST on December 30, agent-desktop remained at `8b256fa`. [Cua #11555](https://github.com/trycua/cua/pull/11555) advanced its head to `612e616` with changes to CI and a Hyprland release test. The comparison builds remain pinned.
 
 0.200.0 rejected a bare numeric click before application selection. The candidate accepts the shorthand wire forms alongside the advertised objects. With no selected app, all seven valid forms reached the selection check and all nine malformed forms returned invalid arguments.
+
+The paired shorthand test verified both field values, button callbacks and receipt counts. The field was row 5 in this fixture. The original runtime refused the shorthand request.
