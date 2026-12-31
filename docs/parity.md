@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed accessibility actions** — Run packed, launch and interoperability regressions for the new row actions. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed accessibility actions** — Verify 0.190.0 delivery and recovery on a clean installation. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -244,13 +244,18 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.189.0 argument handling — Malformed fields, a supplied PID, duplicate stop flags and unsupported action input were rejected without delivery.
 - [x] 0.189.0 focused checks — Ten packed tests, seven launch tests and 53 interoperability and session checks passed. The packed catalog contains exactly `apps` and `computer`.
 - [x] 0.189.0 regression — All 236 macOS tests passed in 340 seconds. Linux and Windows passed in PR CI.
-- [ ] Packed observation — Verify installed capture, lost targets, cross-session defaults, recovery and compact tree output.
+- [x] Installed 0.189.0 observation — All 20 checks passed, including packed capture, application switching, image settings and launch behavior.
+- [ ] Packed observation — Verify lost targets, cross-session defaults, recovery and compact tree output.
 - [x] 0.190.0 packed row actions — Both drivers set a private macOS text field, sent a single click before a missing row and rejected two stale views. The test compared refreshed views and requested, attempted and completed counts.
 - [x] 0.190.0 batch validation — Ferro rejected duplicate keys, malformed later actions, injected PIDs and a 13-action batch.
 - [x] 0.190.0 lost window — A private button hid its window on press. Ferro retained one completed click, stopped the second and rejected replay. Image-only input and malformed batches delivered nothing.
-- [ ] **Working now · Packed accessibility actions** — Verify the new action and recovery cases in the full regression suite and installed package.
+- [x] 0.190.0 focused tests — All 12 packed, seven launch and 53 session and interoperability tests passed. Clean-clone inventory and session checks passed.
+- [x] 0.190.0 isolated retests — Browser snapshot, JPEG capture and both disclosure tests passed unchanged in 10.6 seconds. The first timeout occurred before the browser budget assertions.
+- [x] 0.190.0 regression — All 238 macOS tests passed in 307 seconds on the unchanged [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) tree. The cause of the four initial timeouts remains unknown.
+- [ ] **Working now · Packed accessibility actions** — Verify installed delivery, stale views and lost-window recovery.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
-- [ ] Packed MCP `computer` — Compare waits, replay, camera updates and receipts.
+- [ ] Packed MCP `computer` — Verify `wait_for: window`, the default wait and rejection above 3000 ms before delivery.
+- [ ] Packed MCP `computer` — Compare `wait_for: change`, camera updates, replay and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
@@ -263,9 +268,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.108.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.108.0) carries 0.189.0 via [#226](https://github.com/Helms-AI/ferro-marketplace/pull/226) and [#227](https://github.com/Helms-AI/ferro-marketplace/pull/227). A clean installation passed runtime and header comparisons.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) merged in order after required checks. The newest runtime on main is 0.189.0.
-- **Verification in progress** — [0.189.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52869444602) passed. Installed behavior checks remain open.
+- **Marketplace** — [0.108.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.108.0) carries 0.189.0 via [#226](https://github.com/Helms-AI/ferro-marketplace/pull/226) and [#227](https://github.com/Helms-AI/ferro-marketplace/pull/227). A clean installation passed runtime and header comparisons and all 20 installed tests.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged in order after required checks. The newest runtime on main is 0.190.0.
+- **Verification in progress** — [0.190.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52872659062) is in progress. The repeat macOS run passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3737,3 +3742,5 @@ Ferro-only checks read JPEG dimensions and compared quantization tables across s
 [Paired tests](../tests/test_packed_apps.py) used a disposable app. Ferro initially returned an invalid-arguments error. Both drivers now show the edited text, stop after the first click when the second control is missing and report zero completed actions when the first control is missing. A stale view delivers nothing. Ferro used background accessibility. The pinned driver activated the fixture in one probe, so activation remains open.
 
 The failed-refresh test initially lost the receipt. The corrected response retained the count after the button hid its own window. A second click never reached another window. All three targeted action tests passed.
+
+[PR #172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged after all five checks passed. Four of 238 macOS cases timed out during browser snapshot, JPEG capture and CLI and MCP disclosure checks. All four passed unchanged in isolation. The complete rerun passed all 238 cases with unchanged deadlines.
