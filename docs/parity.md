@@ -6,7 +6,7 @@
 
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Record repeated failures under the affected behavior. Track new upstream scope separately from fixes. Merge each green PR before starting the next iteration.
 
-**Open work** — 66 checklist items. The native background-tab check passed in the 0.216.0, closing one of the 67 items after the recount. [The earlier 64](https://github.com/Helms-AI/ferro-desktop/blob/a57cb66d4d98c9ddcf6c597d03d85c06ed9d9984/docs/parity.md) included two browser items now tracked as five. Three repeated macOS regression reports were grouped under their existing item. No gap closed in this recount.
+**Open work** — 66 checklist items. Native background-tab verification closed one item in 0.216.0. The [earlier 64](https://github.com/Helms-AI/ferro-desktop/blob/a57cb66d4d98c9ddcf6c597d03d85c06ed9d9984/docs/parity.md) included two broad browser items now tracked as five. Three duplicate macOS reports were folded back into their existing item without claiming any fixes.
 
 **Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
@@ -125,6 +125,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.216.0 · Thirteen binding tests passed. A changed native title invalidates the result. A shortened title needed two matching fragments of at least eight characters each. A simulated reorder and closure preserved the surviving ID, a missing tab was refused and a visibility change during a read discarded the snapshot. Ambiguous titles with no visible page produced unknown activity.
 - [x] 0.216.0 · [Native macOS Chrome](../ci/test_browser_state_live.py) opened local Alpha and Beta pages with the same title. Reading the background page by ID returned its own tooltip and left the active tab unchanged. Both pages retained their IDs on refresh.
 - [ ] **Working now · `get_browser_state`** — Resolve intermittent visibility and accessibility timeouts. Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
+  - **Verified in the 0.217.0 candidate** — Unique title matches skipped visibility probes. With 35 pages and two matching titles, only those two pages were probed. With 35 identical titles the default snapshot was refused. Three consecutive pairs of headless Chrome checks passed. Earlier deadline failures remain unresolved.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -402,6 +403,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.212.0 isolated reruns · All nine WebKit cases and the MCP disclosure test recovered. Four capture methods and both scroll methods still failed. The two client modes failed separately in the same capture test.
 - [x] 0.213.0 isolated reruns · Session image limits, token editing and the installed unfocused field case passed unchanged.
 - [ ] macOS regression checks — Resolve recurring failures in the full suite and installed runtime without extending deadlines.
+  - 0.215.0 macOS · 263 of 264 source tests passed. Text-only file output reported that the fixture window could not be captured.
   - 0.214.0 macOS · All 12 source methods passed unchanged on rerun in 76.063 seconds, covering WebKit, image capture, disclosure and profile feedback. Installed JPEG capture also recovered after 77 of 78 passed initially. The full suite still needs a stable run.
   - 0.213.0 macOS · 261 of 264 source tests and 75 of 78 installed tests passed on the first run. WebKit scrolling still timed out in isolation. Installed stdin delivery and clearing the field also timed out on retry.
   - Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
@@ -527,6 +529,7 @@ published archives separately from development results.
 | [0.214.0](https://github.com/Helms-AI/ferro-desktop/pull/197) | Launch isolated Chrome on macOS with explicit consent. | Private profile, cross-client ownership, end, restart and EOF verified. Idle expiry verified at 300.72 seconds. |
 | [0.215.0](https://github.com/Helms-AI/ferro-desktop/pull/198) | Inspect a session-owned Chrome page in macOS MCP. | Live legacy and text-only reads passed with a visible window, one tab and a temporary profile. |
 | [0.216.0](https://github.com/Helms-AI/ferro-desktop/pull/199) | Select and refresh tabs in one temporary Chrome window. | Native background-tab selection and 13 binding tests passed. Repeated headless timing remains open. |
+| 0.217.0 candidate | Limit visibility reads to plausible Chrome tabs. | 15 binding tests and three pairs of headless checks passed. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4355,3 +4358,7 @@ The real native window test ran against two files in a temporary Chrome profile.
 A 35-tab fixture reproduced a missing selection with two matching titles and 33 unrelated tabs. The candidate counted every page against the visibility limit. Two smaller cases attached to unrelated tabs even when a single title was sufficient. Three additional unmodified headless diagnostic runs passed, so timing stability remains unproven.
 
 [PR #199](https://github.com/Helms-AI/ferro-desktop/pull/199) merged after all five checks passed. The same-title background selection test passed. Intermittent delays and visibility probe scope remain open.
+
+## 0.217.0 — Chrome visibility checks
+
+A unique longest title or a distinctive shortened title now resolves the active page without a visibility query. The 32-page limit applies to matching tabs. If no title matches, all pages remain candidates. The three- and 35-page fixtures both returned the right snapshot and inspected visibility on only two pages. No read deadline was extended.
