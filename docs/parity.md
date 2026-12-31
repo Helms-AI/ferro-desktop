@@ -386,6 +386,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.210.0 isolated reruns · The two disclosure calls and profile glow passed. Installed field clearing, unfocused editing and JPEG capture also recovered. The full runs still had three failures each.
 - [x] 0.211.0 isolated source reruns · WebKit search, explicit file capture and both token tests passed together in 19.736 seconds. Profile feedback and both disclosure tests passed in the full run.
 - [x] 0.212.0 isolated reruns · All nine WebKit cases and the MCP disclosure test recovered. Four capture methods and both scroll methods still failed. The two client modes failed separately in the same capture test.
+- [ ] Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -428,7 +429,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.132.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.132.0) carries 0.213.0 via [#276](https://github.com/Helms-AI/ferro-marketplace/pull/276) and [#277](https://github.com/Helms-AI/ferro-marketplace/pull/277). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#196](https://github.com/Helms-AI/ferro-desktop/pull/196) merged in order after required checks. The newest runtime on main is 0.213.0.
-- **Verification in progress** — [0.213.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52944137539) passed. [PR #197](https://github.com/Helms-AI/ferro-desktop/pull/197) and the 0.212.0 macOS reruns are in progress.
+- **Verification in progress** — [0.213.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52944137539) passed. [PR #197](https://github.com/Helms-AI/ferro-desktop/pull/197) and the 0.213.0 macOS regressions are in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4288,3 +4289,5 @@ Legacy MCP originally omitted the tool and rejected every request as unknown. Di
 The idle browser process was reaped and its temporary directory removed after 300.72 seconds without a client request. The session expired. One embedded callback assertion in the pinned agent-desktop library passed on an unchanged rerun. The 57 interop and session checks, fresh inventory comparison, MCP checks and Windows object build passed.
 
 Reran all 16 failing methods from the macOS 0.212.0 suite. Ten recovered. Capture failures included a legacy MCP image timeout, an explicit output file, concurrent capture and both MCP client modes. AppKit and WebKit scroll tests recorded different pointer positions. The cause of those movements is unresolved.
+
+Installed 0.212.0 finished with five failures and two errors in capture. On 0.214.0 the new browser state test failed in all seven cases because MCP did not return a tool result.
