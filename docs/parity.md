@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed progress notifications** — Run regression and installed checks for ordered step notifications. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed text expectations** — Run the regression suite and verify the packaged build. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -270,10 +270,16 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.193.0 lost view and modern MCP — Ferro retained completed steps when refresh failed. The modern stop response contains both server information and the receipt under one metadata key.
 - [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
 - [x] 0.193.0 receipt regression — The new receipt cases passed in the full suite. The separate JPEG case timed out.
-- [ ] Verify installed receipts for standard and modern MCP.
+- [x] Installed 0.193.0 receipts — All 28 packed and launch checks passed, including standard and modern MCP.
 - [x] 0.194.0 progress tokens — Both drivers echoed a quoted Unicode string and a negative integer. Failed first lookups emitted a failure event. No event was emitted for a skipped step, stale request, fractional token or absent token.
 - [x] 0.194.0 progress order — Both drivers sent steps 1 and 2 with integer token zero before the final two-action receipt. The fixture received exactly one click. Ferro rejected duplicate progress tokens.
-- [ ] **Working now · Packed progress notifications** — Verify regression behavior and installed notifications.
+- [x] 0.194.0 focused checks — 21 packed tests, seven launch tests and 53 session and interoperability checks passed. A clean clone passed inventory and session checks.
+- [x] 0.194.0 regression — The packed progress cases passed in the full macOS run. Only the five-second window JPEG deadline failed (246 of 247 passed).
+- [ ] Verify installed 0.194.0 progress notifications.
+- [x] 0.195.0 packed text expectations — On macOS both drivers matched trimmed mixed-case text, clicked the observed row once, then found delayed text. A literal pipe missed and prevented the next click.
+- [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
+- [ ] **Working now · Packed text expectations** — Verify regressions and installation.
+- [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -289,9 +295,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.111.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.111.0) carries 0.192.0 via [#232](https://github.com/Helms-AI/ferro-marketplace/pull/232) and [#233](https://github.com/Helms-AI/ferro-marketplace/pull/233). A clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged in order after required checks. The newest runtime on main is 0.193.0.
-- **Verification in progress** — [0.193.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52879679938) is running. The local suite passed 243 of 244 tests. The CLI JPEG timeout is under investigation.
+- **Marketplace** — [0.112.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.112.0) carries 0.193.0 via [#234](https://github.com/Helms-AI/ferro-marketplace/pull/234) and [#235](https://github.com/Helms-AI/ferro-marketplace/pull/235). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged in order after required checks. The newest runtime on main is 0.194.0.
+- **Verification in progress** — [0.194.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52881687891) is running. The window JPEG case passed unchanged in isolation after exceeding five seconds in the full suite.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -355,6 +361,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.195.0 | Packed text expectations on macOS. | Long reads, wakeups and batch deadlines need comparison. |
 | 0.194.0 | Ordered notifications for packed step receipts. | Mid-dispatch cancellation and backpressure remain open. |
 | 0.193.0 | Packed receipts and sampled repaint timing. | Cancellation, missing receipts and continuous preview history remain open. |
 | 0.192.0 | Explicit and implicit waits for changes in a packed view. | Transient frames, replay and detailed receipts remain open. |
@@ -412,6 +419,8 @@ The local archive of the 0.190.0 plugin at marketplace tag `v0.109.0` (desktop s
 The local archive of the 0.191.0 plugin at marketplace tag `v0.110.0` (desktop source `d584eea`) had SHA-256 `1df33306cdad443f937033489fdcab911c407308fa50b8d0f48b58fbf0026611`.
 
 The local archive of the 0.192.0 plugin at marketplace tag `v0.111.0` (desktop source `97d6947`) had SHA-256 `61c8030e72a64cabf1d9d96a245ce523f9eff9d4ad5ac666b1a8520bd267b331`.
+
+The local archive of the 0.193.0 plugin at marketplace tag `v0.112.0` (desktop source `83602ac`) had SHA-256 `8a59e654123d064de513f600f576b9e6122cf01de0a5ed308e3736cf9a3d3738`.
 
 ## Parity inventory
 
@@ -3809,3 +3818,9 @@ In two diagnostic runs of the original capture path, all 93 main-thread samples 
 ## 0.194.0 — Packed step notifications
 
 [Paired MCP tests](../tests/test_packed_apps.py) initially saw no progress events from Ferro. Both drivers now report the attempted step number, total, token and result before the final reply. The two-step test sets a private text field then presses a button. Notifications contain neither the value nor the button title. Timing under backpressure and interrupted calls remain open.
+
+[PR #176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged after all five checks passed. The local suite passed 246 of 247 checks. The JPEG retest passed in isolation. All 28 installed 0.193.0 checks passed.
+
+## 0.195.0 — Packed text expectations
+
+The paired fixture failed on Ferro with invalid parameters before implementation. Both drivers then completed three steps, stopped at a missing literal, refused a blank expectation before delivery, and performed one successful image-only lookup. The test checked the button against each driver's selected window. Ferro left the app in the background. The missing text stayed out of receipt metadata.

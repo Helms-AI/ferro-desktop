@@ -24,16 +24,21 @@ pub fn packed_count(actions: str) -> u64 {
         let end: u64 = value_end(actions,i,0u64)
         let step: str = fragment(actions,i,end)
         if packed_arity(step) != 1u64 || n >= 12u64 { return 0u64 }
-        let edit: str = member(step,"set")
-        let control: str = if edit == "" { member(step,"click") } else { edit }
-        if edit == "" {
-            if packed_arity(control) != 1u64 { return 0u64 }
+        let expect: str = member(step,"expect")
+        if expect != "" {
+            if expect.byte(0u64) != 34u8 { return 0u64 }
         } else {
-            let value: str = member(edit,"value")
-            if packed_arity(edit) != 2u64 || value == "" || value.byte(0u64) != 34u8 { return 0u64 }
+            let edit: str = member(step,"set")
+            let control: str = if edit == "" { member(step,"click") } else { edit }
+            if edit == "" {
+                if packed_arity(control) != 1u64 { return 0u64 }
+            } else {
+                let value: str = member(edit,"value")
+                if packed_arity(edit) != 2u64 || value == "" || value.byte(0u64) != 34u8 { return 0u64 }
+            }
+            let row: str = member(control,"row")
+            if row != "0" && sdk_decimal(row) == 0u64 { return 0u64 }
         }
-        let row: str = member(control,"row")
-        if row != "0" && sdk_decimal(row) == 0u64 { return 0u64 }
         n = n + 1u64
         i = whitespace(actions,end)
         if actions.byte(i) != 44u8 { break }
@@ -50,10 +55,23 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
     let id: i64 = window.id
     let snapshot: str = refs.id
     let reason: str = ""
-    if sdk_decimal(member(args,"view")) != refs.packed.views || snapshot == "" || id != refs.packed.window {
+    if sdk_decimal(member(args,"view")) != refs.packed.views || refs.packed.frame.is_null() || id != refs.packed.window {
         reason = "stale or missing view"
     } else if window.inventory != refs.packed.inventory { reason = "window set changed" }
     let i: u64 = whitespace(actions,1u64)
+    let has_expect: bool = false
+    let scan: u64 = i
+    let checked: u64 = 0u64
+    while reason == "" && checked < count {
+        let end: u64 = value_end(actions,scan,0u64)
+        let wanted: str = member(fragment(actions,scan,end),"expect")
+        if wanted != "" {
+            has_expect = true
+            if exact_trim(decode_target(wanted)) == "" { reason = "empty expectation" }
+        }
+        checked = checked+1u64
+        if checked < count { scan = whitespace(actions,whitespace(actions,end)+1u64) }
+    }
     while reason == "" && report.completed < count {
         let end: u64 = value_end(actions,i,0u64)
         let step: str = fragment(actions,i,end)
@@ -68,7 +86,15 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
         }
         let name: str = if edit == "" { "click" } else { "set" }
         let started: u64 = monotonic_ms()
-        if member(refs.tokens,row) == "" {
+        let wanted: str = member(step,"expect")
+        if wanted != "" {
+            reason = packed_expect(refs.packed,decode_target(wanted),report.start)
+            record_packed_step(mut report,"expect",started,reason == "")
+            if reason != "" { break }
+            if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
+            continue
+        }
+        if snapshot == "" || member(refs.tokens,row) == "" {
             if report.completed == 0u64 { record_packed_step(mut report,name,started,false) }
             reason = "control [${row}] unavailable"
             break
@@ -87,5 +113,6 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
     report.failed = completed != count
     if attempted == 0u64 { report.note.push("No actions sent.\n") }
     if reason != "" { report.note.push("${reason}\n") }
-    report.note.push("${completed}/${count} sent. Check effects before retrying.\n")
+    let status: str = if has_expect { "steps completed" } else { "sent" }
+    report.note.push("${completed}/${count} ${status}. Check effects before retrying.\n")
 }

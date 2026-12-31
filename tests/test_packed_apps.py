@@ -16,7 +16,7 @@ import uuid
 from fixture_app import Fixture, build_fixture
 from test_interop import BINARY
 
-RowAction: TypeAlias = dict[str,dict[str,int | str]]
+RowAction: TypeAlias = dict[str,str | dict[str,int | str]]
 Turn: TypeAlias = tuple[str,Mapping[str,str | int | bool | list[RowAction]]]
 
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
@@ -217,7 +217,7 @@ class PackedApps(unittest.TestCase):
                    '{"max_width":"1"}','{"pid":1}','{"actions":[{"click":[0,0]}]}','[]']
         click = '{"click":{"row":1}}'
         invalid.extend('{"view":1,"actions":['+click+','+step+']}' for step in [
-            '{"set":{"row":2}}','{"click":{"row":1,"row":1}}','{"click":{"row":1,"pid":1}}',
+            '{"expect":false}','{"set":{"row":2}}','{"click":{"row":1,"row":1}}','{"click":{"row":1,"pid":1}}',
             '{"set":{"row":1,"value":false}}','{"click":{"row":1},"click":{"row":2}}'])
         invalid.extend(['{"wait_for":"paint"}','{"wait_for":true}','{"wait_ms":-1}',
                         '{"wait_for":"change","wait_for":"window"}','{"wait_ms":1.5}'])
@@ -238,6 +238,47 @@ class PackedApps(unittest.TestCase):
         tool, = [t for t in catalog["result"]["tools"] if t["name"]=="computer"]
         self.assertCountEqual(tool["inputSchema"]["properties"]["wait_for"]["enum"],["change","window"])
         self.assertIn("No app selected",reply["result"]["content"][0]["text"])
+
+    def test_expect(self) -> None:
+        bundle = build_fixture("FerroExpect"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(bundle,"--paint-on-press")
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(app.stdout,selectors.EVENT_READ)
+                        self.assertTrue(selector.select(5))
+                        self.assertEqual(app.stdout.readline().strip(),"ready")
+                        click: RowAction = {"click":{"row":1}}
+                        painted: RowAction = {"expect":"  PAINTED  "}
+                        turns: list[Turn] = [
+                            ("apps",{"select":app.pid}),("computer",{}),
+                            ("computer",{"view":1,"actions":[{"expect":" select "},click,painted]}),
+                            ("computer",{"view":2,"actions":[{"expect":"Painted|Missing"},click]}),
+                            ("computer",{"view":3,"actions":[click,{"expect":"  "}]}),
+                            ("computer",{"image_only":True}),
+                            ("computer",{"view":5,"actions":[painted]}),
+                            ("computer",{"view":5,"actions":[painted]})]
+                        rows = {r["id"]:r for r in map(json.loads,exchange(driver,app.pid,turns=turns)) if "id" in r}
+                        for i,counts in ((12,(3,3)),(13,(1,0)),(14,(0,0)),(16,(1,1)),(17,(0,0))):
+                            self.assertIn("result",rows[i])
+                            result = rows[i]["result"]
+                            receipt = result["_meta"]["ai.cua/live"]
+                            self.assertEqual((receipt["attempted"],receipt["completed"]),counts,i)
+                            self.assertEqual(result["isError"],i not in (12,16))
+                            self.assertNotIn("Painted|Missing",json.dumps(receipt))
+                        self.assertTrue(selector.select(3))
+                        event = app.stdout.readline().strip()
+                        self.assertRegex(event,r"^1 Select (One|Two) active=(true|false)$")
+                        self.assertIn(event[2:].split(" active=")[0],json.dumps(rows[11]["result"]["content"]))
+                        if driver == BINARY:
+                            self.assertTrue(event.endswith("active=false"))
+                        self.assertFalse(selector.select(0.2))
+                finally:
+                    app.close()
 
     def test_change_wait(self) -> None:
         bundle = build_fixture("FerroPaint"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
