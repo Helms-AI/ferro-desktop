@@ -248,8 +248,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.105.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.105.0) carries 0.186.0 via [#220](https://github.com/Helms-AI/ferro-marketplace/pull/220) and [#221](https://github.com/Helms-AI/ferro-marketplace/pull/221). The installed headers and runtimes matched. Eight settings and session checks, six packed app tests and the delayed first-window comparison passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged in order after required checks. The newest runtime on main is 0.187.0.
-- **Verification in progress** — [0.187.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52865500368) resumed after the pinned Edge field check passed on an unchanged Windows retry. The unchanged second local run passed all 232 tests in 278 seconds.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged in order after required checks. The newest runtime on main is 0.188.0.
+- **Verification in progress** — [0.188.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52867108319) and 0.187.0 marketplace publication are in progress. All 233 local tests passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3700,3 +3700,5 @@ The fixture name is outside the pinned installed-app search roots. Cua reported 
 The second full 0.187.0 run passed all 232 tests unchanged in 278 seconds. The original WebKit cursor discrepancy remains under controls and text.
 
 [The selection test](../tests/test_packed_apps.py) compared both switch spellings on the same private app. Version 0.187.0 reported an ordinary name miss. Pinned Cua and 0.188.0 both reported a debugging refusal and still listed the original selected PID on the next request.
+
+[PR #170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged after all five checks passed. All 233 macOS tests passed. The packed computer observation contract is next.
