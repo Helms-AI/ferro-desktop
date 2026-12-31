@@ -300,8 +300,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.113.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.113.0) carries 0.194.0 via [#236](https://github.com/Helms-AI/ferro-marketplace/pull/236) and [#237](https://github.com/Helms-AI/ferro-marketplace/pull/237). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged in order after required checks. The newest runtime on main is 0.194.0.
-- **Verification in progress** — Installed 0.194.0 progress events and [0.195.0 text expectations](https://github.com/Helms-AI/ferro-desktop/pull/177). The local 0.195.0 suite reported a JPEG error.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged in order after required checks. The newest runtime on main is 0.195.0.
+- **Verification in progress** — [0.195.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52883151383) is running. The window JPEG timeout remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3832,3 +3832,5 @@ In two diagnostic runs of the original capture path, all 93 main-thread samples 
 ## 0.195.0 — Packed text expectations
 
 The paired fixture failed on Ferro with invalid parameters before implementation. Both drivers then completed three steps, stopped at a missing literal, refused a blank expectation before delivery, and performed one successful image-only lookup. The test checked the button against each driver's selected window. Ferro left the app in the background. The missing text stayed out of receipt metadata.
+
+[PR #177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged after all five checks passed. The full local suite passed 247 of 248 tests including the new paired expectations. The JPEG case timed out.
