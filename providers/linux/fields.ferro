@@ -172,3 +172,5 @@ pub fn message_ready(timeout: u64) -> bool {
     let item: InputPoll = InputPoll { fd:0i32,events:1i16,revents:0i16 }
     poll_input(mut item,1u64,timeout.to_i64().to_i32()) > 0i32
 }
+
+pub fn session_maintenance(refs: References) -> u64 { 0u64 }

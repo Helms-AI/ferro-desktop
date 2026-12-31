@@ -147,3 +147,5 @@ pub fn message_ready(timeout: u64) -> bool {
     pause_ms(if timeout > 10u64 { 10u64 } else { timeout })
     false
 }
+
+pub fn session_maintenance(refs: References) -> u64 { 0u64 }

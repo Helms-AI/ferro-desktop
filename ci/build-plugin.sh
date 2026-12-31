@@ -19,6 +19,7 @@ python3 -B ci/test_browser_binding.py
 .build/release/ferro test embedded/ref_layout.ferro
 .build/release/ferro check --plugger plugger.lock src
 .build/release/ferro build --plugger plugger.lock src -o plugin/runtime/ferro-desktop-macos-arm64
+FERRO_TEST_RUNTIME=plugin/runtime/ferro-desktop-macos-arm64 python3 -B ci/test_browser_prepare.py
 if [ ! -f .build/linux-artifact/ferro-desktop-linux-aarch64 ] || [ "${GITHUB_ACTIONS:-}" != true ]; then
     sh ci/linux-package.sh
 fi

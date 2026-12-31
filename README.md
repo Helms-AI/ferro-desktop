@@ -1126,6 +1126,29 @@ inline images. A window request returns an accessibility tree even if
 element tokens. **An explicit `screenshot_out_file` still requests a
 capture and writes a file.** Omit the path to avoid capturing pixels.
 
+### Temporary Chrome sessions
+
+On macOS, the legacy and text-only MCP profiles support
+`browser_prepare` with the following arguments.
+
+```json
+{"session":"review","allow_launch":true,"profile":{"mode":"isolated_new"}}
+```
+
+This opens a **new Chrome window** from `/Applications/Google Chrome.app`
+with a private pipe and a fresh profile. Use `prepared_pid` with
+`list_windows` to find that process. Each successful request launches a
+separate process. Do not automatically retry a launch if its reply is lost.
+
+Call `end_session` with the same label on the same connection to close
+the browser and remove its temporary profile. Closing stdin or leaving
+the session idle for five minutes also triggers cleanup. An abrupt
+server crash can leave temporary files behind. Existing profiles,
+named persistent profiles and the public `get_browser_state` and
+`browser_cdp` tools remain unsupported.
+
+### Cursor badges
+
 A successful `start_session` echoes any supplied `cursor_badge` settings.
 Cursor badges have no visible effect in this build. In both private
 profiles, `list_windows` accepts a session label alongside a PID or

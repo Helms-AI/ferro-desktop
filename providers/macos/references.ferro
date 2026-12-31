@@ -11,6 +11,8 @@ extern fn sleep_for(thread: Ptr, selector: Ptr, seconds: f64)
 
 // One live snapshot per connection. A native element never crosses into another client.
 pub struct References {
+    pub browsers: Ptr,
+    pub browser_host: bool,
     // Owned by serve. Replacing a native selection preserves the connection history.
     pub history: Ptr,
     pub sessions: StdioSessions,
@@ -30,7 +32,7 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { packed:PackedSelection { enabled:false,allow_focus:false,pid:0i32,instance:"",window:0i64,views:0u64,inventory:"",frame:Ptr.null(),width:0u64,image:default_image_settings(),listed:false },text_only:false,use_capture_tool:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { browsers:Ptr.null(),browser_host:false,packed:PackedSelection { enabled:false,allow_focus:false,pid:0i32,instance:"",window:0i64,views:0u64,inventory:"",frame:Ptr.null(),width:0u64,image:default_image_settings(),listed:false },text_only:false,use_capture_tool:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
@@ -515,6 +517,11 @@ pub fn focus_until(element: Ptr, allow_unverified: bool, end: u64) -> str {
 }
 
 pub fn close_connection(mut refs: References) {
+    if !refs.browsers.is_null() {
+        let _ = sweep_browsers(refs,true)
+        CFRelease(refs.browsers)
+        refs.browsers = Ptr.null()
+    }
     if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db) }
     if !refs.history.is_null() { let _ = sqlite3_close(refs.history) }
     discard(mut refs)

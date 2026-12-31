@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.214.0
+
+- Launch a separate Chrome window with `browser_prepare` on macOS in
+  legacy or text-only MCP. The caller must request a fresh profile and
+  explicitly allow launch. Session end, idle expiry and stdin closure
+  close the process and remove its temporary profile.
+
 ## 0.213.0
 
 - Bind internal macOS Chrome observations to the session, pipe, window,
