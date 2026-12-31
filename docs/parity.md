@@ -118,7 +118,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.191.0 scroll delivery — Three AppKit and three WebKit runs passed with a test binary that exits on pointer posting. The binary imported neither the event post nor cursor warp function.
 - [ ] Scroll cursor stability — The first 0.191.0 suite detected movement in AppKit. One of three AppKit repeats and one WebKit repeat differed by one point. The cause remains unknown. The second full run detected movement on WebKit. Both scroll tests passed separately afterwards.
 - [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns and the unchanged second full suite passed. The cause remains unknown.
-- [ ] **Working now · Link destinations** — Compare `get --property url` against [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/commands/get.rs). Reproduced in 0.203.0. The CLI rejects `url` with `INVALID_ARGS` and the MCP property description omits it. Verify same-name links, non-links, native errors, size limits and platform support.
+- [x] 0.204.0 candidate · macOS CLI and MCP read both same-name WebKit links without navigation. The button returned null. Ten native cases passed, including relative URLs, Unicode, absent values, malformed and oversized data, stale handles, permission denial and timeout.
+- [ ] **Working now · Link destinations** — Compare `get --property url` against [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/commands/get.rs). Reproduced in 0.203.0. The CLI rejects `url` with `INVALID_ARGS` and the MCP property description omits it. Compare the candidate with the upstream binary and verify platform behavior and stale references.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
@@ -364,7 +365,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) carries 0.202.0 via [#254](https://github.com/Helms-AI/ferro-marketplace/pull/254) and [#255](https://github.com/Helms-AI/ferro-marketplace/pull/255). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#185](https://github.com/Helms-AI/ferro-desktop/pull/185) merged in order after required checks. The newest runtime on main is 0.203.0.
-- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) and macOS regression checks.
+- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) passed. Marketplace release checks are running.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4007,6 +4008,8 @@ The macOS suite completed 258 tests in 1,070.63 seconds. Thirteen distinct tests
 The unchanged rerun passed 13 of 17 tests. Three token tests timed out and the cursor moved during WebKit scrolling. The default tree budget, session image limits, profile highlight, scoped-window diagnostics and pinned image-defaults comparison passed.
 
 ## 0.203.0 — Window tree metadata
+
+The full macOS run passed 254 of 258 tests in 852.37 seconds. The saved image limit, window event, default WebKit budget and page highlighting cases all passed unchanged on rerun in 64.83 seconds. Full-suite reliability remains open.
 
 The old WebKit fixture recorded no grouped metadata reads for ten elements. After an initial timeout, the candidate completed the same fixture with ten grouped calls and two individual metadata reads. The fallback used 42 individual metadata reads. The output matched for all five paths, including a malformed position with misleading flags.
 
