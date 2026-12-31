@@ -91,7 +91,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify ambiguous titles, stalled native calls, overlays and window diagnostics.
 - [x] 0.209.0 · [Untitled Windows applications](https://github.com/trycua/cua/pull/9855) — PID searches include eligible blank and whitespace-only titles. Global and app-only searches omit them. Owned, tool, minimized and hidden windows were excluded.
 - [x] 0.209.0 · Exact handles — Frame requests succeeded for blank and whitespace-only titles and failed for untitled owned and tool windows.
-- [ ] **Working now · Windows shell exclusions** — Verify that `WorkerW`, `Shell_TrayWnd` and `Shell_SecondaryTrayWnd` are excluded case-insensitively by PID and exact handle. Check a normal class as a control.
+- [ ] **Working now · Windows shell exclusions** — Verify that `WorkerW`, `Shell_TrayWnd` and `Shell_SecondaryTrayWnd` are excluded case-insensitively by PID and exact handle. The initial class checks passed, but the foreground window changed. Verify that setup and frame calls both preserve focus.
 - [x] `focus-window` and `bring_to_front` — Exact focus and activation cases on macOS, managed X11 and Windows. 0.96.0–0.98.0, 0.118.0–0.121.0
 - [x] `move-window`, `resize-window` / `set_window_frame` — Exact macOS window and frame requests on X11 and Windows. 0.83.0–0.84.0
 - [x] `minimize`, `maximize`, `restore` — Exact macOS window IDs. 0.85.0
@@ -4156,3 +4156,5 @@ Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reporte
 [Windows job](https://github.com/Helms-AI/ferro-desktop/actions/runs/52930716618/job/163872726775) passed 71 tests in 180.824 seconds. Both new tests passed against an isolated fixture. The shell class denylist still needs a direct fixture check.
 
 [PR #191](https://github.com/Helms-AI/ferro-desktop/pull/191) merged after all five checks passed. Both Windows regression tests passed.
+
+[First shell test](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932014993/job/163877064052) passed the listing and frame assertions for all three excluded classes and the similar application class. The final foreground check failed. The rerun shows each fixture without activation and checks focus before calling the driver as well as at teardown.
