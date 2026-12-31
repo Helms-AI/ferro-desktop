@@ -392,6 +392,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.211.0 isolated source reruns · WebKit search, explicit file capture and both token tests passed together in 19.736 seconds. Profile feedback and both disclosure tests passed in the full run.
 - [x] 0.212.0 isolated reruns · All nine WebKit cases and the MCP disclosure test recovered. Four capture methods and both scroll methods still failed. The two client modes failed separately in the same capture test.
 - [ ] Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
+- [ ] 0.213.0 macOS · 261 of 264 passed. Investigate missing image data for the session limit, WebKit scroll timeout and token edit/submit timeout.
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -402,6 +403,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.211.0 from [marketplace 0.130.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.130.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.212.0 from [marketplace 0.131.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.131.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.213.0 from [marketplace 0.132.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.132.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
+- [x] Installed 0.214.0 from [marketplace 0.133.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.133.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.203.0 from [marketplace 0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.202.0 from [marketplace 0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.201.0 from [marketplace 0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) — Runtime and headers matched the tag. Linux and Windows matched the tested binaries. MCP listed 65 tools.
@@ -432,9 +434,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 31.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.132.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.132.0) carries 0.213.0 via [#276](https://github.com/Helms-AI/ferro-marketplace/pull/276) and [#277](https://github.com/Helms-AI/ferro-marketplace/pull/277). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.133.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.133.0) carries 0.214.0 via [#278](https://github.com/Helms-AI/ferro-marketplace/pull/278) and [#279](https://github.com/Helms-AI/ferro-marketplace/pull/279). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#197](https://github.com/Helms-AI/ferro-desktop/pull/197) merged in order after required checks. The newest runtime on main is 0.214.0.
-- **Verification in progress** — [0.214.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52946793330) and macOS regression checks.
+- **Verification in progress** — [0.214.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52946793330) passed. Installed macOS regressions and live 0.215.0 browser verification remain in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -604,6 +606,8 @@ The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop s
 The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
+
+The local archive of the 0.214.0 plugin at marketplace tag `v0.133.0` (desktop source `1f70507`) had SHA-256 `67ef26233537369a9264d13204a976d7f530966e59a9f85a87f9f9269c28ae92`.
 
 The local archive of the 0.213.0 plugin at marketplace tag `v0.132.0` (desktop source `aace742`) had SHA-256 `a5384c753651a7ce136c558a489df962825f17f5980bbc3be2feb71fc52319a1`.
 
@@ -4301,6 +4305,8 @@ Reran all 16 failing methods from the macOS 0.212.0 suite. Ten recovered. Captur
 Installed 0.212.0 finished with five failures and two errors in capture. On 0.214.0 the new browser state test failed in all seven cases because MCP did not return a tool result.
 
 [PR #197](https://github.com/Helms-AI/ferro-desktop/pull/197) merged after all five checks passed. The macOS session can launch a separate temporary Chrome profile with explicit consent.
+
+Marketplace PRs [#278](https://github.com/Helms-AI/ferro-marketplace/pull/278) and [#279](https://github.com/Helms-AI/ferro-marketplace/pull/279) merged after checks. Verified the annotated v0.133.0 tag, clean install, headers, binaries and 65 default MCP tools. Both installed macOS browser preparation tests and the installed Linux GTK formatting test passed.
 
 ## 0.215.0 — Browser window inspection
 
