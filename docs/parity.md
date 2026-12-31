@@ -285,7 +285,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
-- [ ] Window capture deadline — A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] Window capture deadline — The JPEG test failed again in the 0.195.0 suite. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -369,6 +369,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 20:56 EST on December 30, agent-desktop remained at `8b256fa`. [Five additional Cua commits](https://github.com/trycua/cua/compare/6ab87df05a455956b552b1e90f8b1ae8f3fe2f32...e05aaa93215210241875eedfdf1489e7f14d8234) left `libs/cua-driver` unchanged.
 
 The December 30 check at 19:55 EST compared [eight further Cua commits](https://github.com/trycua/cua/compare/9cde840c579a489cfa9eb1702b6681d8518cff0c...6ab87df05a455956b552b1e90f8b1ae8f3fe2f32). Only the Rust lockfile and Electron fixture lockfile changed under `libs/cua-driver`. The separate Cua SDK release introduced no changes to the pinned driver source. Agent-desktop remained at `8b256fa`. Both comparison pins remain unchanged.
 
