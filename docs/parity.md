@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Link destinations** — Apply one deadline to reference lookup and the live URL read. Check delayed native replies and compare both same-name links again. [Current checks](#controls-and-text)
+> **Working now · Link destinations** — Verify platform responses, run regression tests and check the installed build. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -120,7 +120,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns and the unchanged second full suite passed. The cause remains unknown.
 - [x] 0.204.0 candidate · macOS CLI and MCP read both same-name WebKit links without navigation. The button returned null. Ten native cases passed, including relative URLs, Unicode, absent values, malformed and oversized data, stale handles, permission denial and timeout.
 - [x] 0.204.0 candidate · macOS CLI accepts both forms of `get --timeout-ms`. Missing snapshots return `SNAPSHOT_NOT_FOUND` even with a zero budget. Duplicate, empty and negative values are rejected.
-- [ ] **Working now · Link destinations** — Compare `get --property url` against [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/commands/get.rs). Reproduced in 0.203.0. The CLI rejects `url` with `INVALID_ARGS` and the MCP property description omits it. The reference returned both URLs and null twice. Ferro timed out once during a live read and once during snapshot. Recheck deadlines, stale references and platform behavior.
+- [x] 0.204.0 candidate · [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/commands/get.rs) and Ferro returned the same two link destinations and null for the button on one WebKit page. Neither navigated. Both returned `TIMEOUT` at zero milliseconds and `INVALID_ARGS` at 86,400,001.
+- [x] 0.204.0 candidate · macOS tests verified stale identity rejection before the URL read, 65,536 UTF-8 bytes, embedded NUL, five native error records, a delayed permission denial and no further identity reads after expiry.
+- [ ] **Working now · Link destinations** — Check Windows and Linux `PLATFORM_NOT_SUPPORTED`, macOS regressions, timing under load and the installed CLI and MCP tools.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
@@ -433,7 +435,7 @@ published archives separately from development results.
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
 | 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Four of 258 macOS tests failed initially and passed unchanged on rerun. |
-| 0.204.0 candidate | Read macOS link destinations and share a deadline across lookup and the live read. | Compare delayed responses and installed behavior. |
+| 0.204.0 candidate | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Other platforms and install checks remain open. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4040,3 +4042,5 @@ The final candidate passed both instrumented fixtures in 25.12 seconds and all 1
 On December 31, the reference heads were [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) and [Cua 80ddf2c](https://github.com/trycua/cua/commit/80ddf2ccb22cd25ebea3ba36ff3d24e1f668b7f0). The project pins remain unchanged. The supplemental agent-desktop binary returned two distinct URLs and null for the button in both trials. Ferro timed out on a live read in one trial and during the snapshot in the other. Its separate CLI and MCP fixture passed.
 
 The new deadline fixture observed two identity reads despite expiry after the first. A late permission denial returned `TIMEOUT`. The initial native reader also mishandled null, embedded NUL and error details. The pinned inventory flagged a changed input description. After moving URL guidance into the tool description, the live `desktop_get` input schema matched `860aa36c6f85` again.
+
+The candidate now stops before a second identity read after expiry, discards late results and preserves a delayed permission denial. Five targeted tests passed in 39.42 seconds after correcting the sign of native error numbers. The first successful side-by-side comparison revealed that an excessive budget printed CLI help. After the argument fix, both binaries returned the same error codes at zero and 86,400,001 milliseconds. Both links and the button matched in both successful comparisons. No navigation event occurred.
