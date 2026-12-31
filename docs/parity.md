@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Text styles** — Verify absent formatting, stale targets, permissions and malformed ranges on macOS. Native Windows and Linux reads remain open. [Current checks](#controls-and-text)
+> **Working now · Text styles** — Run the macOS 0.205.0 candidate through regression and packaging checks. Native Windows and Linux reads remain open. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -126,6 +126,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Link destinations · [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged — Verify the installed CLI and MCP tool against the same-name WebKit links. Check timing under full-suite load.
 - [x] Text style range tests · Valid offset and limit flags reach reference lookup. Invalid limits and options on unrelated properties fail. Seven unit tests passed for range bounds, neighboring styles, the 256-run cap, character boundaries, alignment and color conversion.
 - [x] macOS AppKit · The CLI matched agent-desktop on two mixed runs, the page ending inside an emoji, the next page, the empty final page and an unsupported button. MCP returned the CLI formatting in the same session and refused the other session.
+- [x] 0.205.0 candidate · Native attribute tests covered empty text, plain text, missing counts, permission denial, stale references, timeouts, wrong types and oversized responses. The URL regression passed alongside these checks.
 - [ ] **Working now · Text styles** — Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
@@ -374,7 +375,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.123.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.123.0) carries 0.204.0 via [#258](https://github.com/Helms-AI/ferro-marketplace/pull/258) and [#259](https://github.com/Helms-AI/ferro-marketplace/pull/259). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged in order after required checks. The newest runtime on main is 0.204.0.
-- **Verification in progress** — [0.204.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915919982) passed. The installed suite passed 59 of 77 tests on the first run. Retests are pending.
+- **Verification in progress** — [0.204.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915919982) passed. The installed suite passed 59 of 77 tests on the first run. The failed installed and local checks are running again without changes.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -440,6 +441,7 @@ published archives separately from development results.
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
 | 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Four of 258 macOS tests failed initially and passed unchanged on rerun. |
 | [0.204.0](https://github.com/Helms-AI/ferro-desktop/pull/186) | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Windows and Linux passed. The full macOS run passed 242 of 261 tests. |
+| 0.205.0 candidate | Read macOS text formatting with CLI pagination and MCP first-page support. | Native fixture and error tests passed. Hosted checks and installation remain open. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4059,8 +4061,10 @@ The 0.204.0 macOS run took 1,031.78 seconds. The link case passed. Nineteen test
 
 The clean 0.204.0 install passed 59 of 77 tests in 686.35 seconds. Three packed-app tests failed in the pinned Cua driver. The remaining failures involved capture, session tokens, WebKit budget and the second link read.
 
-## Text styles in development
+## 0.205.0 — Text styles
 
 The supplemental agent-desktop binary read two runs from the AppKit field. The text used nine UTF-16 units. A page ending inside the emoji returned the preceding characters, and a new page at offset three read the whole emoji. The button returned `ACTION_NOT_SUPPORTED`. Ferro accepted the flags after the parser change but still returned `INVALID_ARGS` on a live field.
 
 After implementing the native read, the AppKit test passed in 4.54 seconds. The side-by-side comparison returned matching Helvetica runs at 15 and 18 points, red and blue foregrounds, left alignment, bold and underline changes, and matching UTF-16 offsets. The CLI and MCP discovery and argument checks passed. Windows and Linux objects compiled with the shared parser. Their native style implementations remain open.
+
+The instrumented tests for text styles and link destinations passed together in 21.48 seconds. The plain run had exactly the requested three characters and the correct offset, with no invented formatting. An empty result skipped the native range call. A response containing more than the requested range returned no text.
