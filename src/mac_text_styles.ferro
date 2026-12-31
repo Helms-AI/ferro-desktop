@@ -73,14 +73,6 @@ pub fn style_color(color: Ptr) -> str {
     "#${red}${green}${blue}"
 }
 
-pub fn style_field(mut fields: str, key: str, value: str) {
-    if value == "" || value == "null" { return }
-    fields.push(",")
-    fields.push(quoted(key))
-    fields.push(":")
-    fields.push(value)
-}
-
 pub fn style_fields(attributes: Ptr) -> str {
     if attributes.is_null() || CFGetTypeID(attributes) != CFDictionaryGetTypeID() { return "" }
     let fields: str = ""
@@ -128,13 +120,6 @@ pub fn emit_style(mut runs: str, text: Ptr, offset: u64, start: u64, end: u64, f
     let content: str = quoted(style_text(text,start-offset,end-offset))
     if runs != "" { runs.push(",") }
     runs.push("{\"start\":${start},\"end\":${end},\"text\":${content}${fields}}")
-}
-
-pub fn style_page(token: str, page: StyleWindow, runs: str) -> str {
-    let total: u64 = page.total
-    let truncated: str = if page.cursor < total { "true" } else { "false" }
-    let value: str = "{\"runs\":[${runs}],\"total_chars\":${total},\"truncated\":${truncated}}"
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"text-styles\",\"ref\":\"${token}\",\"value\":${value}}}"
 }
 
 pub fn style_unavailable() -> str {

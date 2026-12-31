@@ -54,6 +54,12 @@ pub fn linux_ref_number(token: str, prefix: str) -> u64 {
 }
 
 pub fn linux_control(refs: References, command: str, token: str, input: str, headed: bool) -> str {
+    linux_control_until(refs,command,headed,control_args(token,input),0u64)
+}
+
+pub fn linux_control_until(refs: References, command: str, headed: bool, args: ControlArgs, deadline: u64) -> str {
+    let token: str = args.token
+    let input: str = args.value
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if id == "" || fragment(token, 0u64, prefix.len()) != prefix {
@@ -79,7 +85,7 @@ pub fn linux_control(refs: References, command: str, token: str, input: str, hea
     if states.is_null() { return linux_failure(command, "STALE_REF", "Could not read live state") }
     let checked: str = if raw == "check box" { linux_checked(states) } else { "" }
     if command == "is" || command == "get" {
-        let result: str = if command == "is" { linux_check(token, input, states, field, checked) } else { linux_get(obj, token, input, title, raw, states) }
+        let result: str = if command == "is" { linux_check(token, input, states, field, checked) } else if input == "text-styles" { linux_styles(obj,args,deadline) } else { linux_get(obj, token, input, title, raw, states) }
         g_object_unref(states)
         return result
     }

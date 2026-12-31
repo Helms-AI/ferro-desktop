@@ -1,0 +1,16 @@
+namespace desktop;
+
+pub fn style_field(mut fields: str, key: str, value: str) {
+    if value == "" || value == "null" { return }
+    fields.push(",")
+    fields.push(quoted(key))
+    fields.push(":")
+    fields.push(value)
+}
+
+pub fn style_page(token: str, page: StyleWindow, runs: str) -> str {
+    let total: u64 = page.total
+    let truncated: str = if page.cursor < total { "true" } else { "false" }
+    let value: str = "{\"runs\":[${runs}],\"total_chars\":${total},\"truncated\":${truncated}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"text-styles\",\"ref\":\"${token}\",\"value\":${value}}}"
+}

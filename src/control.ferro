@@ -15,7 +15,7 @@ pub fn property_error(command: str, key: str, editable: bool) -> str {
     if command == "get" {
         if key == "text" || key == "value" || key == "title" || key == "bounds" || key == "role" || key == "states" || key == "url" { return "" }
     } else if key == "visible" || key == "enabled" || key == "checked" || key == "focused" || key == "expanded" || key == "selected" || (editable && key == "editable") { return "" }
-    let keys: str = if command == "get" { "text, value, title, bounds, role, states, url (macOS), text-styles (macOS)" } else { "visible, enabled, checked, focused, expanded, selected" }
+    let keys: str = if command == "get" { "text, value, title, bounds, role, states, url (macOS), text-styles (macOS and Linux)" } else { "visible, enabled, checked, focused, expanded, selected" }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"INVALID_ARGS\",\"message\":\"Unknown property. Valid: ${keys}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
