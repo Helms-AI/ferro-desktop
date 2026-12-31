@@ -8,6 +8,13 @@ final class Counter: NSObject {
         count += 1
         let event = "\(count) \(sender.title) active=\(NSApp.isActive)\n"
         sender.title = "Selected"
+        if CommandLine.arguments.contains("--move-on-press"), let window = sender.window {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                var origin = window.frame.origin
+                origin.x += 24
+                window.setFrameOrigin(origin)
+            }
+        }
         if CommandLine.arguments.contains("--hide-on-press") {
             sender.window?.orderOut(nil)
         }
