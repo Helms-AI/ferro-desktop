@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed progress notifications** — Run regression and installed checks for ordered step notifications. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed progress notifications** — Verify [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -273,6 +273,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify installed receipts for standard and modern MCP.
 - [x] 0.194.0 progress tokens — Both drivers echoed a quoted Unicode string and a negative integer. Failed first lookups emitted a failure event. No event was emitted for a skipped step, stale request, fractional token or absent token.
 - [x] 0.194.0 progress order — Both drivers sent steps 1 and 2 with integer token zero before the final two-action receipt. The fixture received exactly one click. Ferro rejected duplicate progress tokens.
+- [x] 0.194.0 focused checks — 21 packed tests, seven launch tests and 53 session and interoperability checks passed. A clean clone passed inventory and session checks.
 - [ ] **Working now · Packed progress notifications** — Verify regression behavior and installed notifications.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
