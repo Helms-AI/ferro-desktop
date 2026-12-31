@@ -17,14 +17,23 @@ if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-host
     }
     Expand-Archive -LiteralPath ".build/$cua" -DestinationPath ".build/cua-0.87.0" -Force
 }
-# The original comparison pin predates text-styles. Isolate the additional reference.
-$styles = "agent-desktop-v1.4.1-x86_64-pc-windows-msvc.tar.gz"
-New-Item -ItemType Directory -Force .build/styles-pin | Out-Null
-Invoke-WebRequest "https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.1/$styles" -OutFile ".build/$styles"
-if ((Get-FileHash ".build/$styles").Hash -ne "6eedf935ad62b73bd8fe2ce029d870694455f9a0b26bc5a548d4e0eebf8a0f7d") {
-    throw "Unexpected text formatting reference"
+# Text styles landed after v1.4.1. Keep this test reference separate from the release pin.
+$revision = "8b256fa03b012b605d99cb41831a88fcafebfe5f"
+$source = Join-Path $PWD ".build/styles-pin"
+New-Item -ItemType Directory -Force $source | Out-Null
+Invoke-WebRequest "https://codeload.github.com/vercel-labs/agent-desktop/tar.gz/$revision" -OutFile ".build/styles-src.tar.gz"
+if ((Get-FileHash ".build/styles-src.tar.gz").Hash -ne "d7f652059f060656b4c47e513fe2656f05bf1d4e7dbafb826d0d3c4ef017ec00") {
+    throw "Unexpected text formatting reference source"
 }
-tar -xzf ".build/$styles" -C .build/styles-pin
-if ($LASTEXITCODE) { throw "Could not unpack the text formatting reference" }
+tar -xzf ".build/styles-src.tar.gz" -C $source --strip-components=1
+if ($LASTEXITCODE) { throw "Could not unpack the formatting reference" }
+Push-Location $source
+try {
+    $env:CARGO_PROFILE_DEV_DEBUG = "0"
+    cargo build --locked -p agent-desktop --bin agent-desktop
+    if ($LASTEXITCODE) { throw "Failed to build the Windows formatting reference" }
+} finally {
+    Pop-Location
+}
 python -B ci/test_windows.py -v
 if ($LASTEXITCODE) { throw "Windows comparison failed" }

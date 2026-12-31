@@ -83,6 +83,8 @@ class Windows(unittest.TestCase):
     def setUp(self) -> None:
         self.names = ['Ferro "Catalog" café 🚀','Ferro Δεύτερο']
         extra = ["--styles"] if self._testMethodName == "test_rich_text_styles" else []
+        if self._testMethodName == "test_form_text_styles":
+            extra = ["--plain-range"]
         self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names,*extra],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         self.addCleanup(self.fixture.wait,timeout=5)
         self.addCleanup(self.fixture.terminate)
@@ -98,7 +100,7 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
     def style_reference(self, *flags: str) -> str:
-        binary = Path(".build/styles-pin/agent-desktop.exe").resolve(strict=True)
+        binary = Path(".build/styles-pin/target/debug/agent-desktop.exe").resolve(strict=True)
         with tempfile.TemporaryDirectory(dir=".build") as directory:
             env = {**os.environ,"AGENT_DESKTOP_HOME":str(Path(directory).resolve()/"state"),"DO_NOT_TRACK":"1"}
             scope = ["--app",self.app,"--window-id",self.target()]
@@ -154,6 +156,24 @@ class Windows(unittest.TestCase):
         page = json.loads(self.cli(self.binary,*args))["data"]["value"]
         self.assertEqual(page["total_chars"],7)
         self.assertFalse(page["truncated"])
+        self.assertEqual(page,json.loads(self.style_reference())["data"]["value"])
+        with subprocess.Popen([self.binary,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+            assert proc.stdin and proc.stdout
+            try:
+                find = {"name":"desktop_find","arguments":{"app":self.app,"window_id":scope[-1],"native_id":"105","first":True}}
+                proc.stdin.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":find}).encode()+b"\n")
+                proc.stdin.flush()
+                current = json.loads(proc.stdout.readline())["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                get = {"name":"desktop_get","arguments":{"ref_id":current,"property":"text-styles"}}
+                proc.stdin.write(json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/call","params":get}).encode()+b"\n")
+                proc.stdin.flush()
+                style = json.loads(proc.stdout.readline())["result"]["structuredContent"]
+                self.assertTrue(style["ok"],style)
+                self.assertEqual(style["data"]["value"]["runs"][0]["text"],"Initial")
+                self.assertEqual(style["data"]["value"],page)
+            finally:
+                proc.stdin.close()
+                proc.wait(timeout=8)
         self.assertEqual([(r["start"],r["end"],r["text"]) for r in page["runs"]],[(0,7,"Initial")])
         part = json.loads(self.cli(self.binary,*args,"--offset=1","--limit","3"))["data"]["value"]
         self.assertTrue(part["truncated"])
@@ -1697,8 +1717,12 @@ class Windows(unittest.TestCase):
                 field = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
                 query = json.dumps({"name":"desktop_get","arguments":{"ref_id":field,"property":"text-styles"}})
                 style = json.loads(call("tools/call",query))["result"]["structuredContent"]
-                self.assertTrue(style["ok"],style)
-                self.assertEqual(style["data"]["value"]["runs"][0]["text"],"Initial")
+                expected = json.loads(self.style_reference())
+                self.assertEqual(style["ok"],expected["ok"],(style,expected))
+                if expected["ok"]:
+                    self.assertEqual(style["data"]["value"],expected["data"]["value"])
+                else:
+                    self.assertEqual(style["error"]["code"],expected["error"]["code"])
                 for bad in ({"ref_id":field},{"ref_id":field,"value":"a\0b"},{"ref_id":field,"value":123}):
                     query = json.dumps({"name":"desktop_set_value","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
@@ -2091,7 +2115,8 @@ class Browser(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
         rich = "--styles" in sys.argv
-        if rich:
+        plain_range = "--plain-range" in sys.argv
+        if rich or plain_range:
             rich_library = ctypes.WinDLL("Msftedit.dll")
             class CharacterFormat(ctypes.Structure):
                 _fields_ = [("size",wintypes.UINT),("mask",wintypes.DWORD),("effects",wintypes.DWORD),
@@ -2116,6 +2141,8 @@ if __name__ == "__main__":
                         ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
                         ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6),("BUTTON","Revert",3),
                         ("COMBOBOX","",3)]
+            if plain_range and index == 0:
+                controls[5] = ("RICHEDIT50W","Initial",0)
             if rich and index == 0:
                 controls[5] = ("RICHEDIT50W","Alpha Beta",0x0004)
             for row,(kind,label,style) in enumerate(controls):
