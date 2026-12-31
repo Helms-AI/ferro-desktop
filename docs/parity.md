@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed computer observation** — Verify process isolation, window selection, numbered controls, screenshots and stop against pinned Cua. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed computer observation** — Verify [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) in full regression and CI. Actions remain disabled. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -171,6 +171,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.188.0 — Marketplace 0.107.0 passed clean installation, header and runtime comparison, 65-tool discovery and 17 tests. Linux and Windows matched the tested binaries.
 - [x] Installed 0.187.0 — Marketplace 0.106.0 passed header and runtime comparison, 65-tool discovery and 16 tests including localized name selection. Both platform binaries matched CI.
 - [x] Installed 0.186.0 — Marketplace 0.105.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks, six packed app tests and the delayed first-window comparison. Linux and Windows binaries matched CI.
 - [x] Installed 0.185.0 — Marketplace 0.104.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks, five packed app tests and the delayed first-window comparison. Linux and Windows binaries matched CI.
@@ -232,7 +233,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.188.0 selection recovery — Pinned Cua and Ferro refused both [debugging switches](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) and kept the original fixture selected on the same connection.
 - [x] 0.188.0 focused checks — All seven launch and seven packed app tests passed. The isolated inventory and session checks passed.
 - [x] 0.188.0 regression — All 233 local macOS tests passed in 313 seconds, including WebKit scroll. Linux and Windows passed in PR CI.
-- [ ] Verify installed 0.188.0 launch restrictions and selection recovery.
+- [x] Installed 0.188.0 refused both debugging switches and preserved selection. Host bundle checks used the process-local probe only.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [x] 0.189.0 packed observation — In a paired test with two private macOS processes, `computer` observed the selected front window, switched to another owned window and refused an ID from the second process. Stop cleared the selection.
@@ -240,6 +241,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.189.0 process switch — After binding to a second instance of the same private app, both drivers refused the old window and observed the new one.
 - [x] 0.189.0 packed image defaults — Ferro used saved JPEG quality 37, accepted PNG and quality 90 overrides, then returned to the original encoding table. The JPEG header confirmed a 150-pixel width.
 - [x] 0.189.0 argument handling — Malformed fields, a supplied PID, duplicate stop flags and unsupported action input were rejected without delivery.
+- [x] 0.189.0 focused checks — Ten packed tests, seven launch tests and 53 interoperability and session checks passed. The packed catalog contains exactly `apps` and `computer`.
 - [ ] **Working now · Packed computer observation** — Verify full regression, CI, installed capture and recovery. Check lost targets, cross-session defaults and compact tree output.
 - [ ] Packed MCP `computer` — Compare actions, waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -254,9 +256,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.106.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.106.0) carries 0.187.0 via [#222](https://github.com/Helms-AI/ferro-marketplace/pull/222) and [#223](https://github.com/Helms-AI/ferro-marketplace/pull/223). All 16 installed tests passed.
+- **Marketplace** — [0.107.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.107.0) carries 0.188.0 via [#224](https://github.com/Helms-AI/ferro-marketplace/pull/224) and [#225](https://github.com/Helms-AI/ferro-marketplace/pull/225). All 17 installed tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged in order after required checks. The newest runtime on main is 0.188.0.
-- **Verification in progress** — [0.188.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52867108319) and 0.189.0 packed observation checks.
+- **Verification in progress** — [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) is running platform CI and full local regression for 0.189.0.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -319,7 +321,7 @@ published archives separately from development results.
 | 0.185.0 | Wait for the first window of a running macOS app. | Ambiguous instances and localized names remain open. |
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
-| 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | Selection recovery passed. Installed checks are pending. |
+| 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
 The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
