@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Windows text styles** — Verify the bounded UI Automation client on classic Edit in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Current checks](#controls-and-text)
+> **Working now · Windows text styles** — Verify formatting and scroll focus after limiting the new client to style reads in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -138,7 +138,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] [Windows RichEdit](https://github.com/Helms-AI/ferro-desktop/actions/runs/52923242330/job/163848282603) · The first implementation separated Alpha and Beta into two runs. Beta reported bold, italic, 14 points and `#1234AB`. The native field remained unchanged.
 - [ ] [Interrupted formatting reads](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/tree/text_style.rs) · Keep completed runs on a timeout after progress and return an error for other native failures. Verify the behavior separately on Windows and Linux.
 - [x] [Windows source comparison](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925012175/job/163854030335) · Unformatted and mixed RichEdit data matched agent-desktop at `8b256fa`. CLI paging, MCP, unsupported buttons and argument limits passed.
-- [ ] **Working now · Windows text styles** The reference returned seven characters for classic Edit. Ferro returned `ACTION_NOT_SUPPORTED`. Check the bounded UI Automation client through CLI and MCP in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [x] [Windows classic Edit](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925790787/job/163856589604) · The bounded client matched the source driver on all seven characters of Initial and a partial page. Both RichEdit tests and MCP also passed.
+- [ ] **Working now · Windows text styles** Recheck classic Edit, RichEdit and foreground preservation after restricting the new client to formatting reads in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery. [Cua #11563](https://github.com/trycua/cua/pull/11563) confirms macOS presses from the target’s label or state. Test unrelated clock and slider changes as negative cases.
@@ -4113,3 +4114,5 @@ The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 
 ## 0.207.0 — Windows text styles
 
 The initial [Windows regression run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795) returned `INVALID_ARGS` from the CLI and MCP on an ordinary edit field. The candidate uses UI Automation text ranges. Hosted validation remains open.
+
+The [bounded client run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925790787/job/163856589604) matched classic Edit through CLI and MCP. Both RichEdit tests passed. The scroll ancestor fixture reported a foreground change. The next revision limits the new client to formatting reads and leaves the scroll assertion intact.
