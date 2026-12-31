@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.215.0
+
+- Read the single page of a temporary Chrome window through
+  `get_browser_state` in macOS legacy and text-only MCP. Verify the
+  session, native window and page before returning opaque IDs or an
+  optional accessibility snapshot. Refuse ambiguous targets.
+
 ## 0.214.0
 
 - Launch a separate Chrome window with `browser_prepare` on macOS in

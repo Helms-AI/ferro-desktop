@@ -1140,12 +1140,24 @@ with a private pipe and a fresh profile. Use `prepared_pid` with
 `list_windows` to find that process. Each successful request launches a
 separate process. Do not automatically retry a launch if its reply is lost.
 
+On that same connection, call `get_browser_state` with the session label,
+`pid` set to the returned `prepared_pid`, and `window_id` from `list_windows`.
+Use `on_screen_only` with `list_windows` and choose the visible layer-zero
+window. This works with one visible normal window and one page. Ambiguous windows or
+tabs are refused. The response contains an opaque `target_id` and a
+`tab_id` in `tabs`. Pass those values as `refresh_target_id` and `tab_id`
+to check the same binding on the next read.
+
+Set `include_snapshot` to true for a Chrome accessibility tree. Passing
+a `query` requests a filtered tree. Separate alternatives with `|`.
+The read does not activate a tab or capture pixels.
+
 Call `end_session` with the same label on the same connection to close
 the browser and remove its temporary profile. Closing stdin or leaving
 the session idle for five minutes also triggers cleanup. An abrupt
 server crash can leave temporary files behind. Existing profiles,
-named persistent profiles and the public `get_browser_state` and
-`browser_cdp` tools remain unsupported.
+named persistent profiles, browser screenshots and `browser_cdp` remain
+unsupported.
 
 ### Cursor badges
 

@@ -301,7 +301,7 @@ Options shared across these pages include `-h, --help`.
 | `drag` | `button`, `capture_id`, `coordinate_space`, `delivery_mode`, `duration_ms`, `from_x`, `from_y`, `modifier`, `path`, `pid`, `post_action_wait`, `scope`, `session`, `steps`, `target`, `to_x`, `to_y`, `ui_tree_revision`, `window_id` | r1 | `4931048dc4ce` | absent |
 | `end_session` | `session` | r1 | `0135c892456c` | same schema |
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
-| `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | absent |
+| `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | different schema |
 | `get_config` | `session` | r0 | `168d07c54cd4` | same schema |
 | `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
@@ -345,7 +345,7 @@ Options shared across these pages include `-h, --help`.
 | `drag` | `button`, `capture_id`, `coordinate_space`, `delivery_mode`, `duration_ms`, `from_x`, `from_y`, `modifier`, `path`, `pid`, `post_action_wait`, `scope`, `session`, `steps`, `target`, `to_x`, `to_y`, `ui_tree_revision`, `window_id` | r1 | `4931048dc4ce` | absent |
 | `end_session` | `session` | r1 | `0135c892456c` | same schema |
 | `get_agent_cursor_state` | `session*` | r0 | `81439f4f84be` | absent |
-| `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | absent |
+| `get_browser_state` | `include_screenshot`, `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `region`, `session`, `tab_id`, `window_id*` | r2 | `eb1e21fcf42f` | different schema |
 | `get_config` | `session` | r0 | `168d07c54cd4` | same schema |
 | `get_desktop_state` | `capture_id`, `coordinate_space`, `display_only`, `max_image_dimension`, `metadata_only`, `region`, `screenshot_format`, `screenshot_out_file`, `screenshot_quality`, `session` | r3 | `65ba50b8f68d` | different schema |
 | `get_recording_state` | `session` | r0 | `168d07c54cd4` | absent |
@@ -455,7 +455,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro legacy MCP
 
-18 advertised tools.
+19 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -466,6 +466,7 @@ Options shared across these pages include `-h, --help`.
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | local schema |
 | `end_session` | `session` | r1 | `0135c892456c` | local schema |
+| `get_browser_state` | `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `session`, `tab_id`, `window_id*` | r2 | `3f9086ff5fd6` | local schema |
 | `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_session` | `session` | r0 | `9ffd21b72071` | local schema |
@@ -480,7 +481,7 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro text-only MCP
 
-18 advertised tools.
+19 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
@@ -491,6 +492,7 @@ Options shared across these pages include `-h, --help`.
 | `clipboard_read` | `include_text`, `session` | r2 | `555f808eab24` | local schema |
 | `clipboard_write` | `file_path`, `image_path`, `session`, `text` | r1 | `0f1598ae1fb1` | local schema |
 | `end_session` | `session` | r1 | `0135c892456c` | local schema |
+| `get_browser_state` | `include_snapshot`, `pid*`, `query`, `refresh_target_id`, `session`, `tab_id`, `window_id*` | r2 | `3f9086ff5fd6` | local schema |
 | `get_config` | `session` | r0 | `168d07c54cd4` | local schema |
 | `get_desktop_state` | `metadata_only*`, `session` | r3 | `e2c8f63868f0` | local schema |
 | `get_session` | `session` | r0 | `9ffd21b72071` | local schema |
