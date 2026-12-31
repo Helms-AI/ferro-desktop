@@ -23,7 +23,13 @@ class BrowserState(unittest.TestCase):
             urls: list[str] = []
             for name in ("Alpha","Beta"):
                 page = Path(fixture)/f"{name}.html"
-                page.write_text(f'<title>Duplicate</title><p><span title="Edition {name}">Yesterday</span></p>')
+                page.write_text(
+                    f'<title>Duplicate</title><p><span title="Edition {name}">Yesterday</span></p>'
+                    '<button id="edition" style="position:fixed;left:16px;top:80px;width:120px;height:32px">Edition action</button>'
+                    '<button id="edge" style="position:fixed;left:-20px;top:120px;width:100px;height:30px">Edition edge</button>'
+                    '<button id="outside" style="position:fixed;left:-200px;top:10px;width:100px">Edition outside</button>'
+                    '<button id="first">Edition twin</button><button id="second">Edition twin</button>'
+                )
                 urls.append(page.resolve().as_uri())
             # Chrome forwards these files to its own existing private profile.
             # Never issue a profile-free launch or address the user's browser.
@@ -58,6 +64,12 @@ class BrowserState(unittest.TestCase):
                 expected = ("Alpha","Beta")[urls.index(tab["url"])]
                 self.assertIn("Edition "+expected,result["snapshot"])
                 self.assertIn("Yesterday",result["snapshot"])
+                self.assertIn('button "Edition action"',result["snapshot"])
+                self.assertIn('bounds=[16,80,120,32] ref="#edition"',result["snapshot"])
+                self.assertIn('bounds=[0,120,80,30] ref="#edge"',result["snapshot"])
+                self.assertNotIn('ref="#outside"',result["snapshot"])
+                self.assertNotIn('ref="#first"',result["snapshot"])
+                self.assertNotIn('ref="#second"',result["snapshot"])
                 self.assertEqual([t["tab_id"] for t in result["tabs"] if t["active"]],[active["tab_id"]])
 
     def check_binding(self, text_only: bool) -> None:

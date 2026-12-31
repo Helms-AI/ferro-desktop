@@ -11,7 +11,7 @@
 **Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
 > [!IMPORTANT]
-> **Working now · `get_browser_state`** — Investigate slow visibility and accessibility reads without changing deadlines. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · `get_browser_state`** — Add viewport CSS bounds and unique selectors to active and background Chrome tab snapshots. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -124,9 +124,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.216.0 · [Live headless Chrome](../ci/test_browser_pipe_live.py) returned distinct IDs for same-title tabs. The visible tab retained its ID and “Edition Beta” tooltip. The native window was simulated. Repeated runs sometimes refused the read. See the timing evidence below.
 - [x] 0.216.0 · Thirteen binding tests passed. A changed native title invalidates the result. A shortened title needed two matching fragments of at least eight characters each. A simulated reorder and closure preserved the surviving ID, a missing tab was refused and a visibility change during a read discarded the snapshot. Ambiguous titles with no visible page produced unknown activity.
 - [x] 0.216.0 · [Native macOS Chrome](../ci/test_browser_state_live.py) opened local Alpha and Beta pages with the same title. Reading the background page by ID returned its own tooltip and left the active tab unchanged. Both pages retained their IDs on refresh.
-- [ ] **Working now · `get_browser_state`** — Resolve intermittent visibility and accessibility timeouts. Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
+- [ ] **Working now · `get_browser_state`** — **Viewport bounds and selectors** · Verify active and background tabs. Also check intermittent visibility and accessibility timeouts, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
   - **Verified in 0.217.0** — Unique title matches skipped visibility probes. With 35 pages and two matching titles, only those two pages were probed. With 35 identical titles the default snapshot was refused. Three consecutive pairs of headless Chrome checks passed. Earlier deadline failures remain unresolved.
-  - **0.218.0 candidate** — A missing boolean or exception used to make one candidate look hidden. The initial read now refuses both cases. An exception on the final check also discards the snapshot.
+  - **0.218.0** — A missing boolean or exception used to make one candidate look hidden. The initial read now refuses both cases. An exception on the final check also discards the snapshot. Ten additional pairs of headless Chrome checks passed with unchanged deadlines. Intermittent latency remains open.
+  - **Viewport reproduction on installed 0.217.0** — An isolated macOS Chrome background tab returned the button “Edition action” with its backend node ID. Its CSS rectangle [16, 80, 120, 32] and unique selector `#edition` were absent. [Cua observation](https://github.com/trycua/cua/blob/535038d222dbaa011cc38985a460b56d8cbaac7c/libs/cua-driver/rust/crates/cua-driver-core/src/browser/observe.rs#L145-L147) joins the accessibility tree with renderer measurements.
+  - **0.219.0 candidate** — The same control now has its rectangle and selector on active and background tabs. Chrome clipped a partly visible button to 80 CSS pixels. Offscreen controls and duplicate labels received no reference. Frames, shadow roots, complex selectors and other platforms remain open.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -450,9 +452,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 31.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.135.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.135.0) carries 0.216.0 via [#284](https://github.com/Helms-AI/ferro-marketplace/pull/284) and [#286](https://github.com/Helms-AI/ferro-marketplace/pull/286). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#200](https://github.com/Helms-AI/ferro-desktop/pull/200) merged in order after required checks. The newest runtime on main is 0.217.0.
-- **Verification in progress** — [0.216.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52952926009) passed. A clean Codex installation exposed 65 default tools and passed three browser preparation checks. Track [0.217.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52958275017) and macOS regression checks here.
+- **Marketplace** — [0.136.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.136.0) carries 0.217.0 via [#287](https://github.com/Helms-AI/ferro-marketplace/pull/287) and [#288](https://github.com/Helms-AI/ferro-marketplace/pull/288). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#201](https://github.com/Helms-AI/ferro-desktop/pull/201) merged in order after required checks. The newest runtime on main is 0.218.0.
+- **Verification in progress** — [0.217.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52958275017) passed. A clean Codex install exposed 65 default tools and passed three preparation and two native Chrome checks. [Desktop #201](https://github.com/Helms-AI/ferro-desktop/pull/201) passed five checks and merged. [0.218.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52960713339) is in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -531,7 +533,8 @@ published archives separately from development results.
 | [0.215.0](https://github.com/Helms-AI/ferro-desktop/pull/198) | Inspect a session-owned Chrome page in macOS MCP. | Live legacy and text-only reads passed with a visible window, one tab and a temporary profile. |
 | [0.216.0](https://github.com/Helms-AI/ferro-desktop/pull/199) | Select and refresh tabs in one temporary Chrome window. | Native background-tab selection and 13 binding tests passed. Repeated headless timing remains open. |
 | [0.217.0](https://github.com/Helms-AI/ferro-desktop/pull/200) | Limit visibility reads to plausible Chrome tabs. | 15 binding tests and three pairs of headless checks passed. |
-| 0.218.0 candidate | Reject incomplete visibility evidence before returning snapshots. | Three reproductions failed before the fix. All 16 binding, seven snapshot and two headless Chrome checks passed afterward. |
+| [0.218.0](https://github.com/Helms-AI/ferro-desktop/pull/201) | Reject incomplete visibility evidence before returning snapshots. | Three reproductions failed before the fix. All 16 binding, seven snapshot and two headless Chrome checks passed afterward. Three preparation and two native macOS browser checks also passed. |
+| 0.219.0 candidate | Join browser accessibility snapshots with main-document viewport bounds. | The simulated pipe and native Chrome cases failed before the fix. Both passed after it. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -628,6 +631,8 @@ The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop s
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
 
+The 0.217.0 plugin (desktop source `fd5c796`) archived with `git archive v0.136.0 plugins/ferro-desktop` had SHA-256 `c9a145d7887ac8f17684037ea3e7adc2b08ab5120c52e079c08466871903bd2f`.
+
 The 0.216.0 plugin (desktop source `f3ac392`) archived with `git archive v0.135.0 plugins/ferro-desktop` had SHA-256 `2fa67006816bce41530f81d135a9f650638ca98dd191340b4e24ffc43fa3da8f`.
 
 The local archive of the 0.215.0 plugin at marketplace tag `v0.134.0` (desktop source `2687724`) had SHA-256 `c6cdf9da6e39d6531a147d945ab7a3e99aac8e6711c1e88edb9da2c492d6f3f5`.
@@ -700,6 +705,8 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 ## Cua Driver portable SDK
 
 [Experimental contract manifest](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/contract/manifest.json). Check the Rust contract and live tools on each platform for drift.
+
+2026-12-31 · [agent-desktop](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) still matches the comparison revision. The [current Cua manifest](https://github.com/trycua/cua/blob/535038d222dbaa011cc38985a460b56d8cbaac7c/libs/cua-driver/contract/manifest.json) adds four tools already tracked under browser tabs and permissions (browser_window_tabs, select_browser_tab, active_context and screen_lock). Compare changed inputs for click, drag, hover, scroll, press_key, type_text, get_window_state, get_desktop_state and list_apps. Output schemas also changed for list_apps and parse_visual_regions. The comparison baseline stays pinned.
 
 | Progress by function | Upstream names |
 | --- | --- |

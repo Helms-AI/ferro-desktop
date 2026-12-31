@@ -58,7 +58,14 @@ pub fn observe_browser_tab(mut pipe: BrowserPipe, sessions: StdioSessions, label
     if document == "" { return browser_refusal("browser_binding_stale") }
     let frame: Ptr = browser_call(mut pipe,tab,BrowserRead.Tree,deadline)
     if pipe.error != "" { return browser_refusal(pipe.error) }
-    let rendered: BrowserTree = browser_snapshot_data(frame,Ptr.null(),query)
+    let measurement: Ptr = browser_call(mut pipe,tab,BrowserRead.Viewport,deadline)
+    if pipe.error != "" { return browser_refusal(pipe.error) }
+    let result: Ptr = browser_field(measurement,"result",CFDictionaryGetTypeID())
+    let view: Ptr = browser_field(result,"value",CFDictionaryGetTypeID())
+    if !dictionary_value(measurement,"exceptionDetails").is_null() || browser_field(view,"bounds",CFArrayGetTypeID()).is_null() {
+        return browser_refusal("browser_action_unavailable")
+    }
+    let rendered: BrowserTree = browser_snapshot_data(frame,view,query)
     if rendered.failed { return browser_refusal("browser_action_unavailable") }
     let current: str = browser_document(mut pipe,tab,deadline)
     if pipe.error != "" { return browser_refusal(pipe.error) }

@@ -1155,6 +1155,13 @@ If a probe throws or returns no boolean, Ferro rejects the read.
 If valid probes cannot identify the active page,
 `active` is null. Choose a specific `tab_id` for the next snapshot.
 
+Snapshots can include `bounds=[x,y,width,height]` in viewport CSS pixels and
+a unique CSS `ref` for visible controls in the main document. Ferro matches
+the role and accessible name before filtering. Duplicate labels get no
+reference. Measurements use a fixed Chrome protocol expression with no
+caller input. The probe skips pages with more than 4,096 candidate controls.
+Frames and shadow roots still lack these measurements.
+
 Pass `refresh_target_id` and `tab_id` to check the same window and tab
 again. IDs follow the page even when tabs change order or share a title.
 If a tab closes, read the list again before selecting a replacement.
