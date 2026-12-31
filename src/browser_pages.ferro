@@ -152,7 +152,9 @@ pub fn resolve_visible_page(mut pipe: BrowserPipe, mut tab: BrowserTab, mut page
         if pipe.error != "" { return false }
         let result: Ptr = browser_field(reply,"result",CFDictionaryGetTypeID())
         let flag: Ptr = browser_field(result,"value",CFBooleanGetTypeID())
-        if dictionary_value(reply,"exceptionDetails").is_null() && !flag.is_null() && CFBooleanGetValue(flag) != 0u8 {
+        // An incomplete probe cannot rule out a second visible candidate.
+        if !dictionary_value(reply,"exceptionDetails").is_null() || flag.is_null() { return false }
+        if CFBooleanGetValue(flag) != 0u8 {
             visible = visible+1i64
             shown = tab.id
             put(visible_ids,shown,row)

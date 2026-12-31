@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.217.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.218.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }

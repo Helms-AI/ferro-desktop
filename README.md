@@ -1151,7 +1151,8 @@ The response contains an opaque `target_id` for the window. Each entry in
 title match when available. If several titles match, it checks visibility
 only for those candidates. If none match, it considers all pages.
 Ferro skips visibility probes when more than 32 pages need them.
-If it cannot identify the active page,
+If a probe throws or returns no boolean, Ferro rejects the read.
+If valid probes cannot identify the active page,
 `active` is null. Choose a specific `tab_id` for the next snapshot.
 
 Pass `refresh_target_id` and `tab_id` to check the same window and tab
