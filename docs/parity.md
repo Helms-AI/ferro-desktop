@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Launch restrictions** — Verify [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) in the final CI check and the installed runtime. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed computer observation** — Verify process isolation, window selection, numbered controls, screenshots and stop against pinned Cua. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -231,10 +231,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.188.0 selection recovery — Pinned Cua and Ferro refused both [debugging switches](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) and kept the original fixture selected on the same connection.
 - [x] 0.188.0 focused checks — All seven launch and seven packed app tests passed. The isolated inventory and session checks passed.
 - [x] 0.188.0 regression — All 233 local macOS tests passed in 313 seconds, including WebKit scroll. Linux and Windows passed in PR CI.
-- [ ] **Working now · Launch restrictions** — Finish CI and compare installed refusal and selection behavior.
+- [ ] Verify installed 0.188.0 launch restrictions and selection recovery.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
-- [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
+- [ ] **Working now · Packed computer observation** — Compare `computer` selection, window ownership, views, images, query and stop.
+- [ ] Packed MCP `computer` — Compare actions, waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
