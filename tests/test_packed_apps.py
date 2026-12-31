@@ -1,4 +1,6 @@
 """Compare the packed apps contract using a private fixture and isolated homes."""
+from collections.abc import Mapping, Sequence
+from typing import TypeAlias
 import base64
 import json
 import os
@@ -13,12 +15,15 @@ import uuid
 from fixture_app import Fixture, build_fixture
 from test_interop import BINARY
 
+RowAction: TypeAlias = dict[str,dict[str,int | str]]
+Turn: TypeAlias = tuple[str,Mapping[str,str | int | bool | list[RowAction]]]
+
 PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 
 def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
              applications_home: Path | None = None,
-             turns: list[tuple[str,dict[str,str | int | bool]]] | None = None) -> list[str]:
+             turns: Sequence[Turn] | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
             {"select":pid,"focus":True}, {"select":pid}, {"select":0}, {}]
@@ -186,10 +191,94 @@ class PackedApps(unittest.TestCase):
     def test_computer_argument_refusals(self) -> None:
         invalid = ['{"stop":true,"stop":false}','{"format":1}','{"window":-1}','{"image_only":0}',
                    '{"max_width":"1"}','{"pid":1}','{"actions":[{"click":[0,0]}]}','[]']
+        click = '{"click":{"row":1}}'
+        invalid.extend('{"view":1,"actions":['+click+','+step+']}' for step in [
+            '{"set":{"row":2}}','{"click":{"row":1,"row":1}}','{"click":{"row":1,"pid":1}}',
+            '{"set":{"row":1,"value":false}}','{"click":{"row":1},"click":{"row":2}}'])
+        invalid.append('{"view":1,"actions":['+','.join([click]*13)+']}')
         frames = ['{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"computer","arguments":%s}}' %
                   (index,args) for index,args in enumerate(invalid)]
         result = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input="\n".join(frames)+"\n",text=True,timeout=6)
         self.assertEqual([json.loads(line)["error"]["code"] for line in result.splitlines()],[-32602]*len(frames))
+
+    def test_lost_view_receipt(self) -> None:
+        app = Fixture(build_fixture("FerroHide"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift"),"--hide-on-press")
+        self.addCleanup(app.close)
+        with selectors.DefaultSelector() as selector:
+            selector.register(app.stdout,selectors.EVENT_READ)
+            self.assertTrue(selector.select(5))
+            self.assertEqual(app.stdout.readline().strip(),"ready")
+            click: RowAction = {"click":{"row":1}}
+            turns: list[Turn] = [
+                ("apps",{"select":app.pid}),("computer",{"image_only":True}),
+                ("computer",{"view":1,"actions":[click]}),
+                ("computer",{"view":2,"actions":[click,{"set":{"row":1}}]}),
+                ("computer",{"view":2,"actions":[click],"window":1}),
+                ("computer",{"view":2,"actions":[click,click]}),
+                ("computer",{"view":2,"actions":[click]})]
+            rows = {json.loads(line)["id"]:json.loads(line) for line in
+                    exchange(BINARY,app.pid,turns=turns) if "id" in json.loads(line)}
+            for i in (13,14):
+                self.assertEqual(rows[i]["error"]["code"],-32602)
+            for i,completed in ((12,0),(15,1),(16,0)):
+                result = rows[i]["result"]
+                self.assertTrue(result["isError"])
+                self.assertEqual(result["_meta"]["ai.cua/live"]["completed"],completed)
+            self.assertIn("Check effects",rows[15]["result"]["content"][0]["text"])
+            self.assertTrue(selector.select(3))
+            self.assertIn("active=false",app.stdout.readline())
+            self.assertFalse(selector.select(0.2))
+
+    def test_row_delivery(self) -> None:
+        bundle = build_fixture("FerroAction"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(bundle,"--textfield")
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(app.stdout,selectors.EVENT_READ)
+                        self.assertTrue(selector.select(5))
+                        self.assertEqual(app.stdout.readline().strip(),"ready")
+                        click: RowAction = {"click":{"row":1}}
+                        missing: RowAction = {"click":{"row":9999}}
+                        edit: RowAction = {"set":{"row":2,"value":"Ferro privé"}}
+                        turns: list[Turn] = [
+                            ("apps",{"select":app.pid}),("computer",{}),
+                            ("computer",{"view":1,"actions":[edit]}),
+                            ("computer",{"view":1,"actions":[click]}),
+                            ("computer",{"view":3,"actions":[click,missing]}),
+                            ("computer",{"view":3,"actions":[click]}),
+                            ("computer",{"view":5,"actions":[missing,click]}),
+                            ("computer",{"stop":True})]
+                        rows = {json.loads(line)["id"]:json.loads(line) for line in
+                                exchange(driver,app.pid,turns=turns) if "id" in json.loads(line)}
+                        def text_at(i: int) -> str:
+                            return "\n".join(p["text"] for p in rows[i]["result"]["content"] if p["type"]=="text")
+                        self.assertIn("[1] AXButton",text_at(11))
+                        self.assertIn("[2] AXTextField",text_at(11))
+                        self.assertIn("result",rows[12])
+                        self.assertFalse(rows[12]["result"]["isError"],text_at(12)[:125])
+                        self.assertIn("Ferro privé",text_at(12))
+                        for i,counts in ((12,(1,1,1)),(13,(1,0,0)),(14,(2,1,1)),(15,(1,0,0)),(16,(2,1,0))):
+                            result = rows[i]["result"]
+                            receipt = result["_meta"]["ai.cua/live"]
+                            self.assertEqual(tuple(receipt[k] for k in ("requested","attempted","completed")),counts,i)
+                            self.assertEqual(result["isError"],i!=12)
+                            self.assertIn(f"Current view {i-10} ·",text_at(i))
+                        self.assertIn("stale or missing view",text_at(13))
+                        self.assertIn("Selected",text_at(14))
+                        self.assertIn("stale or missing view",text_at(15))
+                        self.assertTrue(selector.select(3))
+                        event = app.stdout.readline().strip()
+                        self.assertRegex(event,r"^1 Select (One|Two) active=(true|false)$")
+                        if driver == BINARY:
+                            self.assertTrue(event.endswith("active=false"))
+                        self.assertFalse(selector.select(0.2))
+                finally:
+                    app.close()
 
     def test_select(self) -> None:
         app = Fixture(build_fixture("FerroWindowFixture","tests/fixtures/Windows.swift"))

@@ -1,0 +1,101 @@
+namespace desktop;
+
+pub struct PackedReceipt {
+    pub attempted: u64,
+    pub completed: u64,
+    pub note: str,
+    pub suffix: str,
+    pub failed: bool,
+}
+
+// The wire decoder has already validated JSON syntax. Count members too,
+// since looking up a required member alone would accept duplicate keys.
+pub fn packed_arity(raw: str) -> u64 {
+    if raw == "" || raw.byte(0u64) != 123u8 { return 0u64 }
+    let count: u64 = 0u64
+    let i: u64 = whitespace(raw,1u64)
+    while i < raw.len() && raw.byte(i) != 125u8 {
+        let start: u64 = whitespace(raw,whitespace(raw,string_end(raw,i))+1u64)
+        i = whitespace(raw,value_end(raw,start,0u64))
+        count = count + 1u64
+        if raw.byte(i) != 44u8 { break }
+        i = whitespace(raw,i+1u64)
+    }
+    count
+}
+
+pub fn packed_count(actions: str) -> u64 {
+    if actions == "" || actions.byte(0u64) != 91u8 { return 0u64 }
+    let n: u64 = 0u64
+    let i: u64 = whitespace(actions,1u64)
+    while i < actions.len() && actions.byte(i) != 93u8 {
+        let end: u64 = value_end(actions,i,0u64)
+        let step: str = fragment(actions,i,end)
+        if packed_arity(step) != 1u64 || n >= 12u64 { return 0u64 }
+        let edit: str = member(step,"set")
+        let control: str = if edit == "" { member(step,"click") } else { edit }
+        if edit == "" {
+            if packed_arity(control) != 1u64 { return 0u64 }
+        } else {
+            let value: str = member(edit,"value")
+            if packed_arity(edit) != 2u64 || value == "" || value.byte(0u64) != 34u8 { return 0u64 }
+        }
+        let row: str = member(control,"row")
+        if row != "0" && sdk_decimal(row) == 0u64 { return 0u64 }
+        n = n + 1u64
+        i = whitespace(actions,end)
+        if actions.byte(i) != 44u8 { break }
+        i = whitespace(actions,i+1u64)
+    }
+    n
+}
+
+pub fn deliver_packed(args: str, window: PackedWindow, refs: References) -> PackedReceipt {
+    let report: PackedReceipt = PackedReceipt { attempted:0u64,completed:0u64,note:"",suffix:"",failed:false }
+    let actions: str = member(args,"actions")
+    if actions == "" { return report }
+    let count: u64 = packed_count(actions)
+    let pid: i32 = refs.packed.pid
+    let id: i64 = window.id
+    let snapshot: str = refs.id
+    let reason: str = ""
+    if sdk_decimal(member(args,"view")) != refs.packed.views || snapshot == "" || id != refs.packed.window {
+        reason = "stale or missing view"
+    } else if window.inventory != refs.packed.inventory { reason = "window set changed" }
+    let i: u64 = whitespace(actions,1u64)
+    while reason == "" && report.completed < count {
+        let end: u64 = value_end(actions,i,0u64)
+        let step: str = fragment(actions,i,end)
+        let edit: str = member(step,"set")
+        let control: str = if edit == "" { member(step,"click") } else { edit }
+        let row: str = member(control,"row")
+        let tool: str = if edit == "" { "click" } else { "set_value" }
+        if process_instance(pid) != refs.packed.instance { reason = "process ended"; break }
+        if report.completed > 0u64 {
+            let current: PackedWindow = choose_packed_window(refs.packed,"")
+            if current.id != id || current.inventory != window.inventory { reason = "window set changed"; break }
+        }
+        if member(refs.tokens,row) == "" {
+            if report.completed == 0u64 { report.attempted = 1u64 }
+            reason = "control [${row}] unavailable"
+            break
+        }
+        let value: str = member(control,"value")
+        let extra: str = if edit == "" { "" } else { ",\"value\":${value}" }
+        let raw: str = "{\"element_token\":\"${snapshot}:${row}\",\"pid\":${pid},\"window_id\":${id},\"post_action_wait\":\"none\"${extra}}"
+        report.attempted = report.attempted + 1u64
+        let result: DiscoveryResult = token_action(tool,raw,"",false,refs)
+        if result.failed { reason = result.content; break }
+        report.completed = report.completed + 1u64
+        report.note.push("${tool} [${row}] sent\n")
+        if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
+    }
+    let attempted: u64 = report.attempted
+    let completed: u64 = report.completed
+    report.failed = completed != count
+    if attempted == 0u64 { report.note.push("No actions sent.\n") }
+    if reason != "" { report.note.push("${reason}\n") }
+    report.note.push("${completed}/${count} sent. Check effects before retrying.\n")
+    report.suffix = ",\"_meta\":{\"ai.cua/live\":{\"requested\":${count},\"attempted\":${attempted},\"completed\":${completed}}}"
+    report
+}

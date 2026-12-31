@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.190.0
+
+- Support packed macOS accessibility clicks and text edits on numbered
+  controls. Reject stale views, validate batches before delivery and
+  retain delivery counts when a window disappears.
+
 ## 0.189.0
 
 - Add read-only `computer` to macOS packed MCP. Observe the selected app,
