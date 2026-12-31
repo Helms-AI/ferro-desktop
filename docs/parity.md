@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Text styles** — Compare character ranges, mixed formatting and missing style information in `get --property text-styles`. [Current checks](#controls-and-text)
+> **Working now · Text styles** — Check mixed formatting and emoji boundaries in a private AppKit field. Native Windows and Linux reads remain open. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -124,6 +124,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.204.0 · macOS tests verified stale identity rejection before the URL read, 65,536 UTF-8 bytes, embedded NUL, five native error records, a delayed permission denial and no further identity reads after expiry.
 - [x] 0.204.0 · [Windows](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821822370) and [Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821697480) returned `PLATFORM_NOT_SUPPORTED` for a URL read on a valid field. Both logs confirmed `test_form_wait_element` passed.
 - [ ] Link destinations · [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged — Verify the installed CLI and MCP tool against the same-name WebKit links. Check timing under full-suite load.
+- [x] Text style range tests · Valid offset and limit flags reach reference lookup. Invalid limits and options on unrelated properties fail. Seven unit tests passed for range bounds, neighboring styles, the 256-run cap, character boundaries, alignment and color conversion.
 - [ ] **Working now · Text styles** — Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
