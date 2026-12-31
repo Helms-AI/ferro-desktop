@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Named control delivery** — Verify refusal receipts, stale views and batch safety for named clicks and edits. [Current checks](#interfaces-and-runtime)
+> **Working now · Saved image size** — Verify capture recovery in the 0.200.0 suite and clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -257,7 +257,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.190.0 — All 22 tests passed, including packed edits, single-click delivery, stale views and lost-window receipts.
 - [x] 0.200.0 candidate · Named controls in the packed MCP schema — Both click and set advertise the name form. Duplicate, mixed and incorrectly typed selectors were refused.
 - [x] 0.200.0 candidate · Packed named clicks and edits — Pinned Cua and Ferro edited a Unicode field, retained a numbered target, preferred an exact button, refused ambiguous prefixes and timed out on a mid-word fragment.
-- [ ] **Working now · Named control delivery** — Compare refusal receipts, stale views and batch safety. Keep shorthand, points, typing and other platforms open.
+- [x] 0.200.0 candidate · Named control delivery — Paired checks matched requested, attempted, completed and skipped counts for six batches. A stale view and a later blank name each prevented all input.
+- [ ] Compare named lookup on other platforms, shorthand inputs, points, typing, late control appearance and display-only labels.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
@@ -307,7 +308,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.199.0 macOS checks — 18 capture, 24 packed-app and seven launch tests passed. All 18 capture cases passed again in the full suite. The clean checkout also passed live inventory and session checks.
 - [x] Installed 0.199.0 from marketplace 0.118.0 — The clean install matched the tagged runtime and headers and listed 65 tools. All 253 tests passed in the source checkout.
 - [x] Installed 0.199.0 MCP window capture deadline — Concurrent default and legacy clients, JPEG, opt-out and session overrides passed.
-- [ ] Saved image size — Installed 0.199.0 failed a CLI window capture during the saved-size test. Investigate stalled helper retries within the original deadline.
+- [x] 0.200.0 candidate · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
+- [ ] **Working now · Saved image size** — Check the full 0.200.0 regression suite and clean install. The original 0.199.0 installed failure returned no image. Its cause remains unconfirmed.
 
 Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
@@ -332,7 +334,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.118.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.118.0) carries 0.199.0 via [#247](https://github.com/Helms-AI/ferro-marketplace/pull/247) and [#248](https://github.com/Helms-AI/ferro-marketplace/pull/248). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#181](https://github.com/Helms-AI/ferro-desktop/pull/181) merged in order after required checks. The newest runtime on main is 0.199.0.
-- **Verification in progress** — [0.199.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52892028426) and all 253 macOS tests passed. Installed behavior checks are running.
+- **Verification in progress** — 0.199.0 passed all 253 source tests and 51 of 52 installed tests. The saved-size failure passed three reruns. The 0.200.0 candidate reserves time for a retry.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -396,7 +398,8 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
-| 0.199.0 | Concurrent macOS MCP window images. | Installed package and regression checks pending. |
+| 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | Full regression and installed checks pending. |
+| 0.199.0 | Concurrent macOS MCP window images. | Installed concurrent clients passed. One CLI saved-size capture failed. |
 | 0.198.0 | Keep image defaults per packed macOS MCP connection. | Cross-platform comparisons remain open. |
 | 0.197.0 | One-shot macOS CLI window images while MCP is open. | File output, interruption and installed behavior need verification. |
 | 0.196.0 | Lossless macOS repaint checks after JPEG output. | Transient changes and continuous preview history remain open. |
@@ -3921,3 +3924,7 @@ At 22:14 EST on December 30 the upstream heads were unchanged at agent-desktop `
 The deferred-window case reproduced premature readiness before the fixture fix. It does not prove the cause of every intermittent window miss. The driver still returns an error when there is no matching visible window.
 
 Pinned Cua accepted named input and 0.199.0 returned invalid arguments. The candidate passed the paired macOS case using a fresh accessibility tree with no screenshot for each lookup. Two fixture callbacks confirmed the intended buttons were pressed in order.
+
+Six paired batches verified lookup receipts and stale-view refusal. A blank name after a valid action stopped both actions before input. Neither action arguments nor field values appeared in the checked receipt metadata.
+
+In isolated builds, a test helper delayed only the first window capture. The original 3.2-second first attempt exhausted the shared budget. Limiting it to 1.8 seconds allowed the retry after termination, permission and identity checks. The test verified all three images at saved, overridden and restored limits. This demonstrates recovery from a stall. It cannot identify the cause of the earlier intermittent package failure.
