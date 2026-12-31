@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Lossless repaint detection** — Detect a small window change even when JPEG compression hides it. [Current checks](#interfaces-and-runtime)
+> **Working now · Lossless repaint detection** — Run regressions and verify the installed build after the paired repaint test passed. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -288,7 +288,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [ ] Window capture deadline — The JPEG test failed again in the 0.195.0 suite. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
-- [ ] **Working now · Lossless repaint detection** — Compare subtle changes after low-quality JPEG previews. Pinned Cua keeps a lossless frame. Ferro currently compares compressed previews.
+- [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
+- [ ] **Working now · Lossless repaint detection** — Verify broader regression results and installed behavior.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -365,6 +366,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.196.0 | Lossless macOS repaint checks after JPEG output. | Transient changes and continuous preview history remain open. |
 | 0.195.0 | Packed text expectations on macOS. | Long reads, wakeups and batch deadlines need comparison. |
 | 0.194.0 | Ordered notifications for packed step receipts. | Mid-dispatch cancellation and backpressure remain open. |
 | 0.193.0 | Packed receipts and sampled repaint timing. | Cancellation, missing receipts and continuous preview history remain open. |
@@ -3834,3 +3836,7 @@ In two diagnostic runs of the original capture path, all 93 main-thread samples 
 The paired fixture failed on Ferro with invalid parameters before implementation. Both drivers then completed three steps, stopped at a missing literal, refused a blank expectation before delivery, and performed one successful image-only lookup. The test checked the button against each driver's selected window. Ferro left the app in the background. The missing text stayed out of receipt metadata.
 
 [PR #177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged after all five checks passed. The full local suite passed 247 of 248 tests including the new paired expectations. The JPEG case timed out.
+
+## 0.196.0 — Lossless repaint detection
+
+The private fixture changed a three-point square while the window stayed in place. A quality-one JPEG hid the difference. Pinned Cua detected the change and Ferro originally missed it. Ferro now keeps a lossless image at the observed resolution and encodes the preview from that same capture. Three paired runs detected the change, then reported zero changes in a still interval of 1450 ms. The existing delayed repaint test also passed.
