@@ -109,26 +109,24 @@ pub fn choose_packed_window(selection: PackedSelection, requested: str) -> Packe
     result
 }
 
-pub fn packed_observation_error(request: RequestContext, why: str, mut refs: References) -> str {
+pub fn packed_observation_error(request: RequestContext, receipt: PackedReceipt, why: str, mut refs: References) -> str {
     refs.packed.window = 0i64
     release_packed_view(mut refs)
-    packed_message(request,"${why}. Observe again before deciding whether to retry.",true)
+    packed_text(request,receipt,"${why}. Observe again before deciding whether to retry.",true)
 }
 
 pub fn packed_refresh_error(request: RequestContext, receipt: PackedReceipt, why: str, mut refs: References) -> str {
-    if receipt.suffix == "" { return packed_observation_error(request,why,mut refs) }
+    if receipt.requested == 0u64 { return packed_observation_error(request,receipt,why,mut refs) }
     release_packed_view(mut refs)
     refs.packed.window = 0i64
     let note: str = receipt.note
-    let suffix: str = receipt.suffix
-    let text: str = quoted("${note}Refresh failed. ${why}")
-    rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"isError\":true${suffix}}")
+    packed_text(request,receipt,"${note}Refresh failed. ${why}",true)
 }
 
 // Reuse the previous view's encoder settings. Changing the requested output
 // format or size alone must never count as a repaint of the selected window.
-pub fn packed_frame_changed(selection: PackedSelection) -> bool {
-    if selection.frame.is_null() { return true }
+pub fn packed_frame_change(selection: PackedSelection) -> i32 {
+    if selection.frame.is_null() { return -1i32 }
     let q: CaptureQuery = new_capture()
     let id: i64 = selection.window
     q.window = "w-${id}"
@@ -138,74 +136,79 @@ pub fn packed_frame_changed(selection: PackedSelection) -> bool {
     q.maximum = selection.width
     q.jpeg_quality = selection.quality
     let shot: Captured = empty_capture()
-    if capture_native(q,mut shot) != 0i32 { return true }
+    if capture_native(q,mut shot) != 0i32 { return -1i32 }
     let pool: Ptr = objc_autoreleasePoolPush()
     let sample: Ptr = encoded_bytes(shot.data)
     CFRelease(shot.data)
-    let changed: bool = sample.is_null() || CFEqual(selection.frame,sample) == 0u8
-    if !sample.is_null() { CFRelease(sample) }
+    let status: i32 = -1i32
+    if !sample.is_null() {
+        status = if CFEqual(selection.frame,sample) == 0u8 { 1i32 } else { 0i32 }
+        CFRelease(sample)
+    }
     objc_autoreleasePoolPop(pool)
-    changed
+    status
 }
 
 pub fn observe_computer(request: RequestContext, raw: str, mut refs: References) -> str {
     let args: str = if raw == "" { "{}" } else { raw }
     if !observation_fields(args) { return rpc_error(request.id,32602u32,"Invalid computer request, nothing sent") }
+    let receipt: PackedReceipt = new_receipt(packed_count(member(args,"actions")))
     if member(args,"stop") == "true" {
         clear_packed_target(mut refs)
-        return packed_message(request,"Stopped. No actions sent. Previews discarded.",false)
+        return packed_text(request,receipt,"Stopped. No actions sent. Previews discarded.",false)
     }
     let pid: i32 = refs.packed.pid
-    if pid <= 0i32 { return packed_message(request,"No app selected. Use apps to select an app.",true) }
+    if pid <= 0i32 { return packed_text(request,receipt,"No app selected. Use apps to select an app.",true) }
     if process_instance(pid) != refs.packed.instance {
         clear_packed_target(mut refs)
-        return packed_message(request,"Authorized process ended. Use apps to select an app.",true)
+        return packed_text(request,receipt,"Authorized process ended. Use apps to select an app.",true)
     }
     let wait: u64 = sdk_decimal(member(args,"wait_ms"))
     let mode: str = member(args,"wait_for")
     let watch: bool = mode != "" || wait > 0u64
-    if wait > 3000u64 { return packed_message(request,"No actions sent. wait exceeds 3000 ms",true) }
+    if wait > 3000u64 { return packed_observation_error(request,receipt,"No actions sent. wait exceeds 3000 ms",mut refs) }
     let config: DriverConfig = driver_config()
     let format: str = member(args,"format")
     let encoding: str = if sdk_optional_null(format) { config.image.format } else { decode_target(format) }
-    if encoding != "png" && encoding != "jpeg" { return packed_observation_error(request,"format must be png or jpeg",mut refs) }
+    if encoding != "png" && encoding != "jpeg" { return packed_observation_error(request,receipt,"format must be png or jpeg",mut refs) }
     let quality: str = member(args,"quality")
     let previous_quality: u64 = 0u64
     let options: str = ""
     if encoding == "jpeg" {
         let value: u64 = if sdk_optional_null(quality) { config.image.quality } else { sdk_decimal(quality) }
-        if value == 0u64 || value > 95u64 { return packed_observation_error(request,"quality must be from 1 to 95",mut refs) }
+        if value == 0u64 || value > 95u64 { return packed_observation_error(request,receipt,"quality must be from 1 to 95",mut refs) }
         previous_quality = value
         options.push(",\"screenshot_quality\":${value}")
-    } else if !sdk_optional_null(quality) { return packed_observation_error(request,"quality applies only with format: \"jpeg\"",mut refs) }
+    } else if !sdk_optional_null(quality) { return packed_observation_error(request,receipt,"quality applies only with format: \"jpeg\"",mut refs) }
     let width: str = member(args,"max_width")
     let cap: u64 = if sdk_optional_null(width) { 1024u64 } else { sdk_decimal(width) }
-    if cap == 0u64 || cap > 4294967295u64 { return packed_observation_error(request,"max_width must be a positive integer",mut refs) }
+    if cap == 0u64 || cap > 4294967295u64 { return packed_observation_error(request,receipt,"max_width must be a positive integer",mut refs) }
     let image_only: bool = member(args,"image_only") == "true"
     let query: str = member(args,"query")
     if !sdk_optional_null(query) {
-        if image_only { return packed_observation_error(request,"query needs accessibility context",mut refs) }
+        if image_only { return packed_observation_error(request,receipt,"query needs accessibility context",mut refs) }
         let value: str = decode_target(query)
         if scalar_count(value) > 256u64 || exact_trim(native_text(name_replace(ns_string(value),"|",""))) == "" {
-            return packed_observation_error(request,"query needs a search term and at most 256 characters",mut refs)
+            return packed_observation_error(request,receipt,"query needs a search term and at most 256 characters",mut refs)
         }
         options.push(",\"query\":${query}")
     }
     if image_only { options.push(",\"include_accessibility_tree\":false") }
     else { options.push(",\"tree_format\":\"both\"") }
     let window: PackedWindow = choose_packed_window(refs.packed,member(args,"window"))
-    if window.error != "" { return packed_observation_error(request,window.error,mut refs) }
+    if window.error != "" { return packed_observation_error(request,receipt,window.error,mut refs) }
     let id: i64 = window.id
     let listing: str = window.listing
     refs.packed.listed = true
     if id == 0i64 {
         release_packed_view(mut refs)
         refs.packed.window = 0i64
-        return packed_message(request,"${listing}Choose one listed window with {\"window\":ID} before acting.",false)
+        return packed_text(request,receipt,"${listing}Choose one listed window with {\"window\":ID} before acting.",false)
     }
-    let receipt: PackedReceipt = deliver_packed(args,window,refs)
+    receipt.previous = refs.packed.window
+    if receipt.previous != 0i64 && refs.packed.inventory != window.inventory { record_window_change(mut receipt) }
+    deliver_packed(args,window,refs,mut receipt)
     let note: str = receipt.note
-    let suffix: str = receipt.suffix
     let failed: str = if receipt.failed { "true" } else { "false" }
     let fields: str = "{\"pid\":${pid},\"window_id\":${id},\"include_screenshot\":true,\"max_image_dimension\":${cap},\"screenshot_format\":\"${encoding}\"${options}}"
     if watch && !receipt.failed && refs.packed.window == id && refs.packed.inventory == window.inventory {
@@ -215,14 +218,25 @@ pub fn observe_computer(request: RequestContext, raw: str, mut refs: References)
             if process_instance(pid) != refs.packed.instance { break }
             let current: PackedWindow = choose_packed_window(refs.packed,"")
             if current.id != id || current.inventory != window.inventory {
+                record_window_change(mut receipt)
                 if current.id != id {
+                    receipt.ended = true
                     return packed_refresh_error(request,receipt,"Selected window changed during wait.",mut refs)
                 }
                 window = current
                 listing = current.listing
                 break
             }
-            if mode != "\"window\"" && packed_frame_changed(refs.packed) { break }
+            if mode != "\"window\"" {
+                let read: u64 = monotonic_ms()-receipt.start
+                let sample: i32 = packed_frame_change(refs.packed)
+                if sample < 0i32 { receipt.ended = true; break }
+                receipt.samples = receipt.samples+1u64
+                if sample > 0i32 {
+                    receipt.frame = "{\"sequence\":1,\"read_ms\":${read}}"
+                    break
+                }
+            }
             wait_pause(start,limit)
         }
         if process_instance(pid) != refs.packed.instance {
@@ -252,7 +266,8 @@ pub fn observe_computer(request: RequestContext, raw: str, mut refs: References)
     let tree: str = if image_only { "Image only. Observe with {} for numbered controls." } else { decode_target(member(result.structured,"tree_markdown")) }
     let text: str = quoted("${note}${listing}Current view ${view} · window ${id}\n${tree}")
     let mime: str = if encoding == "jpeg" { "image/jpeg" } else { "image/png" }
-    image_response(request,image,"{\"type\":\"text\",\"text\":${text}},","],\"isError\":${failed}${suffix}}",mime)
+    let start: str = packed_header(request,receipt,view,id)
+    stream_response(start,image,"{\"type\":\"text\",\"text\":${text}},","],\"isError\":${failed}}",mime)
 }
 
 pub fn packed_computer(request: RequestContext, args: str, mut refs: References) -> str {

@@ -255,6 +255,11 @@ class PackedApps(unittest.TestCase):
                             self.assertIn("Painted"," ".join(p["text"] for p in result["content"] if p["type"]=="text"))
                             self.assertLess(elapsed[13],3)
                             self.assertEqual(result["_meta"]["ai.cua/live"]["completed"],1)
+                            history = result["_meta"]["ai.cua/live"]["timeline"]["history"]
+                            self.assertGreater(history["samples"],0)
+                            self.assertGreater(history["new_frames"],0)
+                            self.assertGreater(len(history["frames"]),0)
+                            self.assertEqual(set(history["frames"][-1]),{"sequence","read_ms"})
                             self.assertTrue(selector.select(2))
                             self.assertIn("1 Select",app.stdout.readline())
                             self.assertFalse(selector.select(0.2))
@@ -286,6 +291,9 @@ class PackedApps(unittest.TestCase):
                         self.assertLess(elapsed[12],3)
                     def listing(index: int) -> str:
                         return " ".join(part["text"] for part in rows[index]["result"]["content"] if part["type"]=="text")
+                    timeline = rows[12]["result"]["_meta"]["ai.cua/live"]["timeline"]
+                    self.assertIsInstance(timeline["window_change_ms"],int)
+                    self.assertLessEqual(timeline["window_change_ms"],timeline["duration_ms"])
                     self.assertIn("Current view 2",listing(12))
                     self.assertIn("Windows:",listing(12),listing(12)[:350])
                     self.assertNotEqual(listing(11).split("Windows:")[1].splitlines()[0],
@@ -304,6 +312,7 @@ class PackedApps(unittest.TestCase):
                 ("computer",{"wait_for":"window","wait_ms":350}),
                 ("computer",{"wait_for":"window"}),
                 ("computer",{"view":3,"actions":[click],"wait_ms":3001}),
+                ("computer",{"view":3,"actions":[click]}),
                 ("computer",{"stop":True})]
             for driver in (PIN,BINARY):
                 if driver == PIN and not PIN.exists():
@@ -319,6 +328,11 @@ class PackedApps(unittest.TestCase):
                         self.assertIn(f"Current view {index-10} ·",result["content"][0]["text"])
                         self.assertGreaterEqual(elapsed[index],deadline)
                     self.assertTrue(rows[14]["result"]["isError"])
+                    for i in (14,15):
+                        receipt = rows[i]["result"]["_meta"]["ai.cua/live"]
+                        self.assertEqual(receipt["unattempted"],1)
+                        self.assertEqual(receipt["timeline"]["steps"],[])
+                    self.assertIsNone(rows[14]["result"]["_meta"]["ai.cua/live"]["view"])
                     self.assertIn("3000"," ".join(part["text"] for part in rows[14]["result"]["content"] if part["type"]=="text"))
                     self.assertFalse(selector.select(0.2))
 
@@ -345,10 +359,53 @@ class PackedApps(unittest.TestCase):
                 result = rows[i]["result"]
                 self.assertTrue(result["isError"])
                 self.assertEqual(result["_meta"]["ai.cua/live"]["completed"],completed)
+            failed = rows[15]["result"]["_meta"]["ai.cua/live"]
+            self.assertIsNone(failed["view"])
+            self.assertIsNone(failed["window"])
+            self.assertEqual(failed["unattempted"],1)
+            self.assertEqual(failed["timeline"]["steps"][0]["ok"],True)
             self.assertIn("Check effects",rows[15]["result"]["content"][0]["text"])
             self.assertTrue(selector.select(3))
             self.assertIn("active=false",app.stdout.readline())
             self.assertFalse(selector.select(0.2))
+
+    def test_modern_receipt(self) -> None:
+        meta = {"io.modelcontextprotocol/protocolVersion":"2026-07-28"}
+        frame = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                 "params":{"_meta":meta,"name":"computer","arguments":{"stop":True}}}
+        raw = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input=json.dumps(frame)+"\n",
+                                      text=True,timeout=6)
+        self.assertEqual(raw.count('"_meta":'),1)
+        result = json.loads(raw)["result"]
+        self.assertEqual(result["resultType"],"complete")
+        self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],"ferro-desktop")
+        self.assertIsNone(result["_meta"]["ai.cua/live"]["view"])
+
+    def test_stopped_receipt(self) -> None:
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                turns: list[Turn] = [("computer",{"stop":True}),("computer",{}),
+                    ("computer",{"view":42,"actions":[{"click":{"row":1}}]})]
+                for line in exchange(driver,0,turns=turns):
+                    row = json.loads(line)
+                    if row.get("id",0)<10:
+                        continue
+                    result = row["result"]
+                    self.assertEqual(result["isError"],row["id"]!=10)
+                    info = result["_meta"]["ai.cua/live"]
+                    for key in ("view","window","source"):
+                        self.assertIsNone(info[key])
+                    self.assertEqual(info["requested"],int(row["id"]==12))
+                    self.assertEqual(info["unattempted"],info["requested"])
+                    self.assertEqual(info["attempted"],0)
+                    self.assertEqual(info["completed"],0)
+                    self.assertFalse(info["missing_receipt"])
+                    self.assertEqual(info["timeline"]["steps"],[])
+                    self.assertIsNone(info["timeline"]["history"])
+                    self.assertIsNone(info["timeline"]["window_change_ms"])
+                    self.assertGreaterEqual(info["timeline"]["duration_ms"],0)
 
     def test_row_delivery(self) -> None:
         bundle = build_fixture("FerroAction"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
@@ -389,6 +446,31 @@ class PackedApps(unittest.TestCase):
                             self.assertEqual(tuple(receipt[k] for k in ("requested","attempted","completed")),counts,i)
                             self.assertEqual(result["isError"],i!=12)
                             self.assertIn(f"Current view {i-10} ·",text_at(i))
+                        for i in range(10,18):
+                            info = rows[i]["result"]["_meta"]["ai.cua/live"]
+                            self.assertNotIn("Ferro privé",json.dumps(info,ensure_ascii=False))
+                            self.assertNotIn("Select One",json.dumps(info))
+                            self.assertEqual(info["unattempted"],info["requested"]-info["attempted"])
+                            self.assertIs(info["missing_receipt"],False)
+                            timeline = info["timeline"]
+                            steps = timeline["steps"]
+                            self.assertEqual(len(steps),info["attempted"])
+                            self.assertEqual(sum(step["ok"] for step in steps),info["completed"])
+                            for step in steps:
+                                self.assertEqual(set(step),{"action","start_ms","end_ms","ok"})
+                                self.assertEqual(step["action"],"set" if i==12 else "click")
+                                self.assertLessEqual(0,step["start_ms"])
+                                self.assertLessEqual(step["start_ms"],step["end_ms"])
+                                self.assertLessEqual(step["end_ms"],timeline["duration_ms"])
+                            if i in (10,17):
+                                self.assertIsNone(info["view"])
+                                self.assertIsNone(info["window"])
+                                continue
+                            self.assertEqual(info["view"],i-10)
+                            self.assertIn(f"window {info['window']}",text_at(i))
+                            self.assertEqual(info["source"],"sampled")
+                            if i>11:
+                                self.assertEqual(timeline["history"]["window"],info["window"])
                         self.assertIn("stale or missing view",text_at(13))
                         self.assertIn("Selected",text_at(14))
                         self.assertIn("stale or missing view",text_at(15))

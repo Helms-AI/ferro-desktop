@@ -142,7 +142,10 @@ pub fn screenshot_mcp(request: RequestContext, raw: str) -> str {
 // Stdio is serialized. Write the large, already base64-safe payload once,
 // then let the regular frame writer finish this same JSON-RPC line.
 pub fn image_response(request: RequestContext, encoded: Ptr, before: str, tail: str, mime: str) -> str {
-    let start: str = rpc_open(request)
+    stream_response(rpc_open(request),encoded,before,tail,mime)
+}
+
+pub fn stream_response(start: str, encoded: Ptr, before: str, tail: str, mime: str) -> str {
     std.sys.Stdio.write_out("${start}\"content\":[${before}{\"type\":\"image\",\"mimeType\":\"${mime}\",\"data\":\"")
     stream_image(encoded)
     CFRelease(encoded)
