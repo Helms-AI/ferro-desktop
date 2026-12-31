@@ -126,7 +126,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.216.0 · [Native macOS Chrome](../ci/test_browser_state_live.py) opened local Alpha and Beta pages with the same title. Reading the background page by ID returned its own tooltip and left the active tab unchanged. Both pages retained their IDs on refresh.
 - [ ] **Working now · `get_browser_state`** — Verify visibility failures in **#201** and resolve intermittent visibility and accessibility timeouts. Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
   - **Verified in 0.217.0** — Unique title matches skipped visibility probes. With 35 pages and two matching titles, only those two pages were probed. With 35 identical titles the default snapshot was refused. Three consecutive pairs of headless Chrome checks passed. Earlier deadline failures remain unresolved.
-  - **0.218.0 candidate** — A missing boolean or exception used to make one candidate look hidden. The initial read now refuses both cases. An exception on the final check also discards the snapshot.
+  - **0.218.0 candidate** — A missing boolean or exception used to make one candidate look hidden. The initial read now refuses both cases. An exception on the final check also discards the snapshot. Ten additional pairs of headless Chrome checks passed with unchanged deadlines. Intermittent latency remains open.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -450,9 +450,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 31.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.135.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.135.0) carries 0.216.0 via [#284](https://github.com/Helms-AI/ferro-marketplace/pull/284) and [#286](https://github.com/Helms-AI/ferro-marketplace/pull/286). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.136.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.136.0) carries 0.217.0 via [#287](https://github.com/Helms-AI/ferro-marketplace/pull/287) and [#288](https://github.com/Helms-AI/ferro-marketplace/pull/288). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#200](https://github.com/Helms-AI/ferro-desktop/pull/200) merged in order after required checks. The newest runtime on main is 0.217.0.
-- **Verification in progress** — [0.216.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52952926009) passed. A clean Codex installation exposed 65 default tools and passed three browser preparation checks. [0.217.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52958275017) passed. [Marketplace #287](https://github.com/Helms-AI/ferro-marketplace/pull/287) awaits verification.
+- **Verification in progress** — [0.217.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52958275017) passed. A clean Codex install exposed 65 default tools and passed three preparation and two native Chrome checks. [Desktop #201](https://github.com/Helms-AI/ferro-desktop/pull/201) awaits CI.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -628,6 +628,8 @@ The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop s
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
 
+The 0.217.0 plugin (desktop source `fd5c796`) archived with `git archive v0.136.0 plugins/ferro-desktop` had SHA-256 `c9a145d7887ac8f17684037ea3e7adc2b08ab5120c52e079c08466871903bd2f`.
+
 The 0.216.0 plugin (desktop source `f3ac392`) archived with `git archive v0.135.0 plugins/ferro-desktop` had SHA-256 `2fa67006816bce41530f81d135a9f650638ca98dd191340b4e24ffc43fa3da8f`.
 
 The local archive of the 0.215.0 plugin at marketplace tag `v0.134.0` (desktop source `2687724`) had SHA-256 `c6cdf9da6e39d6531a147d945ab7a3e99aac8e6711c1e88edb9da2c492d6f3f5`.
@@ -700,6 +702,8 @@ During 0.17.0 verification three Cua WebKit comparisons failed on default-budget
 ## Cua Driver portable SDK
 
 [Experimental contract manifest](https://github.com/trycua/cua/blob/529243667397abaec5f178035920cc041aed98c6/libs/cua-driver/contract/manifest.json). Check the Rust contract and live tools on each platform for drift.
+
+2026-12-31 · [agent-desktop](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) still matches the comparison revision. The [current Cua manifest](https://github.com/trycua/cua/blob/535038d222dbaa011cc38985a460b56d8cbaac7c/libs/cua-driver/contract/manifest.json) adds four tools already tracked under browser tabs and permissions (browser_window_tabs, select_browser_tab, active_context and screen_lock). Compare changed inputs for click, drag, hover, scroll, press_key, type_text, get_window_state, get_desktop_state and list_apps. Output schemas also changed for list_apps and parse_visual_regions. The comparison baseline stays pinned.
 
 | Progress by function | Upstream names |
 | --- | --- |
