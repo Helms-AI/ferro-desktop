@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · `get_browser_state`** — Verify window ownership and refresh against a live temporary Chrome profile on macOS. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · `get_browser_state`** — Verify the single-page change in CI, then preserve tab identity when a window has several pages. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -115,7 +115,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.215.0 candidate · macOS MCP rejected malformed browser inputs and an unowned process. A simulated private pipe returned a filtered single-page snapshot and withheld results for multiple pages, tab changes, developer tools and extension pages.
 - [x] 0.215.0 candidate · Two simulated reads retained the same opaque IDs and attachment. URL changes during a snapshot discarded the result. Discovery matched the pinned `browser.state` capability, annotations and operation-sensitive `r2` risk.
 - [x] 0.215.0 candidate · A live headless Chrome process with a simulated native window kept the same target and tab IDs across three calls. Filtered and unfiltered snapshots preserved “Edition 43” with “Yesterday”. Selecting only the tab returned its ID without a snapshot.
-- [ ] **Working now · `get_browser_state`** — Resolve the owned PID and native window to opaque target and tab IDs. Verify refresh, viewport bounds, dialog handling, navigation and [tooltip filtering](https://github.com/trycua/cua/pull/11521). Check intermittent cold two-second reads.
+- [x] 0.215.0 candidate · [Live macOS test](../ci/test_browser_state_live.py) passed twice in legacy and text-only MCP. One visible Chrome window returned stable IDs and an accessibility snapshot on refresh. Hidden helper windows, foreign clients, other labels, unknown IDs and a restarted session could not read the page.
+- [ ] **Working now · `get_browser_state`** — Verify the single-page change in CI. Support multiple pages in one visible window. Keep tab IDs stable on refresh and reject closed or moved tabs even when titles match.
+- [ ] Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -131,7 +133,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 WebKit scrolling and standard page feedback passed. Profile focus, value editing and scroll-to also passed.
 - [x] 0.173.0 profile feedback — The targeted run passed focus, value editing, scrolling, CLI and MCP highlights and click feedback. Recheck stability in the full run.
 - [ ] `browser_prepare` — Verify named profiles, existing-profile consent and revocation, reconnect, delivery modes and cleanup on Windows and Linux.
-- [ ] `get_browser_state` — Verify multi-window and multi-tab selection, screenshot regions, coordinate spaces, embedded pages and cross-platform behavior.
+- [ ] `get_browser_state` — Verify multi-window selection, screenshot regions, coordinate spaces, embedded pages and cross-platform behavior.
 - [ ] `browser_cdp` — Check tab ownership, permission boundaries and recovery across supported browsers. Compare Chrome and Safari routes.
 
 ### Controls and text
@@ -392,7 +394,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.211.0 isolated source reruns · WebKit search, explicit file capture and both token tests passed together in 19.736 seconds. Profile feedback and both disclosure tests passed in the full run.
 - [x] 0.212.0 isolated reruns · All nine WebKit cases and the MCP disclosure test recovered. Four capture methods and both scroll methods still failed. The two client modes failed separately in the same capture test.
 - [ ] Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
-- [ ] 0.213.0 macOS · 261 of 264 passed. Investigate missing image data for the session limit, WebKit scroll timeout and token edit/submit timeout.
+- [ ] 0.213.0 macOS · 261 of 264 passed. The installed run passed 75 of 78. Check stdin field delivery, clearing and unfocused edits. Investigate missing image data for the session limit, WebKit scroll timeout and token edit/submit timeout.
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -436,7 +438,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.133.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.133.0) carries 0.214.0 via [#278](https://github.com/Helms-AI/ferro-marketplace/pull/278) and [#279](https://github.com/Helms-AI/ferro-marketplace/pull/279). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#197](https://github.com/Helms-AI/ferro-desktop/pull/197) merged in order after required checks. The newest runtime on main is 0.214.0.
-- **Verification in progress** — [0.214.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52946793330) passed. Installed macOS regressions and live 0.215.0 browser verification remain in progress.
+- **Verification in progress** — [0.214.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52946793330) passed. The 0.213.0 reruns and 0.214.0 macOS regressions are queued in order.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -512,7 +514,7 @@ published archives separately from development results.
 | [0.211.0](https://github.com/Helms-AI/ferro-desktop/pull/194) | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks passed. Installed from marketplace 0.130.0. Source 260/264 and installed 77/78. |
 | [0.213.0](https://github.com/Helms-AI/ferro-desktop/pull/196) | Validate the pipe, session, window, tab and document during Chrome observation. | Five protocol tests, seven renderer tests and a private live test passed. Cold background reads remain intermittent. Installed from marketplace 0.132.0. |
 | [0.214.0](https://github.com/Helms-AI/ferro-desktop/pull/197) | Launch isolated Chrome on macOS with explicit consent. | Private profile, cross-client ownership, end, restart and EOF verified. Idle expiry verified at 300.72 seconds. |
-| 0.215.0 candidate | Inspect a session-owned Chrome page in macOS MCP. | Filtered snapshots, tab selection and stable IDs passed against headless Chrome. Native window verification remains open. |
+| 0.215.0 candidate | Inspect a session-owned Chrome page in macOS MCP. | Live legacy and text-only reads passed with a visible window, one tab and a temporary profile. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4310,6 +4312,6 @@ Marketplace PRs [#278](https://github.com/Helms-AI/ferro-marketplace/pull/278) a
 
 ## 0.215.0 — Browser window inspection
 
-Three macOS MCP tests, seven browser binding tests and seven snapshot tests passed. The first implementation returned a snapshot for a developer-tools page and accepted a null character in a filter. Regression tests now cover both refusals. Live window ownership and refresh checks remain open.
+Three macOS MCP tests, seven browser binding tests and seven snapshot tests passed. The first implementation returned a snapshot for a developer-tools page and accepted a null character in a filter. Regression tests now cover both refusals. The live test initially saw eight layer-zero windows. Hidden helpers are excluded from matching. The test now rejects the helper ID and verifies a live refresh in both MCP modes.
 
 The headless test used a disposable profile and simulated only the native window lookup. An empty query passed argument validation. Blank tab and refresh IDs were refused in MCP argument tests. All 57 interoperability and session tests passed.
