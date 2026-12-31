@@ -99,12 +99,14 @@ class Windows(unittest.TestCase):
 
     def style_reference(self, *flags: str) -> str:
         binary = Path(".build/styles-pin/agent-desktop.exe").resolve(strict=True)
-        with tempfile.TemporaryDirectory() as directory:
-            env = {**os.environ,"AGENT_DESKTOP_HOME":directory,"DO_NOT_TRACK":"1"}
+        with tempfile.TemporaryDirectory(dir=".build") as directory:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":str(Path(directory).resolve()/"state"),"DO_NOT_TRACK":"1"}
             scope = ["--app",self.app,"--window-id",self.target()]
-            match = subprocess.check_output([binary,"find",*scope,"--native-id","105","--first"],
-                                            env=env,timeout=12)
-            field = json.loads(match)["data"]["match"]["ref_id"]
+            found = subprocess.run([binary,"find",*scope,"--native-id","105","--first"],
+                                   env=env,timeout=12,capture_output=True)
+            self.assertNotIn(b"secret-fixture",found.stdout)
+            self.assertEqual(found.returncode,0,(found.stdout[:500],found.stderr[:200]))
+            field = json.loads(found.stdout)["data"]["match"]["ref_id"]
             result = subprocess.run([binary,"get",field,"--property","text-styles",*flags],
                                     env=env,capture_output=True,timeout=12)
             self.assertNotIn(b"secret-fixture",result.stdout)
