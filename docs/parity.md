@@ -282,12 +282,13 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.195.0 focused checks — 22 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.195.0 text regressions — The new case passed in the full suite. Only JPEG capture timed out (247 of 248 passed).
 - [x] Installed 0.195.0 from marketplace 0.114.0 — The runtime reported the expected version and 65 default tools. The tagged headers and binaries matched.
-- [ ] Verify installed 0.195.0 text expectations after all five checks passed on #177.
+- [x] Installed 0.195.0 text expectations — All 32 checks passed, including delayed text, image-only reads and refusal before input.
 - [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
+- [x] 0.196.0 timeout reproduction — A CLI control took 87 ms. After one, nine or 44 successful MCP captures, a separate CLI process timed out with MCP open. Closing MCP helped only in the one-capture case.
 - [ ] **Working now · Window capture deadline** — The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
