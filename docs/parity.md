@@ -311,7 +311,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.198.0 focused checks — 24 packed, seven launch, 53 session and interoperability, two clean-clone checks and Windows object compilation passed.
 - [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
 - [x] Installed 0.198.0 from marketplace 0.117.0 — Runtime and headers matched the tag. The handshake found 65 tools.
-- [ ] Verify installed 0.198.0 packed image defaults and overrides.
+- [x] Installed 0.198.0 packed image defaults and overrides — The clean marketplace install passed the paired connection test for format, quality, dimensions, overrides and isolation across clients.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
