@@ -362,7 +362,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.203.0 · 65 of 74 passed in the first run. All nine failures passed unchanged in the isolated rerun. Full-run timing remains open.
 - [x] Installed 0.204.0 from [marketplace 0.123.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.123.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.205.0 from [marketplace 0.124.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.124.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
-- [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. Recheck against newer builds without extending deadlines.
+- [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.208.0 from [marketplace 0.127.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.127.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -4134,6 +4134,8 @@ The [bounded client run](https://github.com/Helms-AI/ferro-desktop/actions/runs/
 [PR #189](https://github.com/Helms-AI/ferro-desktop/pull/189) merged after all five checks passed. Packaging and installed checks remain open.
 
 The publisher’s direct push was rejected by branch protection. The catalog change passed through [#265](https://github.com/Helms-AI/ferro-marketplace/pull/265) after [#264](https://github.com/Helms-AI/ferro-marketplace/pull/264). The annotated marketplace tag points to the catalog merge and the installed runtime matches the tested artifacts.
+
+The macOS 0.207.0 suite passed 249 of 264 tests in 1,186.969 seconds. There were two failures and 14 errors across 15 tests. Nine waits for the browser fixture’s “Open edition” label failed before token behavior could be checked. Ten distinct token tests, two disclosure cases, a WebKit scroll, a window event and a saved image limit still need verification. The one-minute load average reached 510 near the end of the run. Load alone does not establish the cause.
 
 ## 0.208.0 — Interrupted formatting reads
 
