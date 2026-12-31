@@ -15,6 +15,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Window accessibility
 
+- [ ] [Large window tree changes](https://github.com/trycua/cua/pull/11571) — Compare added, removed and changed rows for sparse edits and repeated identities. Verify ordering when multiple prior rows could match.
+
 - [x] 0.164.0 package contents and discovery matched a clean marketplace install.
 - [x] `get_window_state` — The installed 0.164.0 runtime matched pinned Cua verbose reads on native and WebKit windows.
 - [x] `get_window_state` — Native and WebKit diagnostics preserve compact output and node limits on macOS. [0.164.0](#01640--verbose-cua-tree-reads)
@@ -206,6 +208,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 token checks — All 11 passed in the full run, including all seven prior errors across filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
 - [x] Installed regression recheck · The six outstanding 0.202.0 cases passed on installed 0.208.0 and 0.209.0. Both covered checkbox discovery, tree budget, initial field snapshot, token label, cross-client retirement and saved image limits. Search and editing also passed.
 - [x] 0.202.0 token recheck · All eleven token tests passed in the 0.208.0 and 0.209.0 full and installed runs, including cross-session isolation, label retirement, token actions and cleanup.
+- [ ] [Perception installation](https://github.com/trycua/cua/pull/11575) — Verify the next install can start after its predecessor finishes, even if a child process inherited the lock.
+- [ ] [Daemon and SDK replies](https://github.com/trycua/cua/pull/11574) — Compare JSON tool results across transports, including images, escaping and errors. Check size limits and ensure an over-nested reply leaves the connection usable.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
 ### Configuration and permissions
@@ -504,6 +508,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 04:35 EST on December 31, [agent-desktop](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) remained at `8b256fa`. [Three new Cua changes](https://github.com/trycua/cua/compare/70b01d273459ad3d16ea902dd462fae6fb06be03...e49af6f04cc910b9397c3b4cc4425832e9a04808) affect install locks, large tree changes and daemon replies. Each has an open comparison above. The browser observation code and pinned baselines are unchanged.
 
 At 03:57 EST on December 31, agent-desktop remained at `8b256fa`. [Six additional Cua commits](https://github.com/trycua/cua/compare/7ebc7e1f1f13e761700705572f65ea6b00014d76...70b01d273459ad3d16ea902dd462fae6fb06be03) include the 0.91.0 release and installer update. The combined checklist tracks changes to launch timing, menu bar privacy, image processing and Python transfers. The original comparison pins remain unchanged.
 
