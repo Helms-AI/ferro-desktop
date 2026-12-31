@@ -388,8 +388,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) carries 0.206.0 via [#262](https://github.com/Helms-AI/ferro-marketplace/pull/262) and [#263](https://github.com/Helms-AI/ferro-marketplace/pull/263). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged in order after required checks. The newest runtime on main is 0.206.0.
-- **Verification in progress** — [0.206.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922218596) passed. The 0.206.0 macOS run passed 224 of 264 tests. Installed checks and [Windows text style checks](https://github.com/Helms-AI/ferro-desktop/pull/189) are running.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#189](https://github.com/Helms-AI/ferro-desktop/pull/189) merged in order after required checks. The newest runtime on main is 0.207.0.
+- **Verification in progress** — [0.207.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52927463212) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4116,3 +4116,5 @@ The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 
 The initial [Windows regression run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795) returned `INVALID_ARGS` from the CLI and MCP on an ordinary edit field. The candidate uses UI Automation text ranges. Hosted validation remains open.
 
 The [bounded client run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925790787/job/163856589604) matched classic Edit through CLI and MCP. Both RichEdit tests passed. The scroll ancestor fixture reported a foreground change. The [next revision](https://github.com/Helms-AI/ferro-desktop/actions/runs/52926470911/job/163858815807) limited the new client to formatting reads. The Windows suite passed all 68 tests including the original scroll assertion.
+
+[PR #189](https://github.com/Helms-AI/ferro-desktop/pull/189) merged after all five checks passed. Packaging and installed checks remain open.
