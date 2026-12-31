@@ -41,6 +41,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.181.0 focus verification — All six production checks passed for disabled controls, navigation, field edits and focus events. [Pinned behavior](https://github.com/vercel-labs/agent-desktop/blob/b0b7277bea09b770ef9d1fb45aad667bc432cd57/crates/macos/src/actions/activation_effect.rs)
 - [x] 0.181.0 zero-budget focus — The original CLI search failure passed on the corrected build, as did all eight instrumented focus cases.
 - [x] 0.181.0 corrected macOS build — All 228 tests passed together, including CLI search, disclosure and page feedback.
+- [ ] 0.200.0 WebKit regression — Investigate failures in search and navigation and the cross-process delayed link wait. Preserve timeout and inactive-window checks.
 - [ ] WebKit field edits under load — Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -310,7 +311,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.199.0 MCP window capture deadline — Concurrent default and legacy clients, JPEG, opt-out and session overrides passed.
 - [x] 0.200.0 candidate · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
 - [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
-- [ ] **Working now · Saved image size** — Check the full 0.200.0 regression suite and clean install. The original 0.199.0 installed failure returned no image. Its cause remains unconfirmed.
+- [ ] Investigate session-specific image limits in the 0.200.0 suite. The other 17 capture tests passed, including explicit file output and saved dimensions.
+- [ ] **Working now · Saved image size** — The saved-size case passed in the 0.200.0 suite. Verify it on a clean install. The original 0.199.0 installed failure returned no image. Its cause remains unconfirmed.
 
 Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
@@ -334,8 +336,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.118.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.118.0) carries 0.199.0 via [#247](https://github.com/Helms-AI/ferro-marketplace/pull/247) and [#248](https://github.com/Helms-AI/ferro-marketplace/pull/248). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#181](https://github.com/Helms-AI/ferro-desktop/pull/181) merged in order after required checks. The newest runtime on main is 0.199.0.
-- **Verification in progress** — 0.199.0 passed all 253 source tests and 51 of 52 installed tests. The saved-size failure passed three reruns. The 0.200.0 candidate reserves time for a retry.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#182](https://github.com/Helms-AI/ferro-desktop/pull/182) merged in order after required checks. The newest runtime on main is 0.200.0.
+- **Verification in progress** — [0.200.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52894957346) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3929,3 +3931,5 @@ Pinned Cua accepted named input and 0.199.0 returned invalid arguments. The cand
 Six paired batches verified lookup receipts and stale-view refusal. A blank name after a valid action stopped both actions before input. Neither action arguments nor field values appeared in the checked receipt metadata.
 
 In isolated builds, a test helper delayed only the first window capture. The original 3.2-second first attempt exhausted the shared budget. Limiting it to 1.8 seconds allowed the retry after termination, permission and identity checks. The test verified all three images at saved, overridden and restored limits. This demonstrates recovery from a stall. It cannot identify the cause of the earlier intermittent package failure.
+
+[PR #182](https://github.com/Helms-AI/ferro-desktop/pull/182) merged after all five required checks passed. The separate macOS regression suite flagged search, the delayed link wait, profile page highlighting and session-specific capture.
