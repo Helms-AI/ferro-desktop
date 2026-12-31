@@ -55,7 +55,7 @@ pub fn main() -> u8 {
         objc_autoreleasePoolPop(pool)
         return 0u8
     }
-    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short" || mode == "partial" || mode == "many" || mode == "crowded"
+    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short" || mode == "partial" || mode == "many" || mode == "crowded" || mode == "exception" || mode == "missing" || mode == "late_exception"
     if group || mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
         let entry: Ptr = new_map()
         put(entry,"owner",ns_string("one"))
@@ -146,7 +146,7 @@ pub fn main() -> u8 {
                         if mode == "timeout":
                             continue
                         attached = method not in ("Browser.getWindowForTarget","Target.getTargets","Target.attachToTarget")
-                        grouped = mode in ("twins","unknown","split","switch","title","list","clipped","short","partial","many","crowded")
+                        grouped = mode in ("twins","unknown","split","switch","title","list","clipped","short","partial","many","crowded","exception","missing","late_exception")
                         session = request.get("sessionId")
                         if grouped and attached:
                             self.assertIn(session,("private","second"))
@@ -192,6 +192,11 @@ pub fn main() -> u8 {
                             if mode=="switch" and calls.count(method)>2:
                                 active = not active
                             result = {"result":{"type":"boolean","value":active}}
+                            if session=="private":
+                                if mode=="missing":
+                                    result = {"result":{"type":"undefined"}}
+                                if mode=="exception" or (mode=="late_exception" and calls.count(method)>2):
+                                    result = {"exceptionDetails":{"text":"Execution timed out"}}
                         elif method == "Target.getTargetInfo":
                             result = {"targetInfo":{"type":"page","targetId":"other" if session=="second" else "page"}}
                         elif method == "Browser.getWindowForTarget":
@@ -304,6 +309,17 @@ pub fn main() -> u8 {
                 self.assertNotIn("snapshot",denied)
                 self.assertNotIn("tabs",denied)
                 if mode!="switch":
+                    self.assertNotIn("Accessibility.getFullAXTree",calls)
+
+    def test_incomplete_visibility_is_not_hidden(self) -> None:
+        for mode in ("exception","missing","late_exception"):
+            with self.subTest(mode=mode):
+                text,calls = self.observe(mode)
+                data = json.loads(text)["structuredContent"]
+                self.assertNotIn("snapshot",data)
+                self.assertNotIn("tabs",data)
+                self.assertNotIn("tab_id",data)
+                if mode!="late_exception":
                     self.assertNotIn("Accessibility.getFullAXTree",calls)
 
     def test_native_title_changes_before_publication(self) -> None:

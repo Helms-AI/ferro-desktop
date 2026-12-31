@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.218.0
+
+- Withhold Chrome snapshots when a candidate tab's visibility check
+  throws or returns no boolean, including during final verification.
+
 ## 0.217.0
 
 - Limit visibility checks to Chrome tabs that can match the window
