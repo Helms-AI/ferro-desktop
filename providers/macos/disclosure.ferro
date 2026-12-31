@@ -34,31 +34,63 @@ pub fn disclosure_post(element: Ptr, role: str) -> str {
     control_post_state(element, role, value)
 }
 
-pub fn apply_disclosure(element: Ptr, role: str, command: str) -> str {
+// Zero requests a single immediate attempt on an enabled target.
+pub fn disclosure_deadline(timeout: str) -> u64 {
+    let budget: u64 = timed_ref_budget(timeout)
+    if budget == 0u64 { 0u64 } else { monotonic_ms() + budget }
+}
+
+pub fn disclosure_expired(command: str) -> str {
+    reference_error(command,"TIMEOUT","Disclosure deadline expired before delivery")
+}
+
+pub fn disclosure_unverified(command: str) -> str {
+    let disposition: str = "{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"TIMEOUT\",\"message\":\"Disclosure verification timed out\",\"disposition\":${disposition}}}"
+}
+
+pub fn apply_disclosure(element: Ptr, role: str, command: str, end: u64) -> str {
+    if !limit_ax_read(element,end) { return disclosure_expired(command) }
+    let reply: str = perform_disclosure(element,role,command,end)
+    if end != 0u64 { let _ = fd_ax_timeout(element,0.0) }
+    reply
+}
+
+pub fn perform_disclosure(element: Ptr, role: str, command: str, end: u64) -> str {
     let desired: i32 = if command == "expand" { 1i32 } else { 0i32 }
     let before: i32 = disclosure_state(element)
+    if inventory_expired(end) { return disclosure_expired(command) }
     let disposition: str = "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}"
     let outcome: str = "skipped"
     if before != desired {
         let action: str = if desired == 1i32 { "AXExpand" } else { "AXCollapse" }
         let status: i32 = -1i32
         if matches_text(tree_actions(element), quoted(action), false) {
+            if !limit_ax_read(element,end) { return disclosure_expired(command) }
             status = AXUIElementPerformAction(element, ns_string(action))
         } else if writable_expansion(element) {
             let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()), selector("numberWithBool:"), if desired == 1i32 { 1u8 } else { 0u8 })
+            if !limit_ax_read(element,end) { return disclosure_expired(command) }
             status = AXUIElementSetAttributeValue(element, ns_string("AXExpanded"), flag)
         } else if before >= 0i32 && disclosure_state(element) == before && (role == "disclosure" || ax_text(element, "AXSubrole") == "AXDetails") {
+            if !limit_ax_read(element,end) { return disclosure_expired(command) }
             status = AXUIElementPerformAction(element, ns_string("AXPress"))
         } else { return reference_error(command, "ACTION_NOT_SUPPORTED", "No supported disclosure action") }
         if status != 0i32 {
             return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Cannot confirm disclosure delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
         }
         let deadline: u64 = monotonic_ms() + 200u64
+        if end != 0u64 && end < deadline { deadline = end }
+        if !limit_ax_read(element,end) { return disclosure_unverified(command) }
         let observed: i32 = disclosure_state(element)
-        while observed != desired && monotonic_ms() < deadline {
-            pause_ms(20u64)
+        while observed != desired {
+            let now: u64 = monotonic_ms()
+            if now >= deadline { break }
+            pause_ms(if deadline-now < 20u64 { deadline-now } else { 20u64 })
+            if !limit_ax_read(element,end) { return disclosure_unverified(command) }
             observed = disclosure_state(element)
         }
+        if inventory_expired(end) { return disclosure_unverified(command) }
         if observed < 0i32 {
             return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":{\"verification_scope\":\"unavailable\",\"verification_reason\":\"insufficient_evidence\"},\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"${command}_verified\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
         }
@@ -76,16 +108,34 @@ pub fn apply_disclosure(element: Ptr, role: str, command: str) -> str {
 
 // Resolve while waiting without holding the global mutation lease. The
 // guarded path revalidates identity, support and enablement before delivery.
-pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -> str {
-    let budget: u64 = timed_ref_budget(input)
-    let end: u64 = monotonic_ms() + budget
+pub fn disclose_until(refs: References, command: str, args: ControlArgs, end: u64) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let error: str = wait_disclosure(refs,command,args.token,timed_ref_budget(args.timeout),end)
+    objc_autoreleasePoolPop(pool)
+    if error != "" { return error }
+    let now: u64 = monotonic_ms()
+    if end != 0u64 && now >= end { return disclosure_expired(command) }
+    let remaining: u64 = if end == 0u64 { 0u64 } else { end-now }
+    let stats: LeaseStats = LeaseStats { bounded:false,remaining:remaining,conflicts:0u64,held:0u64,disclosure_end:end }
+    measured_control(refs,command,args.token,"",false,"",Ptr.null(),mut stats)
+}
+
+pub fn wait_disclosure(refs: References, command: str, token: str, budget: u64, end: u64) -> str {
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
     if error != "" { return error }
     let element: Ptr = target.element
-    if !supports_disclosure(element, target.role, ax_text(element, "AXSubrole")) {
+    if !limit_ax_read(element,end) { return disclosure_expired(command) }
+    let result: str = disclosure_ready(element,target.role,command,budget,end)
+    if end != 0u64 { let _ = fd_ax_timeout(element,0.0) }
+    result
+}
+
+pub fn disclosure_ready(element: Ptr, role: str, command: str, budget: u64, end: u64) -> str {
+    if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
         return reference_error(command, "ACTION_NOT_SUPPORTED", "The target does not support disclosure actions")
     }
+    if !limit_ax_read(element,end) { return disclosure_expired(command) }
     let enabled: i32 = ax_flag(element, "AXEnabled")
     while enabled == 0i32 {
         let now: u64 = monotonic_ms()
@@ -93,6 +143,7 @@ pub fn wait_disclosure(refs: References, command: str, token: str, input: str) -
             return disabled_deadline(command,budget,end)
         }
         pause_ms(if end - now < 25u64 { end - now } else { 25u64 })
+        if !limit_ax_read(element,end) { return disabled_deadline(command,budget,end) }
         enabled = ax_flag(element, "AXEnabled")
     }
     if enabled < 0i32 { return reference_error(command, "STALE_REF", "Cannot confirm control state") }

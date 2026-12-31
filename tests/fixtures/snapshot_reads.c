@@ -23,8 +23,19 @@ static void finishLate(void) {
     waitExpired = 1;
 }
 
+static void delayDisclosure(void) {
+    struct timespec delay = {0, 650000000};
+    nanosleep(&delay, NULL);
+}
+
 AXError fixtureAction(AXUIElementRef node, CFStringRef action) {
     if (CFEqual(action,kAXPressAction)) fputs("press attempt\n",stderr);
+    const char *mode = getenv("FIXTURE_READS");
+    if (mode && !strncmp(mode,"disclosure-",11)) {
+        if (!strcmp(mode,"disclosure-uncertain")) return kAXErrorCannotComplete;
+        if (!strcmp(mode,"disclosure-delivery")) delayDisclosure();
+        return kAXErrorSuccess;
+    }
     return AXUIElementPerformAction(node,action);
 }
 
@@ -71,6 +82,12 @@ AXError fixtureAttributed(AXUIElementRef node, CFStringRef key, CFTypeRef param,
 
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
+    const char *disclosure = getenv("FIXTURE_READS");
+    if (disclosure && !strcmp(disclosure,"disclosure-enabled") &&
+        CFEqual(key,kAXEnabledAttribute) && enabledReads++ == 0) {
+        fputs("slow enablement\n", stderr);
+        delayDisclosure();
+    }
     if (waitExpired) {
         fputs("read after expiry\n", stderr);
         return kAXErrorCannotComplete;

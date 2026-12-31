@@ -122,7 +122,8 @@ pub fn execute_semantic(refs: References, action: RefAction, envelope: str) -> s
     // Re-resolve under the shared interaction lease. No retry after dispatch.
     let elapsed: u64 = monotonic_ms() - start
     let remaining: u64 = if elapsed < action.budget { action.budget - elapsed } else { 0u64 }
-    let stats: LeaseStats = LeaseStats { bounded: true, remaining: remaining, conflicts: 0u64, held: 0u64 }
+    let end: u64 = if disclosure_command(action.command) && action.budget > 0u64 { start + action.budget } else { 0u64 }
+    let stats: LeaseStats = LeaseStats { bounded: true, remaining: remaining, conflicts: 0u64, held: 0u64, disclosure_end: end }
     let result: str = measured_control(refs, action.command, action.token, action.input, false, "", Ptr.null(), mut stats)
     if member(result, "ok") == "true" {
         let data: str = member(result, "data")
