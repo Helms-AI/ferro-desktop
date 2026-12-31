@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Text styles** — Verify [#187](https://github.com/Helms-AI/ferro-desktop/pull/187) against the macOS suite and platform CI. Native Windows and Linux reads remain open. [Current checks](#controls-and-text)
+> **Working now · Linux text styles** — Read mixed GTK formatting over AT-SPI and verify Unicode pagination. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -128,7 +128,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Text style range tests · Valid offset and limit flags reach reference lookup. Invalid limits and options on unrelated properties fail. Seven unit tests passed for range bounds, neighboring styles, the 256-run cap, character boundaries, alignment and color conversion.
 - [x] macOS AppKit · The CLI matched agent-desktop on two mixed runs, the page ending inside an emoji, the next page, the empty final page and an unsupported button. MCP returned the CLI formatting in the same session and refused the other session.
 - [x] 0.205.0 candidate · Native attribute tests covered empty text, plain text, missing counts, permission denial, stale references, timeouts, wrong types and oversized responses. The URL regression passed alongside these checks.
-- [ ] **Working now · Text styles** — Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [ ] **Working now · Linux text styles** — The 0.205.0 Linux runtime rejected `get --property text-styles` with `INVALID_ARGS` on a live GTK field. Verify mixed runs, absent styles and pagination. Windows reads remain open. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
