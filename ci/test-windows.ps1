@@ -17,5 +17,14 @@ if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-host
     }
     Expand-Archive -LiteralPath ".build/$cua" -DestinationPath ".build/cua-0.87.0" -Force
 }
+# The original comparison pin predates text-styles. Isolate the additional reference.
+$styles = "agent-desktop-v1.4.1-x86_64-pc-windows-msvc.tar.gz"
+New-Item -ItemType Directory -Force .build/styles-pin | Out-Null
+Invoke-WebRequest "https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.1/$styles" -OutFile ".build/$styles"
+if ((Get-FileHash ".build/$styles").Hash -ne "6eedf935ad62b73bd8fe2ce029d870694455f9a0b26bc5a548d4e0eebf8a0f7d") {
+    throw "Unexpected text formatting reference"
+}
+tar -xzf ".build/$styles" -C .build/styles-pin
+if ($LASTEXITCODE) { throw "Could not unpack the text formatting reference" }
 python -B ci/test_windows.py -v
 if ($LASTEXITCODE) { throw "Windows comparison failed" }

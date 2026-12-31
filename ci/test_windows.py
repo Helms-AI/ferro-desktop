@@ -97,6 +97,33 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
+    def style_reference(self, *flags: str) -> str:
+        binary = Path(".build/styles-pin/agent-desktop.exe").resolve(strict=True)
+        with tempfile.TemporaryDirectory() as directory:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":directory,"DO_NOT_TRACK":"1"}
+            scope = ["--app",self.app,"--window-id",self.target()]
+            match = subprocess.check_output([binary,"find",*scope,"--native-id","105","--first"],
+                                            env=env,timeout=12)
+            field = json.loads(match)["data"]["match"]["ref_id"]
+            result = subprocess.run([binary,"get",field,"--property","text-styles",*flags],
+                                    env=env,capture_output=True,timeout=12)
+            self.assertNotIn(b"secret-fixture",result.stdout)
+            return result.stdout.decode("utf-8")
+
+    def test_classic_text_styles(self) -> None:
+        expected = json.loads(self.style_reference())
+        print("Classic edit reference",expected.get("error",{}).get("code","supported"),flush=True)
+        scope = ["--app",self.app,"--window-id",self.target()]
+        ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
+        reply = subprocess.run([self.binary,"get",ref,"--property","text-styles"],capture_output=True,timeout=12)
+        actual = json.loads(reply.stdout)
+        self.assertEqual(actual["ok"],expected["ok"],(expected,actual))
+        if expected["ok"]:
+            self.assertEqual(actual["data"]["value"],expected["data"]["value"])
+        else:
+            self.assertEqual(expected["error"]["code"],"ACTION_NOT_SUPPORTED",expected)
+            self.assertEqual(actual["error"]["code"],expected["error"]["code"])
+
     def test_rich_text_styles(self) -> None:
         args = ["find","--app",self.app,"--window-id",self.target(),"--native-id","105","--first"]
         field = json.loads(self.cli(self.binary,*args))["data"]["match"]["ref_id"]
@@ -109,6 +136,9 @@ class Windows(unittest.TestCase):
         self.assertEqual(styled["color_hex"],"#1234AB")
         self.assertEqual(styled["font_size_pt"],14)
         self.assertEqual(self.native_text(),"Alpha Beta")
+        reference = json.loads(self.style_reference("--limit=10"))
+        self.assertTrue(reference["ok"],reference)
+        self.assertEqual(page,reference["data"]["value"])
 
     def test_form_text_styles(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
