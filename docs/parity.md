@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · MCP window capture deadline** — Verify simultaneous clients, helper opt-out and JPEG delivery under the same five-second deadline. [Current checks](#interfaces-and-runtime)
+> **Working now · MCP window capture deadline** — Run the 0.199.0 regression suite and verify the installed package under the same five-second deadline. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -296,7 +296,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.197.0 full macOS regression — All 251 tests passed in 385 seconds, including the window JPEG deadline and the packed repaint case.
 - [x] Installed 0.197.0 from marketplace 0.116.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [x] Installed 0.197.0 concurrent CLI — The CLI read between MCP requests returned the right window and removed its temporary directory.
-- [ ] **Working now · MCP window capture deadline** — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. Retest opt-out after the wrapper finishes starting and repaint with the corrected sRGB fixture. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [x] Installed 0.197.0 retests — Five native checks and four launcher checks passed, including the corrected sRGB fixture and capture opt-out after launcher startup.
+- [x] 0.199.0 simultaneous macOS clients — Default and legacy MCP both timed out before the fix. Both delivered JPEGs within five seconds with the fix.
+- [ ] Investigate intermittent macOS compact snapshot window lookup and CLI JPEG failure. Both failed in the 0.198.0 suite (250 of 252 passed) and passed unchanged on immediate rerun.
+- [ ] **Working now · MCP window capture deadline** — Verify the 0.199.0 suite and installed behavior. The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
@@ -318,7 +321,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.116.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.116.0) carries 0.197.0 via [#243](https://github.com/Helms-AI/ferro-marketplace/pull/243) and [#244](https://github.com/Helms-AI/ferro-marketplace/pull/244). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged in order after required checks. The newest runtime on main is 0.198.0.
-- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) and the full macOS suite are running. The local JPEG case failed.
+- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) is in progress. Two macOS failures passed on rerun.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -382,6 +385,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.199.0 | Concurrent macOS MCP window images. | Installed package and regression checks pending. |
 | 0.198.0 | Keep image defaults per packed macOS MCP connection. | Cross-platform comparisons remain open. |
 | 0.197.0 | One-shot macOS CLI window images while MCP is open. | File output, interruption and installed behavior need verification. |
 | 0.196.0 | Lossless macOS repaint checks after JPEG output. | Transient changes and continuous preview history remain open. |
@@ -3886,3 +3890,9 @@ A second client changed the saved format from JPEG to PNG and quality from 37 to
 The initial installed comparison missed progress events on pinned Cua and reported an extra frame on Ferro. One repeat also changed JPEG scan data. A borderless test with a system-selected color space reproduced the extra frame four times. A sampled still interval changed 9,626 pixels by a single color level. The sRGB fixture changed only two output pixels in the 170-pixel-wide PNG sample. The JPEG scan and still-frame assertions were unchanged. Four paired 0.198.0 comparisons and three paired installed 0.196.0 comparisons passed. The installed progress case passed on repeat.
 
 [PR #180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged after all five checks passed. The new connection default case passed in the full macOS run.
+
+## 0.199.0 — Concurrent MCP window images
+
+With one client using native capture, a second default or legacy MCP client exceeded the five-second JPEG deadline. Both passed after standalone macOS servers began using the system capture utility for window images. The test checks which window appears and whether temporary files are removed. The utility may prompt for permission and abrupt termination can leave a private PNG behind.
+
+Packed previews and embedded callers still capture in process. With `CUA_DRIVER_DISABLE_SCREENCAPTURE=1`, the fork monitor starts after the package launcher enters the native executable. This excludes setup commands that also ran with empty input.
