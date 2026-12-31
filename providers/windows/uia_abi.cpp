@@ -7,6 +7,18 @@ extern "C" {
 HRESULT fd_client(IUIAutomation** result) {
     return CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(result));
 }
+HRESULT fd_style_client(IUIAutomation** result) {
+    *result = nullptr;
+    IUIAutomation2* client = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&client));
+    if (FAILED(hr)) return hr;
+    hr = client->put_ConnectionTimeout(2000);
+    if (SUCCEEDED(hr)) hr = client->put_TransactionTimeout(20000);
+    if (SUCCEEDED(hr)) hr = client->put_AutoSetFocus(FALSE);
+    if (FAILED(hr)) client->Release();
+    else *result = client;
+    return hr;
+}
 HRESULT fd_walker(IUIAutomation* client, IUIAutomationTreeWalker** result) {
     return client->get_RawViewWalker(result);
 }
@@ -215,4 +227,77 @@ HRESULT fd_set_scroll(IUIAutomationScrollPattern* pattern, double x, double y) {
 
 extern "C" HRESULT fd_framework(IUIAutomationElement* element, BSTR* result) {
     return element->get_CurrentFrameworkId(result);
+}
+
+// Preserve UI Automation's character and format units across the FFI.
+extern "C" {
+HRESULT fd_text_pattern(IUIAutomationElement* element, IUIAutomationTextPattern** result) {
+    return element->GetCurrentPatternAs(UIA_TextPatternId, IID_PPV_ARGS(result));
+}
+HRESULT fd_document(IUIAutomationTextPattern* pattern, IUIAutomationTextRange** result) {
+    return pattern->get_DocumentRange(result);
+}
+HRESULT fd_text_move(IUIAutomationTextRange* range, BOOL end, BOOL format, int count, int* moved) {
+    return range->MoveEndpointByUnit(end ? TextPatternRangeEndpoint_End : TextPatternRangeEndpoint_Start,
+        format ? TextUnit_Format : TextUnit_Character, count, moved);
+}
+HRESULT fd_text_align(IUIAutomationTextRange* range, BOOL end, IUIAutomationTextRange* target, BOOL targetEnd) {
+    return range->MoveEndpointByRange(end ? TextPatternRangeEndpoint_End : TextPatternRangeEndpoint_Start,
+        target, targetEnd ? TextPatternRangeEndpoint_End : TextPatternRangeEndpoint_Start);
+}
+HRESULT fd_compare_ends(IUIAutomationTextRange* range, IUIAutomationTextRange* other, int* order) {
+    return range->CompareEndpoints(TextPatternRangeEndpoint_End, other, TextPatternRangeEndpoint_End, order);
+}
+HRESULT fd_run_text(IUIAutomationTextRange* range, BSTR* text) {
+    return range->GetText(-1, text);
+}
+// Mixed and unsupported values are COM objects, never scalar attributes.
+HRESULT fd_style_integer(IUIAutomationTextRange* range, TEXTATTRIBUTEID id, int* result) {
+    VARIANT value{};
+    HRESULT hr = range->GetAttributeValue(id, &value);
+    if (SUCCEEDED(hr)) {
+        if (value.vt == VT_I4) *result = value.lVal;
+        else if (value.vt == VT_BOOL) *result = value.boolVal != VARIANT_FALSE;
+        else hr = S_FALSE;
+    }
+    VariantClear(&value);
+    return hr;
+}
+HRESULT fd_style_font(IUIAutomationTextRange* range, BOOL size, BSTR* result) {
+    VARIANT value{};
+    HRESULT hr = range->GetAttributeValue(size ? UIA_FontSizeAttributeId : UIA_FontNameAttributeId, &value);
+    if (SUCCEEDED(hr)) {
+        if (size && value.vt == VT_R8) hr = VarBstrFromR8(value.dblVal, LOCALE_INVARIANT, 0, result);
+        else if (!size && value.vt == VT_BSTR) {
+            *result = value.bstrVal;
+            value.vt = VT_EMPTY;
+        } else hr = S_FALSE;
+    }
+    VariantClear(&value);
+    return hr;
+}
+}
+
+extern "C" {
+HRESULT fd_font_weight(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_FontWeightAttributeId, value);
+}
+HRESULT fd_font_italic(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_IsItalicAttributeId, value);
+}
+HRESULT fd_font_underline(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_UnderlineStyleAttributeId, value);
+}
+HRESULT fd_font_strike(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_StrikethroughStyleAttributeId, value);
+}
+HRESULT fd_font_color(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_ForegroundColorAttributeId, value);
+}
+HRESULT fd_text_alignment(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_HorizontalTextAlignmentAttributeId, value);
+}
+HRESULT fd_text_bullet(IUIAutomationTextRange* range, int* value) {
+    return fd_style_integer(range, UIA_BulletStyleAttributeId, value);
+}
 }

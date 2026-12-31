@@ -38,6 +38,13 @@ class WaitABI(unittest.TestCase):
                 self.assertEqual([row["data"]["waited_ms"] for row in rows[2:]],[0,400])
 
     def test_live(self) -> None:
+        self.check_live(False)
+
+    def test_agent_run(self) -> None:
+        self.env.update(AGENT_DESKTOP_HOME=str(self.stage),DO_NOT_TRACK="1")
+        self.check_live(True)
+
+    def check_live(self, managed: bool) -> None:
         for bar in (False,True):
             app = "FerroWaitBar" if bar else "FerroWaitABI"
             source = "Surfaces" if bar else "Outline"
@@ -51,6 +58,9 @@ class WaitABI(unittest.TestCase):
                 with self.subTest(bar=bar,library=library.name):
                     binary = client(self.stage,header,library)
                     cli = REFERENCE.parent/"agent-desktop" if library==REFERENCE else BUILD/"ferro-desktop"
+                    if managed:
+                        self.session = json.loads(subprocess.check_output(
+                            [cli,"session","start"],env=self.env,timeout=10))["data"]["session_id"]
                     args = [str(binary),self.session,app]
                     if not bar:
                         snap = subprocess.check_output([cli,"--session",self.session,"snapshot","--app",app],

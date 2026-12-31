@@ -1,0 +1,80 @@
+namespace desktop;
+
+@link_name("memmove")
+extern fn copy_window_number(mut value: f64, source: Ptr, size: u64) -> Ptr
+
+pub fn window_number_field(op: Ptr, offset: u64) -> f64 {
+    let value: f64 = 0.0
+    let _ = copy_window_number(mut value,address_at(op,offset),8u64)
+    value
+}
+
+// Darwin arm64 passes the 40-byte AdWindowOp aggregate indirectly.
+pub fn ad_window_op_exact(adapter: Ptr, win: Ptr, op: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() || op.is_null() { return abi_error(-10i32,"Missing window arguments") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = apply_window_op(adapter,win,op)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn apply_window_op(adapter: Ptr, win: Ptr, op: Ptr) -> i32 {
+    let wanted: WindowSelection = no_selection()
+    let invalid: i32 = read_window_identity(win,mut wanted)
+    if invalid != 0i32 { return invalid }
+    let kind: u64 = abi_field(op,0u64,4u64)
+    if kind > 4u64 { return abi_error(-10i32,"Invalid window operation") }
+    if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
+    let frame: ScreenRect = ScreenRect { x:0.0,y:0.0,width:0.0,height:0.0 }
+    if kind == 0u64 {
+        frame.width = window_number_field(op,8u64)
+        frame.height = window_number_field(op,16u64)
+    } else if kind == 1u64 {
+        frame.x = window_number_field(op,24u64)
+        frame.y = window_number_field(op,32u64)
+    }
+    let action: WindowChange = if kind == 2u64 { WindowChange.Minimize }
+        else if kind == 3u64 { WindowChange.Maximize }
+        else if kind == 4u64 { WindowChange.Restore }
+        else { WindowChange.Geometry }
+    let request: FrameChange = FrameChange { action:action,tolerance:2.0,size_threshold:0.0,position:kind == 1u64,size:kind == 0u64,frame:frame }
+    window_status(place_window(wanted,request))
+}
+
+pub fn window_status(result: FrameResult) -> i32 {
+    if result.code == 0i32 { return 0i32 }
+    let error: i32 = abi_error(result.code,result.message)
+    if result.attempted {
+        let disposition: u64 = if result.changed { 8589934595u64 } else { 8589934594u64 }
+        put(error_slots(),"ai.helms.ferro-desktop.disposition",sdk_number(disposition))
+    }
+    error
+}
+
+pub fn ad_focus_window_exact(adapter: Ptr, win: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() { return abi_error(-10i32,"Missing window arguments") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = focus_descriptor(adapter,win)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn focus_descriptor(adapter: Ptr, win: Ptr) -> i32 {
+    let wanted: WindowSelection = no_selection()
+    let invalid: i32 = read_window_identity(win,mut wanted)
+    if invalid != 0i32 { return invalid }
+    if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
+    let token: str = wanted.instance
+    let prefix: str = "macos-proc-v1:"
+    if token.len() <= prefix.len() || fragment(token,0u64,prefix.len()) != prefix { return abi_error(-10i32,"Invalid process token") }
+    let split: u64 = digits_end(token,prefix.len())
+    let value: u64 = 0u64
+    if split >= token.len() || token.byte(split) != 58u8 ||
+       !parse_read_timeout(fragment(token,prefix.len(),split),mut value) ||
+       !parse_read_timeout(fragment(token,split+1u64,token.len()),mut value) {
+        return abi_error(-10i32,"Invalid process token")
+    }
+    let frame: ScreenRect = ScreenRect { x:0.0,y:0.0,width:0.0,height:0.0 }
+    let request: FrameChange = FrameChange { action:WindowChange.Focus,tolerance:0.0,size_threshold:0.0,position:false,size:false,frame:frame }
+    window_status(place_window(wanted,request))
+}

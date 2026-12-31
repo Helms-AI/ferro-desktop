@@ -74,3 +74,41 @@ pub fn windows_displays() -> str {
     if restored.is_null() { return monitor_error("Cannot restore the previous DPI context") }
     result
 }
+
+extern fn GetCursorPos(point: Ptr) -> i32
+extern fn GetSystemMetrics(index: i32) -> i32
+extern fn GetDpiForSystem() -> u32
+
+pub fn win_desktop_sample(mode: str) -> str {
+    if mode == "display" {
+        let width: i32 = GetSystemMetrics(0i32)
+        let height: i32 = GetSystemMetrics(1i32)
+        if width <= 0i32 || height <= 0i32 { return "" }
+        let dpi: u32 = GetDpiForSystem()
+        let scale: str = if dpi == 0u32 { "1.0" } else { monitor_scale(dpi) }
+        return "{\"width\":${width},\"height\":${height},\"scale_factor\":${scale}}"
+    }
+    // POINT contains two signed LONGs, including negative monitor offsets.
+    let point: Ptr = LocalAlloc(0u32,8u64)
+    if point.is_null() { return "" }
+    let result: str = ""
+    if GetCursorPos(point) != 0i32 {
+        let x: str = pixel_origin(win_number(point,0u64))
+        let y: str = pixel_origin(win_number(point,4u64))
+        result = "{\"x\":${x},\"y\":${y}}"
+    }
+    let _ = LocalFree(point)
+    result
+}
+
+pub fn win_desktop_metadata(raw: str) -> str {
+    let query: MetadataQuery = MetadataQuery { mode:"",label:false }
+    if raw == "" || !parse_metadata(raw,true,mut query) { return "" }
+    let failure: str = "{\"code\":\"unavailable\",\"tool\":\"get_desktop_state\",\"detail\":\"Desktop metadata unavailable\"}"
+    let previous: Ptr = SetThreadDpiAwarenessContext(Ptr.from_u64(18446744073709551612u64))
+    if previous.is_null() { return failure }
+    let result: str = win_desktop_sample(query.mode)
+    let restored: Ptr = SetThreadDpiAwarenessContext(previous)
+    if restored.is_null() || result == "" { return failure }
+    result
+}

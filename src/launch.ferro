@@ -1,0 +1,242 @@
+namespace desktop;
+
+@link_name("objc_msgSend")
+extern fn background_launch(workspace: Ptr, operation: Ptr, url: Ptr, options: u64, configuration: Ptr, error: Ptr) -> Ptr
+
+pub fn release_launch_string(window: Ptr, offset: u64) {
+    let value: Ptr = Ptr.from_u64(abi_field(window, offset, 8u64))
+    output_pointer(address_at(window, offset), Ptr.null())
+    ad_free_string(value)
+}
+
+pub fn ad_release_exact_window_fields(window: Ptr) {
+    if window.is_null() { return }
+    release_launch_string(window, 8u64)
+    release_launch_string(window, 16u64)
+    release_launch_string(window, 24u64)
+    release_launch_string(window, 80u64)
+}
+
+// AdExactWindowInfo v2 contains four pointers into the inventory's backing
+// array. Give each field its own allocation before dropping the array.
+pub fn copy_launch_window(row: Ptr, out: Ptr) -> i32 {
+    let scratch: str = buffer_of(96u64)
+    let result: Ptr = scratch.as_cstr()
+    let _ = copy_bytes(result, row, 96u64)
+    output_pointer(address_at(result, 8u64), Ptr.null())
+    output_pointer(address_at(result, 16u64), Ptr.null())
+    output_pointer(address_at(result, 24u64), Ptr.null())
+    output_pointer(address_at(result, 80u64), Ptr.null())
+    let index: u64 = 1u64
+    while index <= 4u64 {
+        let offset: u64 = if index == 4u64 { 80u64 } else { index * 8u64 }
+        let source: Ptr = Ptr.from_u64(abi_field(row, offset, 8u64))
+        if source.is_null() || abi_envelope(address_at(result, offset), Ptr.to_str(source)) != 0i32 {
+            ad_release_exact_window_fields(result)
+            return abi_error(-12i32, "Could not retain window fields")
+        }
+        index = index + 1u64
+    }
+    let _ = copy_bytes(out, result, 96u64)
+    0i32
+}
+
+pub fn launch_identifier(value: str) -> bool {
+    if value == "" { return false }
+    let i: u64 = 0u64
+    let dotted: bool = false
+    let spaced: bool = false
+    let simple: bool = true
+    while i < value.len() {
+        let b: u8 = value.byte(i)
+        if b < 32u8 || b == 127u8 || b == 47u8 { return false }
+        if b == 46u8 {
+            if i > 0u64 && value.byte(i - 1u64) == 46u8 { return false }
+            dotted = true
+        } else if b == 32u8 { spaced = true }
+        else if !valid_session_byte(b) { simple = false }
+        i = i + 1u64
+    }
+    !dotted || spaced || simple || (i > 4u64 && fragment(value, i - 4u64, i) == ".app")
+}
+
+pub fn launch_window(pid: i32, generation: str, name: str, out: Ptr) -> i32 {
+    let records: Ptr = class_call("NSMutableArray", "array")
+    let sink: InventorySink = InventorySink { records: records, focused: false, failed: records.is_null() }
+    let selection: WindowSelection = no_selection()
+    let _ = collect_windows(name, false, "", mut selection, mut sink)
+    if sink.failed { return -12i32 }
+    let index: u32 = 0u32
+    while index < inventory_count(records) {
+        let row: Ptr = inventory_item(records, index)
+        let instance: Ptr = Ptr.from_u64(abi_field(row, 80u64, 8u64))
+        if abi_field(row, 32u64, 4u64) == pid.to_u64() && !instance.is_null() && Ptr.to_str(instance) == generation {
+            if process_instance(pid) != generation { return -6i32 }
+            return copy_launch_window(row, out)
+        }
+        index = index + 1u32
+    }
+    -7i32
+}
+
+pub fn launched_window(app: Ptr, name: str, timeout: u64, out: Ptr) -> i32 {
+    let pid: i32 = send_pid(app, selector("processIdentifier"))
+    if pid <= 0i32 { return -3i32 }
+    let generation: str = process_instance(pid)
+    if generation == "" { return -16i32 }
+    let start: u64 = monotonic_ms()
+    while true {
+        if send_flag(app, selector("isTerminated")) != 0u8 || process_instance(pid) != generation { return -6i32 }
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let status: i32 = launch_window(pid, generation, name, out)
+        objc_autoreleasePoolPop(pool)
+        if status != -7i32 { return status }
+        let elapsed: u64 = monotonic_ms() - start
+        if elapsed >= timeout { return -7i32 }
+        let remaining: u64 = timeout - elapsed
+        pause_ms(if remaining < 25u64 { remaining } else { 25u64 })
+    }
+    -7i32
+}
+
+// Packed launch must never open the driver permission host. Check resolved
+// identifiers too, since a localized name or path can refer to the same bundle.
+pub fn permission_host(identifier: Ptr) -> bool {
+    if identifier.is_null() || CFGetTypeID(identifier) != CFStringGetTypeID() { return false }
+    let name: str = native_text(send_object(identifier,selector("lowercaseString")))
+    if name == "" { return false }
+    if name == "com.trycua.driver" || name == "com.trycua.driver.local" { return true }
+    let current: Ptr = send_object(class_call("NSBundle","mainBundle"),selector("bundleIdentifier"))
+    !current.is_null() && send_compare(current,selector("caseInsensitiveCompare:"),identifier) == 0i64
+}
+
+pub fn debugging_switch(name: str) -> bool {
+    let lower: Ptr = send_object(ns_string(name),selector("lowercaseString"))
+    let contains: Ptr = selector("containsString:")
+    send_contains(lower,contains,ns_string("--remote-debugging-port")) != 0u8 || send_contains(lower,contains,ns_string("--remote-debugging-pipe")) != 0u8
+}
+
+pub struct LaunchLookup {
+    pub packed: bool,
+    pub refusal: str,
+}
+
+pub fn launch_exact(name: str, timeout: u64, mut lookup: LaunchLookup, out: Ptr) -> i32 {
+    let packed: bool = lookup.packed
+    let workspace: Ptr = refreshed_workspace()
+    let apps: Ptr = send_object(workspace, selector("runningApplications"))
+    if apps.is_null() { return -16i32 }
+    let key: Ptr = ns_string(name)
+    let found: Ptr = Ptr.null()
+    let shared: Ptr = Ptr.null()
+    let index: i64 = 0i64
+    let compare: Ptr = selector("caseInsensitiveCompare:")
+    while index < CFArrayGetCount(apps) {
+        let app: Ptr = CFArrayGetValueAtIndex(apps, index)
+        index = index + 1i64
+        let bundle: Ptr = send_object(app, selector("bundleIdentifier"))
+        let label: Ptr = send_object(app, selector("localizedName"))
+        if (bundle.is_null() || send_compare(bundle, compare, key) != 0i64) && (label.is_null() || send_compare(label, compare, key) != 0i64) { continue }
+        if packed && permission_host(bundle) { return -14i32 }
+        if !found.is_null() {
+            // Only an explicit bundle ID shared by copies of one bundle can be resolved safely.
+            if !packed || bundle.is_null() || send_compare(bundle,compare,key) != 0i64 { return -15i32 }
+            let first: Ptr = send_object(found,selector("bundleIdentifier"))
+            if first.is_null() || send_compare(first,compare,key) != 0i64 { return -15i32 }
+            shared = send_object(found,selector("bundleURL"))
+            let other: Ptr = send_object(app,selector("bundleURL"))
+            if shared.is_null() || other.is_null() || send_contains(shared,selector("isEqual:"),other) == 0u8 { return -15i32 }
+            continue
+        }
+        found = app
+    }
+    if !shared.is_null() {
+        let path: Ptr = send_object(shared,selector("path"))
+        if path.is_null() { return -15i32 }
+        return launch_bundle_path(native_text(path),key,timeout,out)
+    }
+    if !found.is_null() { return launched_window(found, name, if packed { timeout } else { 0u64 }, out) }
+    let suffix: bool = name.len() > 4u64 && fragment(name, name.len() - 4u64, name.len()) == ".app"
+    let by_id: bool = !suffix && send_contains(key, selector("containsString:"), ns_string(".")) != 0u8 && send_contains(key, selector("containsString:"), ns_string(" ")) == 0u8
+    let url: Ptr = Ptr.null()
+    if by_id {
+        url = send_argument(workspace, selector("URLForApplicationWithBundleIdentifier:"), key)
+    }
+    if packed && url.is_null() {
+        let choice: BundleChoice = installed_choice(name)
+        if choice.path.is_null() {
+            lookup.refusal = choice.refusal
+            return -3i32
+        }
+        return launch_bundle_path(native_text(choice.path),choice.bundle,timeout,out)
+    }
+    if !by_id {
+        let path: Ptr = send_argument(workspace, selector("fullPathForApplication:"), key)
+        if path.is_null() { return -3i32 }
+        let file: Ptr = send_object(path, selector("lastPathComponent"))
+        let expected: Ptr = if suffix { file } else { send_object(file, selector("stringByDeletingPathExtension")) }
+        if send_compare(expected, compare, key) != 0i64 || native_text(send_object(path, selector("pathExtension"))) != "app" { return -3i32 }
+        url = send_argument(objc_getClass("NSURL".as_cstr()), selector("fileURLWithPath:"), path)
+    }
+    if url.is_null() { return -3i32 }
+    let bundle: Ptr = send_argument(objc_getClass("NSBundle".as_cstr()), selector("bundleWithURL:"), url)
+    let actual: Ptr = send_object(bundle, selector("bundleIdentifier"))
+    if actual.is_null() || CFGetTypeID(actual) != CFStringGetTypeID() || native_text(actual) == "" || (by_id && send_compare(actual, compare, key) != 0i64) { return -3i32 }
+    if packed && permission_host(actual) { return -14i32 }
+    return launch_resolved(workspace,url,actual,false,timeout,out)
+}
+
+pub fn launch_bundle_path(path: str, expected_id: Ptr, timeout: u64, out: Ptr) -> i32 {
+    if path.len() < 6u64 || path.byte(0u64) != 47u8 || path.byte(1u64) == 47u8 { return -10i32 }
+    for i in 0..path.len() {
+        if path.byte(i) < 32u8 || path.byte(i) == 127u8 { return -10i32 }
+    }
+    let end: u64 = path.len()
+    while end > 0u64 && path.byte(end-1u64) == 47u8 { end = end - 1u64 }
+    if end < 6u64 || fragment(path,end-4u64,end) != ".app" { return -10i32 }
+    let file: Ptr = ns_string(fragment(path,0u64,end))
+    let url: Ptr = send_argument(objc_getClass("NSURL".as_cstr()),selector("fileURLWithPath:"),file)
+    if url.is_null() || send_flag(url,selector("hasDirectoryPath")) == 0u8 { return -3i32 }
+    let bundle: Ptr = send_argument(objc_getClass("NSBundle".as_cstr()), selector("bundleWithURL:"), url)
+    if bundle.is_null() { return -3i32 }
+    let executable: Ptr = send_argument(bundle,selector("objectForInfoDictionaryKey:"),ns_string("CFBundleExecutable"))
+    if executable.is_null() || CFGetTypeID(executable) != CFStringGetTypeID() || native_text(executable) == "" { return -3i32 }
+    let actual: Ptr = send_object(bundle,selector("bundleIdentifier"))
+    if actual.is_null() || CFGetTypeID(actual) != CFStringGetTypeID() || native_text(actual) == "" || send_object(bundle,selector("executableURL")).is_null() { return -3i32 }
+    if permission_host(actual) { return -14i32 }
+    if !expected_id.is_null() && send_compare(actual,selector("caseInsensitiveCompare:"),expected_id) != 0i64 { return -15i32 }
+    let package: Ptr = send_argument(bundle,selector("objectForInfoDictionaryKey:"),ns_string("CFBundlePackageType"))
+    if package.is_null() || CFGetTypeID(package) != CFStringGetTypeID() || native_text(package) != "APPL" { return -3i32 }
+    return launch_resolved(refreshed_workspace(),url,actual,true,timeout,out)
+}
+
+pub fn launch_resolved(workspace: Ptr, url: Ptr, actual: Ptr, exact_path: bool, timeout: u64, out: Ptr) -> i32 {
+    // NSWorkspaceLaunchAsync | NSWorkspaceLaunchWithoutActivation | NSWorkspaceLaunchWithoutAddingToRecents.
+    let launched: Ptr = background_launch(workspace, selector("launchApplicationAtURL:options:configuration:error:"), url, 66304u64, class_call("NSDictionary", "dictionary"), Ptr.null())
+    if launched.is_null() { return -4i32 }
+    if exact_path {
+        let requested: Ptr = send_object(url,selector("URLByResolvingSymlinksInPath"))
+        let live: Ptr = send_object(send_object(launched,selector("bundleURL")),selector("URLByResolvingSymlinksInPath"))
+        if requested.is_null() || live.is_null() || send_contains(requested,selector("isEqual:"),live) == 0u8 { return -6i32 }
+    }
+    return launched_window(launched, native_text(actual), timeout, out)
+}
+
+pub fn ad_launch_app_exact(adapter: Ptr, identifier: Ptr, timeout: u64, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32, "Expected a window output") }
+    let _ = copy_bytes(out, buffer_of(96u64).as_cstr(), 96u64)
+    if access_adapter(HandleAction.Check, adapter, Ptr.null()).is_null() || !valid_capture_text(identifier) || timeout > 86400000u64 {
+        return abi_error(-10i32, "Invalid adapter, application or timeout")
+    }
+    let name: str = Ptr.to_str(identifier)
+    if !launch_identifier(name) { return abi_error(-10i32, "Expected an app name or bundle identifier") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let lookup: LaunchLookup = LaunchLookup { packed: false, refusal: "" }
+    let status: i32 = launch_exact(name, timeout, mut lookup, out)
+    objc_autoreleasePoolPop(pool)
+    if status == -7i32 { return abi_diagnostic(status, "Application presented no window", "Wait for a window before reading it") }
+    if status == -3i32 { return abi_error(status, "No application matches the requested identifier") }
+    if status == -15i32 { return abi_error(status, "Multiple application instances match") }
+    if status != 0i32 { return abi_error(status, "Could not verify the application window") }
+    0i32
+}

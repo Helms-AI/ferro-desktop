@@ -1,0 +1,189 @@
+namespace desktop;
+
+// The page key never leaves the private transport. Each successful refresh
+// replaces the index, retiring opaque IDs for pages that disappeared.
+pub struct BrowserPages {
+    pub rows: Ptr, pub by_page: Ptr, pub window: str, pub active: str,
+}
+
+pub fn browser_pages() -> BrowserPages {
+    BrowserPages { rows:name_array(), by_page:new_map(), window:"", active:"" }
+}
+
+pub fn collect_pages(mut pipe: BrowserPipe, mut tab: BrowserTab, prior: Ptr, mut pages: BrowserPages, deadline: u64) -> bool {
+    tab.attachment = ""
+    let result: Ptr = browser_call(mut pipe,tab,BrowserRead.Pages,deadline)
+    let targets: Ptr = browser_field(result,"targetInfos",CFArrayGetTypeID())
+    if targets.is_null() { return false }
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(targets) {
+        let page: Ptr = CFArrayGetValueAtIndex(targets,i)
+        i = i+1i64
+        if browser_string(page,"type") != "page" { continue }
+        let key: str = browser_string(page,"targetId")
+        if key == "" || browser_string(page,"subtype") != "" || !dictionary_value(pages.by_page,key).is_null() { return false }
+        let url: str = browser_string(page,"url")
+        if fragment(url,0u64,11u64) == "devtools://" || fragment(url,0u64,19u64) == "chrome-extension://" { return false }
+        let row: Ptr = new_map()
+        let previous: Ptr = dictionary_value(prior,key)
+        let id: str = browser_string(previous,"tab")
+        if id == "" {
+            let uuid: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+            if uuid == "" { return false }
+            id = "tab-${uuid}"
+        }
+        put(row,"page",ns_string(key))
+        put(row,"tab",ns_string(id))
+        put(row,"title",ns_string(browser_string(page,"title")))
+        put(row,"url",ns_string(url))
+        put(row,"attachment",ns_string(browser_string(previous,"attachment")))
+        put(pages.by_page,key,row)
+        CFArrayAppendValue(pages.rows,row)
+    }
+    // A native window alone is insufficient when Chrome reports several
+    // different windows. Never mix those pages into one binding.
+    i = 0i64
+    while i < CFArrayGetCount(pages.rows) {
+        tab.page = browser_string(CFArrayGetValueAtIndex(pages.rows,i),"page")
+        let window: str = chrome_window(mut pipe,tab,deadline)
+        if window == "" || (i > 0i64 && window != pages.window) { return false }
+        pages.window = window
+        i = i+1i64
+    }
+    tab.window = pages.window
+    i > 0i64
+}
+
+pub fn attach_browser_page(mut pipe: BrowserPipe, mut tab: BrowserTab, row: Ptr, deadline: u64) -> bool {
+    tab.page = browser_string(row,"page")
+    tab.id = browser_string(row,"tab")
+    tab.attachment = browser_string(row,"attachment")
+    if tab.attachment == "" {
+        let attached: Ptr = browser_call(mut pipe,tab,BrowserRead.Attach,deadline)
+        tab.attachment = browser_string(attached,"sessionId")
+        if tab.attachment == "" { return false }
+        put(row,"attachment",ns_string(tab.attachment))
+    }
+    true
+}
+
+pub fn browser_plain_title(title: str) -> str {
+    let separators: Ptr = class_call("NSCharacterSet","whitespaceAndNewlineCharacterSet")
+    let words: Ptr = send_argument(ns_string(title),selector("componentsSeparatedByCharactersInSet:"),separators)
+    if words.is_null() { return "" }
+    let text: str = ""
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(words) {
+        let word: str = native_text(CFArrayGetValueAtIndex(words,i))
+        i = i+1i64
+        if word == "" { continue }
+        if text != "" { text.push(" ") }
+        text.push(word)
+    }
+    text
+}
+
+// Chrome sometimes shortens a native title in the middle and prefixes
+// the profile name. Require both long ends before trusting this fallback.
+pub fn browser_title_match(native: str, name: str) -> bool {
+    if name == "" { return false }
+    if title_contains(native,name) { return true }
+    let parts: Ptr = send_argument(ns_string(native),selector("componentsSeparatedByString:"),ns_string("…"))
+    if parts.is_null() || CFArrayGetCount(parts) != 2i64 { return false }
+    let labels: Ptr = send_argument(CFArrayGetValueAtIndex(parts,0i64),selector("componentsSeparatedByString:"),ns_string(": "))
+    let head: str = native_text(send_object(labels,selector("lastObject")))
+    let tail: str = native_text(CFArrayGetValueAtIndex(parts,1i64))
+    if scalar_count(head) < 8u64 || scalar_count(tail) < 8u64 || tail.len() > name.len() { return false }
+    fragment(name,0u64,head.len()) == head && fragment(name,name.len()-tail.len(),name.len()) == tail
+}
+
+// Apply the same title evidence before and after the tree read. Only
+// ambiguous candidates need to run the fixed visibility query.
+pub fn browser_title_choice(pages: BrowserPages, eligible: Ptr) -> str {
+    let best: str = ""
+    let length: u64 = 0u64
+    let i: i64 = CFArrayGetCount(pages.rows)
+    while i > 0i64 {
+        i = i-1i64
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        let id: str = browser_string(row,"tab")
+        if !eligible.is_null() && dictionary_value(eligible,id).is_null() { continue }
+        if browser_string(row,"matches") != "yes" { continue }
+        let name: str = browser_string(row,"title")
+        if name.len() == length { best = "" }
+        else if name.len() > length { length = name.len(); best = id }
+    }
+    best
+}
+
+pub fn resolve_visible_page(mut pipe: BrowserPipe, mut tab: BrowserTab, mut pages: BrowserPages, title: str, deadline: u64) -> bool {
+    let count: i64 = CFArrayGetCount(pages.rows)
+    if count == 1i64 {
+        pages.active = browser_string(CFArrayGetValueAtIndex(pages.rows,0i64),"tab")
+        return true
+    }
+    let native: str = browser_plain_title(title)
+    let candidates: Ptr = name_array()
+    let i: i64 = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        let name: str = browser_plain_title(browser_string(row,"title"))
+        if browser_title_match(native,name) {
+            put(row,"matches",ns_string("yes"))
+            CFArrayAppendValue(candidates,row)
+        }
+        i = i+1i64
+    }
+    pages.active = browser_title_choice(pages,Ptr.null())
+    if pages.active != "" { return true }
+    // The limit applies to the pages needing a probe, not every open tab.
+    if CFArrayGetCount(candidates) == 0i64 { candidates = pages.rows }
+    let limit: i64 = CFArrayGetCount(candidates)
+    if limit > 32i64 { return true }
+    let visible: i64 = 0i64
+    let shown: str = ""
+    let visible_ids: Ptr = new_map()
+    i = 0i64
+    while i < limit {
+        let row: Ptr = CFArrayGetValueAtIndex(candidates,i)
+        i = i+1i64
+        if !attach_browser_page(mut pipe,mut tab,row,deadline) { return false }
+        let reply: Ptr = browser_call(mut pipe,tab,BrowserRead.Visibility,deadline)
+        if pipe.error != "" { return false }
+        let result: Ptr = browser_field(reply,"result",CFDictionaryGetTypeID())
+        let flag: Ptr = browser_field(result,"value",CFBooleanGetTypeID())
+        // An incomplete probe cannot rule out a second visible candidate.
+        if !dictionary_value(reply,"exceptionDetails").is_null() || flag.is_null() { return false }
+        if CFBooleanGetValue(flag) != 0u8 {
+            visible = visible+1i64
+            shown = tab.id
+            put(visible_ids,shown,row)
+        }
+    }
+    if visible == 1i64 { pages.active = shown }
+    else if visible > 1i64 { pages.active = browser_title_choice(pages,visible_ids) }
+    true
+}
+
+pub fn same_browser_pages(before: BrowserPages, after: BrowserPages) -> bool {
+    let i: i64 = CFArrayGetCount(before.rows)
+    if i != CFArrayGetCount(after.rows) || before.window != after.window { return false }
+    while i > 0i64 {
+        i = i-1i64
+        let row: Ptr = CFArrayGetValueAtIndex(before.rows,i)
+        let current: Ptr = dictionary_value(after.by_page,browser_string(row,"page"))
+        if current.is_null() || browser_string(row,"title") != browser_string(current,"title") ||
+           browser_string(row,"url") != browser_string(current,"url") { return false }
+    }
+    true
+}
+
+pub fn browser_page_for_id(pages: BrowserPages, id: str) -> Ptr {
+    let i: i64 = CFArrayGetCount(pages.rows)
+    while i > 0i64 {
+        i = i-1i64
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        if browser_string(row,"tab") == id { return row }
+    }
+    Ptr.null()
+}

@@ -55,7 +55,8 @@ class Help(unittest.TestCase):
         routes = catalog["commands"]
         self.assertEqual(len({r["path"] for r in routes}), len(routes))
         self.assertEqual({r["mcp_tool"] for r in routes if r["mcp_tool"]}, {t["name"] for t in advertised})
-        self.assertEqual(len(routes), len(advertised) + 2)
+        self.assertEqual({row["path"] for row in routes if not row["mcp_tool"]}, {"call", "mcp", "session", "trace"})
+        self.assertEqual(len(routes), len(advertised) + 4)
         for row in routes:
             for k in ("usage", "description", "options", "example", "output", "effects"):
                 self.assertTrue(row[k], (row["path"], k))
@@ -80,8 +81,9 @@ class Help(unittest.TestCase):
         self.assertEqual({k for k, row in entries.items() if row["may_capture_pixels"]},
                          {"screenshot", "call get_window_state", "mcp", "call"})
         self.assertEqual({k for k, row in entries.items() if row["mutates_ui"]},
-                         {"highlight", "scroll", "scroll-to", "expand", "collapse", "mouse-move", "click", "focus", "clear", "set-value", "toggle", "check", "uncheck",
-                          "call click", "call set_value", "call", "mcp"})
+                         {"dismiss-all-notifications", "dismiss-notification", "notification-action", "highlight", "scroll", "scroll-to", "expand", "collapse", "mouse-move", "hover", "drag", "mouse-wheel", "mouse-click", "click", "focus", "clear", "set-value", "toggle", "check", "uncheck",
+                          "clipboard-set", "clipboard-clear", "call clipboard_write",
+                          "call click", "call set_value", "call set_window_frame", "call bring_to_front", "focus-window", "move-window", "resize-window", "minimize", "maximize", "restore", "call", "mcp"})
         self.assertEqual(json.loads(entries["call get_window_state"]["example_argv"][-1])["include_screenshot"], False)
         self.assertEqual(entries["set-value"]["example_argv"][-1], "Example query")
         self.assertEqual(entries["call click"]["mcp_tool"], "click")
@@ -91,7 +93,7 @@ class Help(unittest.TestCase):
 
     def test_help_guidance(self) -> None:
         for topic, expected in {
-            "find": ("--text", "--value", "--role", "--exact", "--description", "--native-id", "--root",
+            "find": ("--state", "--text", "--value", "--role", "--exact", "--description", "--native-id", "--root",
                      "--count", "--nth", "zero-based", "--first", "--last", "--limit", "50"),
             "snapshot": ("--max-depth", "--include-bounds", "2048", "10", "24"),
             "screenshot": ("--screen", "primary display", "--window-id", "PNG", "overwrite"),
@@ -100,7 +102,7 @@ class Help(unittest.TestCase):
             "call": ("--text", "stdin", "--screenshot-out-file", "set_value", "click"),
             "call click": ("ui_tree_revision", "element_token", "stale_element_token", "background"),
             "call get_window_state": ("include_screenshot", "tree_format", "query", "timeout_ms", "max_depth"),
-            "mcp": ("--legacy-mcp", "JSON-RPC", "stdio"),
+            "mcp": ("--legacy-mcp", "JSON-RPC", "stdio", "start_session", "end_session", "--text-only", "screenshot_out_file"),
             "set-value": ("focus", "secure", "verify"),
         }.items():
             detail = self.invoke("help", *topic.split())

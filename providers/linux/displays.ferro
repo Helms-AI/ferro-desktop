@@ -85,3 +85,34 @@ pub fn linux_displays() -> str {
     if rows == "" { return display_unavailable("unreadable","","Cannot read active RandR monitors","Check the X11 display configuration") }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"list-displays\",\"data\":[${rows}]}"
 }
+
+pub fn x_inventory(tool: str, raw: str) -> str {
+    if tool == "list_apps" { return linux_app_catalog() }
+    if tool == "list_windows" { return x_list_windows(raw) }
+    let query: MetadataQuery = MetadataQuery { mode:"",label:false }
+    if raw == "" || !parse_metadata(raw,true,mut query) { return "" }
+    let failure: str = "{\"code\":\"unavailable\",\"tool\":\"get_desktop_state\",\"detail\":\"X11 desktop metadata unavailable\"}"
+    if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" { return failure }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    if display.is_null() { return failure }
+    let result: str = x_metadata(display,query.mode)
+    let _ = XCloseDisplay(display)
+    if result == "" { return failure }
+    result
+}
+
+pub fn x_metadata(display: Ptr, mode: str) -> str {
+    if mode == "display" {
+        let screen: i32 = XDefaultScreen(display)
+        let width: i32 = XDisplayWidth(display,screen)
+        let height: i32 = XDisplayHeight(display,screen)
+        if width <= 0i32 || height <= 0i32 { return "" }
+        return "{\"width\":${width},\"height\":${height},\"scale_factor\":1.0}"
+    }
+    let pixel: Pixel = Pixel { x:0i32,y:0i32 }
+    let mask: u32 = 0u32
+    if !query_pointer(display,XDefaultRootWindow(display),mut pixel,mut mask) { return "" }
+    let x: i32 = pixel.x
+    let y: i32 = pixel.y
+    "{\"source\":\"x11\",\"x\":${x},\"y\":${y}}"
+}

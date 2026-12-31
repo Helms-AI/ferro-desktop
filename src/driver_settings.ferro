@@ -1,0 +1,87 @@
+namespace desktop;
+
+// Named overrides stay in the connection's session table. Only default
+// settings may reach this private, separately identified database.
+pub fn settings_database(create: bool) -> Ptr {
+    let home: str = std.sys.Env.var("HOME")
+    if home.len() < 2u64 || home.byte(0u64) != 47u8 { return Ptr.null() }
+    let root: str = "${home}/.ferro-desktop"
+    if create && !private_trace_directory(root) { return Ptr.null() }
+    let db: Ptr = checked_database(root,"settings.sqlite3",create)
+    if db.is_null() { return db }
+    if !session_sql(db,"PRAGMA trusted_schema=OFF") || (create && !session_sql(db,"BEGIN IMMEDIATE")) {
+        let _ = sqlite3_close(db)
+        return Ptr.null()
+    }
+    let stmt: Ptr = prepare(db,"SELECT application_id,(SELECT COUNT(*) FROM sqlite_schema) FROM pragma_application_id")
+    if !stmt.is_null() {
+        let row: bool = sqlite3_step(stmt) == 100i32
+        let owned: bool = row && sqlite3_column_int(stmt,0i32) == 1178882886i32
+        let empty: bool = row && sqlite3_column_int(stmt,0i32) == 0i32 && sqlite3_column_int(stmt,1i32) == 0i32
+        let _ = sqlite3_finalize(stmt)
+        if owned { return db }
+        if create && empty && session_sql(db,"PRAGMA application_id=1178882886; CREATE TABLE defaults(setting TEXT PRIMARY KEY,value TEXT NOT NULL)") { return db }
+    }
+    let _ = sqlite3_close(db)
+    Ptr.null()
+}
+
+pub fn load_driver_settings(mut config: DriverConfig) {
+    let db: Ptr = settings_database(false)
+    if db.is_null() { return }
+    let stmt: Ptr = prepare(db,"SELECT setting,value FROM defaults WHERE setting IN ('max_elements','max_depth','timeout_ms','max_image_dimension','cursor.badges','image.format','image.quality') AND typeof(value)='text' AND length(CAST(value AS BLOB)) BETWEEN 1 AND 10 AND instr(value,char(0))=0")
+    if !stmt.is_null() {
+        while sqlite3_step(stmt) == 100i32 {
+            let key: str = Ptr.to_str(sqlite3_column_text(stmt,0i32))
+            let digits: str = Ptr.to_str(sqlite3_column_text(stmt,1i32))
+            if key == "image.format" {
+                if digits == "jpeg" { config.image.format = "jpeg" }
+                continue
+            }
+            if key == "cursor.badges" {
+                let mode: str = canonical_badge(digits)
+                if mode != "" { config.badges = mode }
+                continue
+            }
+            if digits.len() == 0u64 || digits_end(digits,0u64) != digits.len() { continue }
+            let n: u64 = decimal_digits(digits)
+            if key == "image.quality" && n > 0u64 && n <= 95u64 { config.image.quality = n }
+            else if key == "max_image_dimension" && n <= 4294967295u64 { config.maximum = n }
+            else if key == "max_elements" && n > 0u64 && n <= 2000u64 {
+                config.limits.nodes = n
+                config.saved.nodes = "${n}"
+            } else if key == "max_depth" && n > 0u64 && n <= 25u64 {
+                config.limits.depth = n
+                config.saved.depth = "${n}"
+            } else if key == "timeout_ms" && n >= 100u64 && n <= 120000u64 {
+                config.limits.timeout = n
+                config.saved.timeout = "${n}"
+            }
+        }
+        let _ = sqlite3_finalize(stmt)
+    }
+    let _ = sqlite3_close(db)
+}
+
+pub fn write_default(db: Ptr, key: str, value: str) -> bool {
+    if value == "" { return true }
+    let reset: bool = value == "default"
+    let sql: str = if reset { "DELETE FROM defaults WHERE setting=?" }
+        else { "INSERT OR REPLACE INTO defaults(setting,value) VALUES(?,?)" }
+    let stmt: Ptr = prepare(db,sql)
+    if stmt.is_null() { return false }
+    let ok: bool = bind_string(stmt,1i32,key) && (reset || bind_string(stmt,2i32,value)) && sqlite3_step(stmt) == 101i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}
+
+pub fn save_defaults(walk: SavedWalk, dimension: str, badge: str, image: ImageEdit) -> bool {
+    let db: Ptr = settings_database(true)
+    if db.is_null() { return false }
+    let committed: bool = write_default(db,"max_image_dimension",dimension) &&
+        write_default(db,"image.format",image.format) && write_default(db,"image.quality",image.quality) &&
+        write_default(db,"cursor.badges",badge) && write_default(db,"max_elements",walk.nodes) && write_default(db,"max_depth",walk.depth) &&
+        write_default(db,"timeout_ms",walk.timeout) && session_sql(db,"COMMIT")
+    let _ = sqlite3_close(db)
+    committed
+}

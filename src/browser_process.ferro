@@ -1,0 +1,112 @@
+namespace desktop;
+
+// Darwin posix_spawn owns only the two pipe ends on descriptors 3 and 4.
+// Do not pass the MCP client's handles, credentials or environment to Chrome.
+pub struct BrowserPair { pub host: i32, pub child: i32 }
+pub struct ChromeArguments {
+    pub command: Ptr, pub pipe: Ptr, pub root: Ptr, pub first_run: Ptr,
+    pub defaults: Ptr, pub apps: Ptr, pub updates: Ptr, pub keychain: Ptr,
+    pub background: Ptr, pub sync: Ptr, pub blank: Ptr, pub end: Ptr,
+}
+pub struct ChromeEnvironment { pub home: Ptr, pub path: Ptr, pub end: Ptr }
+
+extern fn socketpair(domain: i32, kind: i32, protocol: i32, mut pair: BrowserPair) -> i32
+extern fn posix_spawn_file_actions_init(mut actions: Ptr) -> i32
+extern fn posix_spawn_file_actions_destroy(mut actions: Ptr) -> i32
+extern fn posix_spawn_file_actions_adddup2(mut actions: Ptr, source: i32, dest: i32) -> i32
+extern fn posix_spawn_file_actions_addopen(mut actions: Ptr, dest: i32, name: Ptr, flags: i32, mode: u16) -> i32
+extern fn posix_spawnattr_init(mut attributes: Ptr) -> i32
+extern fn posix_spawnattr_destroy(mut attributes: Ptr) -> i32
+extern fn posix_spawnattr_setflags(mut attributes: Ptr, flags: i16) -> i32
+extern fn posix_spawn(mut pid: i32, executable: Ptr, mut actions: Ptr, mut attributes: Ptr, mut argv: ChromeArguments, mut env: ChromeEnvironment) -> i32
+extern fn waitpid(pid: i32, mut status: i32, options: i32) -> i32
+extern fn kill(pid: i32, signal: i32) -> i32
+@link_name("objc_msgSend")
+extern fn erase_profile(manager: Ptr, operation: Ptr, path: Ptr, error: Ptr) -> u8
+
+pub fn chrome_executable() -> str {
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+}
+
+pub fn chrome_spawn(profile: str, child: i32) -> i32 {
+    let command: str = chrome_executable()
+    let root: str = "--user-data-dir=${profile}"
+    let home: str = "HOME=${profile}"
+    let args: ChromeArguments = ChromeArguments {
+        command:command.as_cstr(), pipe:"--remote-debugging-pipe".as_cstr(), root:root.as_cstr(),
+        first_run:"--no-first-run".as_cstr(), defaults:"--no-default-browser-check".as_cstr(),
+        apps:"--disable-default-apps".as_cstr(), updates:"--disable-component-update".as_cstr(),
+        keychain:"--use-mock-keychain".as_cstr(), background:"--disable-background-networking".as_cstr(),
+        sync:"--disable-sync".as_cstr(), blank:"about:blank".as_cstr(), end:Ptr.null()
+    }
+    let env: ChromeEnvironment = ChromeEnvironment { home:home.as_cstr(), path:"PATH=/usr/bin:/bin".as_cstr(), end:Ptr.null() }
+    let attributes: Ptr = Ptr.null()
+    let actions: Ptr = Ptr.null()
+    if posix_spawnattr_init(mut attributes) != 0i32 { return 0i32 }
+    let pid: i32 = 0i32
+    let sink: Ptr = "/dev/null".as_cstr()
+    // POSIX_SPAWN_CLOEXEC_DEFAULT. Only the explicitly mapped fds survive.
+    if posix_spawnattr_setflags(mut attributes,16384i16) == 0i32 && posix_spawn_file_actions_init(mut actions) == 0i32 {
+        if posix_spawn_file_actions_addopen(mut actions,0i32,sink,0i32,0u16) == 0i32 &&
+           posix_spawn_file_actions_addopen(mut actions,1i32,sink,1i32,0u16) == 0i32 &&
+           posix_spawn_file_actions_addopen(mut actions,2i32,sink,1i32,0u16) == 0i32 &&
+           posix_spawn_file_actions_adddup2(mut actions,child,3i32) == 0i32 &&
+           posix_spawn_file_actions_adddup2(mut actions,3i32,4i32) == 0i32 {
+            if posix_spawn(mut pid,command.as_cstr(),mut actions,mut attributes,mut args,mut env) != 0i32 { pid = 0i32 }
+        }
+        let _ = posix_spawn_file_actions_destroy(mut actions)
+    }
+    let _ = posix_spawnattr_destroy(mut attributes)
+    pid
+}
+
+pub fn chrome_profile() -> str {
+    let buffer: str = buffer_of(1024u64)
+    let size: u64 = confstr(65537i32,buffer.as_cstr(),buffer.len())
+    if size < 2u64 || size > buffer.len() { return "" }
+    let root: str = Ptr.to_str(buffer.as_cstr())
+    let template: str = "${root}ferro-browser-XXXXXX"
+    let path: Ptr = mkdtemp(template.as_cstr())
+    if path.is_null() { return "" }
+    Ptr.to_str(path)
+}
+
+pub fn profile_identity(path: str) -> str {
+    let manager: Ptr = class_call("NSFileManager","defaultManager")
+    let state: Ptr = file_query(manager,selector("attributesOfItemAtPath:error:"),ns_string(path),Ptr.null())
+    if native_text(send_object(state,selector("fileType"))) != "NSFileTypeDirectory" ||
+       send_integer(dictionary_value(state,"NSFileOwnerAccountID"),selector("integerValue")).to_u32() != geteuid() { return "" }
+    let device: i64 = send_integer(dictionary_value(state,"NSFileSystemNumber"),selector("longLongValue"))
+    let inode: i64 = send_integer(dictionary_value(state,"NSFileSystemFileNumber"),selector("longLongValue"))
+    if inode == 0i64 { return "" }
+    "${device}:${inode}"
+}
+
+pub fn remove_chrome_profile(path: str, identity: str) -> bool {
+    if path == "" || identity == "" || profile_identity(path) != identity { return false }
+    erase_profile(class_call("NSFileManager","defaultManager"),selector("removeItemAtPath:error:"),ns_string(path),Ptr.null()) != 0u8
+}
+
+pub fn chrome_exited(pid: i32, deadline: u64) -> bool {
+    let status: i32 = 0i32
+    while true {
+        let result: i32 = waitpid(pid,mut status,1i32)
+        if result == pid { return true }
+        if result < 0i32 || monotonic_ms() >= deadline { break }
+        pause_ms(10u64)
+    }
+    false
+}
+
+pub fn stop_chrome(pid: i32, instance: str, fd: i32) -> bool {
+    if fd >= 0i32 { close_run_lease(fd) }
+    if pid <= 1i32 { return false }
+    if chrome_exited(pid,monotonic_ms()+300u64) { return true }
+    // A positive, unreaped child pid cannot be reassigned. Also compare
+    // the kernel process start time before either signal.
+    if instance == "" || process_instance(pid) != instance { return chrome_exited(pid,monotonic_ms()+100u64) }
+    let _ = kill(pid,15i32)
+    if chrome_exited(pid,monotonic_ms()+2000u64) { return true }
+    if process_instance(pid) == instance { let _ = kill(pid,9i32) }
+    chrome_exited(pid,monotonic_ms()+1000u64)
+}

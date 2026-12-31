@@ -110,9 +110,31 @@ class Disclosures(unittest.TestCase):
 
 
 class DisclosureProtocol(unittest.TestCase):
+    def test_field_stdin_preflight(self) -> None:
+        for raw in (b"private-marker\xff", b"private-marker\x00", b"x"*131073):
+            result = subprocess.run([BINARY,"set-value","@smissing:e1","--stdin"],input=raw,capture_output=True,timeout=4)
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],"INVALID_ARGS")
+            self.assertNotIn(b"private-marker",result.stdout+result.stderr)
+        for raw in (b"", b"x"*131072, b"line\r\n"):
+            result = subprocess.run([BINARY,"set-value","@smissing:e1","--stdin"],input=raw,capture_output=True,timeout=4)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"],"SNAPSHOT_NOT_FOUND")
+        for args in (["--stdin","other"],["other","--stdin"],["--stdin","--stdin"]):
+            result = subprocess.run([BINARY,"set-value","@smissing:e1",*args],input=b"",capture_output=True,timeout=4)
+            self.assertEqual(result.returncode,2)
+
+    def test_field_arguments(self) -> None:
+        token = "@smissing:e1"
+        for args in (["--timeout-ms=10"], ["hello","--timeout-ms=10","--timeout-ms=20"],
+                     ["hello","--timeout-ms=-1"], ["hello","trailing"]):
+            self.assertEqual(subprocess.run([BINARY,"set-value",token,*args],capture_output=True).returncode,2)
+        literal = subprocess.run([BINARY,"set-value",token,"--","--timeout-ms=10"],capture_output=True)
+        self.assertEqual(literal.returncode,1)
+        self.assertEqual(json.loads(literal.stdout)["command"],"set-value")
+
     def test_disclosure_timeout_schema(self) -> None:
         response = run_driver("mcp", stdin=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list"})+"\n")
-        for name in ("desktop_expand","desktop_collapse"):
+        for name in ("desktop_expand","desktop_collapse","desktop_focus","desktop_check","desktop_uncheck","desktop_toggle","desktop_click","desktop_clear","desktop_set_value"):
             tool = next(t for t in json.loads(response)["result"]["tools"] if t["name"] == name)
             self.assertEqual(tool["inputSchema"]["properties"]["timeout_ms"]["default"], 5000)
             for bad in (-1, True, 1.2, "50", None):
@@ -157,8 +179,15 @@ class NativeDisclosure(unittest.TestCase):
             p = subprocess.run([BINARY,"expand","--timeout-ms",ms,ref],capture_output=True,text=True,timeout=4)
             self.assertEqual(p.returncode,1)
             error = json.loads(p.stdout)["error"]
-            self.assertEqual(error["code"],"TIMEOUT")
-            self.assertEqual(error["details"]["kind"],"actionability_timeout")
+            self.assertEqual(error["code"],"ACTION_FAILED" if ms=="0" else "TIMEOUT")
+            details = error["details"]
+            if ms!="0":
+                self.assertEqual(details["kind"],"actionability_timeout")
+                self.assertGreaterEqual(details["elapsed_ms"],int(ms))
+                self.assertTrue(error["recovery"]["requires_fresh_snapshot"])
+                details = details["last_report"]["report"]
+            self.assertIn({"check":"enabled","status":"fail","reason":"live enabled state is false"},
+                          details["checks"])
             self.assertEqual(error["disposition"]["delivery"],"not_delivered")
             self.assertGreaterEqual(time.monotonic()-start, int(ms)/1000)
         revert = reference(tree, "disclosure", "Revert")

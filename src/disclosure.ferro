@@ -1,7 +1,44 @@
 namespace desktop;
 
-pub fn timed_ref_cli(command: str, start: u64, limit: u64, session: str) -> u8 {
-    let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
-    if !timed_ref_args(start,limit,mut args) { return help_error() }
-    print_result(cached_action(command,args.token,args.value,session))
+pub fn timed_ref_cli(command: str, start: u64, limit: u64, session: str, mut trace: AgentTrace) -> u8 {
+    let args: ControlArgs = control_args("","")
+    if !timed_ref_args(command,start,limit,mut args) { return help_error() }
+    let buffer: Ptr = if args.piped { field_buffer() } else { Ptr.null() }
+    let error: str = if args.piped { read_field_input(buffer,mut args) } else { "" }
+    let result: str = if error == "" { traced_cached_action(command,args,session,mut trace) } else { error }
+    if !buffer.is_null() { release_field_buffer(buffer) }
+    print_result(result)
+}
+
+pub fn field_buffer() -> Ptr {
+    if isatty(0i32) != 0i32 { return Ptr.null() }
+    CFAllocatorAllocate(Ptr.null(),131073i64,0u64)
+}
+pub fn release_field_buffer(buffer: Ptr) { CFAllocatorDeallocate(Ptr.null(),buffer) }
+pub fn field_read(output: Ptr, capacity: u64) -> i64 {
+    let slot: PipeBuffer = PipeBuffer { base: output, capacity: capacity }
+    readv(0i32,mut slot,1i32)
+}
+pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
+    let _ = copy_bytes(address_at(buffer,size),"".as_cstr(),1u64)
+    strnlen(buffer,size) == size && valid_capture_text(buffer)
+}
+
+pub fn message_buffer(capacity: u64) -> Ptr {
+    CFAllocatorAllocate(Ptr.null(),capacity.to_i64(),0u64)
+}
+
+pub fn message_utf8(bytes: Ptr, size: u64) -> bool {
+    let text: Ptr = CFStringCreateWithBytes(Ptr.null(),bytes,size.to_i64(),134217984u32,0u8)
+    if text.is_null() { return false }
+    CFRelease(text)
+    true
+}
+
+pub struct InputPoll { pub fd: i32, pub events: i16, pub revents: i16 }
+@link_name("poll")
+extern fn poll_input(mut item: InputPoll, count: u32, timeout: i32) -> i32
+pub fn message_ready(timeout: u64) -> bool {
+    let item: InputPoll = InputPoll { fd:0i32,events:1i16,revents:0i16 }
+    poll_input(mut item,1u32,timeout.to_i64().to_i32()) > 0i32
 }

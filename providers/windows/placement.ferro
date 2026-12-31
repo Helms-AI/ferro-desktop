@@ -1,0 +1,166 @@
+namespace desktop;
+
+extern fn strtod(bytes: Ptr, end: Ptr) -> f64
+extern fn GetAncestor(window: Ptr, flags: u32) -> Ptr
+extern fn IsZoomed(window: Ptr) -> i32
+extern fn SetWindowPos(window: Ptr, after: Ptr, x: i32, y: i32, width: i32, height: i32, flags: u32) -> i32
+
+pub fn placement_number(raw: str) -> f64 { strtod(raw.as_cstr(),Ptr.null()) }
+
+pub struct FrameTarget {
+    pub window: Ptr,
+    pub process: Ptr,
+    pub pid: u32,
+    pub generation: str,
+    pub cua: bool,
+}
+
+pub fn win_frame_target(target: FrameTarget) -> bool {
+    let window: Ptr = target.window
+    if target.generation == "" || win_instance(target.process) != target.generation { return false }
+    if GetAncestor(window,2u32).to_u64() != window.to_u64() || IsWindowVisible(window) == 0i32 { return false }
+    let cloak: u32 = 0u32
+    if DwmGetWindowAttribute(window,14u32,mut cloak,4u32) == 0i32 && cloak != 0u32 { return false }
+    if !target.cua { return GetWindowTextLengthW(window) > 0i32 && win_owner(window) == target.pid }
+    let wide: Ptr = LocalAlloc(0u32,196608u64)
+    if wide.is_null() { return false }
+    let utf8: Ptr = Ptr.from_u64(wide.to_u64()+65536u64)
+    let titled: bool = win_window_title(window,wide,utf8) != ""
+    let allowed: bool = titled || (win_untitled_allowed(window,wide,utf8) && !win_visible_rect(window,wide).is_null())
+    let _ = LocalFree(wide)
+    allowed && win_owner(window) == target.pid
+}
+
+pub fn win_visible_rect(window: Ptr, outer: Ptr) -> Ptr {
+    if GetWindowRect(window,outer) == 0i32 || win_bounds(outer) == "" { return Ptr.null() }
+    let visible: Ptr = Ptr.from_u64(outer.to_u64()+16u64)
+    if frame_attribute(window,9u32,visible,16u32) == 0i32 && win_bounds(visible) != "" { return visible }
+    outer
+}
+
+pub fn win_place_frame(target: FrameTarget, frame: ScreenRect, outer: Ptr) -> str {
+    let window: Ptr = target.window
+    if !win_frame_target(target) { return frame_error("window_not_found","No matching visible window") }
+    if IsIconic(window) != 0i32 { return frame_error("window_minimized","The window is minimized") }
+    if IsZoomed(window) != 0i32 { return frame_error("operation_failed","Restore the maximized window first") }
+    let visible: Ptr = win_visible_rect(window,outer)
+    if visible.is_null() { return frame_error("operation_failed","Cannot read window bounds") }
+    let before: str = win_bounds(visible)
+    let left: i64 = round_pixel(frame.x).to_i64()
+    let top: i64 = round_pixel(frame.y).to_i64()
+    let width: i64 = round_pixel(frame.width).to_i64()
+    let height: i64 = round_pixel(frame.height).to_i64()
+    let desired: str = pixel_bounds(left,top,width,height)
+    // SetWindowPos measures the outside of the invisible resize borders.
+    let x: i64 = left + win_number(outer,0u64) - win_number(visible,0u64)
+    let y: i64 = top + win_number(outer,4u64) - win_number(visible,4u64)
+    let w: i64 = left + width + win_number(outer,8u64) - win_number(visible,8u64) - x
+    let h: i64 = top + height + win_number(outer,12u64) - win_number(visible,12u64) - y
+    if x < -2147483648i64 || x > 2147483647i64 || y < -2147483648i64 || y > 2147483647i64 ||
+       w < 1i64 || w > 2147483647i64 || h < 1i64 || h > 2147483647i64 {
+        return frame_error("invalid_arguments","Window borders exceed the supported range")
+    }
+    if !win_frame_target(target) || IsIconic(window) != 0i32 || IsZoomed(window) != 0i32 {
+        return frame_error("window_not_found","Target changed before placement")
+    }
+    // SWP_NOACTIVATE | SWP_NOZORDER. Send once and only poll the readback.
+    let sent: i32 = SetWindowPos(window,Ptr.null(),x.to_i32(),y.to_i32(),w.to_i32(),h.to_i32(),20u32)
+    let deadline: u64 = GetTickCount64() + 320u64
+    let source: str = "DWM visible-frame bounds"
+    while true {
+        if !win_frame_target(target) { return frame_reply("unverifiable",source) }
+        let current: Ptr = win_visible_rect(window,outer)
+        let observed: str = if current.is_null() { "" } else { win_bounds(current) }
+        if observed == desired { return frame_reply("confirmed",source) }
+        if GetTickCount64() >= deadline {
+            if sent == 0i32 && observed == before { return frame_error("operation_failed","Windows rejected the frame request") }
+            return frame_reply(if observed == before { "suspected_noop" } else { "unverifiable" },source)
+        }
+        let _ = SleepEx(40u32,0i32)
+    }
+    frame_reply("unverifiable",source)
+}
+
+pub fn win_window_action(tool: str, raw: str) -> str {
+    let query: PlacementQuery = empty_placement()
+    if tool == "bring_to_front" {
+        if !parse_placement(raw,tool,mut query) { return frame_error("invalid_arguments","Provide pid and an optional window_id") }
+        if query.id == 0u32 {
+            let owner: i32 = query.pid
+            query.id = first_client_id(win_list_windows("{\"pid\":${owner}}"))
+            if query.id == 0u32 { return frame_error("window_not_found","No matching window") }
+        }
+    } else {
+        let invalid: str = read_pixel_frame(raw,mut query)
+        if invalid != "" { return invalid }
+    }
+    let pid: u32 = query.pid.to_u32()
+    let window: Ptr = Ptr.from_u64(query.id.to_u64())
+    if pid == GetCurrentProcessId() || win_owner(window) != pid { return frame_error("window_not_found","No matching window") }
+    let process: Ptr = OpenProcess(4096u32,0i32,pid)
+    if process.is_null() { return frame_error("operation_failed","Cannot verify process identity") }
+    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:win_instance(process),cua:true }
+    if tool == "bring_to_front" {
+        let receipt: str = win_bring_forward(target)
+        let _ = win_close(process)
+        return receipt
+    }
+    let outer: Ptr = LocalAlloc(0u32,32u64)
+    let result: str = frame_error("operation_failed","Cannot allocate frame storage")
+    if !outer.is_null() {
+        result = win_place_frame(target,query.frame,outer)
+        let _ = LocalFree(outer)
+    }
+    let _ = win_close(process)
+    result
+}
+
+extern fn SetForegroundWindow(window: Ptr) -> i32
+extern fn IsWindowEnabled(window: Ptr) -> i32
+
+pub fn win_focus_target(target: FrameTarget, wid: str, query: FocusSelector) -> str {
+    let window: Ptr = target.window
+    if !win_frame_target(target) { return focus_missing("") }
+    if IsIconic(window) != 0i32 || IsWindowEnabled(window) == 0i32 {
+        return win_error("focus-window","ACTION_NOT_SUPPORTED","Restore or enable the window first")
+    }
+    let before: FocusCandidates = select_focus(win_inventory("list-windows",query.app,wid),query)
+    if before.count != 1u64 || !win_frame_target(target) { return focus_missing("") }
+    // Windows controls foreground eligibility. Request once, then only observe.
+    if GetForegroundWindow().to_u64() != window.to_u64() {
+        let _ = SetForegroundWindow(window)
+    }
+    let deadline: u64 = GetTickCount64()+750u64
+    let confirmed: bool = false
+    while GetTickCount64() < deadline && win_frame_target(target) {
+        let sample: FocusCandidates = select_focus(win_inventory("list-windows",query.app,wid),query)
+        let current: str = sample.row
+        if sample.count != 1u64 || decode_target(member(current,"process_instance")) != target.generation { break }
+        let active: bool = member(current,"is_focused") == "true" && GetForegroundWindow().to_u64() == window.to_u64()
+        if confirmed && active && win_frame_target(target) {
+            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus-window\",\"data\":{\"focused\":${current}}}"
+        }
+        confirmed = active
+        let _ = SleepEx(50u32,0i32)
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Window focus did not settle\",\"disposition\":{\"delivery\":\"delivery_uncertain\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn win_focus_request(args: str) -> str {
+    let query: FocusSelector = FocusSelector { app:"",window:"",title:"" }
+    if !focus_selectors(args,mut query) { return win_error("focus-window","INVALID_ARGS","Provide --window-id, --app, or --title to identify the window") }
+    let rows: str = win_inventory("list-windows",query.app,"")
+    if rows == "" { return win_error("focus-window","ACTION_FAILED","Cannot read the window list") }
+    let matches: FocusCandidates = select_focus(rows,query)
+    if matches.count == 0u64 { return focus_missing("") }
+    if matches.count != 1u64 { return focus_ambiguity(matches) }
+    let wid: str = decode_target(member(matches.row,"id"))
+    let window: Ptr = Ptr.from_u64(decimal_digits(fragment(wid,2u64,wid.len())))
+    let pid: u32 = decimal_digits(member(matches.row,"pid")).to_u32()
+    let process: Ptr = OpenProcess(4096u32,0i32,pid)
+    if process.is_null() { return win_error("focus-window","ACTION_FAILED","Cannot verify process identity") }
+    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:decode_target(member(matches.row,"process_instance")),cua:false }
+    let result: str = win_focus_target(target,wid,query)
+    let _ = win_close(process)
+    result
+}

@@ -3,26 +3,22 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.54.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.220.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
 
-pub enum Operation { Version, Permissions, ListApps, ListWindows, ListDisplays }
+pub enum Operation { Version, Permissions, ListDisplays }
 
 pub fn operation_result(operation: Operation, query: str) -> str {
     let command: str = match operation {
         .Version => "version",
         .Permissions => "permissions",
-        .ListApps => "list-apps",
-        .ListWindows => "list-windows",
         .ListDisplays => "list-displays",
     }
     let data: str = match operation {
         .Version => { return version_envelope() },
         .Permissions => permission_data(),
-        .ListApps => apps_data(query),
-        .ListWindows => windows_data(query),
         .ListDisplays => displays_data(),
     }
     if data == "" && command == "list-displays" { return reference_error(command, "APP_UNRESPONSIVE", "Cannot read active display modes") }
@@ -64,6 +60,35 @@ pub fn main() -> u8 {
     if named && !valid_session(session) {
         return print_result(reference_error("session", "INVALID_ARGS", "Session names require 1-64 ASCII letters, digits, underscores or hyphens"))
     }
+    if !named && command != "mcp" && command != "version" && command != "call" {
+        session = std.sys.Env.var("AGENT_DESKTOP_SESSION")
+        if session != "" && !valid_session(session) { return print_result(lifecycle_error("Invalid active session ID")) }
+    }
+    let trace: AgentTrace = new_agent_trace(session,command)
+    if command != "version" && command != "mcp" && session.len() >= 9u64 && fragment(session,0u64,5u64) == "run-s" {
+        let binding: AgentRunScope = agent_run_scope(session,mut trace)
+        if !binding.available { return print_result(lifecycle_storage_error()) }
+        let ending: bool = command == "session" && start < limit && std.sys.Env.raw_arg(start) == "end"
+        if binding.ended && !ending { return print_result(reference_error(command,"INVALID_ARGS","Session '${session}' has ended")) }
+        if binding.trace && !binding.ended && traceable_command(command) && !begin_trace(mut trace) {
+            return print_result(reference_error(command,"INTERNAL","Cannot start the command trace"))
+        }
+        session = binding.key
+    }
+    let result: u8 = dispatch_cli(command,start,limit,count,session,headed,mut trace)
+    if trace.lease >= 0i32 { finish_trace(trace,result) }
+    result
+}
+
+pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: str, headed: bool, mut trace: AgentTrace) -> u8 {
+    if !headed && command == "session" { return print_result(agent_session_command(start,limit,trace.id)) }
+    if !headed && command == "trace" { return print_result(trace_show_command(start,limit,trace)) }
+    if command == "hover" { return print_result(hover_cli(start,limit,headed)) }
+    if command == "drag" { return print_result(drag_cli(start,limit,headed)) }
+    if command == "key-down" || command == "key-up" { return print_result(key_hold_cli(command,start,limit)) }
+    if command == "mouse-wheel" || command == "mouse-click" || command == "mouse-down" || command == "mouse-up" { return print_result(pointer_cli(command,start,limit,headed)) }
+    if command == "dismiss-all-notifications" { return print_result(bulk_notification_cli(start,limit,headed)) }
+    if command == "notification-action" || command == "dismiss-notification" { return print_result(notification_action_cli(command,start,limit,headed)) }
     if headed { enable_headed_feedback() }
     if command == "highlight" {
         if count < 2u64 || count > 33u64 { return help_error() }
@@ -84,8 +109,24 @@ pub fn main() -> u8 {
     }
     let visible_action: bool = command == "click" || command == "focus" || command == "set-value" || command == "scroll-to" || command == "scroll"
     if headed && command != "mcp" && !visible_action { return help_error() }
-    if command == "call" || is_inventory(command) { return cua_cli(start, limit, command, session) }
-    if command == "mcp" && count == 2u64 && std.sys.Env.raw_arg(start) == "--legacy-mcp" { return serve(session, true, false) }
+    if command == "clipboard-get" || command == "clipboard-set" || command == "clipboard-clear" {
+        return clipboard_cli(command, start, limit, session)
+    }
+    if command == "call" || command == "clipboard_read" || command == "clipboard_write" || is_inventory(command) { return cua_cli(start, limit, command, session) }
+    if command == "mcp" && (count == 2u64 || count == 3u64) && std.sys.Env.raw_arg(start) == "--packed-mcp" {
+        let refs: References = empty_refs()
+        if count == 3u64 && std.sys.Env.raw_arg(start+1u64) != "--allow-foreground" { return help_error() }
+        // Saved preview defaults belong to this connection, even across app selections.
+        let config: DriverConfig = driver_config()
+        refs.packed.image = config.image
+        refs.packed.enabled = true
+        refs.packed.allow_focus = count == 3u64
+        return serve_connection(session,false,false,mut refs)
+    }
+    if command == "mcp" && count == 2u64 && std.sys.Env.raw_arg(start) == "--text-only" {
+        return serve_desktop(session,true,false,true)
+    }
+    if command == "mcp" && count == 2u64 && std.sys.Env.raw_arg(start) == "--legacy-mcp" { return serve_desktop(session,true,false,false) }
     if command == "list-surfaces" {
         if count == 1u64 { return print_result(surface_report("")) }
         let option: str = std.sys.Env.raw_arg(start)
@@ -97,34 +138,36 @@ pub fn main() -> u8 {
         }
         return help_error()
     }
+    if command == "list-notifications" { return print_result(notification_cli(start,limit)) }
+    if command == "list-windows" || command == "list-apps" { return inventory_cli(command,start,limit) }
+    if command == "focus-window" { return print_result(focus_request(focus_cli_arguments(start,limit))) }
+    if state_command(command) || command == "move-window" || command == "resize-window" { return placement_cli(command,start,limit) }
     if command == "screenshot" { return screenshot_cli(start, limit) }
     if command == "wait" { return wait_cli(start, limit, session) }
     if command == "snapshot" || command == "find" { return snapshot_cli(start, limit, session, command == "find") }
     if command == "scroll" { return scroll_cli(start,limit,session) }
-    if disclosure_command(command) || command == "scroll-to" { return timed_ref_cli(command, start, limit, session) }
-    if count == 2u64 && (choice_command(command) || command == "get" || command == "is" || command == "clear" || command == "click" || command == "focus") {
-        return print_result(cached_action(command, std.sys.Env.raw_arg(start), "", session))
-    }
-    if count == 4u64 && (command == "get" || command == "is") && std.sys.Env.raw_arg(start + 1u64) == "--property" {
-        return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 2u64), session))
-    }
-    if count == 3u64 && command == "set-value" {
-        return print_result(cached_action(command, std.sys.Env.raw_arg(start), std.sys.Env.raw_arg(start + 1u64), session))
+    if timed_reference(command) { return timed_ref_cli(command, start, limit, session,mut trace) }
+    if command == "get" || command == "is" {
+        let args: ControlArgs = control_args("","")
+        if !read_args(start,limit,command == "get",mut args) {
+            if command == "get" {
+                let _ = print_result(reference_error(command,"INVALID_ARGS","Expected a reference with optional --property and --timeout-ms"))
+                return 2u8
+            }
+            return help_error()
+        }
+        if command == "get" && timed_ref_budget(args.timeout) > 86400000u64 {
+            return print_result(inventory_deadline_error(command,timed_ref_budget(args.timeout),0u64))
+        }
+        return print_result(traced_cached_action(command,args,session,mut trace))
     }
     if count == 1u64 {
         if command == "mcp" && headed { return headed_server(session) }
-        if command == "mcp" { return serve(session, false, false) }
-        if command == "list-apps" { return run_cli(Operation.ListApps, "") }
+        if command == "mcp" { return serve_desktop(session,false,false,false) }
         if command == "list-displays" { return run_cli(Operation.ListDisplays, "") }
         if command == "version" { return run_cli(Operation.Version, "") }
-        if command == "status" { return print_result(status_envelope(session, false, empty_refs())) }
+        if command == "status" { return print_result(scoped_status(session,trace.id,trace.segment != "",false,empty_refs())) }
         if command == "permissions" { return run_cli(Operation.Permissions, "") }
-    }
-    if count == 3u64 && std.sys.Env.raw_arg(start) == "--app" {
-        let app: str = std.sys.Env.raw_arg(start + 1u64)
-        if command == "list-apps" { return run_cli(Operation.ListApps, app) }
-        if command == "list-windows" && app == "" { return help_error() }
-        if command == "list-windows" { return run_cli(Operation.ListWindows, app) }
     }
     help_error()
 }

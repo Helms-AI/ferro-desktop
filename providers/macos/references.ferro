@@ -11,8 +11,14 @@ extern fn sleep_for(thread: Ptr, selector: Ptr, seconds: f64)
 
 // One live snapshot per connection. A native element never crosses into another client.
 pub struct References {
+    pub browsers: Ptr,
+    pub browser_host: bool,
     // Owned by serve. Replacing a native selection preserves the connection history.
     pub history: Ptr,
+    pub sessions: StdioSessions,
+    pub packed: PackedSelection,
+    pub text_only: bool,
+    pub use_capture_tool: bool,
     pub limits: TreeLimits,
     pub tokens: str,
     pub revision: str,
@@ -26,10 +32,14 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { browsers:Ptr.null(),browser_host:false,packed:PackedSelection { enabled:false,allow_focus:false,pid:0i32,instance:"",window:0i64,views:0u64,inventory:"",frame:Ptr.null(),width:0u64,image:default_image_settings(),listed:false },text_only:false,use_capture_tool:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
+    if !refs.packed.frame.is_null() {
+        CFRelease(refs.packed.frame)
+        refs.packed.frame = Ptr.null()
+    }
     if !refs.entries.is_null() {
         let i: i64 = 0i64
         while i < CFArrayGetCount(refs.entries) {
@@ -69,6 +79,21 @@ pub fn reference_error(command: str, code: str, message: str) -> str {
 }
 
 pub fn same_window(refs: References, element: Ptr) -> bool {
+    let status: i32 = 0i32
+    check_window_binding(refs,element,mut status)
+}
+
+pub fn confirm_target_window(refs: References, element: Ptr) -> bool {
+    let status: i32 = 0i32
+    let matched: bool = check_window_binding(refs,element,mut status)
+    // kAXErrorCannotComplete can reflect a temporary transport failure.
+    // Repeat only the read, including all owner and root checks.
+    if status != -25204i32 { return matched }
+    check_window_binding(refs,element,mut status)
+}
+
+pub fn check_window_binding(refs: References, element: Ptr, mut status: i32) -> bool {
+    status = 0i32
     let owner: WindowSelection = refs.owner
     if application_menu(refs.surface) {
         if process_instance(owner.pid) != owner.instance { return false }
@@ -84,7 +109,7 @@ pub fn same_window(refs: References, element: Ptr) -> bool {
     let same: bool = !root.is_null() && CFEqual(root, refs.root) != 0u8
     CFRelease(windows)
     if !same { return false }
-    let parent: Ptr = ax_copy(element, "AXWindow", AXUIElementGetTypeID())
+    let parent: Ptr = copy_attribute(element,"AXWindow",AXUIElementGetTypeID(),mut status)
     if parent.is_null() { return false }
     let bound: bool = CFEqual(parent, refs.root) != 0u8
     CFRelease(parent)
@@ -100,6 +125,61 @@ pub struct Target {
 
 pub fn empty_target() -> Target {
     Target { element: Ptr.null(), role: "", label: "", path: "" }
+}
+
+// Revalidate a live reference after checking its owning window. Fetch only
+// identity attributes, never child lists or field values. Keep the enabled
+// check separate immediately before delivery.
+pub fn control_attributes(element: Ptr) -> Ptr {
+    let role: Ptr = ns_string("AXRole")
+    let subrole: Ptr = ns_string("AXSubrole")
+    let title: Ptr = ns_string("AXTitle")
+    let description: Ptr = ns_string("AXDescription")
+    if role.is_null() || subrole.is_null() || title.is_null() || description.is_null() { return Ptr.null() }
+    let keys: Ptr = CFArrayCreateMutable(Ptr.null(),4i64,Ptr.null())
+    if keys.is_null() { return Ptr.null() }
+    CFArrayAppendValue(keys,role)
+    CFArrayAppendValue(keys,subrole)
+    CFArrayAppendValue(keys,title)
+    CFArrayAppendValue(keys,description)
+    let slot: str = buffer_of(8u64)
+    let status: i32 = AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr())
+    CFRelease(keys)
+    if status != 0i32 { return Ptr.null() }
+    let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
+    if values.is_null() { return Ptr.null() }
+    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != 4i64 ||
+        optional_text(CFArrayGetValueAtIndex(values,0i64)) == "" ||
+        !optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFStringGetTypeID()) ||
+        !optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFStringGetTypeID()) ||
+        !optional_attribute(CFArrayGetValueAtIndex(values,3i64),CFStringGetTypeID()) {
+        CFRelease(values)
+        return Ptr.null()
+    }
+    values
+}
+
+pub fn control_identity(element: Ptr) -> NodeIdentity {
+    let values: Ptr = control_attributes(element)
+    if !values.is_null() {
+        let identity: NodeIdentity = NodeIdentity {
+            role:optional_text(CFArrayGetValueAtIndex(values,0i64)),
+            subrole:optional_text(CFArrayGetValueAtIndex(values,1i64)),
+            title:optional_text(CFArrayGetValueAtIndex(values,2i64)),
+            description:optional_text(CFArrayGetValueAtIndex(values,3i64)),
+        }
+        CFRelease(values)
+        return identity
+    }
+    // A short or unsupported batch cannot establish that a field is safe.
+    let status: i32 = 0i32
+    let kind: Ptr = copy_attribute(element,"AXSubrole",CFStringGetTypeID(),mut status)
+    if kind.is_null() && !optional_ax_absence(status) {
+        return NodeIdentity { role:"",subrole:"",title:"",description:"" }
+    }
+    let raw: str = optional_text(kind)
+    if !kind.is_null() { CFRelease(kind) }
+    NodeIdentity { role:ax_text(element,"AXRole"),subrole:raw,title:ax_text(element,"AXTitle"),description:ax_text(element,"AXDescription") }
 }
 
 pub fn resolve_target(refs: References, command: str, token: str, mut target: Target) -> str {
@@ -122,10 +202,20 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
     let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 2i64))
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
-    if !same_window(refs, element) || accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
-        return reference_error(command, "STALE_REF", "The target or window changed")
+    if !confirm_target_window(refs, element) { return reference_error(command, "STALE_REF", "The target or window changed") }
+    let label: str = ""
+    if command == "get" || command == "focus" || command == "set-value" || command == "clear" {
+        let identity: NodeIdentity = control_identity(element)
+        if identity.role == "" || identity.role == "AXSecureTextField" || identity.subrole == "AXSecureTextField" || normalized_role(identity.role,identity.subrole) != role {
+            return reference_error(command, "STALE_REF", "The target or window changed")
+        }
+        label = accessible_name(identity.subrole,identity.title,identity.description)
+    } else {
+        if accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
+            return reference_error(command, "STALE_REF", "The target or window changed")
+        }
+        label = node_name(element, ax_text(element, "AXSubrole"))
     }
-    let label: str = node_name(element, ax_text(element, "AXSubrole"))
     if label == "" && role == "statictext" { label = ax_text(element, "AXValue") }
     if label != native_text(original) { return reference_error(command, "STALE_REF", "The control label changed") }
     target.element = element
@@ -135,7 +225,8 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     ""
 }
 
-pub fn resolve_control(refs: References, command: str, token: str, input: str, require_visible: bool) -> str {
+pub fn resolve_control(refs: References, command: str, token: str, input: str, policy: LeaseStats) -> str {
+    let end: u64 = if policy.remaining > 0u64 { monotonic_ms() + policy.remaining } else { 0u64 }
     let target: Target = empty_target()
     let error: str = resolve_target(refs, command, token, mut target)
     if error != "" { return error }
@@ -148,6 +239,7 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, r
     if command == "scroll" { return directional_scroll(refs,element,role,input) }
     if command == "scroll-to" { return mac_scroll(refs,element) }
     if disclosure_command(command) {
+        if inventory_expired(policy.disclosure_end) { return disclosure_expired(command) }
         if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
             return reference_error(command, "ACTION_NOT_SUPPORTED", "This control does not support expansion")
         }
@@ -161,23 +253,50 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, r
     if !disclosure_command(command) && !choice_command(command) && command != "focus" && ((command != "click" && !editing) || editing != (role == "textfield")) {
         return reference_error(command, "INVALID_ARGS", "Unsupported operation")
     }
-    let enabled: Ptr = ax_copy(element, "AXEnabled", CFBooleanGetTypeID())
+    let status: i32 = 0i32
+    let enabled: Ptr = copy_attribute(element,"AXEnabled",CFBooleanGetTypeID(),mut status)
+    // Retry a transient read once under the same lease, before any input.
+    // Recheck the owning window, field identity and secure subrole first.
+    let recovering: bool = editing && status == -25204i32 && monotonic_ms() < end
+    if recovering {
+        let failure: str = resolve_target(refs,command,token,mut target)
+        if failure != "" { return failure }
+        if monotonic_ms() < end {
+            enabled = copy_attribute(element,"AXEnabled",CFBooleanGetTypeID(),mut status)
+        }
+    }
     if enabled.is_null() { return reference_error(command, "STALE_REF", "Cannot confirm control state") }
     let ready: bool = CFBooleanGetValue(enabled) != 0u8
     CFRelease(enabled)
+    if !ready && command == "focus" { return reference_error(command,"ACTION_NOT_SUPPORTED","The disabled control does not support focus") }
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
-    if require_visible && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
-    let panel: Ptr = control_feedback(refs.owner, element)
-    let result: str = deliver_control(element, role, command, input, editing)
+    if policy.bounded && command != "focus" && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
+    // A background focus has no pointer glide. Drawing its confirmation
+    // before delivery can spend the entire deadline creating the first panel.
+    let after_focus: bool = command == "focus" && policy.bounded && dictionary_value(headed_settings(),"ferro.desktop.headed").is_null()
+    let panel: Ptr = if after_focus { Ptr.null() } else { control_feedback(refs.owner,element) }
+    let result: str = if command == "focus" && policy.bounded {
+        focus_until(element,false,end)
+    } else if recovering {
+        let now: u64 = monotonic_ms()
+        if now >= end { reference_error(command,"TIMEOUT","Edit deadline expired before delivery") }
+        else { write_field(element,input,command,end-now) }
+    } else if editing && policy.bounded {
+        write_field(element,input,command,policy.remaining)
+    } else if disclosure_command(command) {
+        apply_disclosure(element,role,command,policy.disclosure_end)
+    } else { deliver_control(element,role,command,input,editing) }
+    if after_focus && member(result,"ok") == "true" && confirm_target_window(refs,element) {
+        panel = control_feedback(refs.owner,element)
+    }
     finish_feedback(panel)
     result
 }
 
 pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editing: bool) -> str {
-    if disclosure_command(command) { return apply_disclosure(element, role, command) }
     if choice_command(command) { return apply_choice(element, role, command) }
     if command == "focus" { return focus_control(element) }
-    if editing { return write_field(element, input, command) }
+    if editing { return write_field(element, input, command, timed_ref_budget("")) }
     let status: i32 = AXUIElementPerformAction(element, ns_string("AXPress"))
     if status != 0i32 {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"click\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not confirm AXPress delivery\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
@@ -185,26 +304,68 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"AXPress\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
 }
 
-pub fn control_result(refs: References, command: str, token: str, input: str) -> str {
+// Both connection-local and restored references spend one operation budget.
+pub fn live_property(refs: References, args: ControlArgs, deadline: u64) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let target: Target = empty_target()
+    let result: str = resolve_target(refs,"get",args.token,mut target)
+    if result == "" && !inventory_expired(deadline) {
+        if limit_ax_read(target.element,deadline) {
+            result = if args.value == "text-styles" { read_styles(target.element,args,deadline) }
+                else { read_property(target.element,target.role,target.label,args.token,args.value) }
+            let _ = fd_ax_timeout(target.element,0.0)
+        } else { result = reference_error("get","TIMEOUT","Cannot budget the live read") }
+    }
+    objc_autoreleasePoolPop(pool)
+    if inventory_expired(deadline) && member(member(result,"error"),"code") != "\"PERM_DENIED\"" {
+        return reference_error("get","TIMEOUT","Property read timed out")
+    }
+    result
+}
+
+pub fn control_result(refs: References, command: str, args: ControlArgs) -> str {
+    let invalid: str = mac_property_error(command,args)
+    if invalid != "" { return invalid }
+    if command == "get" { return live_property(refs,args,monotonic_ms() + timed_ref_budget(args.timeout)) }
+    let token: str = args.token
+    let input: str = args.value
     if command == "scroll" {
         let request: RefAction = RefAction { command: command, token: token, input: input, budget: timed_ref_budget(member(input,"timeout_ms")) }
         return execute_semantic(refs,request,command)
     }
     if command == "scroll-to" {
-        let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(input) }
+        let request: RefAction = RefAction { command: command, token: token, input: "", budget: timed_ref_budget(args.timeout) }
         return execute_semantic(refs,request,command)
     }
+    if waits_for_enablement(command) {
+        let budget: u64 = timed_ref_budget(args.timeout)
+        let end: u64 = monotonic_ms() + budget
+        // Preserve the existing default lease and visibility policy. Only
+        // pre-delivery enablement uses the default five-second budget.
+        let stats: LeaseStats = LeaseStats { bounded:args.timeout != "",remaining:budget,conflicts:0u64,held:0u64,disclosure_end:0u64 }
+        loop {
+            let result: str = measured_control(refs,command,token,input,false,"",Ptr.null(),mut stats)
+            if !disabled_before_delivery(result) { return result }
+            let now: u64 = monotonic_ms()
+            if now >= end { return disabled_deadline(command,budget,end) }
+            pause_ms(if end-now < 25u64 { end-now } else { 25u64 })
+            let next: u64 = monotonic_ms()
+            if next >= end { return disabled_deadline(command,budget,end) }
+            stats.remaining = end-next
+        }
+    }
+    if command == "focus" {
+        let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(args.timeout),conflicts:0u64,held:0u64,disclosure_end:0u64 }
+        return measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)
+    }
     if disclosure_command(command) {
-        let pool: Ptr = objc_autoreleasePoolPush()
-        let error: str = wait_disclosure(refs, command, token, input)
-        objc_autoreleasePoolPop(pool)
-        if error != "" { return error }
+        return disclose_until(refs,command,args,disclosure_deadline(args.timeout))
     }
     guarded_control(refs, command, token, input, false, "", Ptr.null())
 }
 
 pub fn guarded_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr) -> str {
-    let stats: LeaseStats = LeaseStats { bounded: false, remaining: 1500u64, conflicts: 0u64, held: 0u64 }
+    let stats: LeaseStats = LeaseStats { bounded: false, remaining: 1500u64, conflicts: 0u64, held: 0u64, disclosure_end: 0u64 }
     measured_control(refs, command, token, input, check_current, session, history, mut stats)
 }
 
@@ -213,17 +374,19 @@ pub struct LeaseStats {
     pub remaining: u64,
     pub conflicts: u64,
     pub held: u64,
+    pub disclosure_end: u64,
 }
 
 pub fn measured_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr, mut stats: LeaseStats) -> str {
     // Serialize mutations across local clients. Resolve again under the lease before delivery.
     let lease: Ptr = Ptr.null()
     if command != "get" && command != "is" {
-        lease = open_private_db("ferro-desktop-actions-v1.sqlite3", true, if stats.bounded { 0i32 } else { 1500i32 })
+        let bounded_lease: bool = stats.bounded || disclosure_command(command)
+        lease = open_private_db("ferro-desktop-actions-v1.sqlite3", true, if bounded_lease { 0i32 } else { 1500i32 })
         if lease.is_null() { return reference_error(command, "INTERNAL", "Cannot open the interaction lease") }
         let started: u64 = monotonic_ms()
         let status: i32 = sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null())
-        while stats.bounded && (status == 5i32 || status == 6i32) && monotonic_ms() - started < stats.remaining {
+        while bounded_lease && !inventory_expired(stats.disclosure_end) && (status == 5i32 || status == 6i32) && monotonic_ms() - started < stats.remaining {
             stats.conflicts = stats.conflicts + 1u64
             wait_pause(started, stats.remaining)
             status = sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null())
@@ -236,9 +399,11 @@ pub fn measured_control(refs: References, command: str, token: str, input: str, 
     }
     let pool: Ptr = objc_autoreleasePoolPush()
     let acquired: u64 = monotonic_ms()
-    let result: str = if check_current && !current_tokens(session, refs, history) {
+    let result: str = if inventory_expired(stats.disclosure_end) {
+        disclosure_expired(command)
+    } else if check_current && !current_tokens(session, refs, history) {
         reference_error(command, "STALE_REF", "A newer snapshot replaced these tokens")
-    } else { resolve_control(refs, command, token, input, stats.bounded) }
+    } else { resolve_control(refs, command, token, input, stats) }
     objc_autoreleasePoolPop(pool)
     stats.held = monotonic_ms() - acquired
     // Closing rolls back the empty transaction. No state or action payload is stored.
@@ -246,17 +411,34 @@ pub fn measured_control(refs: References, command: str, token: str, input: str, 
     result
 }
 
-pub fn write_field(element: Ptr, input: str, command: str) -> str {
+pub fn write_field(element: Ptr, input: str, command: str, budget: u64) -> str {
+    // Once delivered, only read back the value. A slow native call must
+    // not start another verification or trigger a second write.
+    let deadline: u64 = monotonic_ms() + budget
     let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXValue"), ns_string(input))
     let verified: bool = false
     let attempt: u64 = 0u64
-    while status == 0i32 && attempt < 25u64 {
-        if ax_text(element, "AXValue") == input { verified = true; break }
-        sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
+    while status == 0i32 && attempt < 25u64 && monotonic_ms() < deadline {
+        // Missing AXValue cannot prove a successful clear.
+        let value: Ptr = ax_copy(element,"AXValue",CFStringGetTypeID())
+        if !value.is_null() {
+            verified = native_text(value) == input && monotonic_ms() < deadline
+            CFRelease(value)
+            if verified { break }
+        }
         attempt = attempt + 1u64
+        let now: u64 = monotonic_ms()
+        if now >= deadline || attempt >= 25u64 { break }
+        // Keep the first retry responsive. Spread later reads across the
+        // remaining budget so a delayed update can appear before the cap.
+        let interval: u64 = (deadline-now)/(26u64-attempt)
+        // A long enablement timeout must not stall readback under the lease.
+        let ceiling: u64 = if attempt == 1u64 { 10u64 } else { 50u64 }
+        pause_ms(if interval > ceiling { ceiling } else if interval == 0u64 { 1u64 } else { interval })
     }
     if !verified {
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+        let delivery: str = if status == 0i32 { "delivered_unverified" } else { "unknown" }
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify field value\",\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
     }
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
 }
@@ -265,25 +447,82 @@ pub fn write_field(element: Ptr, input: str, command: str) -> str {
 extern fn flag_object(obj: Ptr, sel: Ptr, flag: u8) -> Ptr
 
 pub fn focus_control(element: Ptr) -> str {
+    focus_receipt(element,false)
+}
+
+extern fn AXUIElementGetPid(element: Ptr, mut pid: i32) -> i32
+
+pub fn verified_focus() -> str {
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+}
+
+// Some controls delegate editing to a child while their own AXFocused stays false.
+pub fn observed_focus(target: Ptr, end: u64) -> bool {
+    let pid: i32 = 0i32
+    if AXUIElementGetPid(target,mut pid) != 0i32 || pid <= 0i32 { return false }
+    let app: Ptr = AXUIElementCreateApplication(pid)
+    if app.is_null() { return false }
+    if end != 0u64 && monotonic_ms() >= end { CFRelease(app); return false }
+    let current: Ptr = ax_copy(app,"AXFocusedUIElement",AXUIElementGetTypeID())
+    CFRelease(app)
+    let depth: u64 = 0u64
+    while !current.is_null() {
+        if end != 0u64 && monotonic_ms() >= end { CFRelease(current); return false }
+        let matched: bool = CFEqual(current,target) != 0u8
+        if matched || depth == 2u64 {
+            CFRelease(current)
+            return matched
+        }
+        let parent: Ptr = ax_copy(current,"AXParent",AXUIElementGetTypeID())
+        CFRelease(current)
+        current = parent
+        depth = depth + 1u64
+    }
+    false
+}
+
+pub fn focus_receipt(element: Ptr, allow_unverified: bool) -> str {
+    focus_until(element,allow_unverified,monotonic_ms()+timed_ref_budget(""))
+}
+
+pub fn focus_until(element: Ptr, allow_unverified: bool, end: u64) -> str {
+    // Zero permits a single attempt with immediate verification and no polling.
+    if end != 0u64 && monotonic_ms() >= end { return reference_error("focus","TIMEOUT","Focus deadline expired before delivery") }
     let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()), selector("numberWithBool:"), 1u8)
     let status: i32 = AXUIElementSetAttributeValue(element, ns_string("AXFocused"), flag)
     let attempt: u64 = 0u64
-    while status == 0i32 && attempt < 25u64 {
+    while status == 0i32 && attempt < 25u64 && (end == 0u64 || monotonic_ms() < end) {
         let focus: Ptr = ax_copy(element, "AXFocused", CFBooleanGetTypeID())
         if !focus.is_null() {
             let focused: bool = CFBooleanGetValue(focus) != 0u8
             CFRelease(focus)
-            if focused {
-                return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"}}}"
+            if focused && (end == 0u64 || monotonic_ms() < end) {
+                return verified_focus()
             }
         }
+        if attempt == 0u64 && (end == 0u64 || monotonic_ms() < end) && observed_focus(element,end) {
+            return verified_focus()
+        }
+        if end == 0u64 || monotonic_ms()+10u64 >= end { break }
         sleep_for(objc_getClass("NSThread".as_cstr()), selector("sleepForTimeInterval:"), 0.01)
         attempt = attempt + 1u64
+    }
+    if (status == -25200i32 || status == -25204i32) && (end == 0u64 || monotonic_ms() < end) && observed_focus(element,end) {
+        return verified_focus()
+    }
+    if allow_unverified && status == 0i32 {
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
     }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Could not verify focus\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
 }
 
 pub fn close_connection(mut refs: References) {
+    if !refs.browsers.is_null() {
+        let _ = sweep_browsers(refs,true)
+        CFRelease(refs.browsers)
+        refs.browsers = Ptr.null()
+    }
+    if !refs.sessions.db.is_null() { let _ = sqlite3_close(refs.sessions.db) }
     if !refs.history.is_null() { let _ = sqlite3_close(refs.history) }
     discard(mut refs)
 }

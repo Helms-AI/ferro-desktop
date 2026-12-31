@@ -15,7 +15,7 @@ pub fn initialize(request: RequestContext, params: str) -> str {
 }
 
 
-pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut refs: References) -> str {
+pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut refs: References, mut delays: DelayQueue) -> str {
     let start: u64 = whitespace(line, 0u64)
     if whitespace(line, value_end(line, start, 0u64)) != line.len() {
         return rpc_error("null", 32700u32, "Parse error")
@@ -25,6 +25,11 @@ pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut ref
     let method: str = member(line, "method")
     if member(line, "jsonrpc") != "\"2.0\"" || method.len() == 0u64 || method.byte(0u64) != 34u8 {
         return rpc_error("null", 32600u32, "Invalid request")
+    }
+    if !legacy && method == "\"notifications/cancelled\"" {
+        let cancel: str = member(line,"params")
+        if unique_routing(cancel) { cancel_delay(member(cancel,"requestId"),mut delays) }
+        return ""
     }
     if id.len() == 0u64 { return "" }
     let first: u8 = id.byte(0u64)
@@ -41,19 +46,34 @@ pub fn handle_frame(line: str, session: str, legacy: bool, headed: bool, mut ref
     if method == "\"server/discover\"" { return discover(request) }
     if method == "\"ping\"" { return rpc_result(request, "{}") }
     if method == "\"initialize\"" { return initialize(request, params) }
+    let profile: str = profile_response(request,method,params,mut refs)
+    if profile != "" { return profile }
     if method == "\"tools/list\"" {
         return rpc_result(request, tool_catalog(legacy))
     }
-    if method == "\"tools/call\"" { return call_tool(request, params, mut refs) }
+    if method == "\"tools/call\"" {
+        if legacy { return call_tool(request, params, mut refs) }
+        return schedule_call(request,params,mut refs,mut delays)
+    }
     rpc_error(id, 32601u32, "Method not found")
 }
 
 pub fn serve(session: str, legacy: bool, headed: bool) -> u8 {
     let refs: References = empty_refs()
+    serve_connection(session,legacy,headed,mut refs)
+}
+
+pub fn serve_connection(session: str, legacy: bool, headed: bool, mut refs: References) -> u8 {
+    if !legacy {
+        let result: u8 = receive_messages(session,false,headed,mut refs)
+        close_connection(mut refs)
+        return result
+    }
+    let delays: DelayQueue = new_delays()
     while true {
         match std.sys.Stdio.read_line() {
             .Some(line) => {
-                let reply: str = handle_frame(line, session, legacy, headed, mut refs)
+                let reply: str = handle_frame(line, session, legacy, headed, mut refs, mut delays)
                 if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
             },
             .None => break,
@@ -61,4 +81,77 @@ pub fn serve(session: str, legacy: bool, headed: bool) -> u8 {
     }
     close_connection(mut refs)
     0u8
+}
+
+@link_name("memchr")
+extern fn message_find(source: Ptr, byte_value: i32, count: u64) -> Ptr
+@link_name("memmove")
+extern fn message_copy(destination: Ptr, source: Ptr, count: u64) -> Ptr
+
+pub struct MessageInput {
+    pub storage: Ptr, pub size: u64, pub oversized: bool,
+}
+
+pub fn message_response(input: MessageInput, session: str, legacy: bool, headed: bool, mut refs: References, mut delays: DelayQueue) -> str {
+    if input.oversized {
+        return rpc_error("null",32600u32,"Invalid Request: message exceeds 4194304 bytes")
+    }
+    if input.size == 0u64 { return "" }
+    let bytes: Ptr = input.storage
+    if !message_find(bytes,0i32,input.size).is_null() || !message_utf8(bytes,input.size) {
+        return rpc_error("null",32700u32,"Parse error")
+    }
+    let _ = message_copy(Ptr.from_u64(bytes.to_u64()+input.size),"".as_cstr(),1u64)
+    let line: str = Ptr.to_str(bytes)
+    if whitespace(line,0u64) == line.len() { return "" }
+    handle_frame(line,session,legacy,headed,mut refs,mut delays)
+}
+
+pub fn receive_messages(session: str, legacy: bool, headed: bool, mut refs: References) -> u8 {
+    // One capped frame, its NUL terminator and a separate read window.
+    let limit: u64 = 4194304u64
+    let capacity: u64 = 65536u64
+    let bytes: Ptr = message_buffer(limit+1u64+capacity)
+    if bytes.is_null() { return 1u8 }
+    let chunk: Ptr = Ptr.from_u64(bytes.to_u64()+limit+1u64)
+    let input: MessageInput = MessageInput { storage:bytes,size:0u64,oversized:false }
+    let status: u8 = 0u8
+    let delays: DelayQueue = new_delays()
+    while true {
+        let next: u64 = if legacy { session_maintenance(refs) } else { flush_delays(mut delays) }
+        if next > 0u64 && !message_ready(next) { continue }
+        let count: i64 = field_read(chunk,capacity)
+        if count < 0i64 {
+            status = 1u8
+            break
+        }
+        let end: u64 = chunk.to_u64()+count.to_u64()
+        let offset: u64 = chunk.to_u64()
+        while offset < end || count == 0i64 {
+            let cursor: Ptr = Ptr.from_u64(offset)
+            let newline: Ptr = message_find(cursor,10i32,end-offset)
+            let stop: u64 = if newline.is_null() { end } else { newline.to_u64() }
+            let length: u64 = stop-offset
+            if length > limit-input.size { input.oversized = true }
+            if !input.oversized && length > 0u64 {
+                let _ = message_copy(Ptr.from_u64(bytes.to_u64()+input.size),cursor,length)
+                input.size = input.size+length
+            }
+            if newline.is_null() && count > 0i64 { break }
+            let reply: str = message_response(input,session,legacy,headed,mut refs,mut delays)
+            if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
+            input.size = 0u64
+            input.oversized = false
+            if count == 0i64 { break }
+            offset = stop+1u64
+        }
+        if count == 0i64 { break }
+    }
+    while status == 0u8 {
+        let remaining: u64 = flush_delays(mut delays)
+        if remaining == 0u64 { break }
+        pause_ms(remaining)
+    }
+    release_field_buffer(bytes)
+    status
 }

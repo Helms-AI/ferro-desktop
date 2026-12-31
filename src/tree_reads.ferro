@@ -79,3 +79,32 @@ test "a direct lookup uses only an exact nonzero 32-bit window selector" {
     assert(saved_window_id("x-1") == 0u32)
     assert(saved_window_id("") == 0u32)
 }
+
+pub struct TreePresentation {
+    pub format: str,
+    pub nodes: u64,
+    pub diagnostics: bool,
+}
+
+pub fn tree_presentation(full: bool, verbose: bool, search: bool, requested: str, limit: u64, standard: u64) -> TreePresentation {
+    let format: str = if full { "full" } else if requested == "" { "markdown" } else { requested }
+    let nodes: u64 = if limit != 0u64 { limit } else if search || full { 2000u64 } else { standard }
+    TreePresentation { format: format, nodes: nodes, diagnostics: full || verbose }
+}
+
+test "verbose keeps a compact tree and its ordinary budget" {
+    let compact: TreePresentation = tree_presentation(false,false,false,"",0u64,250u64)
+    let verbose: TreePresentation = tree_presentation(false,true,false,"",0u64,250u64)
+    assert(compact.format == "markdown" && !compact.diagnostics)
+    assert(verbose.diagnostics && verbose.format == compact.format)
+    assert(verbose.nodes == compact.nodes && compact.nodes == 250u64)
+}
+
+test "verbose leaves explicit limits, filtered searches and full output independent" {
+    let limited: TreePresentation = tree_presentation(false,true,false,"elements",3u64,250u64)
+    let search: TreePresentation = tree_presentation(false,true,true,"both",0u64,250u64)
+    let full: TreePresentation = tree_presentation(true,false,false,"markdown",0u64,250u64)
+    assert(limited.format == "elements" && limited.nodes == 3u64 && limited.diagnostics)
+    assert(search.format == "both" && search.nodes == 2000u64 && search.diagnostics)
+    assert(full.format == "full" && full.nodes == 2000u64 && full.diagnostics)
+}

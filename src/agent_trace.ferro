@@ -1,0 +1,226 @@
+namespace desktop;
+
+pub fn ensure_trace_schema(db: Ptr) -> bool {
+    if !session_sql(db,"CREATE TABLE IF NOT EXISTS retired(id TEXT PRIMARY KEY)") { return false }
+    let query: str = "SELECT COUNT(*) FROM pragma_table_info('runs') WHERE name='tracing'"
+    let probe: Ptr = prepare(db,query)
+    if probe.is_null() { return false }
+    let current: bool = sqlite3_step(probe) == 100i32 && sqlite3_column_int(probe,0i32) == 1i32
+    let _ = sqlite3_finalize(probe)
+    if current { return true }
+    if !session_sql(db,"BEGIN IMMEDIATE") { return false }
+    let check: Ptr = prepare(db,query)
+    if check.is_null() { return false }
+    let fresh: bool = sqlite3_step(check) == 100i32 && sqlite3_column_int(check,0i32) == 0i32
+    let _ = sqlite3_finalize(check)
+    if fresh {
+        // Preexisting runs were created with --no-trace. Preserve that choice.
+        if !session_sql(db,"ALTER TABLE runs ADD COLUMN tracing INTEGER NOT NULL DEFAULT 0; CREATE TABLE events(run TEXT,segment TEXT,pid INTEGER,seq INTEGER,kind TEXT,payload TEXT,UNIQUE(run,segment,seq)); CREATE INDEX event_run ON events(run)") { return false }
+    }
+    session_sql(db,"COMMIT")
+}
+
+pub struct AgentTrace {
+    pub id: str, pub segment: str, pub pid: i32, pub command: str, pub started: u64, pub clock: u64, pub failure: str, pub lease: i32,
+}
+
+pub fn trace_problem(message: str) -> str {
+    reference_error("trace","INVALID_ARGS",message)
+}
+
+pub fn trace_now() -> u64 {
+    let date: Ptr = class_call("NSDate","date")
+    (epoch_time(date,selector("timeIntervalSince1970")) * 1000.0).to_u64()
+}
+
+pub fn trace_database() -> Ptr {
+    let db: Ptr = agent_session_database()
+    if !db.is_null() && !initialize_agent_sessions(db) {
+        let _ = sqlite3_close(db)
+        return Ptr.null()
+    }
+    db
+}
+
+// Only write public command names. Never capture argv, response bodies,
+// paths, window titles, session names, clipboard data or field values.
+pub fn traceable_command(command: str) -> bool {
+    command == "session" || command == "trace" || command == "get" || command == "is" ||
+        command == "snapshot" || command == "find" || command == "wait" || command == "scroll" ||
+        timed_reference(command) || command == "list-apps" || command == "list-windows" ||
+        command == "key-down" || command == "key-up" ||
+        command == "hover" || command == "drag" || command == "mouse-wheel" || command == "mouse-click" || command == "mouse-down" || command == "mouse-up" || command == "dismiss-all-notifications" || command == "dismiss-notification" || command == "notification-action" || command == "list-notifications" || command == "list-displays" || command == "list-surfaces" || command == "permissions" ||
+        command == "status" || command == "focus-window" || state_command(command) ||
+        command == "move-window" || command == "resize-window" || command == "screenshot"
+}
+
+pub fn append_trace(db: Ptr, trace: AgentTrace, seq: i32, kind: str, extra: str) -> bool {
+    let stmt: Ptr = prepare(db,"INSERT INTO events(run,segment,pid,seq,kind,payload) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM runs WHERE id=?1 AND tracing=1 AND ended IS NULL) RETURNING seq")
+    if stmt.is_null() { return false }
+    let id: str = trace.id
+    let segment: str = trace.segment
+    let pid: i32 = trace.pid
+    let started: u64 = trace.started
+    let now: u64 = trace_now()
+    let data: str = "{\"session_id\":\"${id}\",\"segment\":\"${segment}\",\"seq\":${seq},\"event\":\"${kind}\",\"ts_ms\":${now},\"writer_pid\":${pid},\"writer_proc_start_ms\":${started},${extra}}"
+    let ok: bool = bind_string(stmt,1i32,id) && bind_string(stmt,2i32,segment) &&
+        sqlite3_bind_int(stmt,3i32,pid) == 0i32 && sqlite3_bind_int(stmt,4i32,seq) == 0i32 &&
+        bind_string(stmt,5i32,kind) && bind_string(stmt,6i32,data) && sqlite3_step(stmt) == 100i32 && sqlite3_step(stmt) == 101i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}
+
+// Resolve sequence numbers inside the writer transaction. Embedded callers
+// share a process segment, including concurrent readers on separate adapters.
+pub fn next_trace_sequence(db: Ptr, trace: AgentTrace) -> i32 {
+    let stmt: Ptr = prepare(db,"SELECT coalesce(max(seq)+1,0) FROM events WHERE run=? AND segment=?")
+    if stmt.is_null() { return -1i32 }
+    let ready: bool = bind_string(stmt,1i32,trace.id) && bind_string(stmt,2i32,trace.segment) && sqlite3_step(stmt) == 100i32
+    let seq: i32 = if ready { sqlite3_column_int(stmt,0i32) } else { -1i32 }
+    let _ = sqlite3_finalize(stmt)
+    seq
+}
+
+pub fn begin_trace(mut trace: AgentTrace) -> bool {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let db: Ptr = trace_database()
+    let ok: bool = false
+    if !db.is_null() {
+        let pid: i32 = getpid()
+        let birth: ProcessBirth = process_birth(pid)
+        let started: u64 = birth.seconds * 1000u64 + birth.micros / 1000u64
+        let segment: str = "${pid}-${started}"
+        let version: str = product_version()
+        let command: str = trace.command
+        trace.pid = pid
+        trace.started = started
+        trace.segment = segment
+        trace.clock = monotonic_ms()
+        let locked: bool = started != 0u64 && session_sql(db,"BEGIN IMMEDIATE")
+        let seq: i32 = if locked { next_trace_sequence(db,trace) } else { -1i32 }
+        ok = seq >= 0i32 && (seq > 0i32 ||
+            append_trace(db,trace,0i32,"trace.meta","\"os\":\"macos\",\"pid\":${pid},\"proc_start_ms\":${started},\"schema\":1,\"version\":\"${version}\"")) &&
+            append_trace(db,trace,if seq == 0i32 { 1i32 } else { seq },"command.start","\"command\":\"${command}\"") && session_sql(db,"COMMIT")
+        let _ = sqlite3_close(db)
+    }
+    objc_autoreleasePoolPop(pool)
+    if !ok { release_agent_run(trace) }
+    ok
+}
+
+pub fn finish_trace(trace: AgentTrace, result: u8) {
+    complete_agent_trace(trace,result,trace.failure)
+}
+
+pub fn complete_agent_trace(trace: AgentTrace, result: u8, code: str) {
+    if trace.segment == "" { release_agent_run(trace); return }
+    let elapsed: u64 = monotonic_ms() - trace.clock
+    let command: str = trace.command
+    let ok: str = if result == 0u8 { "true" } else { "false" }
+    let failure: str = if code == "" { "" } else { ",\"code\":${code}" }
+    record_agent_event(trace,"command.end","\"command\":\"${command}\",\"duration_ms\":${elapsed},\"ok\":${ok}${failure}")
+    release_agent_run(trace)
+}
+
+pub fn record_agent_event(trace: AgentTrace, kind: str, fields: str) {
+    if trace.segment == "" { return }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let db: Ptr = trace_database()
+    if !db.is_null() {
+        if session_sql(db,"BEGIN IMMEDIATE") {
+            let seq: i32 = next_trace_sequence(db,trace)
+            let _ = seq > 0i32 && append_trace(db,trace,seq,kind,fields) && session_sql(db,"COMMIT")
+        }
+        let _ = sqlite3_close(db)
+    }
+    objc_autoreleasePoolPop(pool)
+}
+
+pub fn trace_page(db: Ptr, id: str, prefix: str, limit: u64) -> str {
+    // One snapshot for the page, segment counts and truncation evidence.
+    let sql: str = "WITH all_rows AS (SELECT rowid AS position,* FROM events WHERE run=?1), selected AS (SELECT * FROM all_rows WHERE substr(kind,1,length(?2))=?2), page AS (SELECT position,payload FROM selected ORDER BY position DESC LIMIT ?3), groupset AS (SELECT segment,pid,count(*) AS n FROM all_rows GROUP BY segment,pid ORDER BY min(position)) "
+    sql.push("SELECT (SELECT count(*) FROM all_rows),(SELECT count(*) FROM selected),(SELECT count(*) FROM page),(SELECT json_group_array(json(payload)) FROM (SELECT payload FROM page ORDER BY position)),(SELECT json_group_array(json_object('segment',segment,'pid',pid,'event_count',n,'schema',1)) FROM groupset)")
+    let stmt: Ptr = prepare(db,sql)
+    if stmt.is_null() { return reference_error("trace","INTERNAL","Cannot prepare the event list") }
+    let count: i32 = if limit == 0u64 { -1i32 } else { limit.to_i32() }
+    let result: str = reference_error("trace","INTERNAL","Cannot read the event list")
+    if bind_string(stmt,1i32,id) && bind_string(stmt,2i32,prefix) && sqlite3_bind_int(stmt,3i32,count) == 0i32 && sqlite3_step(stmt) == 100i32 {
+        let total: i32 = sqlite3_column_int(stmt,0i32)
+        let matched: i32 = sqlite3_column_int(stmt,1i32)
+        let returned: i32 = sqlite3_column_int(stmt,2i32)
+        let events: str = Ptr.to_str(sqlite3_column_text(stmt,3i32))
+        let segments: str = Ptr.to_str(sqlite3_column_text(stmt,4i32))
+        let more: str = if matched > returned { "true" } else { "false" }
+        let extra: str = if prefix == "" { "" } else { ",\"matched_events\":${matched}" }
+        result = "{\"version\":\"2.6\",\"ok\":true,\"command\":\"trace\",\"data\":{\"session_id\":\"${id}\",\"total_events\":${total},\"returned_events\":${returned},\"truncated\":${more},\"segments\":${segments},\"events\":${events}${extra}}}"
+    }
+    let _ = sqlite3_finalize(stmt)
+    result
+}
+
+pub fn trace_show_command(start: u64, limit: u64, trace: AgentTrace) -> str {
+    if start >= limit { return trace_problem("Expected trace show or export") }
+    let exporting: bool = std.sys.Env.raw_arg(start) == "export"
+    if !exporting && std.sys.Env.raw_arg(start) != "show" { return trace_problem("Expected trace show or export") }
+    let path: str = ""
+    if trace.id == "" { return trace_problem("No active session for trace command") }
+    if trace.segment == "" { return trace_problem("The selected session has no trace directory") }
+    let i: u64 = start + 1u64
+    let prefix: str = ""
+    let count: u64 = if exporting { 5000u64 } else { 500u64 }
+    let bounded: bool = false
+    while i < limit {
+        let option: str = std.sys.Env.raw_arg(i)
+        if i+1u64 >= limit { return trace_problem("Missing trace option value") }
+        let value: str = std.sys.Env.raw_arg(i+1u64)
+        if exporting && option == "--out" && value != "" && path == "" { path = value }
+        else if !exporting && option == "--event" && prefix == "" { prefix = value }
+        else if option == "--limit" && !bounded && value != "" && value.len() <= 10u64 && digits_end(value,0u64) == value.len() {
+            count = decimal_digits(value)
+            if count > 2147483647u64 { return trace_problem("Trace limit is too large") }
+            bounded = true
+        } else { return trace_problem("Invalid trace options") }
+        i = i+2u64
+    }
+    if exporting { return export_agent_trace(trace.id,path,count) }
+    read_agent_trace(trace.id,prefix,count)
+}
+
+pub fn read_agent_trace(id: str, prefix: str, count: u64) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let db: Ptr = trace_database()
+    let result: str = reference_error("trace","INTERNAL","Cannot open the trace store")
+    if !db.is_null() {
+        result = trace_page(db,id,prefix,count)
+        let _ = sqlite3_close(db)
+    }
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn new_agent_trace(id: str, command: str) -> AgentTrace {
+    AgentTrace { id:id,segment:"",pid:0i32,command:command,started:0u64,clock:0u64,failure:"",lease:-1i32 }
+}
+
+// Keep identifiers from caller-provided tokens and live element names
+// out of the ledger. Record only a phase and a structured error code.
+pub fn traced_snapshot(trace: AgentTrace, command: str, id: str, session: str, mut refs: References) -> str {
+    traced_snapshot_until(trace,command,id,session,0u64,mut refs)
+}
+
+pub fn traced_snapshot_until(trace: AgentTrace, command: str, id: str, session: str, deadline: u64, mut refs: References) -> str {
+    record_agent_event(trace,"ref.resolve.start","\"phase\":\"snapshot\"")
+    let error: str = load_snapshot_until(command,id,session,Ptr.null(),deadline,mut refs)
+    if trace.segment != "" && error != "" {
+        let code: str = member(member(error,"error"),"code")
+        record_agent_event(trace,"ref.resolve.error","\"code\":${code}")
+    }
+    error
+}
+
+pub fn traced_cached_action(command: str, args: ControlArgs, session: str, mut trace: AgentTrace) -> str {
+    if trace.segment == "" { return cached_action(command,args,session) }
+    let result: str = cached_action_in_run(command,args,session,trace)
+    trace.failure = member(member(result,"error"),"code")
+    result
+}

@@ -1,0 +1,168 @@
+namespace desktop;
+
+extern fn atspi_text_get_attribute_run(text: Ptr, offset: i32, defaults: i32, mut start: i32, mut end: i32, error: Ptr) -> Ptr
+extern fn g_hash_table_lookup(table: Ptr, key: Ptr) -> Ptr
+extern fn g_hash_table_unref(table: Ptr)
+extern fn g_utf8_substring(text: Ptr, start: i64, stop: i64) -> Ptr
+extern fn g_utf8_strlen(text: Ptr, size: i64) -> i64
+
+pub fn style_attr(table: Ptr, key: str) -> str {
+    let ptr: Ptr = g_hash_table_lookup(table,key.as_cstr())
+    if ptr.is_null() { return "" }
+    let value: str = Ptr.to_str(ptr)
+    let start: u64 = whitespace(value,0u64)
+    let stop: u64 = value.len()
+    while stop > start && value.byte(stop-1u64) <= 32u8 { stop = stop-1u64 }
+    fragment(value,start,stop)
+}
+
+pub fn linux_style_fields(table: Ptr) -> str {
+    let fields: str = ""
+    let family: str = style_attr(table,"family-name")
+    if family != "" { style_field(mut fields,"font_family",quoted(family)) }
+    style_field(mut fields,"font_size_pt",linux_style_size(style_attr(table,"size")))
+    style_field(mut fields,"color_hex",linux_style_color(style_attr(table,"fg-color")))
+    let weight: str = style_attr(table,"weight")
+    if weight == "bold" || weight == "normal" || (weight != "" && number_end(weight,0u64) == weight.len()) {
+        let bold: bool = weight == "bold" || (weight != "normal" && g_ascii_strtod(weight.as_cstr(),Ptr.null()) >= 600.0)
+        style_field(mut fields,"bold",if bold { "true" } else { "false" })
+    }
+    let slant: str = style_attr(table,"style")
+    if slant == "italic" || slant == "oblique" || slant == "normal" {
+        style_field(mut fields,"italic",if slant == "normal" { "false" } else { "true" })
+    }
+    let line: str = style_attr(table,"underline")
+    if line == "none" || line == "single" || line == "double" || line == "low" {
+        style_field(mut fields,"underline",if line == "none" { "false" } else { "true" })
+    }
+    let strike: str = style_attr(table,"strikethrough")
+    if strike == "false" || strike == "none" { style_field(mut fields,"strikethrough","false") }
+    else if strike == "true" || strike == "single" || strike == "double" || strike == "bold" || strike == "with /" || strike == "with X" {
+        style_field(mut fields,"strikethrough","true")
+    }
+    let align: str = style_attr(table,"justification")
+    if align == "fill" { style_field(mut fields,"alignment",quoted("justified")) }
+    else if align == "left" || align == "right" || align == "center" { style_field(mut fields,"alignment",quoted(align)) }
+    fields
+}
+
+pub fn linux_style_absent() -> str {
+    linux_failure("get","ACTION_NOT_SUPPORTED","This element does not report text formatting")
+}
+
+pub fn linux_emit_style(mut runs: str, text: Ptr, base: u64, start: u64, end: u64, fields: str) {
+    let content: str = quoted(take_text(g_utf8_substring(text,(start-base).to_i64(),(end-base).to_i64())))
+    if runs != "" { runs.push(",") }
+    runs.push("{\"start\":${start},\"end\":${end},\"text\":${content}${fields}}")
+}
+
+pub fn linux_collect_styles(iface: Ptr, args: ControlArgs, deadline: u64) -> str {
+    if !atspi_window_budget(deadline) { return linux_style_absent() }
+    let count: i32 = atspi_text_get_character_count(iface,Ptr.null())
+    if count < 0i32 { return linux_style_absent() }
+    let limit: u64 = if args.limit == "" { 4096u64 } else { decimal_digits(args.limit) }
+    let page: StyleWindow = style_window(decimal_digits(args.offset),limit,count.to_u64())
+    if page.cursor == page.stop { return style_page(args.token,page,"") }
+    if !atspi_window_budget(deadline) { return linux_style_absent() }
+    let base: u64 = page.cursor
+    let text: Ptr = atspi_text_get_text(iface,base.to_i32(),page.stop.to_i32(),Ptr.null())
+    if text.is_null() { return linux_style_absent() }
+    if g_utf8_validate(text,-1i64,Ptr.null()) == 0i32 || g_utf8_strlen(text,-1i64).to_u64() != page.stop-base {
+        g_free(text)
+        return linux_style_absent()
+    }
+    let start: u64 = base
+    let runs: str = ""
+    while page.cursor < page.stop && atspi_window_budget(deadline) {
+        let first: i32 = 0i32
+        let last: i32 = 0i32
+        let table: Ptr = atspi_text_get_attribute_run(iface,page.cursor.to_i32(),1i32,mut first,mut last,Ptr.null())
+        if monotonic_ms() >= deadline {
+            if !table.is_null() { g_hash_table_unref(table) }
+            break
+        }
+        if table.is_null() {
+            g_free(text)
+            return linux_style_absent()
+        }
+        let fields: str = linux_style_fields(table)
+        g_hash_table_unref(table)
+        let end: u64 = if last < 0i32 || last.to_u64() > page.stop { page.stop } else { last.to_u64() }
+        if end <= page.cursor { end = page.cursor+1u64 }
+        let before: u64 = page.cursor
+        let previous: str = page.previous
+        if !accept_style(mut page,fields,end) { break }
+        if before > start && fields != previous {
+            linux_emit_style(mut runs,text,base,start,before,previous)
+            start = before
+        }
+    }
+    if page.cursor > start { linux_emit_style(mut runs,text,base,start,page.cursor,page.previous) }
+    g_free(text)
+    if page.count == 0u64 { return linux_style_absent() }
+    style_page(args.token,page,runs)
+}
+
+pub fn linux_styles(obj: Ptr, args: ControlArgs, deadline: u64) -> str {
+    if !atspi_window_budget(deadline) { return linux_style_absent() }
+    atspi_accessible_clear_cache(obj)
+    let role: str = take_text(atspi_accessible_get_role_name(obj,Ptr.null()))
+    if role == "" || role == "password text" || !atspi_window_budget(deadline) { return linux_style_absent() }
+    let iface: Ptr = atspi_accessible_get_text_iface(obj)
+    if iface.is_null() { return linux_style_absent() }
+    let result: str = linux_collect_styles(iface,args,deadline)
+    g_object_unref(iface)
+    result
+}
+
+extern fn g_ascii_dtostr(buffer: Ptr, length: i32, value: f64) -> Ptr
+
+pub fn linux_style_size(input: str) -> str {
+    let raw: str = input
+    if raw.len() > 2u64 && fragment(raw,raw.len()-2u64,raw.len()) == "pt" {
+        raw = fragment(raw,0u64,raw.len()-2u64)
+    }
+    if raw == "" || number_end(raw,0u64) != raw.len() { return "" }
+    let value: f64 = g_ascii_strtod(raw.as_cstr(),Ptr.null())
+    if value >= 1024.0 { value = value/1024.0 }
+    let buffer: Ptr = g_malloc0(64u64)
+    let _ = g_ascii_dtostr(buffer,64i32,value)
+    let size: str = take_text(buffer)
+    if size == "" || number_end(size,0u64) != size.len() { return "" }
+    size
+}
+
+pub fn linux_color_byte(channel: u64, scale: u64) -> str {
+    let hex: str = "0123456789ABCDEF"
+    let high: u64 = channel/scale/16u64
+    let low: u64 = channel/scale%16u64
+    let first: str = fragment(hex,high,high+1u64)
+    let second: str = fragment(hex,low,low+1u64)
+    "${first}${second}"
+}
+
+pub fn linux_style_color(input: str) -> str {
+    let offset: u64 = 0u64
+    let red: u64 = 0u64
+    let green: u64 = 0u64
+    let blue: u64 = 0u64
+    for i in 0..3u64 {
+        let start: u64 = whitespace(input,offset)
+        let end: u64 = digits_end(input,start)
+        if end > input.len() || end-start > 5u64 { return "" }
+        let channel: u64 = decimal_digits(fragment(input,start,end))
+        if channel > 65535u64 { return "" }
+        if i == 0u64 { red = channel } else if i == 1u64 { green = channel } else { blue = channel }
+        offset = whitespace(input,end)
+        if i < 2u64 {
+            if offset >= input.len() || input.byte(offset) != 44u8 { return "" }
+            offset = offset+1u64
+        }
+    }
+    if offset != input.len() { return "" }
+    let scale: u64 = if red > 255u64 || green > 255u64 || blue > 255u64 { 257u64 } else { 1u64 }
+    let r: str = linux_color_byte(red,scale)
+    let g: str = linux_color_byte(green,scale)
+    let b: str = linux_color_byte(blue,scale)
+    quoted("#${r}${g}${b}")
+}

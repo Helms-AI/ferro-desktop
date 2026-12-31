@@ -136,7 +136,8 @@ pub fn inventory_call(kind: InventoryKind, adapter: Ptr, filter: Ptr, focused: b
         .Windows => {
             let query: str = if filter.is_null() { "" } else { Ptr.to_str(filter) }
             let selection: WindowSelection = no_selection()
-            let response: str = collect_windows(query, false, "", mut selection, mut sink)
+            let scope: WindowScope = if query == "" { WindowScope.Visible } else { WindowScope.AppInventory }
+            let response: str = collect_window_scope(query,false,"",scope,0u64,mut selection,mut sink)
             found = query == "" || response != ""
         },
     }

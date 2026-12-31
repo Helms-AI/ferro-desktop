@@ -15,6 +15,25 @@ class PinnedInventory(unittest.TestCase):
                      "Cua text-only MCP", "Ferro MCP", "desktop_check", "desktop_wait"):
             with self.subTest(text=text):
                 self.assertIn(text, result.stdout, "Missing upstream contract")
+        for name in ("desktop_get","desktop_is","desktop_mouse_wheel","desktop_mouse_click","desktop_mouse_down","desktop_mouse_up","desktop_key_down","desktop_key_up"):
+            row = next(line for line in result.stdout.splitlines() if line.startswith("| `"+name+"` |"))
+            self.assertIn("same schema",row)
+        legacy = result.stdout.split("## Cua legacy MCP",1)[1].split("## Cua text-only MCP",1)[0]
+        for name in ("start_session","list_sessions","get_session","end_session","get_config"):
+            row = next(line for line in legacy.splitlines() if line.startswith("| `"+name+"` |"))
+            self.assertIn("same schema",row)
+        self.assertIn("## Ferro packed MCP",result.stdout)
+        self.assertIn("## Ferro legacy MCP",result.stdout)
+        self.assertIn("## Ferro text-only MCP",result.stdout)
+        text = result.stdout.split("## Cua text-only MCP",1)[1].split("## Ferro MCP",1)[0]
+        for name in ("start_session","list_sessions","get_session","end_session","get_config"):
+            row = next(line for line in text.splitlines() if line.startswith("| `"+name+"` |"))
+            self.assertIn("same schema",row)
+        own = result.stdout.split("## Ferro MCP",1)[1]
+        self.assertFalse("same schema" in own,"Local discovery must not report a self-match")
+        for profile in (legacy,text):
+            windows = next(line for line in profile.splitlines() if line.startswith("| `list_windows` |"))
+            self.assertIn("same schema",windows)
         self.assertNotIn(str(Path.cwd()), result.stdout)
         self.assertEqual(result.stdout, Path("docs/surfaces.md").read_text())
 

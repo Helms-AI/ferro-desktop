@@ -1,4 +1,5 @@
 # Disposable, non-activating UI Automation fixture for the Windows CI desktop.
+param([string]$ReadyPath, [string]$Mode = "")
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework
@@ -9,8 +10,8 @@ $window.Width = 360
 $window.Height = 300
 [System.Windows.Controls.ScrollViewer]$viewer = [System.Windows.Controls.ScrollViewer]::new()
 $viewer.CanContentScroll = $false
-$horizontal = $args -contains 'horizontal'
-$replaceTarget = $args -contains 'replace'
+$horizontal = $Mode -eq 'horizontal'
+$replaceTarget = $Mode -eq 'replace'
 if ($horizontal) {
     $viewer.HorizontalScrollBarVisibility = 'Visible'
     $viewer.VerticalScrollBarVisibility = 'Disabled'
@@ -55,5 +56,9 @@ $witness.Height = 100
 $window.Add_ContentRendered({
     $witness.Show()
     [void]$witness.Activate()
+    if ($ReadyPath -and -not [System.IO.File]::Exists($ReadyPath)) {
+        [System.IO.File]::WriteAllText("$ReadyPath.tmp", [string]$PID, [System.Text.Encoding]::ASCII)
+        [System.IO.File]::Move("$ReadyPath.tmp", $ReadyPath)
+    }
 })
 [void]$window.ShowDialog()

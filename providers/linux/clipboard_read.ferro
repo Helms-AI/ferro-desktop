@@ -1,0 +1,60 @@
+namespace desktop;
+
+extern fn g_list_insert_before(list: Ptr, sibling: Ptr, data: Ptr) -> Ptr
+extern fn g_strcmp0(left: Ptr, right: Ptr) -> i32
+
+pub fn x11_type_names(display: Ptr, atoms: Ptr, count: u64, mut catalog: ClipboardCatalog) -> bool {
+    let list: Ptr = Ptr.null()
+    let index: u64 = 0u64
+    let valid: bool = true
+    while index < count {
+        let atom: u64 = stat_field(atoms,index * 8u64,8u64)
+        if atom == 0u64 { valid = false; break }
+        let name: Ptr = XGetAtomName(display,atom)
+        if name.is_null() { valid = false; break }
+        if g_utf8_validate(name,-1i64,Ptr.null()) == 0i32 { let _ = XFree(name); valid = false; break }
+        // Protocol operations are not transferable clipboard formats.
+        let label: str = Ptr.to_str(name)
+        if label == "TARGETS" || label == "MULTIPLE" || label == "TIMESTAMP" || label == "SAVE_TARGETS" {
+            let _ = XFree(name)
+            index = index + 1u64
+            continue
+        }
+        let node: Ptr = list
+        let duplicate: bool = false
+        while !node.is_null() {
+            let cmp: i32 = g_strcmp0(name,Ptr.from_u64(stat_field(node,0u64,8u64)))
+            if cmp <= 0i32 { duplicate = cmp == 0i32; break }
+            node = Ptr.from_u64(stat_field(node,8u64,8u64))
+        }
+        if duplicate { let _ = XFree(name) }
+        else { list = g_list_insert_before(list,node,name) }
+        index = index + 1u64
+    }
+    let names: str = "["
+    let item: Ptr = list
+    while !item.is_null() {
+        let value: Ptr = Ptr.from_u64(stat_field(item,0u64,8u64))
+        if catalog.count > 0u64 { names.push(",") }
+        names.push(quoted(Ptr.to_str(value)))
+        catalog.count = catalog.count + 1u64
+        let _ = XFree(value)
+        item = Ptr.from_u64(stat_field(item,8u64,8u64))
+    }
+    g_list_free(list)
+    names.push("]")
+    catalog.types = names
+    valid
+}
+
+pub fn linux_clipboard_read(mut catalog: ClipboardCatalog) -> str {
+    let response: str = linux_selection("clipboard-get",requested_clipboard_format("text"),mut catalog)
+    clipboard_read_output(catalog,response)
+}
+
+pub fn clipboard_read_rpc(request: RequestContext, args: str) -> str {
+    let catalog: ClipboardCatalog = clipboard_catalog(true)
+    if !parse_clipboard_read(args,mut catalog) { return rpc_error(request.id,32602u32,"Expected optional include_text boolean and session label") }
+    let output: str = linux_clipboard_read(mut catalog)
+    clipboard_read_result(request,catalog,output)
+}

@@ -1,0 +1,177 @@
+namespace desktop;
+
+extern fn fd_text_pattern(element: Ptr, mut result: u64) -> i32
+extern fn fd_document(pattern: Ptr, mut result: u64) -> i32
+extern fn fd_text_move(range: Ptr, end: i32, format: i32, count: i32, mut moved: i32) -> i32
+extern fn fd_text_align(range: Ptr, end: i32, target: Ptr, target_end: i32) -> i32
+extern fn fd_compare_ends(range: Ptr, other: Ptr, mut order: i32) -> i32
+extern fn fd_run_text(range: Ptr, mut result: u64) -> i32
+extern fn fd_style_font(range: Ptr, size: i32, mut result: u64) -> i32
+extern fn fd_font_weight(range: Ptr, mut value: i32) -> i32
+extern fn fd_font_italic(range: Ptr, mut value: i32) -> i32
+extern fn fd_font_underline(range: Ptr, mut value: i32) -> i32
+extern fn fd_font_strike(range: Ptr, mut value: i32) -> i32
+extern fn fd_font_color(range: Ptr, mut value: i32) -> i32
+extern fn fd_text_alignment(range: Ptr, mut value: i32) -> i32
+extern fn fd_text_bullet(range: Ptr, mut value: i32) -> i32
+
+pub fn win_color_byte(value: u64) -> str {
+    let hex: str = "0123456789ABCDEF"
+    let high: u64 = value/16u64%16u64
+    let low: u64 = value%16u64
+    let first: str = fragment(hex,high,high+1u64)
+    let second: str = fragment(hex,low,low+1u64)
+    "${first}${second}"
+}
+
+pub fn win_style_fields(run: Ptr, buffer: Ptr) -> str {
+    let fields: str = ""
+    let value: i32 = 0i32
+    let font: u64 = 0u64
+    let named: i32 = fd_style_font(run,0i32,mut font)
+    let family: str = uia_string(font,buffer)
+    if named == 0i32 && family != "" { style_field(mut fields,"font_family",quoted(family)) }
+    font = 0u64
+    let measured: i32 = fd_style_font(run,1i32,mut font)
+    let size: str = uia_string(font,buffer)
+    if measured == 0i32 && size != "" && number_end(size,0u64) == size.len() { style_field(mut fields,"font_size_pt",size) }
+    if fd_font_weight(run,mut value) == 0i32 { style_field(mut fields,"bold",win_bool(value >= 600i32)) }
+    if fd_font_italic(run,mut value) == 0i32 { style_field(mut fields,"italic",win_bool(value != 0i32)) }
+    if fd_font_underline(run,mut value) == 0i32 { style_field(mut fields,"underline",win_bool(value != 0i32)) }
+    if fd_font_strike(run,mut value) == 0i32 { style_field(mut fields,"strikethrough",win_bool(value != 0i32)) }
+    if fd_font_color(run,mut value) == 0i32 && value >= 0i32 && value <= 16777215i32 {
+        let red: str = win_color_byte(value.to_u64())
+        let green: str = win_color_byte(value.to_u64()/256u64)
+        let blue: str = win_color_byte(value.to_u64()/65536u64)
+        style_field(mut fields,"color_hex",quoted("#${red}${green}${blue}"))
+    }
+    if fd_text_bullet(run,mut value) == 0i32 {
+        style_field(mut fields,"list_style",quoted(if value == 0i32 { "none" } else { "bullet" }))
+    }
+    if fd_text_alignment(run,mut value) == 0i32 && value >= 0i32 && value <= 3i32 {
+        let align: str = if value == 0i32 { "left" } else if value == 1i32 { "center" } else if value == 2i32 { "right" } else { "justified" }
+        style_field(mut fields,"alignment",quoted(align))
+    }
+    fields
+}
+
+pub fn win_style_absent() -> str {
+    win_error("get","ACTION_NOT_SUPPORTED","This element does not report text formatting")
+}
+
+// Preserve the original HRESULT until the collector decides whether it can return a prefix.
+pub fn win_style_timeout(status: i32) -> bool {
+    status == -2146233083i32 // UIA_E_TIMEOUT
+}
+
+pub fn win_style_failure(status: i32) -> str {
+    if win_style_timeout(status) { return win_error("get","TIMEOUT","Formatting read timed out") }
+    if status == -2147220991i32 { return win_error("get","STALE_REF","The text control is unavailable") }
+    if status == -2147024891i32 { return win_error("get","PERM_DENIED","Formatting access was denied") }
+    if status == -2147024809i32 { return win_error("get","INVALID_ARGS","Invalid text range") }
+    if status == -2147220988i32 { return win_style_absent() }
+    win_error("get","ACTION_FAILED","UI Automation could not read the range")
+}
+
+// Endpoint comparison gives ordering only. Count actual provider units moved.
+pub fn win_text_offset(measure: Ptr, mut status: i32) -> i32 {
+    let moved: i32 = 0i32
+    status = fd_text_move(measure,1i32,0i32,-2147483647i32,mut moved)
+    if status < 0i32 || moved > 0i32 || moved < -2147483647i32 { return -1i32 }
+    0i32-moved
+}
+
+pub fn win_run_end(run: Ptr, window: Ptr, measure: Ptr, page: StyleWindow, mut status: i32) -> u64 {
+    let moved: i32 = 0i32
+    let order: i32 = 0i32
+    status = fd_text_align(run,1i32,run,0i32)
+    if status >= 0i32 { status = fd_text_move(run,1i32,1i32,1i32,mut moved) }
+    if status >= 0i32 { status = fd_compare_ends(run,window,mut order) }
+    if status < 0i32 { return 0u64 }
+    if order < 0i32 {
+        status = fd_text_align(measure,1i32,run,1i32)
+        if status < 0i32 { return 0u64 }
+        let offset: i32 = win_text_offset(measure,mut status)
+        if offset < 0i32 { return 0u64 }
+        if offset.to_u64() > page.cursor && offset.to_u64() < page.stop { return offset.to_u64() }
+    }
+    status = fd_text_align(run,1i32,window,1i32)
+    if status < 0i32 { return 0u64 }
+    page.stop
+}
+
+pub fn win_emit_run(mut runs: str, start: u64, end: u64, text: str, fields: str) {
+    let content: str = quoted(text)
+    if runs != "" { runs.push(",") }
+    runs.push("{\"start\":${start},\"end\":${end},\"text\":${content}${fields}}")
+}
+
+pub fn win_style_page(read: WinRead, buffer: Ptr, deadline: u64, run: Ptr, window: Ptr, measure: Ptr) -> str {
+    let status: i32 = 0i32
+    let total: i32 = win_text_offset(measure,mut status)
+    if total < 0i32 { return win_style_failure(status) }
+    let page: StyleWindow = style_window(read.offset,read.limit,total.to_u64())
+    if page.cursor == page.stop { return style_page(read.token,page,"") }
+    let moved: i32 = 0i32
+    let after: i32 = page.stop.to_i32()-total
+    status = fd_text_move(window,1i32,0i32,after,mut moved)
+    if status < 0i32 || moved != after { return win_style_failure(status) }
+    status = fd_text_move(run,0i32,0i32,page.cursor.to_i32(),mut moved)
+    if status < 0i32 || moved != page.cursor.to_i32() { return win_style_failure(status) }
+    let start: u64 = page.cursor
+    let runs: str = ""
+    let text: str = ""
+    while page.cursor < page.stop && monotonic_ms() < deadline {
+        let end: u64 = win_run_end(run,window,measure,page,mut status)
+        if end <= page.cursor {
+            if page.count > 0u64 && win_style_timeout(status) { break }
+            return win_style_failure(status)
+        }
+        if monotonic_ms() >= deadline { break }
+        let fields: str = win_style_fields(run,buffer)
+        if monotonic_ms() >= deadline { break }
+        let raw: u64 = 0u64
+        status = fd_run_text(run,mut raw)
+        let part: str = uia_string(raw,buffer)
+        if status >= 0i32 && part != "" && monotonic_ms() < deadline {
+            status = fd_text_align(run,0i32,run,1i32)
+        }
+        if status < 0i32 || part == "" {
+            if page.count > 0u64 && win_style_timeout(status) { break }
+            return win_style_failure(status)
+        }
+        if monotonic_ms() >= deadline { break }
+        let before: u64 = page.cursor
+        let previous: str = page.previous
+        if !accept_style(mut page,fields,end) { break }
+        if before > start && previous != fields {
+            win_emit_run(mut runs,start,before,text,previous)
+            start = before
+            text = ""
+        }
+        text.push(part)
+    }
+    if page.count == 0u64 { return win_style_absent() }
+    win_emit_run(mut runs,start,page.cursor,text,page.previous)
+    style_page(read.token,page,runs)
+}
+
+pub fn win_styles(element: Ptr, read: WinRead, buffer: Ptr, deadline: u64) -> str {
+    let pattern: u64 = 0u64
+    let run: u64 = 0u64
+    let window: u64 = 0u64
+    let measure: u64 = 0u64
+    let result: str = win_style_absent()
+    let password: i32 = 1i32
+    if fd_password(element,mut password) == 0i32 && password == 0i32 && fd_text_pattern(element,mut pattern) == 0i32 && pattern != 0u64
+        && fd_document(Ptr.from_u64(pattern),mut run) == 0i32 && run != 0u64
+        && fd_document(Ptr.from_u64(pattern),mut window) == 0i32 && window != 0u64
+        && fd_document(Ptr.from_u64(pattern),mut measure) == 0i32 && measure != 0u64 {
+        result = win_style_page(read,buffer,deadline,Ptr.from_u64(run),Ptr.from_u64(window),Ptr.from_u64(measure))
+    }
+    uia_release(measure)
+    uia_release(window)
+    uia_release(run)
+    uia_release(pattern)
+    result
+}

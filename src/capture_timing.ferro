@@ -1,0 +1,19 @@
+namespace desktop;
+
+pub fn first_window_attempt(start: u64, deadline: u64) -> u64 {
+    // The same deadline covers termination, the retry pause and the next attempt.
+    if deadline <= start || deadline-start <= 1800u64 { return deadline }
+    start+1800u64
+}
+
+test "a stalled helper leaves at least one second for a verified retry" {
+    let start: u64 = 52000u64
+    let deadline: u64 = start+3200u64
+    let first: u64 = first_window_attempt(start,deadline)
+    assert(first > start)
+    assert(first+300u64+75u64+1000u64 <= deadline)
+}
+
+test "a shorter caller deadline is never extended" {
+    assert(first_window_attempt(100u64,150u64) <= 150u64)
+}

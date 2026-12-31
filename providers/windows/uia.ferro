@@ -5,6 +5,7 @@ extern fn CoUninitialize()
 extern fn SysFreeString(value: Ptr)
 extern fn SysStringLen(value: Ptr) -> u32
 extern fn fd_client(mut out: u64) -> i32
+extern fn fd_style_client(mut out: u64) -> i32
 extern fn fd_walker(client: Ptr, mut out: u64) -> i32
 extern fn fd_root(client: Ptr, window: Ptr, mut out: u64) -> i32
 extern fn fd_child(walker: Ptr, parent: Ptr, mut out: u64) -> i32
@@ -28,7 +29,7 @@ pub fn search_window_key(value: str) -> bool {
 }
 
 pub fn win_error(command: str, code: str, message: str) -> str {
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"${code}\",\"message\":\"${message}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    undelivered_error(command,code,message)
 }
 
 pub fn uia_release(address: u64) {
@@ -121,6 +122,7 @@ pub fn uia_match(mut walk: WinWalk, element: Ptr, role: str, name: str, native: 
     }
     if !win_matches(plain,filter.value,filter.exact) { return }
     if !win_matches(name,filter.text,false) && !win_matches(plain,filter.text,false) && !win_matches(description,filter.text,false) { return }
+    if !states_match(filter.predicates,flags) { return }
     if !select_match(mut walk.matches) { return }
     let ref: str = if token == "" { "null" } else { quoted(token) }
     let active: str = if token == "" { "false" } else { "true" }
@@ -143,6 +145,7 @@ pub fn win_target_matches(element: Ptr, walk: WinWalk, expected: i32) -> bool {
 }
 
 pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
+    if monotonic_ms() >= walk.deadline { walk.complete = false; return "" }
     walk.visited = walk.visited + 1u64
     let code: i32 = 0i32
     let password: i32 = 1i32
@@ -187,7 +190,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     let token: str = ""
     let scrollable: bool = !secure && fd_scroll_available(element) != 0i32
     if scrollable { result.push(",\"available_actions\":[\"Scroll\"]") }
-    if !secure && (scrollable || role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
+    if !secure && (scrollable || role == "document" || role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
         let runtime: str = runtime_identity(element)
         let identity: str = quoted(name)
         let automation: str = quoted(native)
@@ -196,7 +199,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
         if walk.read.command != "" {
             if walk.read.signature == signature {
                 if walk.reply != "" { walk.complete = false; return "" }
-                if win_mutation(walk.read.command) {
+                if win_mutation(walk.read.command) || (walk.read.command == "get" && walk.read.property == "text-styles") {
                     let _ = fd_retain(element)
                     walk.target = element.to_u64()
                     walk.reply = "pending"
@@ -259,7 +262,7 @@ pub fn uia_capture(query: SnapshotQuery, command: str, row: str, window: Ptr, cl
     }
     let nonce: str = win_hex(buffer,16u64)
     let id: str = "s${nonce}"
-    let walk: WinWalk = WinWalk { read: read, keys: "", target: 0u64, reply: "", query: query, client: client, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: ticks+5000u64 }
+    let walk: WinWalk = WinWalk { read: read, keys: "", target: 0u64, reply: "", query: query, client: client, walker: walker, buffer: buffer, id: id, visited: 0u64, count: 0u64, complete: true, matches: new_matches(query.filter), deadline: if query.deadline == 0u64 { ticks+5000u64 } else { query.deadline } }
     let tree: str = uia_node(mut walk,root,0u64,"")
     let result: str = uia_finish(walk,tree,command,row,window,mut refs)
     uia_release(walk.target)
@@ -282,6 +285,19 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
         if walk.reply == "" || !walk.complete || win_session(read.session,"",mut refs) != read.record {
             return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
         }
+        if walk.target != 0u64 && command == "get" && read.property == "text-styles" {
+            // Resolve uniqueness before a partial read can consume the remaining budget.
+            let element: Ptr = Ptr.from_u64(walk.target)
+            let code: i32 = 0i32
+            if fd_role(element,mut code) != 0i32 || !win_target_matches(element,walk,code) {
+                return win_error(command,"STALE_REF","The text control changed")
+            }
+            let styles: str = win_styles(element,read,walk.buffer,walk.deadline)
+            if !win_target_matches(element,walk,code) || win_session(read.session,"",mut refs) != read.record || win_owner(window) != pid {
+                return win_error(command,"STALE_REF","The text control or session changed")
+            }
+            return styles
+        }
         if walk.target != 0u64 && (command == "focus" || command == "click") { return win_activate(walk,mut refs) }
         if walk.target != 0u64 && command == "scroll" { return win_directional(walk,window,mut refs) }
         if walk.target != 0u64 && command == "scroll-to" { return win_scroll(walk,window,mut refs) }
@@ -290,6 +306,7 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
         if walk.target != 0u64 { return win_write(walk,mut refs) }
         return walk.reply
     }
+    if query.deadline != 0u64 && monotonic_ms() >= query.deadline { return "" }
     if walk.complete && query.filter.selection != "count" && !save_win_tree(walk,row,mut refs) {
         return win_error(command,"ACTION_FAILED","Cannot save the session identity record")
     }
@@ -306,11 +323,26 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"snapshot\",\"data\":{\"snapshot_id\":\"${id}\",\"app\":${label},\"window\":{\"id\":${wid},\"title\":${title}},\"complete\":${complete},\"ref_count\":${total},\"tree\":${tree}}}"
 }
 
+pub fn win_observation(request: SnapshotQuery, read: WinRead, mut refs: References) -> str {
+    if request.filter.predicates.error != "" { return request.filter.predicates.error }
+    let query: SnapshotQuery = request
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
+    let timeout: u64 = if query.timed { query.timeout } else if query.filter.active { 5000u64 } else { 3000u64 }
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    query.deadline = start+timeout
+    let result: str = win_search(query,read,mut refs)
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout && member(result,"ok") != "true" { return inventory_deadline_error(command,timeout,elapsed) }
+    result
+}
+
 pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> str {
+    if query.filter.predicates.error != "" { return query.filter.predicates.error }
     let command: str = if query.filter.active { "find" } else { "snapshot" }
     if read.command != "" { command = read.command }
     let requested: str = if read.command == "" { "" } else { query.window }
-    let rows: str = win_inventory("list-windows",query.app,requested)
+    let rows: str = win_inventory_until("list-windows",query.app,requested,query.deadline)
     if rows == "[]" && requested != "" { return win_error(command,"STALE_REF","The referenced window closed") }
     if rows == "" { return win_error(command,"ACTION_FAILED","Refresh the window inventory") }
     if rows == "[]" { return win_error(command,"APP_NOT_FOUND","No matching application") }
@@ -341,7 +373,9 @@ pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> 
     let walker: u64 = 0u64
     let root: u64 = 0u64
     let result: str = win_error(command,"ACTION_FAILED","UI Automation could not open the selected window")
-    if fd_client(mut client) >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
+    let styles: bool = read.command == "get" && read.property == "text-styles"
+    let opened: i32 = if styles { fd_style_client(mut client) } else { fd_client(mut client) }
+    if opened >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
         && fd_root(Ptr.from_u64(client),window,mut root) >= 0i32 && root != 0u64 {
         result = uia_capture(query,command,selected,window,Ptr.from_u64(client),Ptr.from_u64(walker),Ptr.from_u64(root),read,mut refs)
     }

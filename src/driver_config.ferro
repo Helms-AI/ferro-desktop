@@ -1,0 +1,167 @@
+namespace desktop;
+
+pub struct DriverConfig {
+    pub limits: TreeLimits,
+    pub saved: SavedWalk,
+    pub maximum: u64,
+    pub badges: str,
+    pub image: ImageDefaults,
+}
+
+pub fn driver_config() -> DriverConfig {
+    let saved: SavedWalk = SavedWalk { nodes:"null",depth:"null",timeout:"null" }
+    let limits: TreeLimits = TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 }
+    let config: DriverConfig = DriverConfig { limits:limits,saved:saved,maximum:1366u64,badges:"minimal",image:default_image_settings() }
+    load_driver_settings(mut config)
+    config
+}
+
+pub fn config_schema() -> str {
+    let session: str = "{\"description\":\"For multi-call work, prefer a short public session label and repeat it on every call that accepts it.\",\"type\":\"string\"}"
+    let schema: str = "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"session\":${session}}}"
+    let hints: str = "{\"readOnlyHint\":true,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
+    let risk: str = "{\"class\":\"r0\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    "{\"name\":\"get_config\",\"description\":\"Return the current driver configuration.\",\"inputSchema\":${schema},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.read\"]}"
+}
+
+pub fn config_read(raw: str) -> DiscoveryResult {
+    config_report(config_read_arguments(raw),driver_config(),false,"Driver configuration")
+}
+
+pub fn config_report(raw: str, config: DriverConfig, updated: bool, summary: str) -> DiscoveryResult {
+    let query: MetadataQuery = MetadataQuery { mode:"",label:false }
+    if raw != "" && !parse_metadata(raw,false,mut query) {
+        return discovery_failure("get_config","invalid_arguments","Expected an object with an optional session label")
+    }
+    let label: str = decode_target(member(raw,"session"))
+    if label.len() >= 14u64 && fragment(label,0u64,14u64) == "__cua_runtime_" {
+        return discovery_failure("get_config","invalid_arguments","reserved session identifier")
+    }
+    let nodes: u64 = config.limits.nodes
+    let depth: u64 = config.limits.depth
+    let timeout: u64 = config.limits.timeout
+    let dimension: u64 = config.maximum
+    let format: str = config.image.format
+    let quality: u64 = config.image.quality
+    let badges: str = config.badges
+    let version: str = product_version()
+    let saved: str = saved_walk_json(config.saved)
+    let tree: str = "{\"max_depth\":${depth},\"max_elements\":${nodes},\"timeout_ms\":${timeout},\"saved\":${saved}}"
+    let values: str = "\"version\":\"${version}\",\"platform\":\"macos\",\"get_window_state\":${tree},\"max_image_dimension\":${dimension},\"image\":{\"format\":\"${format}\",\"quality\":${quality}}"
+    let data: str = if updated { "{${values}}" } else {
+        "{\"schema_version\":1,${values},\"source_sha\":null,\"agent_cursor\":{\"enabled\":false},\"cursor\":{\"badges\":\"${badges}\"}}"
+    }
+    DiscoveryResult { content:summary,structured:data,failed:false }
+}
+
+pub fn config_update_schema() -> str {
+    let dimension: str = "{\"description\":\"Max dimension for screenshot resizing (0 = no limit).\",\"maximum\":4294967295,\"minimum\":0,\"type\":\"integer\"}"
+    let badges: str = "\"cursor.badges\":{\"type\":\"string\",\"enum\":[\"minimal\",\"verbose\",\"off\",\"default\"],\"description\":\"Saved session label preference. Does not enable cursor rendering.\"}"
+    let image: str = image_setting_schema()
+    let walk: str = walk_setting_schema()
+    let properties: str = "{\"max_image_dimension\":${dimension},${walk},${badges},${image},\"session\":{\"type\":\"string\"}}"
+    let hints: str = "{\"readOnlyHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"destructiveHint\":false}"
+    let risk: str = "{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "{\"name\":\"set_config\",\"description\":\"Save cursor, tree and screenshot preferences. A session makes only the screenshot size temporary.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":${properties}},\"annotations\":${hints},\"risk\":${risk},\"capabilities\":[\"system.config.write\"]}"
+}
+
+extern fn sqlite3_changes(db: Ptr) -> i32
+
+pub fn dimension_update(value: str) -> str {
+    if value == "" { return "" }
+    let digits: str = if value.byte(0u64) == 34u8 { decode_target(value) } else { value }
+    if digits == "" || digits_end(digits,0u64) != digits.len() { return "" }
+    let offset: u64 = 0u64
+    while offset+1u64 < digits.len() && digits.byte(offset) == 48u8 { offset = offset+1u64 }
+    fragment(digits,offset,digits.len())
+}
+
+pub fn badge_update(raw: str) -> str {
+    if raw == "" { return "" }
+    if raw == "null" { return "default" }
+    if raw.byte(0u64) != 34u8 { return "" }
+    let mode: str = decode_target(raw)
+    if mode == "default" { return "default" }
+    let name: str = native_text(send_object(ns_string(exact_trim(mode)),selector("lowercaseString")))
+    canonical_badge(name)
+}
+
+pub fn canonical_badge(mode: str) -> str {
+    if mode == "off" { return "off" }
+    if mode == "minimal" { return "minimal" }
+    if mode == "verbose" { return "verbose" }
+    ""
+}
+
+pub fn update_driver_config(request: RequestContext, raw: str, binding: StdioBinding, db: Ptr, config: DriverConfig) -> str {
+    let args: str = session_payload(raw)
+    if !valid_config_fields(args) { return rpc_result(request,session_input_error()) }
+    let number: str = dimension_update(member(args,"max_image_dimension"))
+    if number.len() > 10u64 || (number != "" && decimal_digits(number) > 4294967295u64) {
+        return rpc_result(request,sdk_listing_error("tool_invocation_failed","max_image_dimension ${number} exceeds u32::MAX"))
+    }
+    let edit: WalkEdit = walk_edit(args)
+    if edit.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",edit.error)) }
+    let image: ImageEdit = image_edit(args)
+    if image.error != "" { return rpc_result(request,sdk_listing_error("tool_invocation_failed",image.error)) }
+    let raw_badge: str = member(args,"cursor.badges")
+    let badge: str = badge_update(raw_badge)
+    if raw_badge != "" && badge == "" {
+        let detail: str = "cursor.badges must be one of minimal, verbose, off or default, got ${raw_badge}"
+        return rpc_result(request,sdk_listing_error("tool_invocation_failed",detail))
+    }
+    let changes: str = edit.summary
+    if badge != "" {
+        let mode: str = if badge == "default" { "minimal" } else { badge }
+        changes = if changes == "" { "cursor.badges=${mode}" } else { "cursor.badges=${mode}, ${changes}" }
+    }
+    let changed: bool = changes != "" || image.summary != ""
+    if number == "" && !changed {
+        return rpc_result(request,inventory_wire(config_report("{}",config,true,"Config unchanged (no known parameters).")))
+    }
+    let label: str = decode_target(member(raw,"session"))
+    let scoped: bool = number != "" && label != ""
+    let persistent: str = if scoped { "" } else { number }
+    let dimension: u64 = if number == "" { config.maximum } else { decimal_digits(number) }
+    // Keep the connection-local change reversible until the private store commits.
+    if scoped {
+        if !session_sql(db,"BEGIN") { return rpc_result(request,session_failure()) }
+        if !bind_dimension(db,binding,label,dimension) {
+            let _ = session_sql(db,"ROLLBACK")
+            return rpc_result(request,session_failure())
+        }
+    }
+    if (persistent != "" || changed) && !save_defaults(edit.settings,persistent,badge,image) {
+        if scoped { let _ = session_sql(db,"ROLLBACK") }
+        let detail: str = if !changed { "Cannot save the private screenshot limit" } else { "Cannot save private driver settings" }
+        return rpc_result(request,sdk_listing_error("tool_invocation_failed",detail))
+    }
+    if scoped && !session_sql(db,"COMMIT") {
+        let _ = session_sql(db,"ROLLBACK")
+        return rpc_result(request,session_failure())
+    }
+    let updated: DriverConfig = if !changed { config } else { driver_config() }
+    updated.maximum = dimension
+    let summary: str = "Config updated: "
+    let images: str = image.summary
+    if images != "" { summary.push("${images} (applies to new sessions)") }
+    if changes != "" {
+        if images != "" { summary.push(", ") }
+        summary.push("${changes} (applies now)")
+    }
+    if number != "" {
+        if changed { summary.push(", ") }
+        summary.push("max_image_dimension=${dimension}")
+        if scoped { summary.push(" (session-scoped; persisted default unchanged)") }
+    }
+    rpc_result(request,inventory_wire(config_report("{}",updated,true,summary)))
+}
+
+pub fn bind_dimension(db: Ptr, binding: StdioBinding, label: str, dimension: u64) -> bool {
+    let stmt: Ptr = prepare(db,"UPDATE sessions SET dimension=? WHERE label=? AND active=1 AND generation=?")
+    if stmt.is_null() { return false }
+    let ok: bool = bind_string(stmt,1i32,"${dimension}") && bind_string(stmt,2i32,label) &&
+        bind_string(stmt,3i32,binding.generation) && sqlite3_step(stmt) == 101i32 && sqlite3_changes(db) == 1i32
+    let _ = sqlite3_finalize(stmt)
+    ok
+}

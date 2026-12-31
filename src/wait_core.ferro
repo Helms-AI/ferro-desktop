@@ -16,6 +16,7 @@ pub struct EventFilter {
 pub struct WaitQuery {
     pub event: EventFilter,
     pub element: ElementCondition,
+    pub notification: str,
     pub menu: str,
     pub closed: str,
     pub app: str,
@@ -27,7 +28,7 @@ pub struct WaitQuery {
 }
 
 pub fn new_wait() -> WaitQuery {
-    WaitQuery { event: EventFilter { kind: "", window: "" }, element: ElementCondition { token: "", predicate: "", action: "", expected: "", supplied: false }, menu: "", closed: "", app: "", text: "", window: "", duration: "", count: "", timeout: "" }
+    WaitQuery { event: EventFilter { kind: "", window: "" }, element: ElementCondition { token: "", predicate: "", action: "", expected: "", supplied: false }, notification:"", menu: "", closed: "", app: "", text: "", window: "", duration: "", count: "", timeout: "" }
 }
 
 pub fn wait_option(mut q: WaitQuery, key: str, value: str) -> bool {
@@ -37,9 +38,10 @@ pub fn wait_option(mut q: WaitQuery, key: str, value: str) -> bool {
         return true
     }
     if value == "" { return false }
-    if key == "menu" || key == "menu_closed" {
+    if key == "menu" || key == "menu_closed" || key == "notification" {
         if value != "true" && value != "false" { return false }
-        if key == "menu" && q.menu == "" { q.menu = value }
+        if key == "notification" && q.notification == "" { q.notification = value }
+        else if key == "menu" && q.menu == "" { q.menu = value }
         else if key == "menu_closed" && q.closed == "" { q.closed = value }
         else { return false }
         return true
@@ -84,6 +86,10 @@ pub fn valid_element_condition(condition: ElementCondition) -> bool {
 
 pub fn valid_wait(q: WaitQuery) -> bool {
     let menu: bool = q.menu == "true" || q.closed == "true"
+    if q.notification == "true" {
+        return !menu && q.event.kind == "" && q.event.window == "" && q.duration == "" && q.window == "" &&
+            q.count == "" && q.element.token == "" && q.element.predicate == "" && !q.element.supplied && q.element.action == ""
+    }
     let event: str = q.event.kind
     if event != "" {
         if menu || q.element.token != "" || q.element.predicate != "" || q.element.supplied || q.element.action != "" || q.duration != "" || q.count != "" || q.text != "" { return false }
@@ -136,8 +142,8 @@ pub fn wait_arguments(start: u64, limit: u64, mut q: WaitQuery) -> bool {
             if !wait_option(mut q, "ms", flag) { break }
             i = i + 1u64
         } else {
-            if flag == "--menu" || flag == "--menu-closed" {
-                let option: str = if flag == "--menu" { "menu" } else { "menu_closed" }
+            if flag == "--menu" || flag == "--menu-closed" || flag == "--notification" {
+                let option: str = if flag == "--menu" { "menu" } else if flag == "--notification" { "notification" } else { "menu_closed" }
                 if !wait_option(mut q, option, "true") { break }
                 i = i + 1u64
                 continue
@@ -214,13 +220,15 @@ pub fn wait_text_success(q: WaitQuery, matches: Matches, id: str, elapsed: u64) 
     wait_success("{\"found\":true,\"text\":${text},\"role\":${role},\"ref\":${token},\"snapshot_id\":\"${id}\",\"elapsed_ms\":${elapsed}${count}}")
 }
 
-pub fn title_prefix(title: str) -> str {
+pub fn title_prefix(title: str) -> str { scalar_prefix(title,120u64) }
+
+pub fn scalar_prefix(title: str, limit: u64) -> str {
     let i: u64 = 0u64
     let count: u64 = 0u64
     while i < title.len() {
         let b: u8 = title.byte(i)
         if b < 128u8 || b >= 192u8 {
-            if count == 120u64 { break }
+            if count == limit { break }
             count = count + 1u64
         }
         i = i + 1u64

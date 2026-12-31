@@ -1,6 +1,8 @@
 """Independent checks for the macOS provider. Never request permission."""
 import contextlib
 import hashlib
+import os
+import tempfile
 import sqlite3
 from pathlib import Path
 import ctypes
@@ -113,7 +115,50 @@ class Windows(unittest.TestCase):
     def test_windows_schema_and_geometry(self) -> None:
         catalog = json.loads(run_driver("mcp", stdin='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'))
         schema = next(t["inputSchema"] for t in catalog["result"]["tools"] if t["name"] == "desktop_list_windows")
-        self.assertEqual(schema.get("required"), ["app"])
+        self.assertNotIn("required",schema)
+        self.assertEqual(set(schema["properties"]),{"app","timeout_ms"})
+        self.assertFalse(schema["additionalProperties"])
+
+    def test_busy_traversal_preserves_references(self) -> None:
+        scope = ["--app","FerroWindowFixture","--window-id",self.fixture_window("One")]
+        prefix = ["--session","fixture-deadline"]
+        snap = json.loads(run_driver(*prefix,"snapshot",*scope))
+        token = snap["data"]["tree"]["children"][0]["ref_id"]
+        self.app.lease.with_suffix(".busy").touch()
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"busy\n")
+            for command in ("snapshot","find"):
+                proc = subprocess.run([".build/ferro-desktop",*prefix,command,*scope,"--timeout-ms","150"],
+                                      capture_output=True,text=True,timeout=.9)
+                self.assertEqual(proc.returncode,1)
+                payload = json.loads(proc.stdout)
+                self.assertEqual(payload["error"]["code"],"TIMEOUT")
+                self.assertNotIn("data",payload)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"available\n")
+        self.assertEqual(json.loads(run_driver(*prefix,"get",token))["data"]["value"],"Select One")
+        found = json.loads(run_driver(*prefix,"find",*scope,"--role","button","--name","Select One","--exact","--count","--timeout-ms","5000"))
+        self.assertEqual(found["data"]["count"],1)
+
+    def test_inventory_timeout_recovery(self) -> None:
+        self.app.lease.with_suffix(".busy").touch()
+        with selectors.DefaultSelector() as events:
+            events.register(self.app.stdout,selectors.EVENT_READ)
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"busy\n")
+            result = subprocess.run([".build/ferro-desktop","list-windows","--app","FerroWindowFixture",
+                                     "--timeout-ms","175"],capture_output=True,text=True,timeout=1.5)
+            self.assertEqual(result.returncode,1)
+            response = json.loads(result.stdout)
+            self.assertNotIn("data",response)
+            self.assertEqual(response["error"]["code"],"TIMEOUT")
+            self.assertTrue(events.select(3))
+            self.assertEqual(self.app.stdout.readline(),"available\n")
+        recovered = json.loads(run_driver("list-windows","--app","FerroWindowFixture","--timeout-ms","5000"))
+        self.assertEqual(len(recovered["data"]),2)
+        self.assertTrue(all(row["pid"]==self.app.pid and row["accessible"] for row in recovered["data"]))
 
     def test_coordinate_wire_type(self) -> None:
         for row in json.loads(run_driver("list-windows", "--app", "FerroWindowFixture"))["data"]:
@@ -190,13 +235,14 @@ class Windows(unittest.TestCase):
             assert server.stdin and server.stdout and self.app.stdout
             with selectors.DefaultSelector() as selector:
                 selector.register(server.stdout, selectors.EVENT_READ)
-                def call(n: int, name: str, args: dict[str, str] | dict[str, str | bool]) -> str:
+                def call(n: int, name: str, args: dict[str, str] | dict[str, str | bool] | dict[str, str | int]) -> str:
                     assert server.stdin and server.stdout
                     request = {"jsonrpc": "2.0", "id": n, "method": "tools/call",
                                "params": {"name": name, "arguments": args}}
                     server.stdin.write(json.dumps(request) + "\n")
                     server.stdin.flush()
-                    self.assertTrue(selector.select(5))
+                    # Allow transport time after the five-second enablement deadline.
+                    self.assertTrue(selector.select(9))
                     line = server.stdout.readline()
                     self.assertEqual(json.loads(line)["id"], n)
                     return line
@@ -209,13 +255,23 @@ class Windows(unittest.TestCase):
                 self.assertEqual(count["result"]["structuredContent"]["data"], {"count": 4})
                 read = json.loads(call(2, "desktop_get", ref))
                 self.assertIn("result", read)
+                self.assertIn("data", read["result"]["structuredContent"], read["result"])
                 self.assertEqual(read["result"]["structuredContent"]["data"],
                                  {"property": "text", "ref": ref["ref_id"], "value": "Select Two"})
                 foreign = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                            "params": {"name": "desktop_click", "arguments": ref}}
                 self.assertIn("SNAPSHOT_NOT_FOUND", run_driver("mcp", stdin=json.dumps(foreign) + "\n"))
                 disabled = next(c for c in snap["tree"]["children"] if c.get("name") == "Zoom")
-                self.assertTrue(json.loads(call(3, "desktop_click", {"ref_id": disabled["ref_id"]}))["result"]["isError"])
+                default = json.loads(call(3, "desktop_click", {"ref_id": disabled["ref_id"]}))["result"]
+                self.assertTrue(default["isError"])
+                failure = default["structuredContent"]["error"]
+                self.assertEqual(failure["code"], "TIMEOUT")
+                self.assertEqual(failure["disposition"]["delivery"], "not_delivered")
+                for ms, code in ((0, "ACTION_FAILED"), (90, "TIMEOUT")):
+                    timed = json.loads(call(200+ms, "desktop_click", {"ref_id": disabled["ref_id"], "timeout_ms": ms}))
+                    error = timed["result"]["structuredContent"]["error"]
+                    self.assertEqual(error["code"], code)
+                    self.assertEqual(error["disposition"]["delivery"], "not_delivered")
                 click = json.loads(call(4, "desktop_click", ref))["result"]
                 self.assertFalse(click["isError"], click)
                 self.assertEqual(click["structuredContent"]["data"]["disposition"],
@@ -248,6 +304,28 @@ class Windows(unittest.TestCase):
             self.assertNotEqual(stale.returncode, 0)
             self.assertIn("STALE_REF", stale.stdout)
             self.assertFalse(events.select(0.1))
+
+    def test_agent_run_scope(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as root:
+            env = {"HOME":root, "PATH":os.defpath, "AGENT_DESKTOP_HOME":root}
+            def cli(*args: str) -> str:
+                return subprocess.run([".build/ferro-desktop",*args],env=env,capture_output=True,
+                                      text=True,timeout=8).stdout
+            sid = json.loads(cli("session","start","--no-trace"))["data"]["session_id"]
+            env["AGENT_DESKTOP_SESSION"] = sid
+            snap = json.loads(cli("snapshot","--app","FerroWindowFixture","--window-id",self.fixture_window("Two")))
+            ref = snap["data"]["tree"]["children"][0]["ref_id"]
+            self.assertEqual(json.loads(cli("--session",sid,"get",ref))["data"]["value"],"Select Two")
+            self.assertIn("SNAPSHOT_NOT_FOUND",cli("--session","other","get",ref))
+            with tempfile.TemporaryDirectory(dir=Path(".build").resolve()) as other:
+                env["AGENT_DESKTOP_HOME"] = other
+                self.assertIn("SNAPSHOT_NOT_FOUND",cli("--session",sid,"get",ref))
+            env["AGENT_DESKTOP_HOME"] = root
+            self.assertIn("ended_at",cli("session","end"))
+            self.assertIn("INVALID_ARGS",cli("get",ref))
+            del env["AGENT_DESKTOP_SESSION"]
+            self.assertIn("INVALID_ARGS",cli("--session",sid,"get",ref))
+            self.assertIn("SNAPSHOT_NOT_FOUND",cli("get",ref))
 
     def test_cli_session_isolation(self) -> None:
         window = self.fixture_window("Two")
@@ -448,7 +526,15 @@ class Windows(unittest.TestCase):
         actual = json.loads(run_driver("call", "list_windows", query))
         self.assertEqual(len(actual["windows"]), 2)
         self.assertIn("current_space_id", actual)
-        for idx, (window, prior) in enumerate(zip(actual["windows"], expected, strict=True)):
+        # agent-desktop uses the full window inventory. Cua on_screen_only
+        # follows the visible stack, so compare records by stable native ID.
+        by_id = {int(row["id"][2:]):row for row in expected}
+        self.assertEqual(len(expected),2)
+        self.assertEqual(set(by_id),{row["window_id"] for row in actual["windows"]})
+        self.assertEqual([row["title"] for row in actual["windows"]],
+                         ['Ferro "One" • café', 'Ferro "Two" • café'])
+        for idx, window in enumerate(actual["windows"]):
+            prior = by_id[window["window_id"]]
             self.assertEqual(window["pid"], pid)
             self.assertEqual(window["app_name"], "FerroWindowFixture")
             self.assertEqual(window["window_id"], int(prior["id"][2:]))

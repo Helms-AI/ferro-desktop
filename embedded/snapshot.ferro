@@ -20,6 +20,10 @@ pub fn command_error_number(code: str) -> i32 {
 pub fn command_envelope(out: Ptr, response: str) -> i32 {
     let status: i32 = abi_envelope(out, response)
     if status != 0i32 || member(response, "ok") == "true" { return status }
+    record_action_error(response)
+}
+
+pub fn record_action_error(response: str) -> i32 {
     let error: str = member(response, "error")
     let code: i32 = command_error_number(decode_target(member(error, "code")))
     let result: i32 = abi_details(code, decode_target(member(error, "message")), decode_target(member(error, "suggestion")), member(error, "details"))
@@ -43,28 +47,137 @@ pub fn ad_snapshot(adapter: Ptr, app: Ptr, surface: i32, depth: u8, interactive:
     if surface < 0i32 || surface > 18i32 || (!app.is_null() && !valid_capture_text(app)) {
         return abi_error(-10i32, "Invalid snapshot surface or app string")
     }
-    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
-    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
-    let session: str = native_text(label)
-    CFRelease(label)
+    let run: AdapterRun = adapter_run(adapter,"snapshot")
+    if run.error != 0i32 { return run.error }
+    snapshot_debug(depth,interactive,compact)
+    let session: str = run.key
     let query: SnapshotQuery = default_query()
     query.depth = depth.to_u64()
     if query.depth > 50u64 {
-        return command_envelope(out, surface_problem("INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
+        return adapter_reply(run,out, surface_problem(false, "INVALID_ARGS", "max depth ${depth} exceeds the supported maximum of 50", ",\"suggestion\":\"Use a max depth of 50 or less, or drill into a subtree with snapshot --root <ref>\""))
     }
     query.view.surface = surface_name(surface)
     if query.view.surface == "" {
-        return command_envelope(out, surface_problem("PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
+        return adapter_reply(run,out, surface_problem(false, "PLATFORM_NOT_SUPPORTED", "Unsupported snapshot surface", ""))
     }
     if app.is_null() {
         let front: Ptr = send_object(refreshed_workspace(), selector("frontmostApplication"))
         query.app = native_text(send_object(front, selector("localizedName")))
     } else { query.app = Ptr.to_str(app) }
-    if query.app == "" { return command_envelope(out, observation_error(false, "APP_NOT_FOUND", "No matching application")) }
+    if query.app == "" { return adapter_reply(run,out, observation_error(false, "APP_NOT_FOUND", "No matching application")) }
     if interactive { query.view.interactive = "true" }
     if compact { query.view.compact = "true" }
     let refs: References = empty_refs()
     let result: str = observe(query, mut refs, session, true)
     discard(mut refs)
-    command_envelope(out, result)
+    adapter_reply(run,out, result)
+}
+
+// AdFindQuery v1, macOS arm64. Keep the C record borrowed for this call.
+pub fn state_locator(query: Ptr, mut filter: FindOptions) -> i32 {
+    let kind: u64 = abi_field(query,4u64,4u64)
+    if abi_field(query,0u64,4u64) != 1u64 || kind > 3u64 || abi_field(query,104u64,1u64) > 1u64 {
+        return abi_error(-10i32,"Invalid find query version, selection or exact flag")
+    }
+    let count: u64 = abi_field(query,80u64,8u64)
+    if count > 64u64 || (count > 0u64 && abi_field(query,72u64,8u64) == 0u64) {
+        return abi_error(-10i32,"Invalid state predicates")
+    }
+    if count != 0u64 || abi_field(query,64u64,8u64) != 0u64 || abi_field(query,88u64,8u64) != 0u64 || abi_field(query,96u64,8u64) != 0u64 {
+        return abi_error(-5i32,"Compound find predicates are unavailable")
+    }
+    for i in 0..5u64 {
+        let offset: u64 = 24u64 + i*8u64
+        if !valid_wait_string(query,offset) { return abi_error(-10i32,"Invalid find text") }
+        if abi_field(query,offset,8u64) != 0u64 && wait_string(query,offset) == "" {
+            return abi_error(-10i32,"An empty filter cannot identify an element")
+        }
+    }
+    filter.active = true
+    filter.role = wait_string(query,24u64)
+    filter.name = wait_string(query,32u64)
+    filter.description = wait_string(query,40u64)
+    filter.native_id = wait_string(query,48u64)
+    filter.value = wait_string(query,56u64)
+    filter.exact = abi_field(query,104u64,1u64) == 1u64
+    filter.selection = if kind == 2u64 { "last" } else if kind == 3u64 { "nth" } else { "first" }
+    filter.nth = abi_field(query,8u64,4u64)
+    0i32
+}
+
+pub fn read_window_identity(win: Ptr, mut wanted: WindowSelection) -> i32 {
+    if abi_field(win,0u64,4u64) != 2u64 || abi_field(win,4u64,4u64) != 96u64 ||
+       !valid_wait_string(win,8u64) || !valid_wait_string(win,16u64) || !valid_wait_string(win,24u64) || !valid_wait_string(win,80u64) {
+        return abi_error(-10i32,"Invalid exact window descriptor")
+    }
+    let pid: i32 = abi_field(win,32u64,4u64).to_i32()
+    let id: str = wait_string(win,8u64)
+    let name: str = wait_string(win,24u64)
+    let instance: str = wait_string(win,80u64)
+    if pid <= 0i32 || name == "" || instance == "" || saved_window_id(id) == 0u32 {
+        return abi_error(-10i32,"Missing exact window identity")
+    }
+    wanted.pid = pid
+    wanted.app = name
+    wanted.instance = instance
+    wanted.window = id
+    0i32
+}
+
+pub fn exact_window_state(finding: bool, adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) -> i32 {
+    if adapter.is_null() || win.is_null() || query.is_null() || (!finding && !valid_capture_text(property)) {
+        return abi_error(-10i32,"Invalid exact state arguments")
+    }
+    let wanted: WindowSelection = no_selection()
+    let invalid: i32 = read_window_identity(win,mut wanted)
+    if invalid != 0i32 { return invalid }
+    let key: str = if finding { "handle" } else { Ptr.to_str(property) }
+    if !finding && key != "enabled" && key != "disabled" && key != "selected" && key != "focused" {
+        return abi_error(-10i32,"Expected focused, disabled, enabled or selected")
+    }
+    let options: FindOptions = no_filter()
+    let issue: i32 = state_locator(query,mut options)
+    if issue != 0i32 { return issue }
+    let timeout: u64 = abi_field(query,16u64,8u64)
+    if timeout > 86400000u64 { return abi_error(-10i32,"Find timeout exceeds one day") }
+    let deadline: u64 = monotonic_ms() + if timeout == 0u64 { 5000u64 } else { timeout }
+    if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
+    if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility permission required") }
+    let owner: WindowSelection = owned_window(wanted.pid,wanted.app,wanted.window)
+    if owner.matches != 1u64 || owner.instance != wanted.instance { return abi_error(-7i32,"Window identity changed") }
+    let search: SnapshotQuery = default_query()
+    search.app = wanted.app
+    search.window = wanted.window
+    search.filter = options
+    search.depth = 50u64
+    let matches: Matches = new_matches(options)
+    matches.state.property = key
+    matches.state.deadline = deadline
+    let refs: References = empty_refs()
+    let failure: str = capture_tree(owner,search,"",Ptr.null(),false,mut matches,mut refs)
+    let root: Ptr = if finding && !refs.root.is_null() { CFAutorelease(CFRetain(refs.root)) } else { Ptr.null() }
+    discard(mut refs)
+    if failure != "" {
+        let error: str = member(failure,"error")
+        return abi_error(command_error_number(decode_target(member(error,"code"))),decode_target(member(error,"message")))
+    }
+    if !matches.complete || monotonic_ms() >= deadline { return abi_error(-9i32,"Incomplete element traversal") }
+    if !matches.state.matched { return abi_error(-2i32,"No matching element") }
+    if abi_field(query,4u64,4u64) == 0u64 && matches.total != 1u64 { return abi_error(-15i32,"Multiple matching elements") }
+    if finding { return issue_native_handle(adapter,owner,root,matches.state.element,out) }
+    if matches.state.value {
+        let flag: str = ""
+        flag.push_byte(1u8)
+        let _ = copy_bytes(out,flag.as_cstr(),1u64)
+    }
+    0i32
+}
+
+pub fn ad_is_exact(adapter: Ptr, win: Ptr, query: Ptr, property: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    let _ = copy_bytes(out,"".as_cstr(),1u64)
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = exact_window_state(false,adapter,win,query,property,out)
+    objc_autoreleasePoolPop(pool)
+    result
 }

@@ -24,7 +24,8 @@ pub fn win_focus_matches(client: Ptr, element: Ptr) -> bool {
 pub fn win_focus(walk: WinWalk, element: Ptr) -> str {
     let verified: bool = false
     if fd_focus(element) == 0i32 {
-        let limit: u64 = GetTickCount64()+500u64
+        let budget: u64 = timed_ref_budget(walk.read.property)
+        let limit: u64 = GetTickCount64() + if budget == 0u64 || budget > 500u64 { 500u64 } else { budget }
         while GetTickCount64() < limit {
             if win_focus_matches(walk.client,element) { verified = true; break }
             let _ = SleepEx(20u32,0i32)
@@ -86,7 +87,8 @@ pub fn win_activate(walk: WinWalk, mut refs: References) -> str {
     let code: i32 = 0i32
     let enabled: i32 = 0i32
     if fd_role(element,mut code) != 0i32 { return win_error(command,"STALE_REF","Control unavailable") }
-    if fd_enabled(element,mut enabled) != 0i32 || enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Control disabled") }
+    if fd_enabled(element,mut enabled) != 0i32 { return win_error(command,"STALE_REF","Cannot verify availability") }
+    if enabled == 0i32 { return win_error(command,"ELEMENT_DISABLED","Control disabled") }
     let stale: str = win_error(command,"STALE_REF","Refresh the visible control in the current session")
     if command == "focus" {
         if !win_activation_ready(walk,element,code,mut refs) { return stale }

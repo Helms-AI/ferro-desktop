@@ -1,0 +1,192 @@
+namespace desktop;
+
+// XCB reply cookies are single 32-bit sequence numbers on Linux arm64.
+// Checked replies allow a disappearing window to be skipped without an Xlib process error.
+extern fn xcb_connect(name: Ptr, screen: Ptr) -> Ptr
+extern fn xcb_connection_has_error(connection: Ptr) -> i32
+extern fn xcb_disconnect(connection: Ptr)
+extern fn xcb_get_property(connection: Ptr, remove: u8, window: u32, property: u32, kind: u32, offset: u32, length: u32) -> u32
+extern fn xcb_get_property_reply(connection: Ptr, cookie: u32, error: Ptr) -> Ptr
+extern fn xcb_query_tree(connection: Ptr, window: u32) -> u32
+extern fn xcb_query_tree_reply(connection: Ptr, cookie: u32, error: Ptr) -> Ptr
+extern fn xcb_get_geometry(connection: Ptr, window: u32) -> u32
+extern fn xcb_get_geometry_reply(connection: Ptr, cookie: u32, error: Ptr) -> Ptr
+extern fn xcb_get_window_attributes(connection: Ptr, window: u32) -> u32
+extern fn xcb_get_window_attributes_reply(connection: Ptr, cookie: u32, error: Ptr) -> Ptr
+extern fn xcb_translate_coordinates(connection: Ptr, window: u32, root: u32, x: i32, y: i32) -> u32
+extern fn xcb_translate_coordinates_reply(connection: Ptr, cookie: u32, error: Ptr) -> Ptr
+extern fn g_strndup(text: Ptr, length: u64) -> Ptr
+
+pub struct XInventory {
+    pub connection: Ptr,
+    pub root: u32,
+    pub owner: u32,
+    pub title: u32,
+    pub utf8: u32,
+}
+
+pub fn x_property(connection: Ptr, window: u32, key: u32, kind: u32, format: u64) -> Ptr {
+    let cookie: u32 = xcb_get_property(connection,0u8,window,key,kind,0u32,16384u32)
+    let reply: Ptr = xcb_get_property_reply(connection,cookie,Ptr.null())
+    if reply.is_null() { return reply }
+    if stat_field(reply,1u64,1u64) != format || stat_field(reply,8u64,4u64) != kind.to_u64() || stat_field(reply,12u64,4u64) != 0u64 {
+        g_free(reply)
+        return Ptr.null()
+    }
+    reply
+}
+
+pub fn x_window_pid(source: XInventory, window: u32) -> u64 {
+    let reply: Ptr = x_property(source.connection,window,source.owner,6u32,32u64)
+    if reply.is_null() { return 0u64 }
+    let pid: u64 = if stat_field(reply,16u64,4u64) == 1u64 { stat_field(reply,32u64,4u64) } else { 0u64 }
+    g_free(reply)
+    pid
+}
+
+pub fn x_window_label(source: XInventory, window: u32, key: u32, kind: u32) -> str {
+    let reply: Ptr = x_property(source.connection,window,key,kind,8u64)
+    if reply.is_null() { return "" }
+    let length: u64 = stat_field(reply,16u64,4u64)
+    let start: u64 = 0u64
+    if key == 67u32 {
+        // WM_CLASS consists of instance and class, both NUL terminated.
+        while start < length && stat_field(reply,32u64+start,1u64) != 0u64 { start = start + 1u64 }
+        if start + 1u64 < length && stat_field(reply,33u64+start,1u64) != 0u64 { start = start + 1u64 }
+        else { start = 0u64 }
+    }
+    let raw: Ptr = g_strndup(Ptr.from_u64(reply.to_u64()+32u64+start),length-start)
+    g_free(reply)
+    if g_utf8_validate(raw,-1i64,Ptr.null()) == 0i32 { g_free(raw); return "" }
+    take_text(raw)
+}
+
+pub fn x_signed(value: u64) -> i64 {
+    if value >= 32768u64 { return value.to_i64() - 65536i64 }
+    value.to_i64()
+}
+
+extern fn g_utf8_get_char(text: Ptr) -> u32
+extern fn g_utf8_strdown(text: Ptr, length: i64) -> Ptr
+
+pub fn x_app_filter(value: str) -> str {
+    let first: u64 = value.len()
+    let end: u64 = 0u64
+    let i: u64 = 0u64
+    let base: Ptr = value.as_cstr()
+    while i < value.len() {
+        let start: u64 = i
+        let cp: u64 = g_utf8_get_char(Ptr.from_u64(base.to_u64()+i)).to_u64()
+        i = i + 1u64
+        while i < value.len() && value.byte(i) >= 128u8 && value.byte(i) < 192u8 { i = i + 1u64 }
+        if !unicode_space(cp) {
+            if first == value.len() { first = start }
+            end = i
+        }
+    }
+    if end == 0u64 { return "" }
+    take_text(g_utf8_strdown(Ptr.from_u64(base.to_u64()+first),(end-first).to_i64()))
+}
+
+pub fn x_inventory_row(source: XInventory, window: u32, query: WindowQuery, order: str, unmanaged: bool) -> str {
+    let pid: u64 = x_window_pid(source,window)
+    if query.pid != 0u64 && query.pid != pid { return "" }
+    let connection: Ptr = source.connection
+    let attributes: Ptr = xcb_get_window_attributes_reply(connection,xcb_get_window_attributes(connection,window),Ptr.null())
+    if attributes.is_null() { return "" }
+    let mapped: bool = stat_field(attributes,26u64,1u64) == 2u64
+    g_free(attributes)
+    if (query.visible_only || unmanaged) && !mapped { return "" }
+    let geometry: Ptr = xcb_get_geometry_reply(connection,xcb_get_geometry(connection,window),Ptr.null())
+    if geometry.is_null() { return "" }
+    let width: u64 = stat_field(geometry,16u64,2u64)
+    let height: u64 = stat_field(geometry,18u64,2u64)
+    g_free(geometry)
+    let translated: Ptr = xcb_translate_coordinates_reply(connection,xcb_translate_coordinates(connection,window,source.root,0i32,0i32),Ptr.null())
+    if translated.is_null() { return "" }
+    let x: i64 = x_signed(stat_field(translated,12u64,2u64))
+    let y: i64 = x_signed(stat_field(translated,14u64,2u64))
+    g_free(translated)
+    let app: str = x_window_label(source,window,67u32,31u32)
+    if query.app != "" {
+        let lower: str = take_text(g_utf8_strdown(app.as_cstr(),-1i64))
+        if strstr(lower.as_cstr(),query.app.as_cstr()).is_null() { return "" }
+    }
+    let name: str = quoted(app)
+    let title: str = x_window_label(source,window,source.title,source.utf8)
+    if title == "" { title = x_window_label(source,window,39u32,31u32) }
+    if unmanaged && whitespace(title,0u64) == title.len() { return "" }
+    if x_window_pid(source,window) != pid { return "" }
+    let label: str = quoted(title)
+    let bounds: str = "\"x\":${x},\"y\":${y},\"width\":${width},\"height\":${height}"
+    let visible: str = if mapped { "true" } else { "false" }
+    let owner: str = if pid == 0u64 { "" } else { ",\"pid\":${pid}" }
+    "{\"window_id\":${window}${owner},\"app_name\":${name},\"title\":${label},\"bounds\":{${bounds}},${bounds},\"is_on_screen\":${visible},\"z_index\":${order}}"
+}
+
+pub fn x_client_list(display: Ptr, connection: Ptr, query: WindowQuery) -> str {
+    x_client_scan(display,connection,query,0u32)
+}
+
+pub fn x_client_scan(display: Ptr, connection: Ptr, query: WindowQuery, wanted: u32) -> str {
+    let root: u32 = XDefaultRootWindow(display).to_u32()
+    let reply: Ptr = x_property(connection,root,XInternAtom(display,"_NET_CLIENT_LIST_STACKING".as_cstr(),0i32).to_u32(),33u32,32u64)
+    let ordered: bool = !reply.is_null()
+    if !ordered { reply = x_property(connection,root,XInternAtom(display,"_NET_CLIENT_LIST".as_cstr(),0i32).to_u32(),33u32,32u64) }
+    let unmanaged: bool = reply.is_null()
+    if unmanaged {
+        reply = xcb_query_tree_reply(connection,xcb_query_tree(connection,root),Ptr.null())
+        if reply.is_null() { return "" }
+    }
+    let source: XInventory = XInventory {
+        connection:connection, root:root,
+        owner:XInternAtom(display,"_NET_WM_PID".as_cstr(),0i32).to_u32(),
+        title:XInternAtom(display,"_NET_WM_NAME".as_cstr(),0i32).to_u32(),
+        utf8:XInternAtom(display,"UTF8_STRING".as_cstr(),0i32).to_u32(),
+    }
+    let rows: str = "{\"windows\":["
+    // Both replies have a 32-byte header and a list of 32-bit XIDs.
+    let count: u64 = if unmanaged { stat_field(reply,16u64,2u64) } else { stat_field(reply,16u64,4u64) }
+    if count > 16384u64 || stat_field(reply,4u64,4u64) < count { g_free(reply); return "" }
+    let index: u64 = 0u64
+    let position: u64 = 0u64
+    while index < count {
+        let xid: u32 = stat_field(reply,32u64 + index * 4u64,4u64).to_u32()
+        index = index + 1u64
+        if wanted != 0u32 && xid != wanted { continue }
+        let order: str = if ordered || unmanaged { "${position}" } else { "null" }
+        let row: str = x_inventory_row(source,xid,query,order,unmanaged)
+        if wanted != 0u32 {
+            g_free(reply)
+            return row
+        }
+        if row != "" {
+            if position != 0u64 { rows.push(",") }
+            rows.push(row)
+            position = position + 1u64
+        }
+    }
+    g_free(reply)
+    rows.push("]}")
+    if xcb_connection_has_error(connection) != 0i32 { return "" }
+    rows
+}
+
+pub fn x_list_windows(raw: str) -> str {
+    let query: WindowQuery = WindowQuery { pid:0u64, app:"", visible_only:false }
+    if raw != "" && !parse_window_filters(raw,mut query,true) { return "" }
+    query.app = x_app_filter(query.app)
+    let failure: str = "{\"code\":\"unavailable\",\"tool\":\"list_windows\",\"detail\":\"X11 window inventory unavailable\"}"
+    if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" { return failure }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    if display.is_null() { return failure }
+    let connection: Ptr = xcb_connect(Ptr.null(),Ptr.null())
+    let result: str = ""
+    if !connection.is_null() {
+        if xcb_connection_has_error(connection) == 0i32 { result = x_client_list(display,connection,query) }
+        xcb_disconnect(connection)
+    }
+    let _ = XCloseDisplay(display)
+    if result == "" { return failure }
+    result
+}

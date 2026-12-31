@@ -1,0 +1,260 @@
+namespace desktop;
+
+pub struct ScreenRect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+
+pub fn placement_schema() -> str {
+    // Public input schema from Cua portable contract 0.12.0.
+    let height_field: str = "{\"description\":\"New height, in the same units as list_windows bounds.\",\"minimum\":1,\"type\":\"number\"}"
+    let pid_field: str = "{\"description\":\"Process ID that owns the window.\",\"minimum\":1,\"type\":\"integer\"}"
+    let session_field: str = "{\"description\":\"For multi-call work, prefer a short public session label and repeat it on every call that\\naccepts it.\",\"type\":\"string\"}"
+    let width_field: str = "{\"description\":\"New width, in the same units as list_windows bounds.\",\"minimum\":1,\"type\":\"number\"}"
+    let window_id_field: str = "{\"description\":\"Window ID from list_windows.\",\"minimum\":1,\"type\":\"integer\"}"
+    let x_field: str = "{\"description\":\"New left edge in the desktop coordinate space reported by list_windows.\",\"type\":\"number\"}"
+    let y_field: str = "{\"description\":\"New top edge in the desktop coordinate space reported by list_windows.\",\"type\":\"number\"}"
+    let properties: str = "{\"height\":${height_field},\"pid\":${pid_field},\"session\":${session_field},\"width\":${width_field},\"window_id\":${window_id_field},\"x\":${x_field},\"y\":${y_field}}"
+    let input: str = "{\"type\":\"object\",\"properties\":${properties},\"required\":[\"pid\",\"window_id\",\"x\",\"y\",\"width\",\"height\"],\"additionalProperties\":false}"
+    let hints: str = "{\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r1\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":false,\"version\":\"1\"}"
+    "{\"name\":\"set_window_frame\",\"description\":\"Move and resize one exact window using list_windows coordinates and verify the result.\",\"inputSchema\":${input},\"annotations\":${hints},\"capabilities\":[\"window.frame.set\"],\"risk\":${risk}}"
+}
+
+pub struct PlacementQuery {
+    pub app: str,
+    pub window: str,
+    pub pid: i32,
+    pub id: u32,
+    pub frame: ScreenRect,
+    pub has_x: bool,
+    pub has_y: bool,
+    pub session: bool,
+}
+
+pub fn placement_field(mut query: PlacementQuery, key: str, raw: str) -> bool {
+    if raw == "" { return false }
+    if key == "session" {
+        if query.session || raw.byte(0u64) != 34u8 { return false }
+        query.session = true
+        return true
+    }
+    if key == "window_id" || key == "pid" {
+        if raw.len() > 10u64 || digits_end(raw,0u64) != raw.len() { return false }
+        let n: u64 = decimal_digits(raw)
+        if n == 0u64 { return false }
+        if key == "pid" && query.pid == 0i32 && n <= 2147483647u64 { query.pid = n.to_i32() }
+        else if key == "window_id" && query.id == 0u32 && n <= 4294967295u64 { query.id = n.to_u32() }
+        else { return false }
+        return true
+    }
+    if number_end(raw,0u64) != raw.len() { return false }
+    let value: f64 = placement_number(raw)
+    if key == "x" && !query.has_x { query.frame.x = value; query.has_x = true }
+    else if key == "y" && !query.has_y { query.frame.y = value; query.has_y = true }
+    else if key == "width" && query.frame.width == 0.0 && value >= 1.0 { query.frame.width = value }
+    else if key == "height" && query.frame.height == 0.0 && value >= 1.0 { query.frame.height = value }
+    else { return false }
+    true
+}
+
+pub fn parse_placement(raw: str, command: str, mut query: PlacementQuery) -> bool {
+    let start: u64 = whitespace(raw,0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw,start,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw,start+1u64)
+    while pos < end-1u64 {
+        let name_end: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,name_end))
+        let first: u64 = whitespace(raw,whitespace(raw,name_end)+1u64)
+        let stop: u64 = value_end(raw,first,0u64)
+        let value: str = fragment(raw,first,stop)
+        if command == "bring_to_front" {
+            if key != "pid" && key != "window_id" && key != "session" { return false }
+            if !placement_field(mut query,key,value) { return false }
+        } else if command == "set_window_frame" {
+            if !placement_field(mut query,key,value) { return false }
+        } else if !agent_placement_field(mut query,command,key,value) { return false }
+        pos = whitespace(raw,stop)
+        if pos == end-1u64 { break }
+        pos = whitespace(raw,pos+1u64)
+    }
+    if command == "bring_to_front" { return query.pid > 0i32 }
+    if state_command(command) { return true }
+    if command == "move-window" { return query.has_x && query.has_y }
+    if command == "resize-window" { return query.frame.width > 0.0 && query.frame.height > 0.0 }
+    query.pid > 0i32 && query.id > 0u32 && query.has_x && query.has_y
+}
+
+pub fn empty_placement() -> PlacementQuery {
+    let frame: ScreenRect = ScreenRect { x:0.0,y:0.0,width:0.0,height:0.0 }
+    PlacementQuery { app:"",window:"",pid:0i32,id:0u32,frame:frame,has_x:false,has_y:false,session:false }
+}
+
+pub fn agent_placement_field(mut query: PlacementQuery, command: str, key: str, value: str) -> bool {
+    if key == "app" || key == "window_id" {
+        if value.len() < 3u64 || value.byte(0u64) != 34u8 { return false }
+        let label: str = decode_target(value)
+        if label == "" { return false }
+        if key == "app" && query.app == "" { query.app = label }
+        else if key == "window_id" && query.window == "" { query.window = label }
+        else { return false }
+        return true
+    }
+    if state_command(command) { return false }
+    if command == "move-window" {
+        if key != "x" && key != "y" { return false }
+    } else if key != "width" && key != "height" { return false }
+    placement_field(mut query,key,value)
+}
+
+pub fn state_command(command: str) -> bool {
+    command == "minimize" || command == "maximize" || command == "restore"
+}
+pub fn focus_title_matches(title: str, part: str) -> bool {
+    let pos: u64 = 0u64
+    while pos+part.len() <= title.len() {
+        if fragment(title,pos,pos+part.len()) == part { return true }
+        pos = pos+1u64
+    }
+    false
+}
+
+pub fn focus_cli_arguments(start: u64, limit: u64) -> str {
+    let args: str = "{"
+    let pos: u64 = start
+    while pos < limit {
+        let flag: str = std.sys.Env.raw_arg(pos)
+        if flag.len() < 3u64 || fragment(flag,0u64,2u64) != "--" { return "" }
+        let end: u64 = 2u64
+        while end < flag.len() && flag.byte(end) != 61u8 { end = end+1u64 }
+        let key: str = fragment(flag,2u64,end)
+        if key == "window-id" { key = "window_id" }
+        pos = pos+1u64
+        let text: str = ""
+        if end == flag.len() {
+            if pos == limit { return "" }
+            text = std.sys.Env.raw_arg(pos)
+            pos = pos+1u64
+        } else { text = fragment(flag,end+1u64,flag.len()) }
+        if args.len() > 1u64 { args.push(",") }
+        args.push(quoted(key))
+        args.push(":")
+        args.push(quoted(text))
+    }
+    args.push("}")
+    args
+}
+
+pub fn focus_window_schema() -> str {
+    "{\"name\":\"desktop_focus_window\",\"description\":\"Bring a window to front and confirm OS focus\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Application name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Window ID from list-windows\",\"type\":\"string\"},\"title\":{\"description\":\"Window title (partial match accepted)\",\"type\":\"string\"}}}}"
+}
+
+pub struct FocusSelector {
+    pub app: str,
+    pub window: str,
+    pub title: str,
+}
+
+pub fn focus_selectors(args: str, mut query: FocusSelector) -> bool {
+    let start: u64 = whitespace(args,0u64)
+    if start >= args.len() || args.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(args,start,0u64)
+    if end <= start || whitespace(args,end) != args.len() { return false }
+    let pos: u64 = whitespace(args,start+1u64)
+    while pos < end-1u64 {
+        let name_end: u64 = string_end(args,pos)
+        let key: str = decode_target(fragment(args,pos,name_end))
+        let first: u64 = whitespace(args,whitespace(args,name_end)+1u64)
+        if args.byte(first) != 34u8 { return false }
+        let stop: u64 = string_end(args,first)
+        let value: str = decode_target(fragment(args,first,stop))
+        if value == "" { return false }
+        if key == "app" && query.app == "" { query.app = value }
+        else if key == "window_id" && query.window == "" { query.window = value }
+        else if key == "title" && query.title == "" { query.title = value }
+        else { return false }
+        pos = whitespace(args,stop)
+        if pos == end-1u64 { break }
+        pos = whitespace(args,pos+1u64)
+    }
+    query.app != "" || query.window != "" || query.title != ""
+}
+
+pub fn focus_missing(app: str) -> str {
+    let problem: str = "\"code\":\"WINDOW_NOT_FOUND\",\"message\":\"No matching window found\",\"suggestion\":\"Run 'list-windows' to see available windows and their IDs.\""
+    if app != "" {
+        let message: str = quoted("No running application matches '${app}'")
+        problem = "\"code\":\"APP_NOT_FOUND\",\"message\":${message},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\""
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{${problem},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}
+
+pub struct FocusCandidates {
+    pub count: u64,
+    pub row: str,
+    pub summaries: str,
+    pub visible: bool,
+    pub accessible: bool,
+    pub focused: str,
+    pub focused_count: u64,
+}
+
+pub fn focus_candidates() -> FocusCandidates {
+    FocusCandidates { count:0u64,row:"",summaries:"",visible:false,accessible:false,focused:"",focused_count:0u64 }
+}
+
+pub fn consider_focus(row: str, mut result: FocusCandidates) {
+    let visible: str = member(row,"visible")
+    if visible != "true" && result.visible { return }
+    if visible == "true" && !result.visible {
+        result = focus_candidates()
+        result.visible = true
+    }
+    let focused: str = member(row,"is_focused")
+    if focused == "true" {
+        result.focused = row
+        result.focused_count = result.focused_count+1u64
+    }
+    let accessible: bool = member(row,"accessible") == "true"
+    if !accessible && result.accessible { return }
+    if accessible && !result.accessible {
+        result.accessible = true
+        result.count = 0u64
+        result.summaries = ""
+    }
+    result.count = result.count+1u64
+    result.row = row
+    if result.count <= 10u64 {
+        let id: str = member(row,"id")
+        let title: str = member(row,"title")
+        if result.count > 1u64 { result.summaries.push(",") }
+        result.summaries.push("{\"id\":${id},\"title\":${title},\"is_focused\":${focused},\"visible\":${visible}}")
+    }
+}
+
+pub fn select_focus(rows: str, query: FocusSelector) -> FocusCandidates {
+    let result: FocusCandidates = focus_candidates()
+    let pos: u64 = 1u64
+    while pos+1u64 < rows.len() {
+        let end: u64 = value_end(rows,pos,0u64)
+        if end <= pos { return focus_candidates() }
+        let row: str = fragment(rows,pos,end)
+        pos = end+1u64
+        if query.window != "" {
+            if query.window != decode_target(member(row,"id")) { continue }
+        } else if query.title != "" && !focus_title_matches(decode_target(member(row,"title")),query.title) { continue }
+        consider_focus(row,mut result)
+    }
+    if result.focused_count == 1u64 {
+        result.count = 1u64
+        result.row = result.focused
+    }
+    result
+}
+
+pub fn focus_ambiguity(matches: FocusCandidates) -> str {
+    let count: u64 = matches.count
+    let list: str = matches.summaries
+    let cut: str = if count > 10u64 { "true" } else { "false" }
+    let details: str = "{\"candidate_count\":${count},\"candidate_summaries_truncated\":${cut},\"candidates\":[${list}]}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"AMBIGUOUS_TARGET\",\"message\":\"More than one window matches the focus target\",\"suggestion\":\"Run 'list-windows' and retry with --window-id <id>.\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+}

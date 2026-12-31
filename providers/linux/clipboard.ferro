@@ -1,0 +1,230 @@
+namespace desktop;
+
+extern fn XGetSelectionOwner(display: Ptr, selection: u64) -> u64
+extern fn XConvertSelection(display: Ptr, selection: u64, target: u64, property: u64, window: u64, time: u64) -> i32
+extern fn XCheckTypedWindowEvent(display: Ptr, window: u64, kind: i32, event: Ptr) -> i32
+extern fn XFlush(display: Ptr) -> i32
+extern fn g_utf8_validate(text: Ptr, length: i64, end: Ptr) -> i32
+
+pub struct SelectionRead {
+    pub display: Ptr,
+    pub window: u64,
+    pub owner: u64,
+    pub files: bool,
+    pub automatic: bool,
+    pub image: bool,
+    pub session: str,
+    pub private_dir: bool,
+    pub output: str,
+    pub selection: u64,
+    pub target: u64,
+    pub property: u64,
+}
+
+pub fn x11_read_failed() -> str {
+    linux_failure("clipboard-get", "ACTION_FAILED", "Clipboard owner changed or requested selection was unavailable")
+}
+
+extern fn g_convert(bytes: Ptr, size: i64, to: Ptr, source: Ptr, read: Ptr, mut written: u64, error: Ptr) -> Ptr
+extern fn XSelectInput(display: Ptr, window: u64, mask: i64) -> i32
+extern fn XDeleteProperty(display: Ptr, window: u64, property: u64) -> i32
+extern fn g_string_sized_new(size: u64) -> Ptr
+extern fn g_string_append_len(buffer: Ptr, bytes: Ptr, length: i64) -> Ptr
+extern fn g_string_free(buffer: Ptr, release: i32) -> Ptr
+
+pub fn x11_chunk_ready(query: SelectionRead, event: Ptr, start: u64) -> bool {
+    while monotonic_ms() - start < 5000u64 {
+        if XCheckTypedWindowEvent(query.display, query.window, 28i32, event) == 0i32 { pause_ms(5u64); continue }
+        // XPropertyEvent on LP64, ignore our own PropertyDelete acknowledgements.
+        if stat_field(event,40u64,8u64) == query.property && stat_field(event,56u64,4u64) == 0u64 { return true }
+    }
+    false
+}
+
+pub fn x11_transfer(query: SelectionRead, event: Ptr, start: u64, buffer: Ptr) -> str {
+    let total: u64 = 0u64
+    let incremental: bool = false
+    while true {
+        if incremental && !x11_chunk_ready(query,event,start) {
+            return linux_failure("clipboard-get","TIMEOUT","Clipboard transfer did not finish within five seconds")
+        }
+        let actual: u64 = 0u64
+        let format: i32 = 0i32
+        let count: u64 = 0u64
+        let extra: u64 = 0u64
+        let address: u64 = 0u64
+        // Read the initial property without deletion so we can subscribe before
+        // acknowledging INCR. XGetWindowProperty lengths count 32-bit units.
+        let remove: i32 = if incremental { 1i32 } else { 0i32 }
+        let requested: u64 = if incremental { query.target } else { 0u64 }
+        let units: i64 = ((67108864u64 - total + 3u64) / 4u64).to_i64()
+        let status: i32 = XGetWindowProperty(query.display,query.window,query.property,0i64,units,remove,requested,mut actual,mut format,mut count,mut extra,mut address)
+        let bytes: Ptr = Ptr.from_u64(address)
+        let valid: bool = status == 0i32 && actual == query.target && format == 8i32 && extra == 0u64 && count <= 67108864u64 - total && !bytes.is_null()
+        if valid && count != 0u64 { let _ = g_string_append_len(buffer,bytes,count.to_i64()) }
+        if !bytes.is_null() { let _ = XFree(bytes) }
+        if XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
+        if !incremental && status == 0i32 && actual == XInternAtom(query.display,"INCR".as_cstr(),0i32) && format == 32i32 && count == 1u64 && extra == 0u64 {
+            let _ = XSelectInput(query.display,query.window,4194304i64)
+            let _ = XDeleteProperty(query.display,query.window,query.property)
+            let _ = XFlush(query.display)
+            incremental = true
+            continue
+        }
+        if status == 0i32 && actual == query.target && format == 8i32 && (extra != 0u64 || count > 67108864u64 - total) {
+            return linux_failure("clipboard-get","ACTION_FAILED","The clipboard holds more than the 64 MiB cap")
+        }
+        if !valid { return x11_read_failed() }
+        total = total + count
+        if !incremental || count == 0u64 { break }
+    }
+    // GString stores a pointer to its NUL-terminated bytes in the first field.
+    let data: Ptr = Ptr.from_u64(stat_field(buffer,0u64,8u64))
+    if query.files { return x11_file_list(data,total) }
+    if query.output != "" { return x11_png_result(query.output,data,total,query.private_dir) }
+    if query.target == 31u64 {
+        // XA_STRING is Latin-1. Validate the converted length before treating it as a C string.
+        let written: u64 = 0u64
+        let converted: Ptr = g_convert(data,total.to_i64(),"UTF-8".as_cstr(),"ISO-8859-1".as_cstr(),Ptr.null(),mut written,Ptr.null())
+        if converted.is_null() { return x11_read_failed() }
+        let result: str = x11_utf8_result(converted,written)
+        g_free(converted)
+        return result
+    }
+    x11_utf8_result(data,total)
+}
+
+pub fn x11_utf8_result(data: Ptr, total: u64) -> str {
+    if g_utf8_validate(data,total.to_i64(),Ptr.null()) == 0i32 { return x11_read_failed() }
+    let value: str = quoted(Ptr.to_str(data))
+    clipboard_get_success("{\"type\":\"text\",\"text\":${value}}")
+}
+
+pub fn x11_preferred_target(query: SelectionRead, atoms: Ptr, count: u64) -> u64 {
+    if query.files { return x11_file_target(query,atoms,count) }
+    let utf8: u64 = XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32)
+    let mime: u64 = XInternAtom(query.display,"text/plain;charset=utf-8".as_cstr(),0i32)
+    let plain: u64 = XInternAtom(query.display,"text/plain".as_cstr(),0i32)
+    let best: u64 = 0u64
+    let i: u64 = 0u64
+    while i < count {
+        // Xlib expands format-32 properties into native longs.
+        let atom: u64 = stat_field(atoms,i * 8u64,8u64)
+        if atom == utf8 { return utf8 }
+        if atom == mime { best = mime }
+        if atom == plain && best != mime { best = plain }
+        if atom == 31u64 && best == 0u64 { best = atom }
+        i = i + 1u64
+    }
+    best
+}
+
+pub fn x11_targets(query: SelectionRead, event: Ptr, start: u64, mut catalog: ClipboardCatalog) -> str {
+    let actual: u64 = 0u64
+    let format: i32 = 0i32
+    let count: u64 = 0u64
+    let extra: u64 = 0u64
+    let address: u64 = 0u64
+    let status: i32 = XGetWindowProperty(query.display,query.window,query.property,0i64,4096i64,1i32,4u64,mut actual,mut format,mut count,mut extra,mut address)
+    let atoms: Ptr = Ptr.from_u64(address)
+    let valid: bool = status == 0i32 && actual == 4u64 && format == 32i32 && extra == 0u64 && !atoms.is_null()
+    if valid && catalog.enabled { valid = x11_type_names(query.display,atoms,count,mut catalog) }
+    let files: bool = query.files
+    let image: bool = false
+    let target: u64 = 0u64
+    let explicit_image: bool = query.image
+    if valid && (query.automatic || explicit_image) {
+        if query.automatic { target = x11_file_target(query,atoms,count) }
+        files = target != 0u64
+        if !files {
+            let png: u64 = XInternAtom(query.display,"image/png".as_cstr(),0i32)
+            for index in 0..count {
+                if stat_field(atoms,index*8u64,8u64) == png { image = true; target = png; break }
+            }
+        }
+    }
+    if valid && target == 0u64 && !explicit_image { target = x11_preferred_target(query,atoms,count) }
+    if !atoms.is_null() { let _ = XFree(atoms) }
+    if !valid || XGetSelectionOwner(query.display,query.selection) != query.owner { return x11_read_failed() }
+    let output: str = ""
+    if image {
+        output = if query.output == "" { png_session_output(query.session) } else { query.output }
+        if output == "" { return linux_failure("clipboard-get","ACTION_NOT_SUPPORTED","No private image directory available") }
+    }
+    if target == 0u64 || (catalog.enabled && (!catalog.include_text || target != XInternAtom(query.display,"UTF8_STRING".as_cstr(),0i32))) { return clipboard_missing(query.files) }
+    let chosen: SelectionRead = SelectionRead {
+        display: query.display, window: query.window, selection: query.selection,
+        owner: query.owner, files: files, automatic:false, image:image, session:query.session, private_dir:query.output == "", output:output, target: target, property: query.property,
+    }
+    x11_wait_selection(chosen,event,start,false,mut catalog)
+}
+
+pub fn x11_wait_selection(query: SelectionRead, event: Ptr, start: u64, listing: bool, mut catalog: ClipboardCatalog) -> str {
+    let _ = XConvertSelection(query.display, query.selection, query.target, query.property, query.window, 0u64)
+    let _ = XFlush(query.display)
+    while monotonic_ms() - start < 5000u64 {
+        // XSelectionEvent on Linux LP64. Check requestor, selection, target and reply property.
+        if XCheckTypedWindowEvent(query.display, query.window, 31i32, event) == 0i32 { pause_ms(5u64); continue }
+        if stat_field(event,32u64,8u64) != query.window || stat_field(event,40u64,8u64) != query.selection || stat_field(event,48u64,8u64) != query.target { continue }
+        if XGetSelectionOwner(query.display, query.selection) != query.owner { return x11_read_failed() }
+        let property: u64 = stat_field(event,56u64,8u64)
+        if property == 0u64 { return clipboard_missing(query.files) }
+        if property != query.property { return x11_read_failed() }
+        if listing { return x11_targets(query,event,start,mut catalog) }
+        let buffer: Ptr = g_string_sized_new(256u64)
+        let response: str = x11_transfer(query,event,start,buffer)
+        let _ = g_string_free(buffer,1i32)
+        return response
+    }
+    linux_failure("clipboard-get", "TIMEOUT", "Clipboard owner did not answer within five seconds")
+}
+
+pub fn x11_read_clipboard(display: Ptr, requested: ClipboardFormat, mut catalog: ClipboardCatalog) -> str {
+    let selection: u64 = XInternAtom(display, "CLIPBOARD".as_cstr(), 0i32)
+    let owner: u64 = XGetSelectionOwner(display, selection)
+    if owner == 0u64 && catalog.enabled { return x11_read_failed() }
+    if owner == 0u64 { return clipboard_missing(requested.files) }
+    let window: u64 = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0i32, 0i32, 1u32, 1u32, 0u32, 0u64, 0u64)
+    if window == 0u64 { return x11_read_failed() }
+    let query: SelectionRead = SelectionRead {
+        display: display, window: window, selection: selection, owner: owner, files: requested.files, automatic:requested.automatic, image:requested.image, session:requested.session, private_dir:false, output:requested.output,
+        target: XInternAtom(display,"TARGETS".as_cstr(),0i32),
+        property: XInternAtom(display,"_FERRO_CLIPBOARD".as_cstr(),0i32),
+    }
+    let event: Ptr = g_malloc0(192u64)
+    let response: str = x11_wait_selection(query,event,monotonic_ms(),true,mut catalog)
+    g_free(event)
+    response
+}
+
+extern fn XSetSelectionOwner(display: Ptr, selection: u64, owner: u64, time: u64) -> i32
+
+pub fn x11_clear_clipboard(display: Ptr) -> str {
+    let selection: u64 = XInternAtom(display, "CLIPBOARD".as_cstr(), 0i32)
+    let _ = XSetSelectionOwner(display, selection, 0u64, 0u64)
+    if XGetSelectionOwner(display, selection) != 0u64 {
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"clipboard-clear\",\"error\":{\"code\":\"APP_UNRESPONSIVE\",\"message\":\"Clipboard ownership changed during clear\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"clipboard-clear\",\"data\":{\"action\":\"clipboard-clear\",\"target\":{\"kind\":\"clipboard\"},\"steps\":[{\"label\":\"clipboard_write\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\"}],\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn linux_clipboard(command: str, requested: ClipboardFormat) -> str {
+    let catalog: ClipboardCatalog = clipboard_catalog(false)
+    let response: str = linux_selection(command,requested,mut catalog)
+    if requested.image && member(member(response,"data"),"found") == "false" {
+        return clipboard_get_success("{\"type\":\"image\",\"found\":false}")
+    }
+    clipboard_format_result(requested,response)
+}
+
+pub fn linux_selection(command: str, requested: ClipboardFormat, mut catalog: ClipboardCatalog) -> str {
+    if std.sys.Env.var("WAYLAND_DISPLAY") != "" || std.sys.Env.var("XDG_SESSION_TYPE") == "wayland" {
+        return linux_failure(command,"PLATFORM_NOT_SUPPORTED","Wayland clipboard access is unavailable")
+    }
+    let display: Ptr = XOpenDisplay(Ptr.null())
+    if display.is_null() { return linux_failure(command,"ACTION_FAILED","X11 display unavailable") }
+    let response: str = if command == "clipboard-clear" { x11_clear_clipboard(display) } else { x11_read_clipboard(display,requested,mut catalog) }
+    // Closing the private connection destroys its unmapped requestor window.
+    let _ = XCloseDisplay(display)
+    response
+}

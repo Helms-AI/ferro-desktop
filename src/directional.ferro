@@ -7,8 +7,8 @@ pub fn scroll_dispatch(options: ScrollOptions, session: str, refs: References, c
     }
     let amount: u64 = scroll_amount(options)
     let input: str = scroll_input(direction,amount,timed_ref_budget(options.timeout))
-    if cli { return cached_action("scroll",options.token,input,session) }
-    dispatch_ref(session,refs,"scroll",options.token,input)
+    if cli { return cached_action("scroll",control_args(options.token,input),session) }
+    dispatch_ref(session,refs,"scroll",control_args(options.token,input))
 }
 
 pub fn scroll_cli(start: u64, limit: u64, session: str) -> u8 {

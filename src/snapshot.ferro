@@ -2,6 +2,11 @@ namespace desktop;
 
 pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
     if value == "" { return false }
+    if key == "timeout_ms" {
+        if query.timed || !parse_read_timeout(value,mut query.timeout) { return false }
+        query.timed = true
+        return true
+    }
     if key == "root" && query.root == "" {
         query.root = value
         return true
@@ -15,11 +20,11 @@ pub fn apply_option(mut query: SnapshotQuery, key: str, value: str) -> bool {
         query.window = value
         return true
     }
-    if query.filter.active { return find_option(mut query.filter, key, value) }
     if key == "surface" && query.view.surface == "" && known_surface(value) {
         query.view.surface = value
         return true
     }
+    if query.filter.active { return find_option(mut query.filter, key, value) }
     view_option(mut query, key, value)
 }
 
@@ -33,13 +38,15 @@ pub fn parse_snapshot(args: str, mut query: SnapshotQuery) -> bool {
         let stop: u64 = value_end(args, start, 0u64)
         let raw: str = fragment(args, start, stop)
         let value: str = raw
-        if snapshot_switch(key) || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
+        if query.filter.active && key == "states" {
+            if !state_predicates(raw,mut query.filter.predicates) { return false }
+        } else if key == "timeout_ms" || snapshot_switch(key) || (query.filter.active && (find_flag(key) || key == "limit" || key == "nth")) {
             if raw.byte(0u64) == 34u8 { return false }
         } else if key != "max_depth" {
             if raw.byte(0u64) != 34u8 { return false }
             value = decode_target(raw)
         }
-        if !apply_option(mut query, key, value) { return false }
+        if (!query.filter.active || key != "states") && !apply_option(mut query, key, value) { return false }
         pos = whitespace(args, stop)
         if pos == args.len() - 1u64 { break }
         pos = whitespace(args, pos + 1u64)
@@ -64,14 +71,25 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
     let i: u64 = start
     while i < count {
         let flag: str = std.sys.Env.raw_arg(i)
+        if finding && flag.len() >= 8u64 && fragment(flag,0u64,8u64) == "--state=" {
+            state_predicate(fragment(flag,8u64,flag.len()),mut query.filter.predicates)
+            i = i+1u64
+            continue
+        }
         let key: str = ""
+        if flag.len() >= 13u64 && fragment(flag,0u64,13u64) == "--timeout-ms=" {
+            if !apply_option(mut query,"timeout_ms",fragment(flag,13u64,flag.len())) { break }
+            i = i+1u64
+            continue
+        }
+        if flag == "--timeout-ms" { key = "timeout_ms" }
         if flag == "--root" { key = "root" }
         if flag == "--app" { key = "app" }
         if flag == "--window-id" { key = "window_id" }
+        if flag == "--surface" { key = "surface" }
         if !finding {
             if flag == "--include-bounds" { key = "include_bounds" }
             if flag == "-i" || flag == "--interactive-only" { key = "interactive_only" }
-            if flag == "--surface" { key = "surface" }
             if flag == "--compact" { key = "compact" }
             if flag == "--skeleton" { key = "skeleton" }
         }
@@ -91,7 +109,8 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
             }
         }
         if i + 1u64 >= count { break }
-        if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
+        if finding && key == "state" { state_predicate(std.sys.Env.raw_arg(i+1u64),mut query.filter.predicates) }
+        else if !apply_option(mut query, key, std.sys.Env.raw_arg(i + 1u64)) { break }
         i = i + 2u64
     }
     if i != count || !valid_target(query) {
@@ -104,7 +123,13 @@ pub fn snapshot_cli(start: u64, count: u64, session: str, finding: bool) -> u8 {
 }
 
 pub fn observe(request: SnapshotQuery, mut refs: References, session: str, persist: bool) -> str {
+    if request.filter.predicates.error != "" { return request.filter.predicates.error }
     let query: SnapshotQuery = request
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
+    let timeout: u64 = if query.timed { query.timeout } else if query.filter.active { 5000u64 } else { 3000u64 }
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    query.deadline = start+timeout
     if query.root != "" { query.view.skeleton = "" }
     if query.view.skeleton == "true" && query.depth > 3u64 { query.depth = 3u64 }
     let candidate: References = empty_refs()
@@ -113,6 +138,11 @@ pub fn observe(request: SnapshotQuery, mut refs: References, session: str, persi
         result = rooted_result(query, refs, session, persist, mut candidate)
     } else {
         result = snapshot_result(query, mut candidate)
+    }
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout {
+        discard(mut candidate)
+        return inventory_deadline_error(command,timeout,elapsed)
     }
     if candidate.entries.is_null() || query.filter.selection == "count" {
         discard(mut candidate)

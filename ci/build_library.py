@@ -24,7 +24,18 @@ EXPORTS: dict[str, str] = {
     "cua_driver_metadata_json_v1": "i32 (ptr, ptr, ptr)",
     "cua_driver_list_tools_json_v1": "i32 (ptr, ptr, ptr)",
     "ad_abi_version": "i32 ()",
+    "ad_focus_window_exact": "i32 (ptr, ptr)",
+    "ad_window_op_exact": "i32 (ptr, ptr, ptr)",
+    "ad_get_tree_exact": "i32 (ptr, ptr, ptr, ptr)",
+    "ad_free_tree": "void (ptr)",
+    "ad_find_exact": "i32 (ptr, ptr, ptr, ptr)",
+    "ad_get": "i32 (ptr, ptr, ptr, ptr)",
+    "ad_free_handle": "i32 (ptr, ptr)",
+    "ad_is_exact": "i32 (ptr, ptr, ptr, ptr, ptr)",
     "ad_init": "i32 (i32)",
+    "ad_close_app": "i32 (ptr, ptr, i1)",
+    "ad_launch_app_exact": "i32 (ptr, ptr, i64, ptr)",
+    "ad_release_exact_window_fields": "void (ptr)",
     "ad_list_apps": "i32 (ptr, ptr)",
     "ad_app_list_count": "i32 (ptr)",
     "ad_app_list_get": "ptr (ptr, i32)",
@@ -33,6 +44,9 @@ EXPORTS: dict[str, str] = {
     "ad_exact_window_list_count": "i32 (ptr)",
     "ad_exact_window_list_get": "ptr (ptr, i32)",
     "ad_exact_window_list_free": "void (ptr)",
+    "ad_get_clipboard": "i32 (ptr, ptr)",
+    "ad_set_clipboard": "i32 (ptr, ptr)",
+    "ad_clear_clipboard": "i32 (ptr)",
     "ad_adapter_create": "ptr ()",
     "ad_adapter_create_with_session": "ptr (ptr)",
     "ad_adapter_destroy": "void (ptr)",
@@ -50,6 +64,9 @@ EXPORTS: dict[str, str] = {
     "ad_exact_surface_list_count": "i32 (ptr)",
     "ad_exact_surface_list_get": "ptr (ptr, i32)",
     "ad_exact_surface_list_free": "void (ptr)",
+    "ad_execute_action": "i32 (ptr, ptr, ptr, ptr)",
+    "ad_execute_action_with_policy": "i32 (ptr, ptr, ptr, i32, ptr)",
+    "ad_free_action_result": "void (ptr)",
     "ad_execute_by_ref": "i32 (ptr, ptr, ptr, i32, ptr)",
     "ad_execute_by_ref_timeout": "i32 (ptr, ptr, ptr, i32, i64, ptr)",
     "ad_action_size": "i64 ()",
@@ -64,6 +81,21 @@ EXPORTS: dict[str, str] = {
     "ad_wait": "i32 (ptr, ptr, ptr)",
     "ad_wait_args_size": "i64 ()",
     "ad_snapshot": "i32 (ptr, ptr, i32, i8, i1, i1, ptr)",
+    "ad_trace_export": "i32 (ptr, i32, ptr, ptr)",
+    "ad_mouse_wheel": "i32 (ptr, double, double, double, double, i32)",
+    "ad_drag": "i32 (ptr, ptr)",
+    "ad_dismiss_notification": "i32 (ptr, i32, ptr, ptr, ptr)",
+    "ad_dismiss_all_notifications": "i32 (ptr, ptr, ptr, ptr)",
+    "ad_dismiss_all_notifications_free": "void (ptr, ptr)",
+    "ad_notification_action": "i32 (ptr, ptr, ptr)",
+    "ad_list_notifications": "i32 (ptr, ptr, ptr)",
+    "ad_notification_list_count": "i32 (ptr)",
+    "ad_notification_list_get": "ptr (ptr, i32)",
+    "ad_notification_list_free": "void (ptr)",
+    "ad_mouse_event": "i32 (ptr, ptr)",
+    "ad_mouse_event_with_modifiers": "i32 (ptr, ptr, ptr, i32)",
+    "ad_set_log_callback": "i32 (ptr)",
+    "ad_trace_show": "i32 (ptr, i32, ptr, ptr)",
     "ad_status": "i32 (ptr, ptr)",
     "ad_check_permissions": "i32 (ptr)",
     "ad_exact_window_info_size": "i64 ()",
@@ -120,7 +152,8 @@ def link_exports(module: str) -> str:
   call void @fd_restore(ptr %boundary)
   call void @objc_autoreleasePoolPop(ptr %pool)\n  ret {returned}
 }}""")
-    for declaration in ("declare void @fd_queue(ptr)", "declare void @fd_complete(ptr, ptr, i32, ptr, ptr)"):
+    for declaration in ("declare void @fd_set_logger(ptr)", "declare ptr @fd_logger()",
+                        "declare void @fd_log_call(ptr, i32, ptr)", "declare void @fd_queue(ptr)", "declare void @fd_complete(ptr, ptr, i32, ptr, ptr)"):
         if declaration not in module:
             raise ValueError(f"Unexpected callback ABI for {declaration}")
         module = module.replace(declaration, "")
@@ -142,9 +175,10 @@ def build() -> None:
         name = "libferro_desktop.dylib"
         subprocess.run(["clang", "-target", "arm64-apple-macosx15.0.0", "-dynamiclib", "-O2",
                         "-Wl,-dead_strip", "-Wl,-exported_symbols_list," + str(exports),
-                        "-install_name", "@rpath/" + name, module, ROOT / "providers/macos/ax_timeout.ll", "-framework", "CoreGraphics",
+                        "-install_name", "@rpath/" + name, module, ROOT / "providers/macos/ax_timeout.ll",
+                        ROOT / "providers/macos/window_server.ll", "-framework", "CoreGraphics",
                         "-framework", "CoreFoundation", "-framework", "AppKit", "-framework",
-                        "ApplicationServices", "-framework", "ImageIO", "-lsqlite3", "-o", stage / name], check=True)
+                        "ApplicationServices", "-framework", "Carbon", "-framework", "ImageIO", "-framework", "CoreText", "-lsqlite3", "-lz", "-o", stage / name], check=True)
         (stage / name).replace(BUILD / name)
 
 

@@ -71,6 +71,7 @@ pub fn linux_text(obj: Ptr) -> str {
 }
 
 pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states: Ptr) -> str {
+    if input == "url" { return linux_failure("get","PLATFORM_NOT_SUPPORTED","URL reads require macOS") }
     let field: bool = raw == "text" || raw == "entry"
     let key: str = if input == "" { "text" } else { input }
     let value: str = title
@@ -97,7 +98,7 @@ pub fn linux_get(obj: Ptr, token: str, input: str, title: str, raw: str, states:
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"${key}\",\"ref\":\"${token}\",\"value\":${value}${extra}}}"
 }
 
-pub fn linux_focus(obj: Ptr, headed: bool, focused: bool) -> str {
+pub fn linux_focus(obj: Ptr, headed: bool, focused: bool, budget: u64) -> str {
     if !headed {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus\",\"error\":{\"code\":\"POLICY_DENIED\",\"message\":\"Keyboard focus requires --headed\",\"details\":{\"foreground_effect\":true},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
     }
@@ -106,7 +107,8 @@ pub fn linux_focus(obj: Ptr, headed: bool, focused: bool) -> str {
     if component.is_null() { return linux_failure("focus", "ACTION_NOT_SUPPORTED", "No component interface") }
     let sent: i32 = atspi_component_grab_focus(component, Ptr.null())
     g_object_unref(component)
-    let deadline: i64 = g_get_monotonic_time() + 500000i64
+    let wait: u64 = if budget == 0u64 || budget > 500u64 { 500u64 } else { budget }
+    let deadline: i64 = g_get_monotonic_time() + wait.to_i64()*1000i64
     let consecutive: u64 = 0u64
     while sent != 0i32 && g_get_monotonic_time() < deadline {
         atspi_accessible_clear_cache(obj)
@@ -117,6 +119,9 @@ pub fn linux_focus(obj: Ptr, headed: bool, focused: bool) -> str {
         consecutive = if active { consecutive + 1u64 } else { 0u64 }
         if consecutive == 2u64 { break }
         g_usleep(10000u64)
+    }
+    if sent != 0i32 && consecutive < 2u64 {
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus\",\"data\":{\"action\":\"focus\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"Component.GrabFocus\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
     }
     semantic_delivery("focus", "Component.GrabFocus", consecutive == 2u64, false)
 }
@@ -136,3 +141,36 @@ pub fn linux_write(obj: Ptr, command: str, input: str) -> str {
     }
     semantic_delivery(command, "EditableText.SetTextContents", verified, false)
 }
+
+extern fn isatty(fd: i32) -> i32
+pub struct FieldBuffer {
+    pub base: Ptr,
+    pub capacity: u64,
+}
+extern fn readv(fd: i32, mut slot: FieldBuffer, count: i32) -> i64
+
+pub fn field_buffer() -> Ptr {
+    if isatty(0i32) != 0i32 { return Ptr.null() }
+    g_malloc0(131073u64)
+}
+pub fn release_field_buffer(buffer: Ptr) { g_free(buffer) }
+pub fn field_read(output: Ptr, capacity: u64) -> i64 {
+    let slot: FieldBuffer = FieldBuffer { base: output, capacity: capacity }
+    readv(0i32,mut slot,1i32)
+}
+pub fn field_utf8(buffer: Ptr, size: u64) -> bool {
+    g_utf8_validate(buffer,size.to_i64(),Ptr.null()) != 0i32
+}
+
+pub fn message_buffer(capacity: u64) -> Ptr { g_malloc0(capacity) }
+pub fn message_utf8(bytes: Ptr, size: u64) -> bool { field_utf8(bytes,size) }
+
+pub struct InputPoll { pub fd: i32, pub events: i16, pub revents: i16 }
+@link_name("poll")
+extern fn poll_input(mut item: InputPoll, count: u64, timeout: i32) -> i32
+pub fn message_ready(timeout: u64) -> bool {
+    let item: InputPoll = InputPoll { fd:0i32,events:1i16,revents:0i16 }
+    poll_input(mut item,1u64,timeout.to_i64().to_i32()) > 0i32
+}
+
+pub fn session_maintenance(refs: References) -> u64 { 0u64 }

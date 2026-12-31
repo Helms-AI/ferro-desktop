@@ -82,11 +82,40 @@ class Choices(unittest.TestCase):
             found = json.loads(run_driver("find", "--app", "FerroChoiceFixture", "--name", "Subscribe", "--first"))
             self.assertEqual(found["data"]["match"]["states"], ["checked"] if value == "1" else [])
 
+    def test_choice_deadlines(self) -> None:
+        disabled = self.token("Disabled")
+        for action in ("check", "uncheck", "toggle"):
+            for ms, code in (("0", "ACTION_FAILED"), ("90", "TIMEOUT")):
+                result = subprocess.run([BINARY, action, disabled, "--timeout-ms="+ms],
+                                        capture_output=True, text=True, timeout=3)
+                self.assertEqual(result.returncode, 1)
+                error = json.loads(result.stdout)["error"]
+                self.assertEqual(error["code"], code)
+                self.assertEqual(error["disposition"]["delivery"], "not_delivered")
+                details = error["details"]
+                if ms != "0":
+                    self.assertEqual(error["recovery"],{"strategy":"inspect_state_then_retry_original",
+                        "retryable":True,"requires_fresh_snapshot":True,"retry_after_ms":250})
+                    self.assertEqual(details["timeout_ms"],int(ms or "5000"))
+                    self.assertGreaterEqual(details["elapsed_ms"],details["timeout_ms"])
+                    self.assertEqual(details["last_report"]["phase"],"preflight")
+                    details = details["last_report"]["report"]
+                self.assertFalse(details["actionable"])
+                self.assertIn({"check":"enabled","reason":"live enabled state is false","status":"fail"},
+                              details["checks"])
+        self.event("")
+        ref = self.token("Subscribe")
+        for action, value in (("check", "1"), ("toggle", "0")):
+            data = json.loads(run_driver(action, ref, "--timeout-ms", "500"))["data"]
+            self.assertEqual(data["post_state"]["value"], value)
+            self.event("Subscribe " + value + " active=false")
+        self.event("")
+
     def test_choice_single_delivery(self) -> None:
         for name, code, delivery in (("Ordinary", "ACTION_NOT_SUPPORTED", "not_delivered"),
-                                     ("Disabled", "ELEMENT_DISABLED", "not_delivered"),
+                                     ("Disabled", "TIMEOUT", "not_delivered"),
                                      ("Revert", "ACTION_FAILED", "delivered_unverified")):
-            result = subprocess.run([BINARY, "check", self.token(name)], capture_output=True, text=True, timeout=3)
+            result = subprocess.run([BINARY, "check", self.token(name)], capture_output=True, text=True, timeout=8)
             self.assertEqual(result.returncode, 1)
             error = json.loads(result.stdout)["error"]
             self.assertEqual(error["code"], code)

@@ -1,0 +1,180 @@
+namespace desktop;
+
+pub fn placement_cli(command: str, start: u64, limit: u64) -> u8 {
+    let args: str = "{"
+    let i: u64 = start
+    while i < limit {
+        let arg: str = std.sys.Env.raw_arg(i)
+        i = i + 1u64
+        if fragment(arg,0u64,2u64) != "--" { return help_error() }
+        let split: u64 = 2u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split + 1u64 }
+        let key: str = fragment(arg,2u64,split)
+        if key == "window-id" { key = "window_id" }
+        let value: str = ""
+        if split == arg.len() {
+            if i == limit { return help_error() }
+            value = std.sys.Env.raw_arg(i)
+            i = i + 1u64
+        } else { value = fragment(arg,split+1u64,arg.len()) }
+        if key == "app" || key == "window_id" { value = quoted(value) }
+        else if value == "" || number_end(value,0u64) != value.len() { return help_error() }
+        if args.len() > 1u64 { args.push(",") }
+        args.push(quoted(key))
+        args.push(":")
+        args.push(value)
+    }
+    args.push("}")
+    print_result(agent_placement(command,args))
+}
+
+pub fn agent_placement(command: str, args: str) -> str {
+    let query: PlacementQuery = empty_placement()
+    if !parse_placement(args,command,mut query) || (query.window != "" && saved_window_id(query.window) == 0u32) { return reference_error(command,"INVALID_ARGS","Invalid window arguments") }
+    let moving: bool = command == "move-window"
+    let action: WindowChange = if command == "minimize" { WindowChange.Minimize }
+        else if command == "maximize" { WindowChange.Maximize }
+        else if command == "restore" { WindowChange.Restore }
+        else { WindowChange.Geometry }
+    let change: FrameChange = FrameChange { action:action,position:moving,size:command == "resize-window",frame:query.frame,tolerance:2.0,size_threshold:0.0 }
+    if !valid_frame_change(change) { return reference_error(command,"INVALID_ARGS","Invalid window geometry") }
+    let owner: WindowSelection = no_selection()
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: str = apply_placement(command,query,change,mut owner)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn apply_placement(command: str, query: PlacementQuery, change: FrameChange, mut owner: WindowSelection) -> str {
+    let app: str = query.app
+    let front: i32 = 0i32
+    if app == "" && query.window == "" {
+        let active: Ptr = send_object(refreshed_workspace(),selector("frontmostApplication"))
+        front = send_pid(active,selector("processIdentifier"))
+        app = native_text(send_object(active,selector("localizedName")))
+        if front <= 0i32 || app == "" { return reference_error(command,"APP_NOT_FOUND","No focused application") }
+    }
+    let sink: InventorySink = text_inventory()
+    let rows: str = collect_windows(app,true,query.window,mut owner,mut sink)
+    if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
+    if rows == "" && query.window == "" { return reference_error(command,"APP_NOT_FOUND","No matching application") }
+    if owner.matches == 0u64 && query.window != "" && (command == "restore" || command == "minimize") {
+        let _ = collect_window_scope(app,true,query.window,WindowScope.MinimizedTarget,0u64,mut owner,mut sink)
+        if sink.failed { return reference_error(command,"INTERNAL","Window enumeration failed") }
+    }
+    if owner.matches == 0u64 || (front > 0i32 && front != owner.pid) { return reference_error(command,"WINDOW_NOT_FOUND","No matching window") }
+    if owner.matches != 1u64 { return reference_error(command,"AMBIGUOUS_TARGET","Specify a single window ID") }
+    let outcome: FrameResult = place_window(owner,change)
+    if outcome.code != 0i32 {
+        if outcome.attempted {
+            let message: str = quoted(outcome.message)
+            let delivery: str = if outcome.changed { "delivered_unverified" } else { "delivery_uncertain" }
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":${message},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+        }
+        let code: str = if outcome.code == -1i32 { "PERM_DENIED" } else if outcome.code == -5i32 { "ACTION_NOT_SUPPORTED" }
+            else if outcome.code == -7i32 { "WINDOW_NOT_FOUND" } else if outcome.code == -9i32 { "TIMEOUT" } else { "ACTION_FAILED" }
+        return reference_error(command,code,outcome.message)
+    }
+    window_change_report(command,owner,change)
+}
+
+pub fn window_change_report(command: str, owner: WindowSelection, change: FrameChange) -> str {
+    let id: str = quoted(owner.window)
+    let title: str = quoted(owner.title)
+    let pid: i32 = owner.pid
+    let instance: str = quoted(owner.instance)
+    let target: str = "{\"id\":${id},\"kind\":\"window\",\"title\":${title},\"process\":{\"pid\":${pid},\"instance\":${instance}}}"
+    if state_command(command) {
+        let verified: bool = command != "maximize"
+        let delivery: str = if verified { "delivered_verified" } else { "delivered_unverified" }
+        let check: str = if verified { ",\"verified\":true" } else { "" }
+        let info: str = if verified { ",\"details\":{\"verification_scope\":\"window_minimized_state\"}" } else { "" }
+        let operation: str = "{\"label\":\"window_${command}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\"${check}}"
+        return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\"${info},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"},\"steps\":[${operation}],\"target\":${target}}}"
+    }
+    let scope: str = if change.position { "window_position" } else { "window_size" }
+    let label: str = if change.position { "window_move" } else { "window_resize" }
+    let step: str = "{\"label\":\"${label}\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":true}"
+    let frame: ScreenRect = change.frame
+    let first: str = screen_number(if change.position { frame.x } else { frame.width })
+    let second: str = screen_number(if change.position { frame.y } else { frame.height })
+    let values: str = if change.position { "\"x\":${first},\"y\":${second}" } else { "\"width\":${first},\"height\":${second}" }
+    let details: str = "{\"tolerance\":2.0,\"units\":\"points\",\"verification_scope\":\"${scope}\"}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"${command}\",\"details\":${details},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[${step}],\"target\":${target},${values}}}"
+}
+
+pub fn focus_request(args: str) -> str {
+    let query: FocusSelector = FocusSelector { app:"",window:"",title:"" }
+    if !focus_selectors(args,mut query) {
+        return reference_error("focus-window","INVALID_ARGS","Provide --window-id, --app, or --title to identify the window")
+    }
+    let scope: InventoryRequest = inventory_defaults()
+    scope.app = query.app
+    let report: str = listing_result("list-windows",scope)
+    if member(report,"ok") != "true" {
+        if member(member(report,"error"),"code") == "\"APP_NOT_FOUND\"" { return focus_missing(query.app) }
+        let error: str = member(report,"error")
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":${error}}"
+    }
+    let candidates: FocusCandidates = select_focus(member(report,"data"),query)
+    if candidates.count == 0u64 { return focus_missing("") }
+    if candidates.count > 1u64 { return focus_ambiguity(candidates) }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let answer: str = focus_candidate(candidates.row)
+    objc_autoreleasePoolPop(pool)
+    answer
+}
+
+pub fn focus_candidate(row: str) -> str {
+    let owner: WindowSelection = no_selection()
+    owner.app = decode_target(member(row,"app_name"))
+    owner.window = decode_target(member(row,"id"))
+    owner.pid = decimal_digits(member(row,"pid")).to_i32()
+    owner.instance = decode_target(member(row,"process_instance"))
+    if owner.instance == "" || owner.pid <= 0i32 || owner.app == "" || saved_window_id(owner.window) == 0u32 {
+        return reference_error("focus-window","ACTION_NOT_SUPPORTED","Incomplete window identity")
+    }
+    if AXIsProcessTrusted() == 0u8 { return reference_error("focus-window","PERM_DENIED","Accessibility permission required") }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return reference_error("focus-window","INTERNAL","Cannot open the interaction lease") }
+    let status: i32 = sqlite3_exec(lease,"BEGIN IMMEDIATE".as_cstr(),Ptr.null(),Ptr.null(),Ptr.null())
+    let response: str = if status == 0i32 { confirm_focus(owner) }
+        else if status == 5i32 || status == 6i32 { reference_error("focus-window","TIMEOUT","Another interaction is still running") }
+        else { reference_error("focus-window","INTERNAL","Cannot acquire the interaction lease") }
+    let _ = sqlite3_close(lease)
+    response
+}
+
+pub fn focus_unverified(message: str, changed: bool) -> str {
+    let text: str = quoted(message)
+    let delivery: str = if changed { "delivered_unverified" } else { "delivery_uncertain" }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"focus-window\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":${text},\"disposition\":{\"delivery\":\"${delivery}\",\"retry\":\"unsafe\"}}}"
+}
+
+pub fn confirm_focus(owner: WindowSelection) -> str {
+    let outcome: FrameResult = focus_selected_window(owner)
+    if outcome.code != 0i32 {
+        if outcome.attempted { return focus_unverified(outcome.message,outcome.changed) }
+        let code: str = if outcome.code == -7i32 { "WINDOW_NOT_FOUND" } else if outcome.code == -16i32 { "APP_UNRESPONSIVE" } else { "ACTION_FAILED" }
+        return reference_error("focus-window",code,outcome.message)
+    }
+    let selector: FocusSelector = FocusSelector { app:owner.app,window:owner.window,title:"" }
+    let deadline: u64 = monotonic_ms()+750u64
+    let confirmed: bool = false
+    while monotonic_ms() < deadline {
+        let sink: InventorySink = text_inventory()
+        let unused: WindowSelection = no_selection()
+        let rows: str = collect_window_scope(owner.app,false,"",WindowScope.AppInventory,deadline,mut unused,mut sink)
+        let current: FocusCandidates = select_focus(rows,selector)
+        let row: str = current.row
+        if !sink.failed && current.count == 1u64 && member(row,"is_focused") == "true" &&
+           decimal_digits(member(row,"pid")).to_i32() == owner.pid && decode_target(member(row,"process_instance")) == owner.instance {
+            if confirmed && monotonic_ms() < deadline {
+                return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"focus-window\",\"data\":{\"focused\":${row}}}"
+            }
+            confirmed = true
+        } else { confirmed = false }
+        pause_ms(50u64)
+    }
+    focus_unverified("Window focus did not settle on the requested window",true)
+}

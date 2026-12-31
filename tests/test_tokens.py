@@ -2,6 +2,7 @@
 import json
 import platform
 import subprocess
+import time
 import unittest
 from typing import TypedDict
 from fixture_app import Fixture, build_fixture
@@ -60,7 +61,12 @@ class Tokens(unittest.TestCase):
         self.browser = Fixture(self.bundle)
         self.addCleanup(self.browser.close)
         self.assertEqual(read_event(self.browser), "fixture://catalog/ active=false")
-        subprocess.run([BINARY, "wait", "--app", "FerroBrowserFixture", "--text", "Open edition", "--timeout", "10000"], check=True, capture_output=True, timeout=15)
+        started = time.monotonic()
+        ready = subprocess.run([BINARY, "wait", "--app", "FerroBrowserFixture", "--text", "Open edition",
+                                "--timeout", "10000"], capture_output=True, text=True, timeout=15)
+        if ready.returncode:
+            self.fail(f"Browser wait exited {ready.returncode} after {time.monotonic()-started:.3f}s "
+                      f"with {ready.stdout or ready.stderr}")
         window = json.loads(run_driver("list-windows", "--app", "FerroBrowserFixture"))["data"][0]
         self.assertEqual(window["pid"], self.browser.pid)
         self.args: dict[str, str | int] = {"pid": self.browser.pid, "window_id": int(window["id"][2:]),
@@ -170,6 +176,43 @@ class Tokens(unittest.TestCase):
         result = self.request("click", element_token=link(fresh))
         self.assertFalse(result.get("isError"), result)
         self.assertEqual(read_event(self.browser), "fixture://catalog/new active=false")
+
+    def test_text_only_token_click(self) -> None:
+        self.start("--text-only")
+        self.assertFalse(self.request("start_session",session="text").get("isError"))
+        args = {**self.args,"include_screenshot":True}
+        result = self.request("get_window_state",**args,session="text")
+        self.assertEqual([block["type"] for block in result["content"]],["text"])
+        token = link(result["structuredContent"])
+        denied = self.request("click",session="sibling",element_token=token)
+        self.assertEqual(denied["structuredContent"]["refusal"]["code"],"stale_element_token")
+        self.assertFalse(self.request("click",session="text",element_token=token).get("isError"))
+        self.assertEqual(read_event(self.browser),"fixture://catalog/new active=false")
+
+    def test_private_session_preserves_cli_handoff(self) -> None:
+        self.start("--legacy-mcp","--session","cua-local")
+        self.assertFalse(self.request("start_session",session="private").get("isError"))
+        private = self.request("get_window_state",**self.args,session="private")["structuredContent"]
+        self.assertFalse(self.request("end_session",session="private").get("isError"))
+        denied = self.request("click",session="private",element_token=link(private))
+        self.assertEqual(denied["structuredContent"]["refusal"]["code"],"session_ended")
+        cli = ("--session","cua-local","call")
+        shared: State = json.loads(run_driver(*cli,"get_window_state",json.dumps(self.args)))
+        result = self.request("click",element_token=link(shared))
+        self.assertFalse(result.get("isError"),result)
+        self.assertEqual(read_event(self.browser),"fixture://catalog/new active=false")
+
+    def test_cua_session_end_retires_only_its_tokens(self) -> None:
+        for label in ("first","second"):
+            self.assertFalse(self.request("start_session",session=label).get("isError"))
+        first = self.request("get_window_state",**self.args,session="first")["structuredContent"]
+        second = self.request("get_window_state",**self.args,session="second")["structuredContent"]
+        self.assertFalse(self.request("end_session",session="first").get("isError"))
+        self.assertFalse(self.request("start_session",session="first").get("isError"))
+        stale = self.request("click",session="first",element_token=link(first))
+        self.assertEqual(stale["structuredContent"]["refusal"]["code"],"stale_element_token")
+        self.assertFalse(self.request("click",session="second",element_token=link(second)).get("isError"))
+        self.assertEqual(read_event(self.browser),"fixture://catalog/new active=false")
 
     def test_cua_token_labels_are_isolated(self) -> None:
         state = self.request("get_window_state", **self.args, session="first")["structuredContent"]

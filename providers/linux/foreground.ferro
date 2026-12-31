@@ -1,0 +1,64 @@
+namespace desktop;
+
+extern fn xcb_get_input_focus(connection: Ptr) -> u32
+extern fn xcb_get_input_focus_reply(connection: Ptr, cookie: u32, error: Ptr) -> Ptr
+
+// A toolkit may assign keyboard focus to a child of the active client.
+pub fn x_focus_within(connection: Ptr, root: u32, xid: u32) -> bool {
+    let reply: Ptr = xcb_get_input_focus_reply(connection,xcb_get_input_focus(connection),Ptr.null())
+    if reply.is_null() { return false }
+    let node: u32 = stat_field(reply,8u64,4u64).to_u32()
+    g_free(reply)
+    let depth: u32 = 0u32
+    while node > 1u32 && node != root && depth < 64u32 {
+        if node == xid { return true }
+        let tree: Ptr = xcb_query_tree_reply(connection,xcb_query_tree(connection,node),Ptr.null())
+        if tree.is_null() { return false }
+        node = stat_field(tree,12u64,4u64).to_u32()
+        g_free(tree)
+        depth = depth + 1u32
+    }
+    false
+}
+
+pub fn x_activate_client(display: Ptr, connection: Ptr, query: PlacementQuery) -> str {
+    let unavailable: str = frame_error("foreground_unavailable","Cannot confirm active window and keyboard focus")
+    let missing: str = frame_error("window_not_found","No matching managed window for this process")
+    let generation: str = linux_instance(query.pid.to_u32())
+    if generation == "" { return missing }
+    let root: u32 = XDefaultRootWindow(display).to_u32()
+    let atom: u32 = XInternAtom(display,"_NET_ACTIVE_WINDOW".as_cstr(),1i32).to_u32()
+    let managed: str = frame_error("foreground_unavailable","Activation requires managed X11")
+    let clients: u32 = XInternAtom(display,"_NET_CLIENT_LIST".as_cstr(),1i32).to_u32()
+    if root == 0u32 || atom == 0u32 || clients == 0u32 { return managed }
+    let list: Ptr = x_property(connection,root,clients,33u32,32u64)
+    if list.is_null() { return managed }
+    g_free(list)
+    let filter: WindowQuery = WindowQuery { pid:query.pid.to_u64(),app:"",visible_only:false }
+    let xid: u32 = query.id
+    if xid == 0u32 {
+        xid = first_client_id(x_client_list(display,connection,filter))
+    }
+    if xid == 0u32 { return missing }
+    let before: str = x_client_scan(display,connection,filter,xid)
+    if before == "" || linux_instance(query.pid.to_u32()) != generation { return missing }
+    let previous: u32 = x_active_client(connection,root,atom)
+    if previous != xid || !x_focus_within(connection,root,xid) {
+        if !x_request_focus(connection,root,atom,xid) { return unavailable }
+    }
+    let deadline: u64 = monotonic_ms()+1500u64
+    let confirmed: bool = false
+    while monotonic_ms() < deadline {
+        if linux_instance(query.pid.to_u32()) != generation { return unavailable }
+        let current: str = x_client_scan(display,connection,filter,xid)
+        if current == "" { return unavailable }
+        if member(current,"is_on_screen") == "true" && x_active_client(connection,root,atom) == xid && x_focus_within(connection,root,xid) {
+            if confirmed && monotonic_ms() < deadline {
+                return foreground_receipt(query.pid.to_u32(),xid.to_u64(),previous.to_u64(),"x11_net_active_window",false)
+            }
+            confirmed = true
+        } else { confirmed = false }
+        pause_ms(25u64)
+    }
+    unavailable
+}

@@ -111,16 +111,36 @@ pub fn store_linux_tree(fd: i32, session: str, depth: u64, refs: References) -> 
     g_file_set_contents_full(path.as_cstr(), data.as_cstr(), -1i64, 1i32, 384i32, Ptr.null()) != 0i32
 }
 
-pub fn linux_capture(command: str, name: str, window: str, session: str, options: SnapshotQuery, mut refs: References) -> str {
-    if session == "" { return linux_query(command, name, window, options, mut refs) }
-    let fd: i32 = linux_lease(true)
-    if fd < 0i32 { return linux_failure(command, "INTERNAL", "Private session storage unavailable or busy") }
-    let result: str = linux_query(command, name, window, options, mut refs)
-    if member(result, "ok") == "true" && refs.id != "" && !store_linux_tree(fd, session, linux_depth(options), refs) {
-        clear_targets(mut refs)
-        result = linux_failure(command, "INTERNAL", "Could not persist snapshot identity")
+pub fn adopt_tree(candidate: References, mut refs: References) {
+    clear_targets(mut refs)
+    if !refs.root.is_null() { g_object_unref(refs.root) }
+    refs.root = candidate.root
+    refs.id = candidate.id
+    refs.window = candidate.window
+    refs.instance = candidate.instance
+    refs.targets = candidate.targets
+    refs.labels = candidate.labels
+}
+
+pub fn linux_capture(command: str, query: SnapshotQuery, session: str, fd: i32, start: u64, timeout: u64, mut refs: References) -> str {
+    let candidate: References = empty_refs()
+    if !refs.root.is_null() { candidate.root = g_object_ref(refs.root) }
+    let result: str = linux_query_until(command,query.app,query.window,query,query.deadline,false,mut candidate)
+    if !candidate.root.is_null() { atspi_set_timeout(1000i32,2000i32) }
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout {
+        close_connection(mut candidate)
+        return inventory_deadline_error(command,timeout,elapsed)
     }
-    let _ = g_close(fd, Ptr.null())
+    if query.filter.selection == "count" || member(result,"ok") != "true" {
+        close_connection(mut candidate)
+        return result
+    }
+    if fd >= 0i32 && candidate.id != "" && !store_linux_tree(fd,session,linux_depth(query),candidate) {
+        close_connection(mut candidate)
+        return linux_failure(command,"INTERNAL","Could not persist snapshot identity")
+    }
+    adopt_tree(candidate,mut refs)
     result
 }
 
@@ -135,7 +155,7 @@ pub fn load_linux_record(fd: i32, session: str) -> str {
     data
 }
 
-pub fn linux_restore(record: str, command: str, token: str, mut refs: References) -> str {
+pub fn linux_restore(record: str, command: str, token: str, deadline: u64, mut refs: References) -> str {
     let id: str = decode_target(member(record, "id"))
     let prefix: str = "@${id}:e"
     let pid: str = member(record, "pid")
@@ -157,7 +177,7 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
     if depth != "" && !view_option(mut options, "max_depth", depth) {
         return linux_failure(command,"STALE_REF","Take a fresh window snapshot")
     }
-    let live: str = linux_query("snapshot", name, window, options, mut refs)
+    let live: str = linux_query_until("snapshot",name,window,options,deadline,false,mut refs)
     if member(live, "ok") != "true" || refs.id == "" || atspi_accessible_get_process_id(refs.window, Ptr.null()) != owner
         || !linux_same_target(refs, decode_target(member(record, "signature")), number) {
         return linux_failure(command, "STALE_REF", "The window or referenced control changed")
@@ -167,26 +187,80 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
 }
 
 pub fn linux_attempt(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
-    if session == "" { return linux_control(refs, command, token, input, headed) }
+    linux_attempt_until(session,refs,command,headed,control_args(token,input),0u64)
+}
+
+pub fn linux_attempt_until(session: str, refs: References, command: str, headed: bool, args: ControlArgs, deadline: u64) -> str {
+    let token: str = args.token
+    if session == "" { return linux_control_until(refs,command,headed,args,deadline) }
     let fd: i32 = linux_lease(false)
     if fd < 0i32 { return linux_failure(command, "SNAPSHOT_NOT_FOUND", "No available private snapshot for this session") }
     let saved: References = empty_refs()
-    let failure: str = linux_restore(load_linux_record(fd, session), command, token, mut saved)
-    let result: str = if failure == "" { linux_control(saved, command, token, input, headed) } else { failure }
+    let failure: str = linux_restore(load_linux_record(fd, session), command, token, deadline, mut saved)
+    let result: str = if failure == "" { linux_control_until(saved,command,headed,args,deadline) } else { failure }
     close_connection(mut saved)
     let _ = g_close(fd, Ptr.null())
     result
 }
 
-pub fn linux_dispatch(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
-    if !disclosure_command(command) { return linux_attempt(session,refs,command,token,input,headed) }
-    let budget: u64 = timed_ref_budget(input)
+pub fn linux_dispatch(session: str, refs: References, command: str, args: ControlArgs, headed: bool) -> str {
+    let styles: bool = command == "get" && args.value == "text-styles"
+    if !styles && (args.offset != "" || args.limit != "") {
+        return linux_failure(command,"INVALID_ARGS","--offset and --limit apply only to --property text-styles")
+    }
+    if styles && args.limit != "" && (decimal_digits(args.limit) == 0u64 || decimal_digits(args.limit) > 16384u64) {
+        return linux_failure(command,"INVALID_ARGS","--limit must be from 1 to 16384 characters")
+    }
+    let invalid: str = if styles { "" } else { property_error(command,args.value,true) }
+    if invalid != "" { return invalid }
+    let token: str = args.token
+    let input: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
+    if command == "get" {
+        let started: u64 = monotonic_ms()
+        let duration: u64 = timed_ref_budget(args.timeout)
+        if duration > 86400000u64 { return inventory_deadline_error(command,duration,0u64) }
+        let deadline: u64 = started+duration
+        let response: str = linux_attempt_until(session,refs,command,headed,args,deadline)
+        atspi_set_timeout(1000i32,2000i32)
+        let elapsed: u64 = monotonic_ms()-started
+        if elapsed >= duration && member(member(response,"error"),"code") != quoted("SNAPSHOT_NOT_FOUND") {
+            if styles && style_has_progress(response) { return response }
+            return inventory_deadline_error(command,duration,elapsed)
+        }
+        return response
+    }
+    if !disclosure_command(command) && !waits_for_enablement(command) { return linux_attempt(session,refs,command,token,input,headed) }
+    let budget: u64 = timed_ref_budget(args.timeout)
     let end: u64 = g_get_monotonic_time().to_u64()/1000u64 + budget
     loop {
         let result: str = linux_attempt(session,refs,command,token,input,headed)
-        if !disclosure_waiting(result) { return result }
+        if !disabled_before_delivery(result) { return result }
         let now: u64 = g_get_monotonic_time().to_u64()/1000u64
-        if now >= end { return disclosure_timeout(command,budget) }
+        if now >= end { return disabled_deadline(command,budget,end) }
         g_usleep(if end-now < 25u64 { (end-now)*1000u64 } else { 25000u64 })
+        if g_get_monotonic_time().to_u64()/1000u64 >= end { return disabled_deadline(command,budget,end) }
     }
+}
+
+pub fn snapshot_id() -> str {
+    let raw: Ptr = g_uuid_string_random()
+    let text: str = Ptr.to_str(raw)
+    let result: str = fragment(text,0u64,text.len())
+    g_free(raw)
+    result
+}
+
+pub fn connection_label() -> str {
+    let id: str = snapshot_id()
+    "mcp-${id}"
+}
+
+pub fn legacy_tool(tool: str) -> bool {
+    tool == "list_windows" || tool == "list_apps" || tool == "get_desktop_state" ||
+        tool == "clipboard_read" || tool == "set_window_frame" || tool == "bring_to_front"
+}
+
+pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
+    let payload: str = session_payload(raw)
+    linux_tool(request,"{\"name\":\"${tool}\",\"arguments\":${payload}}",mut refs)
 }

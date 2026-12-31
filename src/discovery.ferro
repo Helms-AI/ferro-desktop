@@ -24,13 +24,21 @@ pub struct RequestContext {
 }
 
 pub fn rpc_open(request: RequestContext) -> str {
+    rpc_open_meta(request,"")
+}
+
+pub fn rpc_open_meta(request: RequestContext, extra: str) -> str {
     let id: str = request.id
     let start: str = "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":{"
+    let fields: str = ""
     if request.modern {
         let version: str = product_version()
-        let info: str = "{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}"
-        start.push("\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":${info}},")
+        start.push("\"resultType\":\"complete\",")
+        fields.push("\"io.modelcontextprotocol/serverInfo\":{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}")
+        if extra != "" { fields.push(",") }
     }
+    fields.push(extra)
+    if fields != "" { start.push("\"_meta\":{${fields}},") }
     start
 }
 
@@ -57,4 +65,257 @@ pub fn tool_result(request: RequestContext, data: str) -> str {
     let text: str = quoted(data)
     let failed: str = if member(data, "ok") == "false" { "true" } else { "false" }
     rpc_result(request, "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data},\"isError\":${failed}}")
+}
+
+pub fn cua_clipboard_read_schema() -> str {
+    let read_schema: str = "{\"type\":\"object\",\"properties\":{\"include_text\":{\"type\":\"boolean\",\"default\":false},\"session\":{\"type\":\"string\"}},\"additionalProperties\":false}"
+    let read_hints: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
+    let read_risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "{\"name\":\"clipboard_read\",\"description\":\"List available formats. Request private text only when authorized.\",\"inputSchema\":${read_schema},\"annotations\":${read_hints},\"capabilities\":[\"clipboard.read\",\"clipboard.types\"],\"risk\":${read_risk}}"
+}
+
+pub struct WindowQuery {
+    pub pid: u64,
+    pub app: str,
+    pub visible_only: bool,
+}
+
+pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
+    parse_window_filters(raw,mut query,false)
+}
+
+pub fn parse_window_filters(raw: str, mut query: WindowQuery, allow_blank_app: bool) -> bool {
+    let has_app: bool = false
+    let start: u64 = whitespace(raw, 0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw, start, 0u64)
+    if whitespace(raw, end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw, start + 1u64)
+    let has_visible: bool = false
+    while pos < end - 1u64 {
+        let key_end: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, key_end))
+        let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
+        let stop: u64 = value_end(raw, first, 0u64)
+        let value: str = fragment(raw, first, stop)
+        if key == "pid" && query.pid == 0u64 {
+            if value.len() > 10u64 || digits_end(value, 0u64) != value.len() { return false }
+            query.pid = decimal_digits(value)
+            if query.pid == 0u64 || query.pid > 4294967295u64 { return false }
+        } else if key == "app" && !has_app && raw.byte(first) == 34u8 {
+            has_app = true
+            let app: str = decode_target(value)
+            if app == "" && value.len() != 2u64 { return false }
+            let left: u64 = whitespace(app, 0u64)
+            let right: u64 = app.len()
+            while right > left && whitespace(app, right - 1u64) == right { right = right - 1u64 }
+            query.app = fragment(app, left, right)
+            if query.app == "" && !allow_blank_app { return false }
+        } else if key == "on_screen_only" && !has_visible && (value == "true" || value == "false") {
+            query.visible_only = value == "true"
+            has_visible = true
+        } else { return false }
+        pos = whitespace(raw, stop)
+        if pos == end - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    true
+}
+
+pub fn clipboard_file_format(value: str) -> bool {
+    value == "file_urls" || value == "file-urls" || value == "fileurls"
+}
+
+pub fn clipboard_text_format(value: str) -> bool {
+    value == "text" || value == "plaintext" || value == "plain_text"
+}
+
+pub struct ClipboardFormat {
+    pub files: bool,
+    pub automatic: bool,
+    pub image: bool,
+    pub session: str,
+    pub output: str,
+}
+
+pub fn requested_clipboard_format(value: str) -> ClipboardFormat {
+    ClipboardFormat { files:clipboard_file_format(value), automatic:value == "auto", image:value == "image" || value == "png", session:"", output:"" }
+}
+
+pub fn accepts_clipboard_format(value: str) -> bool {
+    value == "auto" || clipboard_file_format(value) || clipboard_text_format(value)
+}
+
+pub fn clipboard_get_args(raw: str, mut requested: ClipboardFormat) -> bool {
+    if raw == "" { return true }
+    let first: u64 = whitespace(raw, 0u64)
+    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
+    let end: u64 = value_end(raw, first, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let key: u64 = whitespace(raw, first + 1u64)
+    if key == end - 1u64 { return true }
+    let stop: u64 = string_end(raw, key)
+    if decode_target(fragment(raw, key, stop)) != "format" { return false }
+    let start: u64 = whitespace(raw, whitespace(raw, stop) + 1u64)
+    if raw.byte(start) != 34u8 { return false }
+    let finish: u64 = string_end(raw, start)
+    let value: str = decode_target(fragment(raw,start,finish))
+    requested = requested_clipboard_format(value)
+    whitespace(raw, finish) == end - 1u64 && accepts_clipboard_format(value)
+}
+
+pub fn clipboard_get_success(data: str) -> str {
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"clipboard-get\",\"data\":${data}}"
+}
+
+pub fn clipboard_missing(files: bool) -> str {
+    if files { return clipboard_get_success("{\"type\":\"file_urls\",\"found\":false}") }
+    clipboard_get_success("{\"type\":\"text\",\"found\":false}")
+}
+
+pub fn clipboard_cli_format(start: u64, remaining: u64) -> str {
+    if remaining == 0u64 { return "text" }
+    let arg: str = std.sys.Env.raw_arg(start)
+    if remaining == 1u64 && arg.len() > 9u64 && fragment(arg,0u64,9u64) == "--format=" {
+        return fragment(arg,9u64,arg.len())
+    }
+    if remaining == 2u64 && arg == "--format" { return std.sys.Env.raw_arg(start + 1u64) }
+    ""
+}
+
+pub struct ClipboardCatalog {
+    pub enabled: bool,
+    pub include_text: bool,
+    pub types: str,
+    pub count: u64,
+}
+
+pub fn clipboard_catalog(enabled: bool) -> ClipboardCatalog {
+    ClipboardCatalog { enabled: enabled, include_text: false, types: "[]", count: 0u64 }
+}
+
+pub fn parse_clipboard_read(raw: str, mut catalog: ClipboardCatalog) -> bool {
+    if raw == "" { return true }
+    let first: u64 = whitespace(raw,0u64)
+    if first >= raw.len() || raw.byte(first) != 123u8 { return false }
+    let end: u64 = value_end(raw,first,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw,first+1u64)
+    let labeled: bool = false
+    let supplied: bool = false
+    while pos < end - 1u64 {
+        let stop: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,stop))
+        let start: u64 = whitespace(raw,whitespace(raw,stop)+1u64)
+        let finish: u64 = value_end(raw,start,0u64)
+        let value: str = fragment(raw,start,finish)
+        if key == "session" && !labeled && raw.byte(start) == 34u8 && valid_session(decode_target(value)) {
+            labeled = true
+        } else if key == "include_text" && !supplied && (value == "true" || value == "false") {
+            catalog.include_text = value == "true"
+            supplied = true
+        } else { return false }
+        pos = whitespace(raw,whitespace(raw,finish)+1u64)
+    }
+    true
+}
+
+pub fn clipboard_read_output(catalog: ClipboardCatalog, response: str) -> str {
+    let privacy: str = "\"privacy_sensitive\":true,\"content_redacted_from_telemetry\":true"
+    if member(response,"ok") != "true" {
+        return "{\"supported\":false,\"capability\":\"clipboard.read\",\"status\":\"unavailable\",\"error_code\":\"clipboard_unavailable\",${privacy}}"
+    }
+    let data: str = member(response,"data")
+    let field: str = if catalog.include_text { member(data,"text") } else { "" }
+    let content: str = if field == "" { "null" } else { field }
+    let types: str = catalog.types
+    "{\"supported\":true,\"types\":${types},\"text\":${content},${privacy}}"
+}
+
+pub fn clipboard_read_result(request: RequestContext, catalog: ClipboardCatalog, output: str) -> str {
+    let count: u64 = catalog.count
+    let mode: str = if catalog.include_text { "requested" } else { "omitted" }
+    let failed: str = if member(output,"supported") == "true" { "false" } else { "true" }
+    let summary: str = if failed == "true" { "Clipboard read is unavailable." } else { "Clipboard read succeeded (${count} available type(s); text ${mode})." }
+    rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
+}
+
+pub fn clipboard_format_result(requested: ClipboardFormat, response: str) -> str {
+    if requested.automatic && member(response,"ok") == "true" && member(member(response,"data"),"found") == "false" {
+        return clipboard_get_success("{\"type\":\"auto\",\"found\":false}")
+    }
+    response
+}
+
+pub fn desktop_metadata_schema(description: str) -> str {
+    let fields: str = "{\"metadata_only\":{\"type\":\"string\",\"enum\":[\"display\",\"pointer\"]},\"session\":{\"type\":\"string\"}}"
+    let schema: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[\"metadata_only\"],\"additionalProperties\":false}"
+    let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
+    let risk: str = "{\"class\":\"r3\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
+    "{\"name\":\"get_desktop_state\",\"description\":\"${description}\",\"inputSchema\":${schema},\"annotations\":${annotations},\"capabilities\":[\"screen.dimensions\",\"screen.cursor.position\"],\"risk\":${risk}}"
+}
+
+pub struct MetadataQuery { pub mode: str, pub label: bool }
+
+pub fn parse_metadata(raw: str, desktop_state: bool, mut query: MetadataQuery) -> bool {
+    let start: u64 = whitespace(raw, 0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw, start, 0u64)
+    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
+    let pos: u64 = whitespace(raw, start + 1u64)
+    while pos < end - 1u64 {
+        let key_end: u64 = string_end(raw, pos)
+        let key: str = decode_target(fragment(raw, pos, key_end))
+        let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
+        if raw.byte(first) != 34u8 { return false }
+        let stop: u64 = string_end(raw, first)
+        if key == "session" && !query.label { query.label = true }
+        else if desktop_state && key == "metadata_only" && query.mode == "" {
+            query.mode = decode_target(fragment(raw, first, stop))
+            if query.mode != "display" && query.mode != "pointer" { return false }
+        } else { return false }
+        pos = whitespace(raw, stop)
+        if pos == end - 1u64 { break }
+        pos = whitespace(raw, pos + 1u64)
+    }
+    !desktop_state || query.mode != ""
+}
+
+pub fn pixel_metadata_text(data: str) -> str {
+    if member(data,"code") != "" { return "Desktop metadata unavailable." }
+    let x: str = member(data,"x")
+    if x != "" {
+        let y: str = member(data,"y")
+        return "✅ Cursor at (${x}, ${y})"
+    }
+    let width: str = member(data,"width")
+    let height: str = member(data,"height")
+    let scale: str = member(data,"scale_factor")
+    if scale.len() > 2u64 && fragment(scale,scale.len()-2u64,scale.len()) == ".0" {
+        scale = fragment(scale,0u64,scale.len()-2u64)
+    }
+    "✅ Main display: ${width}x${height} pixels @ ${scale}x"
+}
+
+pub struct MetadataArguments { pub raw: str, pub text: bool }
+
+pub fn metadata_arguments(index: u64, limit: u64) -> MetadataArguments {
+    let raw: str = ""
+    let text: bool = false
+    let i: u64 = index
+    while i < limit {
+        let argument: str = std.sys.Env.raw_arg(i)
+        if argument == "--text" && !text { text = true }
+        else if argument != "" && argument != "--text" && raw == "" { raw = argument }
+        else { return MetadataArguments { raw:"",text:false } }
+        i = i + 1u64
+    }
+    MetadataArguments { raw:raw,text:text }
+}
+
+pub fn print_metadata(data: str, text: bool) -> u8 {
+    if data == "" { return help_error() }
+    let output: str = if text { pixel_metadata_text(data) } else { data }
+    std.sys.Stdio.write_out("${output}\n")
+    if member(data,"code") == "" { 0u8 } else { 1u8 }
 }

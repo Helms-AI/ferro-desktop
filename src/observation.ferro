@@ -1,13 +1,14 @@
 namespace desktop;
 
 pub struct TreeLimits {
+    pub share_siblings: bool,
     pub nodes: u64,
     pub depth: u64,
     pub timeout: u64,
 }
 
 pub fn no_limits() -> TreeLimits {
-    TreeLimits { nodes: 0u64, depth: 0u64, timeout: 0u64 }
+    TreeLimits { share_siblings: false, nodes: 0u64, depth: 0u64, timeout: 0u64 }
 }
 
 pub struct TreeView {
@@ -18,10 +19,14 @@ pub struct TreeView {
 }
 
 pub struct SnapshotQuery {
+    pub timeout: u64,
+    pub timed: bool,
+    pub deadline: u64,
     pub view: TreeView,
     pub limits: TreeLimits,
     pub filter: FindOptions,
     pub tree_query: str,
+    pub walk_diagnostics: bool,
     pub tree_format: str,
     pub root: str,
     pub scope: str,
@@ -33,7 +38,7 @@ pub struct SnapshotQuery {
 }
 
 pub fn default_query() -> SnapshotQuery {
-    SnapshotQuery { view: TreeView { surface: "", compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
+    SnapshotQuery { walk_diagnostics: false, timeout:0u64, timed:false, deadline:0u64, view: TreeView { surface: "", compact: "", interactive: "", skeleton: "" }, limits: no_limits(), filter: no_filter(), tree_format: "", tree_query: "", root: "", scope: "", bounds: "", app: "", window: "", depth: 10u64, explicit_depth: false }
 }
 
 pub fn view_option(mut query: SnapshotQuery, key: str, value: str) -> bool {

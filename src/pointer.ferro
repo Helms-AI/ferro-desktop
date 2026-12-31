@@ -17,13 +17,18 @@ pub fn mouse_move(xy: str, headed: bool) -> str {
     let comma: u64 = pointer_comma(xy)
     if comma == 0u64 { return invalid }
     let point: ScreenPoint = ScreenPoint { x: strtod(xy.as_cstr(), Ptr.null()), y: strtod(fragment(xy, comma + 1u64, xy.len()).as_cstr(), Ptr.null()) }
+    move_to_point("mouse-move",point,0u64)
+}
+
+pub fn move_to_point(command: str, point: ScreenPoint, deadline: u64) -> str {
+    let invalid: str = reference_error(command,"INVALID_ARGS","Expected X,Y on an active display")
     let order: DisplayOrder = display_order()
     let i: u32 = 0u32
     while i < order.count {
         let rect: ScreenRect = CGDisplayBounds(display_id(order, i))
         if point.x >= rect.x && point.y >= rect.y && point.x < rect.x + rect.width && point.y < rect.y + rect.height {
             CFRelease(order.storage)
-            return guarded_move(rect, point)
+            return guarded_move(command,rect,point,deadline)
         }
         i = i + 1u32
     }
@@ -31,10 +36,13 @@ pub fn mouse_move(xy: str, headed: bool) -> str {
     invalid
 }
 
-pub fn guarded_move(rect: ScreenRect, point: ScreenPoint) -> str {
-    if AXIsProcessTrusted() == 0u8 { return reference_error("mouse-move", "PERM_DENIED", "Accessibility access required") }
-    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3", true, 1500i32)
-    if lease.is_null() { return reference_error("mouse-move", "INTERNAL", "Cannot open the interaction lease") }
+pub fn guarded_move(command: str, rect: ScreenRect, point: ScreenPoint, deadline: u64) -> str {
+    if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility access required") }
+    let now: u64 = monotonic_ms()
+    if deadline != 0u64 && now >= deadline { return reference_error(command,"TIMEOUT","Hover budget expired") }
+    let delay: u64 = if deadline != 0u64 && deadline-now < 1500u64 { deadline-now } else { 1500u64 }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,delay.to_i32())
+    if lease.is_null() { return reference_error(command, "INTERNAL", "Cannot open the interaction lease") }
     let pool: Ptr = objc_autoreleasePoolPush()
     let result: str = if sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null()) == 0i32 {
         let sample: Ptr = CGEventCreate(Ptr.null())
@@ -42,47 +50,49 @@ pub fn guarded_move(rect: ScreenRect, point: ScreenPoint) -> str {
         if !sample.is_null() { CFRelease(sample) }
         let panel: Ptr = if sample.is_null() { Ptr.null() } else { show_feedback(rect,start,0i64) }
         let output: str = if panel.is_null() || send_flag(panel, selector("isVisible")) == 0u8 {
-            reference_error("mouse-move", "POLICY_DENIED", "Screen feedback unavailable")
-        } else { post_move(panel,rect,start,point) }
+            reference_error(command, "POLICY_DENIED", "Screen feedback unavailable")
+        } else if deadline != 0u64 && monotonic_ms() >= deadline {
+            reference_error(command,"TIMEOUT","Hover budget expired before movement")
+        } else { post_move(command,panel,rect,start,point) }
         if member(output,"ok") == "true" {
             remember_cursor(point)
             if session_visible() { session_set("ferro.desktop.physical",panel) }
             else { finish_feedback(panel) }
         } else { close_feedback(panel) }
         output
-    } else { reference_error("mouse-move", "TIMEOUT", "Cannot acquire the interaction lease") }
+    } else { reference_error(command, "TIMEOUT", "Cannot acquire the interaction lease") }
     objc_autoreleasePoolPop(pool)
     let _ = sqlite3_close(lease)
     result
 }
 
-pub fn interrupted_move(sent: u64) -> str {
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-move\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer movement interrupted\",\"details\":{\"delivered_events\":${sent}},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+pub fn interrupted_move(command: str, sent: u64) -> str {
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer movement interrupted\",\"details\":{\"delivered_events\":${sent}},\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
 }
 
-pub fn post_move(panel: Ptr, rect: ScreenRect, start: ScreenPoint, point: ScreenPoint) -> str {
+pub fn post_move(command: str, panel: Ptr, rect: ScreenRect, start: ScreenPoint, point: ScreenPoint) -> str {
     let steps: u64 = glide_steps(start,point)
     let sent: u64 = 0u64
     let expected: ScreenPoint = start
     while sent < steps {
         let sample: Ptr = CGEventCreate(Ptr.null())
-        if sample.is_null() { return interrupted_move(sent) }
+        if sample.is_null() { return interrupted_move(command,sent) }
         let current: ScreenPoint = CGEventGetLocation(sample)
         CFRelease(sample)
         let dx: f64 = current.x-expected.x
         let dy: f64 = current.y-expected.y
-        if dx*dx+dy*dy > 1.0 || AXIsProcessTrusted() == 0u8 { return interrupted_move(sent) }
+        if dx*dx+dy*dy > 1.0 || AXIsProcessTrusted() == 0u8 { return interrupted_move(command,sent) }
         let button: u32 = 0u32
         while button < 32u32 {
             if CGEventSourceButtonState(0i32,button) != 0u8 {
-                if sent > 0u64 { return interrupted_move(sent) }
-                return reference_error("mouse-move","POLICY_DENIED","Release all mouse buttons first")
+                if sent > 0u64 { return interrupted_move(command,sent) }
+                return reference_error(command,"POLICY_DENIED","Release all mouse buttons first")
             }
             button = button+1u32
         }
         expected = glide_point(start,point,sent+1u64,steps)
         let event: Ptr = CGEventCreateMouseEvent(Ptr.null(),5u32,expected,0u32)
-        if event.is_null() { return interrupted_move(sent) }
+        if event.is_null() { return interrupted_move(command,sent) }
         CGEventPost(0u32,event)
         CFRelease(event)
         sent = sent+1u64
@@ -99,8 +109,8 @@ pub fn post_move(panel: Ptr, rect: ScreenRect, start: ScreenPoint, point: Screen
         if dx * dx + dy * dy <= 1.0 {
             let x: str = screen_number(actual.x)
             let y: str = screen_number(actual.y)
-            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"mouse-move\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":${steps},\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${x},\"y\":${y}}}"
+            return "{\"version\":\"2.6\",\"ok\":true,\"command\":\"${command}\",\"data\":{\"action\":\"mouse-move\",\"details\":{\"delivered_events\":${steps},\"verification_scope\":\"pointer_position\"},\"disposition\":{\"delivery\":\"delivered_verified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"pointer_move\",\"mechanism\":\"physical_synthetic\",\"outcome\":\"succeeded\",\"verified\":true}],\"target\":{\"kind\":\"pointer\",\"point\":{\"x\":${x},\"y\":${y}}},\"x\":${x},\"y\":${y}}}"
         }
     }
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"mouse-move\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer position could not be verified\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Pointer position could not be verified\",\"disposition\":{\"delivery\":\"unknown\",\"retry\":\"unsafe\"}}}"
 }

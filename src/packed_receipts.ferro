@@ -1,0 +1,94 @@
+namespace desktop;
+
+// Only protocol action names, timing and counts belong in the receipt.
+// Keep app content, input arguments, tokens and images in their own channels.
+pub struct PackedReceipt {
+    pub start: u64,
+    pub requested: u64,
+    pub progress: str,
+    pub attempted: u64,
+    pub completed: u64,
+    pub note: str,
+    pub steps: str,
+    pub failed: bool,
+    pub change: str,
+    pub previous: i64,
+    pub samples: u64,
+    pub frame: str,
+    pub ended: bool,
+}
+
+pub fn new_receipt(count: u64) -> PackedReceipt {
+    PackedReceipt { start:monotonic_ms(),requested:count,progress:"",attempted:0u64,completed:0u64,
+        note:"",steps:"",failed:false,change:"null",previous:0i64,samples:0u64,frame:"",ended:false }
+}
+
+pub fn record_window_change(mut report: PackedReceipt) {
+    if report.change == "null" {
+        let elapsed: u64 = monotonic_ms()-report.start
+        report.change = "${elapsed}"
+    }
+}
+
+// Only echo a validated JSON scalar. Keep the original quoted string so
+// embedded line breaks and quotes cannot split the notification stream.
+pub fn packed_progress_token(raw: str) -> str {
+    if raw == "" { return "" }
+    if raw.byte(0u64) == 34u8 || raw == "0" { return raw }
+    let negative: bool = raw.byte(0u64) == 45u8
+    let magnitude: str = if negative { fragment(raw,1u64,raw.len()) } else { raw }
+    let number: u64 = sdk_decimal(magnitude)
+    if number == 0u64 || (negative && number > 9223372036854775808u64) { return "" }
+    raw
+}
+
+pub fn record_packed_step(mut report: PackedReceipt, name: str, started: u64, success: bool) {
+    let start: u64 = started-report.start
+    let end: u64 = monotonic_ms()-report.start
+    let ok: str = if success { "true" } else { "false" }
+    if report.attempted != 0u64 { report.steps.push(",") }
+    report.steps.push("{\"action\":\"${name}\",\"start_ms\":${start},\"end_ms\":${end},\"ok\":${ok}}")
+    report.attempted = report.attempted+1u64
+    if success { report.completed = report.completed+1u64 }
+    let token: str = report.progress
+    if token != "" {
+        let step: u64 = report.attempted
+        let total: u64 = report.requested
+        let message: str = if success { "Step returned OK" } else { "Step failed" }
+        let params: str = "{\"progressToken\":${token},\"progress\":${step},\"total\":${total},\"message\":\"${message}\"}"
+        std.sys.Stdio.write_out("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":${params}}\n")
+    }
+}
+
+pub fn packed_history(report: PackedReceipt) -> str {
+    let window: i64 = report.previous
+    if window == 0i64 { return "null" }
+    let samples: u64 = report.samples
+    let ended: str = if report.ended { "true" } else { "false" }
+    let frames: str = report.frame
+    let changes: u64 = if frames == "" { 0u64 } else { 1u64 }
+    "{\"window\":${window},\"samples\":${samples},\"new_frames\":${changes},\"frames\":[${frames}],\"ended\":${ended},\"overwritten\":0}"
+}
+
+pub fn packed_header(request: RequestContext, report: PackedReceipt, view: u64, window: i64) -> str {
+    let ready: str = if window == 0i64 { "\"view\":null,\"window\":null,\"source\":null" }
+        else { "\"view\":${view},\"window\":${window},\"source\":\"sampled\"" }
+    let requested: u64 = report.requested
+    let attempted: u64 = report.attempted
+    let completed: u64 = report.completed
+    let left: u64 = requested-attempted
+    let elapsed: u64 = monotonic_ms()-report.start
+    let change: str = report.change
+    let history: str = packed_history(report)
+    let steps: str = report.steps
+    let timeline: str = "{\"duration_ms\":${elapsed},\"steps\":[${steps}],\"window_change_ms\":${change},\"history\":${history}}"
+    let meta: str = "\"ai.cua/live\":{${ready},\"requested\":${requested},\"attempted\":${attempted},\"completed\":${completed},\"unattempted\":${left},\"missing_receipt\":false,\"timeline\":${timeline}}"
+    rpc_open_meta(request,meta)
+}
+
+pub fn packed_text(request: RequestContext, report: PackedReceipt, message: str, failed: bool) -> str {
+    let start: str = packed_header(request,report,0u64,0i64)
+    let text: str = quoted(message)
+    let error: str = if failed { "true" } else { "false" }
+    "${start}\"content\":[{\"type\":\"text\",\"text\":${text}}],\"isError\":${error}}}"
+}

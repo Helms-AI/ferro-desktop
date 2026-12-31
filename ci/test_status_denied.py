@@ -14,13 +14,41 @@ class Denied(unittest.TestCase):
             module = stage / "status.ll"
             subprocess.run([BUILD / "release/ferro","build","--plugger","plugger.lock","src",
                             "--emit-llvm",module,"-o",stage/"unused"],cwd=ROOT,check=True)
-            code = link_exports(module.read_text())
+            raw = module.read_text()
+            code = link_exports(raw)
             for name, fake in (("AXIsProcessTrusted","fixtureAXIsProcessTrusted"),("umask","fixture_umask")):
                 self.assertTrue("@"+name+"(" in code, name)
                 code = code.replace("@"+name+"(","@"+fake+"(")
             module.write_text(code)
             lib = stage / "denied.dylib"
             flags: list[str] = json.loads((ROOT/"plugger.lock").read_text())["targets"]["macos-arm64"]["link_flags"]
+            for symbol in ("AXIsProcessTrusted","AXIsProcessTrustedWithOptions","CGPreflightListenEventAccess",
+                           "CGPreflightScreenCaptureAccess","IsSecureEventInputEnabled"):
+                self.assertIn("@"+symbol+"(",raw)
+                raw = raw.replace("@"+symbol+"(","@fixture"+symbol+"(")
+            for name in ("SLSGetActiveSpace","CGSGetActiveSpace"):
+                self.assertIn(name,raw)
+                raw = raw.replace(name,"X"+name[1:])
+            executable = stage/"permissions"
+            denied = stage/"permissions.ll"
+            denied.write_text(raw)
+            subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-O2",denied,
+                            ROOT/"tests/fixtures/status_denied.c",*flags,"-o",executable],check=True)
+            frame = {"jsonrpc":"2.0","method":"tools/call","id":1,
+                     "params":{"name":"check_permissions","arguments":{}}}
+            output = subprocess.check_output([executable,"mcp","--legacy-mcp"],input=json.dumps(frame)+"\n",
+                                             timeout=10,text=True)
+            state = json.loads(output)["result"]["structuredContent"]
+            self.assertEqual(state["accessibility_scope"],"none")
+            for key in ("accessibility","screen_recording","input_monitoring"):
+                self.assertIs(state[key],False)
+            self.assertIs(state["secure_event_input_enabled"],True)
+            query = json.dumps({"pid":2147483647})
+            inventory = json.loads(subprocess.check_output([executable,"call","list_windows",query],
+                                                            text=True,timeout=5))
+            self.assertEqual(inventory["windows"],[])
+            self.assertIsNone(inventory["current_space_id"])
+            self.assertEqual(state["direct_capture_status"],"not_checked")
             subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-dynamiclib","-O2",module,
                 ROOT/"tests/fixtures/status_denied.c",*flags,"-o",lib],check=True)
             probe = stage / "client"

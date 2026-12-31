@@ -2,9 +2,9 @@ namespace desktop;
 
 pub fn manual_platform() -> str { "linux-aarch64" }
 pub fn help_alias(tool: str, topic: str) -> bool { tool == topic }
-pub fn help_pixels(tool: str) -> str { "false" }
+pub fn help_pixels(tool: str) -> str { if tool == "desktop_screenshot" { "true" } else { "false" } }
 pub fn help_mutation(tool: str) -> str {
-    if tool == "desktop_mouse_move" || tool == "desktop_scroll" || tool == "desktop_scroll_to" || disclosure_command(control_command(quoted(tool))) || choice_command(control_command(quoted(tool))) || tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
+    if tool == "desktop_focus_window" || tool == "bring_to_front" || tool == "set_window_frame" || tool == "desktop_clipboard_clear" || tool == "desktop_mouse_move" || tool == "desktop_scroll" || tool == "desktop_scroll_to" || disclosure_command(control_command(quoted(tool))) || choice_command(control_command(quoted(tool))) || tool == "desktop_click" || tool == "desktop_set_value" || tool == "desktop_clear" || tool == "desktop_focus" || tool == "mcp" { return "true" }
     "false"
 }
 pub fn extra_manual(mut book: Manual) {}
@@ -20,6 +20,89 @@ pub fn print_guide(book: Manual, version: str, body: str, sessions: str, retry: 
 }
 
 pub fn help_page(tool: str) -> HelpPage {
+    if tool == "list_apps" {
+        return HelpPage {
+            path:"list_apps", usage:"ferro-desktop call list_apps '{}'",
+            options:"No arguments.",
+            argv:"[\"ferro-desktop\",\"call\",\"list_apps\",\"{}\"]",
+            output:"Read apps for running processes and installed desktop entries.",
+            effects:"Discloses process names, window titles and launcher metadata. Does not execute desktop files."
+        }
+    }
+    if tool == "desktop_screenshot" {
+        return HelpPage {
+            path:"screenshot", usage:"ferro-desktop screenshot [--screen INDEX] [PATH]",
+            options:"Choose an index from list-displays. The default is the primary display. Optionally choose a new absolute output path.",
+            argv:"[\"ferro-desktop\",\"screenshot\",\"--screen\",\"0\"]",
+            output:"PNG image or saved path with dimensions and scale.",
+            effects:"Captures all visible content. Obtain permission before sharing."
+        }
+    }
+    if tool == "get_desktop_state" {
+        return HelpPage {
+            path:"get_desktop_state", usage:"ferro-desktop call get_desktop_state '{\"metadata_only\":\"display\"}'",
+            options:"Choose display or pointer for metadata_only. Optional session label. Use --text for a readable summary.",
+            argv:"[\"ferro-desktop\",\"call\",\"get_desktop_state\",\"{\\\"metadata_only\\\":\\\"display\\\"}\"]",
+            output:"Screen dimensions and scale or pointer coordinates in X11 pixels.",
+            effects:"Reads display or pointer metadata without capturing an image."
+        }
+    }
+    if tool == "bring_to_front" {
+        return HelpPage {
+            path:"bring_to_front",usage:"ferro-desktop call bring_to_front JSON",
+            options:"Provide pid and optionally window_id from list_windows.",
+            argv:"[\"ferro-desktop\",\"call\",\"bring_to_front\",\"{\\\"pid\\\":123,\\\"window_id\\\":456}\"]",
+            output:"Check activated and front_window_id before continuing.",
+            effects:"Changes keyboard focus on managed X11. Wayland is unsupported.",
+        }
+    }
+    if tool == "set_window_frame" {
+        return HelpPage {
+            path:"set_window_frame",usage:"ferro-desktop call set_window_frame JSON",
+            options:"Provide pid, window_id, x, y, width and height in X11 pixels.",
+            argv:"[\"ferro-desktop\",\"call\",\"set_window_frame\",\"{\\\"pid\\\":123,\\\"window_id\\\":456,\\\"x\\\":80,\\\"y\\\":80,\\\"width\\\":900,\\\"height\\\":600}\"]",
+            output:"Read effect and check the current bounds before repeating an uncertain request.",
+            effects:"Asks the X11 window manager to move and resize a visible client. Wayland is unsupported.",
+        }
+    }
+    if tool == "list_windows" {
+        return HelpPage {
+            path:"list_windows", usage:"ferro-desktop call list_windows '{}'",
+            options:"Optional app substring, positive pid and on_screen_only boolean. A blank app matches all names.",
+            argv:"[\"ferro-desktop\",\"call\",\"list_windows\",\"{}\"]",
+            output:"Read windows for X11 IDs, titles and client bounds.",
+            effects:"Reads window titles. Filter by PID to limit disclosure."
+        }
+    }
+    if tool == "clipboard_read" {
+        return HelpPage {
+            path:"clipboard_read", usage:"ferro-desktop call clipboard_read '{}'",
+            options:"Optional include_text boolean and session label.",
+            argv:"[\"ferro-desktop\",\"call\",\"clipboard_read\",\"{}\"]",
+            output:"Check supported and types. Text is null by default.",
+            effects:"Requests private text only with include_text enabled."
+        }
+    }
+    if tool == "desktop_clipboard_clear" {
+        return HelpPage {
+            path:"clipboard-clear", usage:"ferro-desktop clipboard-clear",
+            options:"No arguments. Requires an X11 session.",
+            argv:"[\"ferro-desktop\",\"clipboard-clear\"]",
+            output:"Check data.disposition before continuing.",
+            effects:"Removes all formats from the shared CLIPBOARD selection. Does not erase clipboard history. Do not retry automatically."
+        }
+    }
+    if tool == "desktop_clipboard_get" {
+        return HelpPage {
+            path:"clipboard-get", usage:"ferro-desktop clipboard-get [--format text|file-urls|auto|image] [--out PATH]",
+            options:"X11 text, local file references or PNG up to 64 MiB. Images use a private cache or a new absolute --out path. Wayland is unsupported.",
+            argv:"[\"ferro-desktop\",\"clipboard-get\"]",
+            output:"Read data.text, data.file_urls or data.path for a PNG. A missing format returns data.found false.",
+            effects:"PNG export creates a private file. Request clipboard contents only when authorized."
+        }
+    }
+    if tool == "desktop_key_down" || tool == "desktop_key_up" { return key_hold_help(tool) }
+    if tool == "desktop_mouse_down" || tool == "desktop_mouse_up" { return hold_help(tool) }
     if tool == "desktop_mouse_move" {
         return HelpPage {
             path:"mouse-move", usage:"ferro-desktop --headed mouse-move --xy X,Y",
@@ -43,31 +126,34 @@ pub fn help_page(tool: str) -> HelpPage {
         return HelpPage { path: "version", usage: "ferro-desktop version", options: "Also accepts --version.", argv: "[\"ferro-desktop\",\"version\"]", output: "Read data.version, data.os and data.target.", effects: "Offline. No desktop access." }
     }
     if tool == "desktop_list_apps" {
-        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME]", options: "Optional case-insensitive substring. Omit to list registered applications.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "data.apps lists names, PIDs, process instances and presentation.", effects: "Reads the current AT-SPI registry and process metadata. No input." }
+        return HelpPage { path: "list-apps", usage: "ferro-desktop list-apps [--app NAME] [--timeout-ms MS]", options: "Optional case-insensitive substring. Omit to list registered applications. Default timeout is 5000 ms.", argv: "[\"ferro-desktop\",\"list-apps\"]", output: "data.apps lists names, PIDs, process instances and presentation.", effects: "Reads the current AT-SPI registry and process metadata. No input." }
     }
     if tool == "desktop_list_displays" {
         return HelpPage { path: "list-displays", usage: "ferro-desktop list-displays", options: "No arguments. Requires X11 with RandR 1.5. Native Wayland is unsupported.", argv: "[\"ferro-desktop\",\"list-displays\"]", output: "data[] lists id, is_primary, bounds in virtual desktop pixels and scale (default 1). Primary first, then ID. Refresh after display changes.", effects: "Reads monitor geometry without capturing pixels or changing focus." }
     }
     if tool == "desktop_list_surfaces" { return inventory_help() }
+    if tool == "desktop_focus_window" {
+        return HelpPage { path:"focus-window",usage:"ferro-desktop focus-window [--app NAME] [--window-id ID] [--title TEXT]",options:"Select a visible AT-SPI window on managed X11. An ID overrides a partial, case-sensitive title.",argv:"[\"ferro-desktop\",\"focus-window\",\"--app\",\"Example\"]",output:"Read data.focused for the confirmed window.",effects:"Changes keyboard focus through the window manager." }
+    }
     if tool == "desktop_list_windows" {
-        return HelpPage { path: "list-windows", usage: "ferro-desktop list-windows [--app NAME]", options: "Use the exact application name or omit it for all accessible windows.", argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"\$APP\"]", output: "Inspect each data row's app_name, title, pid, id, is_focused and bounds. Pass id to snapshot or find with --window-id. Refresh after a window closes.", effects: "Reads AT-SPI titles and geometry without changing focus or moving the pointer." }
+        return HelpPage { path: "list-windows", usage: "ferro-desktop list-windows [--app NAME] [--timeout-ms MS]", options: "Use an exact app name or omit it for all accessible windows. The default timeout is 5000 ms.", argv: "[\"ferro-desktop\",\"list-windows\",\"--app\",\"\$APP\"]", output: "Inspect each data row's app_name, title, pid, id, is_focused and bounds. Pass id to snapshot or find with --window-id. Refresh after a window closes.", effects: "Reads AT-SPI titles and geometry without changing focus or moving the pointer." }
     }
     if tool == "desktop_find" {
-        return HelpPage { path: "find", usage: "ferro-desktop find --app NAME [--window-id ID] [FILTERS] [SELECTION]", options: "Combine --role ROLE, --name NAME, --text TEXT, --description TEXT, --value TEXT and --native-id ID. Role matches the whole role. --exact requires whole names, descriptions and values. Text is a case-insensitive substring. Choose one of --first, --last, --nth N (zero-based), --limit N (default 50, 0 unlimited) or --count.", argv: "[\"ferro-desktop\",\"find\",\"--app\",\"firefox-esr\",\"--role\",\"link\",\"--name\",\"Receipt\",\"--first\"]", output: "Read data.matches and truncated, data.match (null if absent), or data.count. Only use non-null ref_id values after checking path and role.", effects: "Reads AT-SPI names and matching editable values. Treat results as private. A complete search replaces session references except with --count. No focus or pointer movement." }
+        return HelpPage { path: "find", usage: "ferro-desktop find --app NAME [--window-id ID] [FILTERS] [SELECTION]", options: "Set --timeout-ms MS to change the 5000 ms deadline. Repeat --state TOKEN or --state TOKEN=false to require all conditions. Combine --role ROLE, --name NAME, --text TEXT, --description TEXT, --value TEXT and --native-id ID. Role matches the whole role. --exact requires whole names, descriptions and values. Text is a case-insensitive substring. Choose one of --first, --last, --nth N (zero-based), --limit N (default 50, 0 unlimited) or --count.", argv: "[\"ferro-desktop\",\"find\",\"--app\",\"firefox-esr\",\"--role\",\"link\",\"--name\",\"Receipt\",\"--first\"]", output: "Read data.matches and truncated, data.match (null if absent), or data.count. Only use non-null ref_id values after checking path and role.", effects: "Reads AT-SPI names and matching editable values. Treat results as private. A complete search replaces session references except with --count. No focus or pointer movement." }
     }
     if tool == "desktop_snapshot" {
-        return HelpPage { path: "snapshot", usage: "ferro-desktop snapshot --app NAME [--window-id ID] [--include-bounds] [--max-depth N] [--interactive-only|-i] [--compact] [--skeleton]", options: "Use the exact app name. Supply an ID from list-windows or use the only or uniquely focused window. Use --include-bounds for screen rectangles where available. --max-depth accepts 0–50 logical levels from the window. --skeleton caps depth at 3. children_count marks a deliberate cutoff. --interactive-only (-i) removes passive leaves. --compact collapses empty layout wrappers around one child. Traversal stops at 50 levels or 2048 nodes.", argv: "[\"ferro-desktop\",\"snapshot\",\"--app\",\"\$APP\"]", output: "Check data.complete and inspect data.window and data.tree. In Firefox, locate the intended webarea and check the link or button advertises Click. Use ref_id only from a complete result.", effects: "Reads AT-SPI names, roles and actions. No pixels or text values. Stores identity data for CLI and named sessions. Anonymous MCP uses memory only." }
+        return HelpPage { path: "snapshot", usage: "ferro-desktop snapshot --app NAME [--window-id ID] [--include-bounds] [--max-depth N] [--interactive-only|-i] [--compact] [--skeleton]", options: "Set --timeout-ms MS to change the 3000 ms deadline. Use the exact app name. Supply an ID from list-windows or use the only or uniquely focused window. Use --include-bounds for screen rectangles where available. --max-depth accepts 0–50 logical levels from the window. --skeleton caps depth at 3. children_count marks a deliberate cutoff. --interactive-only (-i) removes passive leaves. --compact collapses empty layout wrappers around one child. Traversal stops at 50 levels or 2048 nodes.", argv: "[\"ferro-desktop\",\"snapshot\",\"--app\",\"\$APP\"]", output: "Check data.complete and inspect data.window and data.tree. In Firefox, locate the intended webarea and check the link or button advertises Click. Use ref_id only from a complete result.", effects: "Reads AT-SPI names, roles and actions. No pixels or text values. Stores identity data for CLI and named sessions. Anonymous MCP uses memory only." }
     }
     let command: str = control_command(quoted(tool))
     if disclosure_command(command) { return disclosure_help(command) }
     if choice_command(command) {
-        return HelpPage { path: command, usage: "ferro-desktop ${command} REF", options: "Select an enabled, visible checkbox. Use is REF --property checked before acting. Prefer check or uncheck for a known target state.", argv: "[\"ferro-desktop\",\"${command}\",\"\$REF\"]", output: "Read data.post_state and data.disposition. A missing checked state in a successful post_state means off.", effects: "At most one AT-SPI action. Never replay toggle or an uncertain delivery." }
+        return HelpPage { path: command, usage: "ferro-desktop ${command} REF [--timeout-ms MS]", options: "Set --timeout-ms to wait for enablement. Zero checks once. Select an enabled, visible checkbox. Use is REF --property checked before acting. Prefer check or uncheck for a known target state.", argv: "[\"ferro-desktop\",\"${command}\",\"\$REF\"]", output: "Read data.post_state and data.disposition. A missing checked state in a successful post_state means off.", effects: "At most one AT-SPI action. Never replay toggle or an uncertain delivery." }
     }
     if tool == "desktop_scroll_to" {
         return HelpPage { path: "scroll-to", usage: "ferro-desktop scroll-to REF [--timeout-ms MS]", options: "Use a qualified reference from find or snapshot. Bounds preflight defaults to 5000 ms. Zero checks immediately. Verification may take another second. MCP takes ref_id and optional timeout_ms.", argv: "[\"ferro-desktop\",\"scroll-to\",\"\$REF\",\"--timeout-ms\",\"2500\"]", output: "Check data.steps for skipped or succeeded, and data.disposition before retrying. Inspect fresh bounds after scrolling.", effects: "May scroll an AT-SPI view. No focus, clicks, pointer or wheel input. Already visible targets are skipped. Missing bounds can time out." }
     }
     if tool == "desktop_click" {
-        return HelpPage { path: "click", usage: "ferro-desktop click REF", options: "Choose a visible, enabled button or link from the latest snapshot.", argv: "[\"ferro-desktop\",\"click\",\"\$REF\"]", output: "Inspect data.disposition. Read a new tree to confirm the result.", effects: "Invokes the AT-SPI button or link action once. Never automatically retry uncertain delivery." }
+        return HelpPage { path: "click", usage: "ferro-desktop click REF [--timeout-ms MS]", options: "Choose a visible, enabled button or link from the latest snapshot.", argv: "[\"ferro-desktop\",\"click\",\"\$REF\"]", output: "Inspect data.disposition. Read a new tree to confirm the result.", effects: "Invokes the AT-SPI button or link action once. Never automatically retry uncertain delivery." }
     }
     if tool == "desktop_get" {
         return HelpPage { path: "get", usage: "ferro-desktop get REF [--property KEY]", options: "Choose text (default), value, title, role, bounds or states.", argv: "[\"ferro-desktop\",\"get\",\"\$REF\",\"--property\",\"role\"]", output: "Read data.value. For bounds, require data.live and a non-null screen rectangle. For states, expect a list of flags such as disabled or checked. For editable fields, text and value return the live contents.", effects: "Read-only. Request field values only when authorized. Password fields have no reference." }
@@ -76,13 +162,13 @@ pub fn help_page(tool: str) -> HelpPage {
         return HelpPage { path: "is", usage: "ferro-desktop is REF [--property KEY]", options: "Choose visible (default), enabled, editable, checked, focused, selected or expanded.", argv: "[\"ferro-desktop\",\"is\",\"\$REF\",\"--property\",\"enabled\"]", output: "Check data.applicable before interpreting data.result. A button without expansion support returns false for both on expanded.", effects: "Reads current AT-SPI states without changing focus." }
     }
     if tool == "desktop_focus" {
-        return HelpPage { path: "focus", usage: "ferro-desktop --headed focus REF", options: "Start MCP with --headed mcp to enable focus changes. Default policy returns POLICY_DENIED.", argv: "[\"ferro-desktop\",\"--headed\",\"focus\",\"\$REF\"]", output: "Inspect data.disposition. A focused control requires no delivery.", effects: "Changes application keyboard focus. Obtain authorization first. No synthetic input." }
+        return HelpPage { path: "focus", usage: "ferro-desktop --headed focus REF [--timeout-ms MS]", options: "The default budget is 5000 ms. Zero requests one attempt. Start MCP with --headed mcp to enable focus changes. Default policy returns POLICY_DENIED.", argv: "[\"ferro-desktop\",\"--headed\",\"focus\",\"\$REF\"]", output: "Inspect data.disposition. A focused control requires no delivery.", effects: "Changes application keyboard focus. Obtain authorization first. No synthetic input." }
     }
     if tool == "desktop_set_value" {
-        return HelpPage { path: "set-value", usage: "ferro-desktop set-value REF VALUE", options: "Pass value as one literal argument, up to 262144 UTF-8 bytes. Do not put secrets in arguments.", argv: "[\"ferro-desktop\",\"set-value\",\"\$REF\",\"sample\"]", output: "Verifies the element value without echoing it. Application commit is unverified.", effects: "Replaces the editable AT-SPI field contents without changing focus or the clipboard." }
+        return HelpPage { path: "set-value", usage: "ferro-desktop set-value REF (VALUE | --stdin) [--timeout-ms MS]", options: "Pass value as one literal argument, up to 262144 UTF-8 bytes. Do not put secrets in arguments.", argv: "[\"ferro-desktop\",\"set-value\",\"\$REF\",\"sample\"]", output: "Verifies the element value without echoing it. Application commit is unverified.", effects: "Replaces the editable AT-SPI field contents without changing focus or the clipboard." }
     }
     if tool == "desktop_clear" {
-        return HelpPage { path: "clear", usage: "ferro-desktop clear REF", options: "Requires an editable field. No value argument.", argv: "[\"ferro-desktop\",\"clear\",\"\$REF\"]", output: "Reports verified delivery only after observing an empty field.", effects: "Removes existing field contents. No clipboard access or focus change." }
+        return HelpPage { path: "clear", usage: "ferro-desktop clear REF [--timeout-ms MS]", options: "Requires an editable field. No value argument.", argv: "[\"ferro-desktop\",\"clear\",\"\$REF\"]", output: "Reports verified delivery only after observing an empty field.", effects: "Removes existing field contents. No clipboard access or focus change." }
     }
-    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line on stdin.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "One JSON response per request. Use tools/list for schemas.", effects: "Only explicit tool calls access the desktop. Closing stdin releases live handles. Named snapshots remain available until replacement or expiry." }
+    HelpPage { path: "mcp", usage: "ferro-desktop mcp", options: "Send one JSON-RPC object per line on stdin. Use --legacy-mcp or --text-only for private sessions on this connection.", argv: "[\"ferro-desktop\",\"mcp\"]", output: "One JSON response per request. Use tools/list for schemas.", effects: "Only explicit tool calls access the desktop. Closing stdin releases live handles. Named snapshots remain available until replacement or expiry." }
 }

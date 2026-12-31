@@ -14,29 +14,11 @@ pub fn hexhash(bytes: [u8]) -> str {
 // CLI and named MCP sessions share this cache. No AX object, field value, title or permission is serialized.
 extern fn confstr(key: i32, buffer: Ptr, length: u64) -> u64
 extern fn umask(mask: u16) -> u16
-extern fn sqlite3_open_v2(path: Ptr, result: Ptr, flags: i32, vfs: Ptr) -> i32
-extern fn sqlite3_close(db: Ptr) -> i32
-extern fn sqlite3_busy_timeout(db: Ptr, millis: i32) -> i32
-extern fn sqlite3_exec(db: Ptr, sql: Ptr, callback: Ptr, arg: Ptr, err: Ptr) -> i32
-extern fn sqlite3_prepare_v2(db: Ptr, sql: Ptr, count: i32, statement: Ptr, tail: Ptr) -> i32
-extern fn sqlite3_bind_text(statement: Ptr, index: i32, text: Ptr, length: i32, destructor: Ptr) -> i32
-extern fn sqlite3_bind_int(statement: Ptr, index: i32, value: i32) -> i32
-extern fn sqlite3_step(statement: Ptr) -> i32
-extern fn sqlite3_column_text(statement: Ptr, column: i32) -> Ptr
-extern fn sqlite3_column_int(statement: Ptr, column: i32) -> i32
-extern fn sqlite3_finalize(statement: Ptr) -> i32
-
 pub struct SnapshotRecord {
     pub pid: i32,
     pub window: str,
     pub depth: u64,
     pub fingerprint: str,
-}
-
-pub fn buffer_of(size: u64) -> str {
-    let bytes: str = ""
-    while bytes.len() < size { bytes.push_byte(0u8) }
-    bytes
 }
 
 pub fn open_cache(create: bool) -> Ptr {
@@ -55,6 +37,10 @@ pub fn cache_root() -> str {
 pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
     let root: str = cache_root()
     if root == "" { return Ptr.null() }
+    open_private_database_at(root,filename,create,timeout)
+}
+
+pub fn open_private_database_at(root: str, filename: str, create: bool, timeout: i32) -> Ptr {
     let path: str = "${root}/${filename}"
     let handle: str = buffer_of(8u64)
     // SQLITE_OPEN_NOFOLLOW with read-only access for consumers.
@@ -69,17 +55,6 @@ pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {
     }
     let _ = sqlite3_busy_timeout(db, timeout)
     db
-}
-
-pub fn prepare(db: Ptr, sql: str) -> Ptr {
-    let slot: str = buffer_of(8u64)
-    if sqlite3_prepare_v2(db, sql.as_cstr(), -1i32, slot.as_cstr(), Ptr.null()) != 0i32 { return Ptr.null() }
-    Ptr.from_u64(little_word(slot, 0u64))
-}
-
-pub fn bind_string(stmt: Ptr, index: i32, value: str) -> bool {
-    let transient: Ptr = Ptr.from_u64(18446744073709551615u64)
-    sqlite3_bind_text(stmt, index, value.as_cstr(), value.len().to_i32(), transient) == 0i32
 }
 
 pub fn write_record(db: Ptr, lookup: str, record: SnapshotRecord) -> bool {
@@ -129,16 +104,49 @@ pub fn lookup_for(session: str, id: str) -> str {
     hexhash(key)
 }
 
-pub fn identity_material(element: Ptr, label: str, role: str) -> str {
-    let native: str = quoted(ax_text(element, "AXIdentifier"))
-    let dom: str = quoted(ax_text(element, "AXDOMIdentifier"))
-    let subrole: str = quoted(ax_text(element, "AXSubrole"))
+// Read current identifiers again when saving and restoring a reference.
+// Keep the existing serialized field order and never include AXValue.
+pub fn reference_attributes() -> Ptr {
+    let native: Ptr = ns_string("AXIdentifier")
+    let dom: Ptr = ns_string("AXDOMIdentifier")
+    let subrole: Ptr = ns_string("AXSubrole")
+    if native.is_null() || dom.is_null() || subrole.is_null() { return Ptr.null() }
+    let keys: Ptr = CFArrayCreateMutable(Ptr.null(),3i64,Ptr.null())
+    if keys.is_null() { return Ptr.null() }
+    CFArrayAppendValue(keys,native)
+    CFArrayAppendValue(keys,dom)
+    CFArrayAppendValue(keys,subrole)
+    keys
+}
+
+pub fn reference_values(element: Ptr, keys: Ptr) -> Ptr {
+    if keys.is_null() { return Ptr.null() }
+    let slot: str = buffer_of(8u64)
+    if AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr()) != 0i32 { return Ptr.null() }
+    let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
+    if values.is_null() { return Ptr.null() }
+    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != 3i64
+        || !optional_attribute(CFArrayGetValueAtIndex(values,0i64),CFStringGetTypeID())
+        || !optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFStringGetTypeID())
+        || !optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFStringGetTypeID()) {
+        CFRelease(values)
+        return Ptr.null()
+    }
+    values
+}
+
+pub fn identity_material(element: Ptr, label: str, role: str, keys: Ptr) -> str {
+    let values: Ptr = reference_values(element,keys)
+    let native: str = quoted(if values.is_null() { ax_text(element,"AXIdentifier") } else { optional_text(CFArrayGetValueAtIndex(values,0i64)) })
+    let dom: str = quoted(if values.is_null() { ax_text(element,"AXDOMIdentifier") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) })
+    let subrole: str = quoted(if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) })
+    if !values.is_null() { CFRelease(values) }
     let name: str = quoted(label)
     let hash: u64 = CFHash(element)
     "[${hash},${native},${dom},${subrole},${name},${role}]"
 }
 
-pub fn tree_fingerprint(refs: References, lookup: str) -> str {
+pub fn tree_fingerprint(refs: References, lookup: str, deadline: u64) -> str {
     let owner: WindowSelection = refs.owner
     let pid: i32 = owner.pid
     let instance: str = owner.instance
@@ -147,14 +155,17 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
     let material: str = "${lookup}:${pid}:${instance}:${window}:${title}"
     if refs.revision != "" { material.push(refs.tokens) }
     let count: i64 = CFArrayGetCount(refs.entries)
+    let keys: Ptr = reference_attributes()
     let i: i64 = 0i64
-    while i < count {
+    while i < count && !inventory_expired(deadline) {
         let element: Ptr = CFArrayGetValueAtIndex(refs.entries, i)
         let label: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 1i64))
         let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 2i64))
-        material.push(identity_material(element, label, role))
+        material.push(identity_material(element, label, role, keys))
         i = i + 4i64
     }
+    if !keys.is_null() { CFRelease(keys) }
+    if i < count { return "" }
     hexhash(material)
 }
 
@@ -162,12 +173,14 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
 pub fn locator(refs: References) -> str {
     let window: str = refs.owner.window
     if refs.limits.nodes != 0u64 {
+        // Preserve the previous linear walk for cached prefixes and filtered reads.
+        let separator: str = if refs.limits.share_siblings { "+" } else { "#" }
         let nodes: u64 = refs.limits.nodes
         let depth: u64 = refs.limits.depth
         let timeout: u64 = refs.limits.timeout
         let revision: str = refs.revision
-        if revision == "" { return "${window}#${nodes}:${depth}:${timeout}" }
-        return "${window}#${nodes}:${depth}:${timeout}:${revision}"
+        if revision == "" { return "${window}${separator}${nodes}:${depth}:${timeout}" }
+        return "${window}${separator}${nodes}:${depth}:${timeout}:${revision}"
     }
     let scope: str = refs.scope
     if refs.surface != "" {
@@ -216,20 +229,11 @@ pub fn remember(refs: References, session: str, depth: u64) -> bool {
     remember_in(refs, session, depth, Ptr.null())
 }
 
-pub fn connection_history() -> Ptr {
-    let slot: str = buffer_of(8u64)
-    let status: i32 = sqlite3_open_v2(":memory:".as_cstr(), slot.as_cstr(), 6i32, Ptr.null())
-    let db: Ptr = Ptr.from_u64(little_word(slot, 0u64))
-    if status == 0i32 { return db }
-    if !db.is_null() { let _ = sqlite3_close(db) }
-    Ptr.null()
-}
-
 pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> bool {
     if refs.entries.is_null() { return true }
     let lookup: str = lookup_for(session, refs.id)
     let pool: Ptr = objc_autoreleasePoolPush()
-    let digest: str = tree_fingerprint(refs, lookup)
+    let digest: str = tree_fingerprint(refs, lookup, 0u64)
     objc_autoreleasePoolPop(pool)
     let db: Ptr = if history.is_null() { open_cache(true) } else { history }
     if db.is_null() { return false }
@@ -251,16 +255,17 @@ pub fn live_application(pid: i32) -> Ptr {
     app
 }
 
-pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: References) -> bool {
+pub fn restore(record: SnapshotRecord, lookup: str, id: str, deadline: u64, mut refs: References) -> bool {
     let app: Ptr = live_application(record.pid)
     if app.is_null() { return false }
     let query: SnapshotQuery = default_query()
+    query.deadline = deadline
     query.app = native_text(send_object(app, selector("localizedName")))
     let window: str = record.window
     let split: u64 = digits_end(window, 2u64)
     let revision: str = ""
     query.window = fragment(window, 0u64, split)
-    if split < window.len() && window.byte(split) == 35u8 {
+    if split < window.len() && (window.byte(split) == 35u8 || window.byte(split) == 43u8) {
         let a: u64 = digits_end(window, split + 1u64)
         if a >= window.len() || window.byte(a) != 58u8 || a - split > 11u64 { return false }
         let b: u64 = digits_end(window, a + 1u64)
@@ -275,7 +280,7 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
         let depth: u64 = decimal_digits(fragment(window, a + 1u64, b))
         let timeout: u64 = decimal_digits(fragment(window, b + 1u64, c))
         if nodes == 0u64 || depth == 0u64 || timeout < 100u64 || timeout > 120000u64 { return false }
-        query.limits = TreeLimits { nodes: nodes, depth: depth, timeout: timeout }
+        query.limits = TreeLimits { share_siblings: window.byte(split) == 43u8, nodes: nodes, depth: depth, timeout: timeout }
         query.tree_format = "markdown"
     } else if split < window.len() && (window.byte(split) == 33u8 || window.byte(split) == 58u8) {
         if window.byte(split) == 33u8 { query.view.skeleton = "true" }
@@ -297,29 +302,41 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     }
     if refs.entries.is_null() || refs.owner.pid != record.pid { return false }
     refs.revision = revision
-    if tree_fingerprint(refs, lookup) != record.fingerprint { return false }
+    if tree_fingerprint(refs, lookup, deadline) != record.fingerprint { return false }
     refs.id = id
     true
 }
 
 pub fn load_refs(command: str, token: str, session: str, mut refs: References) -> str {
+    load_run_refs(command,token,session,mut refs,new_agent_trace("",command),0u64)
+}
+
+pub fn load_run_refs(command: str, token: str, session: str, mut refs: References, trace: AgentTrace, deadline: u64) -> str {
     let pos: u64 = 2u64
     while pos < token.len() && pos < 15u64 && token.byte(pos) != 58u8 { pos = pos + 1u64 }
     if pos < 6u64 || pos + 2u64 >= token.len() || fragment(token, 0u64, 2u64) != "@s" || fragment(token, pos, pos + 2u64) != ":e" || digits_end(token, pos + 2u64) != token.len() {
         return reference_error(command, "INVALID_ARGS", "Use a qualified snapshot reference")
     }
     let id: str = fragment(token, 1u64, pos)
-    load_snapshot(command, id, session, Ptr.null(), mut refs)
+    traced_snapshot_until(trace,command,id,session,deadline,mut refs)
 }
 
 pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs: References) -> str {
+    load_snapshot_until(command,id,session,history,0u64,mut refs)
+}
+
+pub fn load_snapshot_until(command: str, id: str, session: str, history: Ptr, deadline: u64, mut refs: References) -> str {
     let lookup: str = lookup_for(session, id)
     let record: SnapshotRecord = saved_record(lookup, history)
     if record.pid <= 0i32 { return reference_error(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session") }
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let ok: bool = restore(record, lookup, id, mut refs)
+    let ok: bool = !inventory_expired(deadline) && restore(record, lookup, id, deadline, mut refs)
     objc_autoreleasePoolPop(pool)
+    if inventory_expired(deadline) {
+        discard(mut refs)
+        return reference_error(command,"TIMEOUT","Reference lookup timed out")
+    }
     if !ok {
         discard(mut refs)
         return reference_error(command, "STALE_REF", "The window or control tree changed")
@@ -327,11 +344,18 @@ pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs
     ""
 }
 
-pub fn cached_action(command: str, token: str, value: str, session: str) -> str {
+pub fn cached_action(command: str, args: ControlArgs, session: str) -> str {
+    cached_action_in_run(command,args,session,new_agent_trace("",command))
+}
+
+pub fn cached_action_in_run(command: str, args: ControlArgs, session: str, trace: AgentTrace) -> str {
+    let invalid: str = mac_property_error(command,args)
+    if invalid != "" { return invalid }
     let refs: References = empty_refs()
-    let error: str = load_refs(command, token, session, mut refs)
+    let deadline: u64 = if command == "get" { monotonic_ms() + timed_ref_budget(args.timeout) } else { 0u64 }
+    let error: str = load_run_refs(command,args.token,session,mut refs,trace,deadline)
     if error != "" { return error }
-    let result: str = control_result(refs, command, token, value)
+    let result: str = if command == "get" { live_property(refs,args,deadline) } else { control_result(refs,command,args) }
     discard(mut refs)
     result
 }

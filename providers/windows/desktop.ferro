@@ -1,37 +1,68 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.54.0" }
+pub fn product_version() -> str { "0.220.0" }
+
+pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str { "" }
 
 pub fn tool_catalog(legacy: bool) -> str {
+    let metadata: str = desktop_metadata_schema("Read primary display dimensions or cursor coordinates in physical pixels without image capture.")
+    let placement: str = placement_schema()
+    let extra: str = if legacy { ",\"session\":{\"type\":\"string\"}" } else { "" }
+    let activation: str = activation_schema(extra)
+    let inventory: str = tool_schema("list_windows","List Windows desktop windows front to back. Include visible untitled app windows only by PID.","{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}${extra}}",false)
+    let read: str = cua_clipboard_read_schema()
+    if legacy {
+        let sessions: str = mcp_session_catalog()
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${inventory},${metadata},${read},${placement},${activation},${sessions}]}"
+    }
+    let clipboard: str = tool_schema("desktop_clipboard_get","Read private Unicode clipboard text or file references","{\"format\":{\"type\":\"string\",\"enum\":[\"text\",\"plain_text\",\"plaintext\",\"file_urls\",\"file-urls\",\"fileurls\",\"auto\"]}}",false)
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to","Reveal a referenced Windows control with ScrollIntoView or its scrolling ancestor, then verify visibility")
-    let click: str = control_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
-    let focus: str = control_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
+    let click: str = timed_ref_schema("desktop_click","Invoke one enabled Windows button or link without pointer input")
+    let focus: str = timed_ref_schema("desktop_focus","Move keyboard focus only in a headed process and verify the focused element")
+    let key_down: str = key_hold_schema("desktop_key_down")
+    let key_up: str = key_hold_schema("desktop_key_up")
+    let down: str = pointer_schema("desktop_mouse_down")
+    let up: str = pointer_schema("desktop_mouse_up")
     let delay: str = wait_schema()
     let expand: str = timed_ref_schema("desktop_expand","Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse","Collapse an accessible disclosure and verify its state")
     let choices: str = checkbox_schemas()
     let edit: str = set_value_schema()
-    let clear: str = control_schema("desktop_clear","Clear and verify an editable UI Automation field")
+    let clear: str = timed_ref_schema("desktop_clear","Clear and verify an editable UI Automation field")
     let get: str = property_schema("desktop_get","Read live bounds, states, role, title, text or value by reference")
     let state: str = property_schema("desktop_is","Check visible, enabled, focused, selected, expanded or checked state")
     let version: str = tool_schema("desktop_version", "Show the driver version and Windows architecture", "{}", false)
-    let props: str = "{\"app\":{\"type\":\"string\",\"minLength\":1}}"
-    let apps: str = tool_schema("desktop_list_apps", "List Windows applications with visible top-level windows", props, false)
-    let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
-    let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"window_id\":{\"type\":\"string\"},"),true)
+    let apps: str = app_list_schema()
+    let snap: str = tool_schema("desktop_snapshot", "Read one Windows UI Automation window by app and optional window_id", "{\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 3000)\"},\"compact\":{\"type\":\"boolean\"},\"interactive_only\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50},\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"}}", true)
+    let find: str = tool_schema("desktop_find","Search UI Automation controls in one Windows window",find_properties("\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Read deadline in milliseconds (default 5000)\"},\"window_id\":{\"type\":\"string\"},"),true)
     let displays: str = tool_schema("desktop_list_displays","List Windows monitor IDs, primary status, pixel bounds and effective DPI scale","{}",false)
     let surfaces: str = inventory_schema()
-    let windows: str = tool_schema("desktop_list_windows", "Read window titles, bounds, focus and process identity without activation", props, false)
-    "{\"tools\":[${version},${apps},${windows},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${click},${focus}]}"
+    let window_focus: str = focus_window_schema()
+    let windows: str = window_list_schema()
+    "{\"tools\":[${version},${clipboard},${read},${inventory},${placement},${activation},${metadata},${apps},${windows},${window_focus},${displays},${surfaces},${snap},${find},${scroll},${directional},${get},${state},${edit},${clear},${choices},${expand},${collapse},${delay},${key_down},${key_up},${down},${up},${click},${focus}]}"
+}
+
+pub fn win_listing(command: str, listing: InventoryRequest) -> str {
+    let timeout: u64 = listing.timeout
+    if timeout == 0u64 || timeout > 86400000u64 { return inventory_deadline_error(command,timeout,0u64) }
+    let start: u64 = monotonic_ms()
+    let result: str = observe_until(command,listing.app,start+timeout)
+    let elapsed: u64 = monotonic_ms()-start
+    if elapsed >= timeout { return inventory_deadline_error(command,timeout,elapsed) }
+    result
 }
 
 pub fn observe(command: str, app: str) -> str {
+    observe_until(command,app,0u64)
+}
+
+pub fn observe_until(command: str, app: str, deadline: u64) -> str {
     if command == "list-displays" { return windows_displays() }
     let version: str = product_version()
     let data: str = ""
     if command == "version" { data = "{\"version\":\"${version}\",\"os\":\"windows\",\"target\":\"x86_64\"}" }
-    else { data = enumerate_windows(command, app) }
+    else { data = win_inventory_until(command,app,"",deadline) }
     if data == "" {
         return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"ACTION_FAILED\",\"message\":\"Window inventory changed or exceeded its limit. Refresh before selecting a target.\"}}"
     }
@@ -39,7 +70,45 @@ pub fn observe(command: str, app: str) -> str {
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    if request.legacy { return legacy_request(request,params,mut refs) }
+    windows_tool(request,params,mut refs)
+}
+
+pub fn windows_tool(request: RequestContext, params: str, mut refs: References) -> str {
     let name: str = decode_target(member(params,"name"))
+    if name == "set_window_frame" || name == "bring_to_front" {
+        let result: str = win_window_action(name,member(params,"arguments"))
+        let failed: str = if member(result,"refusal") != "" { "true" } else { "false" }
+        let message: str = if failed == "true" { member(member(result,"refusal"),"message") } else if name == "bring_to_front" { "\"Activated and verified the foreground window.\"" } else { member(result,"summary") }
+        return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":${message}}],\"structuredContent\":${result},\"isError\":${failed}}")
+    }
+    if name == "list_windows" || name == "get_desktop_state" {
+        let args: str = member(params,"arguments")
+        let output: str = if name == "list_windows" { win_list_windows(args) } else { win_desktop_metadata(args) }
+        if output == "" {
+            let reason: str = if name == "list_windows" { "Expected optional pid, app and on_screen_only" } else { "Specify metadata_only as display or pointer" }
+            return rpc_error(request.id,32602u32,reason)
+        }
+        let failed: str = if member(output,"code") == "" { "false" } else { "true" }
+        let summary: str = if name == "get_desktop_state" { pixel_metadata_text(output) } else { if failed == "true" { "Inventory unavailable." } else { "Inventory returned." } }
+        return rpc_result(request,"{\"content\":[{\"type\":\"text\",\"text\":\"${summary}\"}],\"structuredContent\":${output},\"isError\":${failed}}")
+    }
+    if name == "clipboard_read" { return clipboard_read_rpc(request,member(params,"arguments")) }
+    if name == "desktop_clipboard_get" {
+        let requested: ClipboardFormat = requested_clipboard_format("text")
+        if !clipboard_get_args(member(params,"arguments"),mut requested) {
+            return rpc_error(request.id,32602u32,"Expected text, file_urls or auto format")
+        }
+        return tool_result(request,win_clipboard_get(requested))
+    }
+    if name == "desktop_key_down" { return key_hold_call("key-down",request,member(params,"arguments")) }
+    if name == "desktop_key_up" { return key_hold_call("key-up",request,member(params,"arguments")) }
+    if name == "desktop_mouse_down" || name == "desktop_mouse_up" {
+        let input: PointerRequest = default_pointer()
+        if !pointer_options(member(params,"arguments"),false,mut input) { return rpc_error(request.id,32602u32,"Expected xy, optional button and distinct modifiers") }
+        let command: str = if name == "desktop_mouse_down" { "mouse-down" } else { "mouse-up" }
+        return tool_result(request,stateless_hold(command,request.headed))
+    }
     if name == "desktop_wait" {
         let q: WaitQuery = new_wait()
         if !parse_wait(member(params,"arguments"),mut q) || !portable_condition(q) { return rpc_error(request.id,32602u32,"Choose one duration, element, event, text or window condition") }
@@ -52,22 +121,27 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
     }
     let op: str = control_command(quoted(name))
     if op == "get" || op == "is" || win_mutation(op) {
-        let input: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
+        let input: ControlArgs = control_args("","")
         if !parse_control(op,member(params,"arguments"),mut input) { return rpc_error(request.id,32602u32,"Invalid reference arguments") }
-        return tool_result(request,win_resolve(request.session,op,input.token,input.value,request.headed,mut refs))
+        return tool_result(request,win_resolve(request.session,op,input,request.headed,mut refs))
     }
     if name == "desktop_snapshot" || name == "desktop_find" {
         let search: SnapshotQuery = default_query()
         search.filter.active = name == "desktop_find"
         if !search_rpc(member(params,"arguments"),mut search) { return rpc_error(request.id,32602u32,"Invalid search arguments") }
-        return tool_result(request,win_search(search,recording(request.session),mut refs))
+        return tool_result(request,win_observation(search,recording(request.session),mut refs))
+    }
+    if name == "desktop_focus_window" { return tool_result(request,win_focus_request(member(params,"arguments"))) }
+    if name == "desktop_list_windows" || name == "desktop_list_apps" {
+        let command: str = if name == "desktop_list_apps" { "list-apps" } else { "list-windows" }
+        let listing: InventoryRequest = inventory_defaults()
+        if !inventory_options(member(params,"arguments"),mut listing) { return rpc_error(request.id,32602u32,"Invalid inventory arguments") }
+        return tool_result(request,win_listing(command,listing))
     }
     let command: str = ""
     if name == "desktop_version" { command = "version" }
     else if name == "desktop_list_displays" { command = "list-displays" }
     else if name == "desktop_list_surfaces" { command = "list-surfaces" }
-    else if name == "desktop_list_windows" { command = "list-windows" }
-    else if name == "desktop_list_apps" { command = "list-apps" }
     else { return rpc_error(request.id,32602u32,"Unknown tool") }
     let args: str = member(params,"arguments")
     let app: str = ""
@@ -103,14 +177,67 @@ pub fn main() -> u8 {
     let command: str = if count > first { std.sys.Env.raw_arg(first) } else { "" }
     let start: u64 = first+1u64
     if wants_help(command,start,count) { return run_help(first,count) }
+    if command == "mcp" && count == start+1u64 && !headed {
+        let profile: str = std.sys.Env.raw_arg(start)
+        if profile == "--legacy-mcp" || profile == "--text-only" { return serve("",true,false) }
+    }
     if command == "mcp" && count == start { return serve(session,false,headed) }
+    let tool: str = if command == "call" && start < count { std.sys.Env.raw_arg(start) } else { command }
+    if tool == "set_window_frame" || tool == "bring_to_front" {
+        let frame_index: u64 = if command == "call" { first + 2u64 } else { first + 1u64 }
+        if frame_index + 1u64 != count { return help_error() }
+        let output: str = win_window_action(tool,std.sys.Env.raw_arg(frame_index))
+        if member(output,"refusal") != "" { std.sys.Stdio.write_err("${output}\n"); return 1u8 }
+        std.sys.Stdio.write_out("${output}\n")
+        return 0u8
+    }
+    if tool == "clipboard_read" || tool == "list_windows" || tool == "get_desktop_state" {
+        let index: u64 = if command == "call" { start + 1u64 } else { start }
+        if tool == "get_desktop_state" {
+            let options: MetadataArguments = metadata_arguments(index,count)
+            if options.raw == "" { return help_error() }
+            return print_metadata(win_desktop_metadata(options.raw),options.text)
+        }
+        let raw: str = if index < count { std.sys.Env.raw_arg(index) } else { "{}" }
+        if tool == "list_windows" {
+            if index + 1u64 < count || raw == "" { return help_error() }
+            let result: str = win_list_windows(raw)
+            if result == "" { return help_error() }
+            std.sys.Stdio.write_out("${result}\n")
+            if member(result,"code") != "" { return 1u8 }
+            return 0u8
+        }
+        let catalog: ClipboardCatalog = clipboard_catalog(true)
+        if index + 1u64 < count || raw == "" || !parse_clipboard_read(raw,mut catalog) { return help_error() }
+        let output: str = win_clipboard_read(mut catalog)
+        std.sys.Stdio.write_out("${output}\n")
+        if member(output,"supported") == "true" { return 0u8 }
+        return 1u8
+    }
     if session == "" { session = "@cli" }
     if command == "--version" { command = "version" }
     let response: str = ""
     let refs: References = empty_refs()
-    if command == "list-surfaces" {
+    if command == "clipboard-get" {
+        let format: str = clipboard_cli_format(start,count-start)
+        if !accepts_clipboard_format(format) { return help_error() }
+        response = win_clipboard_get(requested_clipboard_format(format))
+    } else if command == "focus-window" {
+        response = win_focus_request(focus_cli_arguments(start,count))
+    } else if command == "list-windows" || command == "list-apps" {
+        let listing: InventoryRequest = inventory_defaults()
+        if !window_inventory_args(start,count,mut listing) { return help_error() }
+        response = win_listing(command,listing)
+    } else if command == "list-surfaces" {
         response = inventory_cli(start,count)
         if response == "" { return help_error() }
+    } else if command == "key-down" || command == "key-up" {
+        response = key_hold_cli(command,start,count)
+    } else if command == "mouse-down" || command == "mouse-up" {
+        let input: PointerRequest = default_pointer()
+        if !pointer_options(pointer_fields(command,start,count),false,mut input) {
+            response = win_error(command,"INVALID_ARGS","Expected --xy X,Y, an optional button and distinct modifiers")
+        } else { response = stateless_hold(command,headed) }
     } else if command == "wait" {
         let q: WaitQuery = new_wait()
         if !wait_arguments(start,count,mut q) || !portable_condition(q) { return help_error() }
@@ -119,40 +246,25 @@ pub fn main() -> u8 {
         let search: SnapshotQuery = default_query()
         search.filter.active = command == "find"
         if !search_cli(start,count,mut search) { return help_error() }
-        response = win_search(search,recording(session),mut refs)
+        response = win_observation(search,recording(session),mut refs)
     } else if command == "scroll" {
         let options: ScrollOptions = scroll_options()
         if !parse_scroll_cli(start,count,mut options) || fragment(options.token,0u64,2u64) != "@s" { return help_error() }
         response = win_scroll_request(options,session,headed,mut refs)
-    } else if disclosure_command(command) || command == "scroll-to" {
-        let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
-        if !timed_ref_args(start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
-        response = win_resolve(session,command,args.token,args.value,headed,mut refs)
-    } else if command == "get" || command == "is" || win_mutation(command) {
-        if count <= start { return help_error() }
-        let token: str = std.sys.Env.raw_arg(start)
-        if fragment(token,0u64,2u64) != "@s" { return help_error() }
-        let key: str = ""
-        if command == "set-value" {
-            if count != start+2u64 { return help_error() }
-            key = std.sys.Env.raw_arg(start+1u64)
-        } else if win_mutation(command) {
-            if count != start+1u64 { return help_error() }
-        } else if count != start+1u64 {
-            if count != start+3u64 || std.sys.Env.raw_arg(start+1u64) != "--property" { return help_error() }
-            key = std.sys.Env.raw_arg(start+2u64)
-            if key == "" { return help_error() }
-        }
-        response = win_resolve(session,command,token,key,headed,mut refs)
+    } else if timed_reference(command) {
+        let args: ControlArgs = control_args("","")
+        if !timed_ref_args(command,start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
+        let buffer: Ptr = if args.piped { field_buffer() } else { Ptr.null() }
+        let error: str = if args.piped { read_field_input(buffer,mut args) } else { "" }
+        response = if error == "" { win_resolve(session,command,args,headed,mut refs) } else { error }
+        if !buffer.is_null() { release_field_buffer(buffer) }
+    } else if command == "get" || command == "is" {
+        let args: ControlArgs = control_args("","")
+        if !read_args(start,count,command == "get",mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
+        response = win_resolve(session,command,args,headed,mut refs)
     } else {
-        if command != "version" && command != "list-displays" && command != "list-apps" && command != "list-windows" { return help_error() }
-        let app: str = ""
-        if count != start {
-            if command == "version" || command == "list-displays" || count != start+2u64 || std.sys.Env.raw_arg(start) != "--app" { return help_error() }
-            app = std.sys.Env.raw_arg(start+1u64)
-            if app == "" { return help_error() }
-        }
-        response = observe(command,app)
+        if (command != "version" && command != "list-displays") || count != start { return help_error() }
+        response = observe(command,"")
     }
     std.sys.Stdio.write_out("${response}\n")
     if member(response,"ok") == "true" { return 0u8 }

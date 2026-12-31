@@ -7,11 +7,19 @@ if [ "$(uname -sm)" != "Darwin arm64" ]; then
 fi
 mkdir -p .build/release plugin/runtime
 sh ci/ferro-macos.sh
+python3 -B ci/test_clipboard.py
+python3 -B ci/test_window_spaces.py
+python3 -B ci/test_app_inventory.py
+python3 -B ci/test_browser_snapshot.py
+python3 -B ci/test_browser_binding.py
+.build/release/ferro test src/capture_timing.ferro
 .build/release/ferro test src/highlight_timing.ferro
 .build/release/ferro test src/tree_reads.ferro
+.build/release/ferro test src/style_ranges.ferro
 .build/release/ferro test embedded/ref_layout.ferro
 .build/release/ferro check --plugger plugger.lock src
 .build/release/ferro build --plugger plugger.lock src -o plugin/runtime/ferro-desktop-macos-arm64
+FERRO_TEST_RUNTIME=plugin/runtime/ferro-desktop-macos-arm64 python3 -B ci/test_browser_prepare.py
 if [ ! -f .build/linux-artifact/ferro-desktop-linux-aarch64 ] || [ "${GITHUB_ACTIONS:-}" != true ]; then
     sh ci/linux-package.sh
 fi

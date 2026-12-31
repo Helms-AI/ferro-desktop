@@ -55,7 +55,7 @@ pub struct WindowListing {
     pub lines: str,
 }
 
-pub fn append_window(mut listing: WindowListing, info: Ptr, stack: Ptr) {
+pub fn append_window(mut listing: WindowListing, info: Ptr, stack: Ptr, spaces: SpaceQuery) {
     let pid: i32 = send_pid(dictionary_value(info, "kCGWindowOwnerPID"), selector("intValue"))
     let level: i64 = send_integer(dictionary_value(info, "kCGWindowLayer"), selector("integerValue"))
     let id: i64 = window_number(info)
@@ -69,7 +69,8 @@ pub fn append_window(mut listing: WindowListing, info: Ptr, stack: Ptr) {
     let bounds: str = window_bounds(info)
     if listing.count > 0u64 { listing.rows.push(",") }
     listing.count = listing.count + 1u64
-    listing.rows.push("{\"window_id\":${id},\"pid\":${pid},\"app_name\":${name},\"title\":${label},\"bounds\":${bounds},\"layer\":${level},\"is_on_screen\":${shown},\"z_index\":${rank},\"space_ids\":null,\"current_space_id\":null,\"on_current_space\":null}")
+    let membership: str = window_membership(spaces,info,id)
+    listing.rows.push("{\"window_id\":${id},\"pid\":${pid},\"app_name\":${name},\"title\":${label},\"bounds\":${bounds},\"layer\":${level},\"is_on_screen\":${shown},\"z_index\":${rank},${membership}}")
     let rect: Ptr = dictionary_value(info, "kCGWindowBounds")
     let x: i64 = send_integer(dictionary_value(rect, "X"), selector("integerValue"))
     let y: i64 = send_integer(dictionary_value(rect, "Y"), selector("integerValue"))
@@ -89,19 +90,21 @@ pub fn native_window_inventory(query: WindowQuery) -> DiscoveryResult {
     }
     let visible: Ptr = if query.visible_only { all } else { CGWindowListCopyWindowInfo(17u32, 0u32) }
     let stack: Ptr = visible_stack(visible, query)
+    let spaces: SpaceQuery = space_query()
     let listing: WindowListing = WindowListing { count: 0u64, rows: "", lines: "" }
     let i: i64 = 0i64
     while i < CFArrayGetCount(all) {
         let info: Ptr = CFArrayGetValueAtIndex(all, i)
-        if window_in_scope(info, query) { append_window(mut listing, info, stack) }
+        if window_in_scope(info, query) { append_window(mut listing, info, stack, spaces) }
         i = i + 1i64
     }
     if !stack.is_null() { CFRelease(stack) }
     if !query.visible_only && !visible.is_null() { CFRelease(visible) }
     CFRelease(all)
     objc_autoreleasePoolPop(pool)
+    let current: str = active_space_id(spaces)
     let count: u64 = listing.count
     let rows: str = listing.rows
     let lines: str = listing.lines
-    DiscoveryResult { content: "Found ${count} window(s).${lines}", structured: "{\"windows\":[${rows}],\"current_space_id\":null}", failed: false }
+    DiscoveryResult { content: "Found ${count} window(s).${lines}", structured: "{\"windows\":[${rows}],\"current_space_id\":${current}}", failed: false }
 }

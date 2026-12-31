@@ -37,9 +37,10 @@ class Browser(unittest.TestCase):
         cls.bundle = build_fixture("FerroBrowserFixture", "tests/fixtures/Browser.swift")
 
     def setUp(self) -> None:
-        self.browser = Fixture(self.bundle)
+        large = self._testMethodName == "test_cua_default_budget"
+        self.browser = Fixture(self.bundle,"--large") if large else Fixture(self.bundle)
         self.addCleanup(self.browser.close)
-        self.assertEqual(read_event(self.browser), "fixture://catalog/ active=false")
+        self.assertEqual(read_event(self.browser), "fixture://catalog/large active=false" if large else "fixture://catalog/ active=false")
         self.server = subprocess.Popen([BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.stop, self.server)
         self.sequence = 0
@@ -54,7 +55,7 @@ class Browser(unittest.TestCase):
         if process.stdout:
             process.stdout.close()
 
-    def call(self, tool: str, **args: str | int) -> str:
+    def call(self, tool: str, **args: str | int | list[str]) -> str:
         self.sequence += 1
         assert self.server.stdin
         req = {"jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
@@ -117,6 +118,65 @@ class Browser(unittest.TestCase):
         self.call("desktop_click", ref_id=button["ref_id"])
         self.assertEqual(read_event(self.browser), "fixture://catalog/results?q=Interop active=false")
 
+    def test_cua_default_budget(self) -> None:
+        window = json.loads(self.observe("Record 1"))["data"]["window"]
+        args = {"pid": self.browser.pid,"window_id":int(window["id"][2:]),
+                "include_screenshot":False,"timeout_ms":10000,"tree_format":"both"}
+        limited=json.loads(run_driver("call","get_window_state",json.dumps(args)))
+        self.assertTrue(limited["truncated"])
+        self.assertIn("max_elements=250",limited["truncation_hint"])
+        self.assertNotIn("Record 275",limited["tree_markdown"])
+        expanded=json.loads(run_driver("call","get_window_state",json.dumps({**args,"max_elements":2000})))
+        self.assertIn("Record 275",expanded["tree_markdown"])
+        late = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "Record 275"})))
+        self.assertIn("Record 275", late["tree_markdown"])
+        single = {**args, "query": "Record 275", "max_elements": 1}
+        result = json.loads(run_driver("call", "get_window_state", json.dumps(single)))
+        self.assertIn("Record 275", result["tree_markdown"])
+        self.assertEqual(result["tree_markdown"], late["tree_markdown"])
+        self.assertEqual(result["elements"][-1]["element_index"], late["elements"][-1]["element_index"])
+        ref = result["elements"][-1]["ref_id"]
+        readback = json.loads(run_driver("get", ref, "--property", "role"))
+        self.assertEqual(readback["data"]["value"], "button")
+        first_two = {**args, "query": "Record 27", "max_elements": 2}
+        matches = json.loads(run_driver("call", "get_window_state", json.dumps(first_two)))
+        self.assertTrue(matches["truncated"])
+        self.assertIn("max_elements=2", matches["truncation_hint"])
+        self.assertEqual([e["label"] for e in matches["elements"] if e["role"] == "AXButton"],
+                         ["Record 27", "Record 270"])
+        blank = json.loads(run_driver("call", "get_window_state", json.dumps({**args, "query": "  "})))
+        self.assertTrue(blank["truncated"])
+        self.assertIn("max_elements=250", blank["truncation_hint"])
+        whole = {k: v for k, v in args.items() if k != "tree_format"}
+        whole["full_output"] = True
+        full = json.loads(run_driver("call", "get_window_state", json.dumps(whole)))
+        self.assertNotIn("tree_format", full)
+        self.assertEqual(full["tree_markdown"], expanded["tree_markdown"])
+        self.assertEqual(len(full["elements"]), len(expanded["elements"]))
+        reduced = {**whole, "tree_format": "elements", "max_elements": 1}
+        single_row = json.loads(run_driver("call", "get_window_state", json.dumps(reduced)))
+        self.assertEqual(len(single_row["elements"]), 1)
+        self.assertTrue(single_row["truncated"])
+        self.assertIn("tree_markdown", single_row)
+        self.assertNotIn("tree_format", single_row)
+        ordinary = json.loads(run_driver("call", "get_window_state", json.dumps({**whole, "full_output": False})))
+        self.assertEqual(ordinary["tree_format"], "markdown")
+        self.assertNotIn("elements", ordinary)
+        self.assertIn("max_elements=250", ordinary["truncation_hint"])
+
+    def test_cua_full_formats(self) -> None:
+        window = json.loads(self.observe("Search catalog"))["data"]["window"]
+        args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
+                "full_output": True, "max_elements": 1, "timeout_ms": 10000}
+        for requested in ("elements", "markdown", "both"):
+            with self.subTest(requested=requested):
+                raw = run_driver("call", "get_window_state", json.dumps({**args, "tree_format": requested}))
+                tree = json.loads(raw)
+                self.assertNotIn("tree_format", tree)
+                self.assertIn("AXWindow", tree["tree_markdown"])
+                self.assertEqual([item["role"] for item in tree["elements"]], ["AXWindow"])
+                self.assertTrue(tree["truncated"])
+
     def test_cua_tree_limits(self) -> None:
         window = json.loads(self.observe("Search catalog"))["data"]["window"]
         args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
@@ -141,6 +201,14 @@ class Browser(unittest.TestCase):
         args = {"pid": self.browser.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
                 "max_elements": 15, "tree_format": "elements"}
         cmd = ("--session", "bounded-browser")
+        partial = json.loads(run_driver(*cmd, "call", "get_window_state", json.dumps(args)))
+        self.assertTrue(partial["truncated"])
+        self.assertEqual(partial["truncation_reason"], "node_budget")
+        self.assertEqual([e["role"] for e in partial["elements"]],
+                         ["AXWindow", "AXWebArea", "AXHeading", "AXStaticText"])
+        # At 15 nodes the pinned walker reserves the field's share for a native sibling.
+        # A 22-node read remains partial and also includes the editable field.
+        args["max_elements"] = 22
         data = json.loads(run_driver(*cmd, "call", "get_window_state", json.dumps(args)))
         self.assertTrue(data["truncated"])
         field = next(row for row in data["elements"] if row["role"] == "AXTextField")
@@ -176,7 +244,7 @@ class Browser(unittest.TestCase):
         submit = reference(tree, "button", "Search")
         self.assertTrue(field, tree)
         self.assertTrue(submit, tree)
-        self.call("desktop_focus", ref_id=field)
+        self.call("desktop_focus", ref_id=field, timeout_ms=120)
         self.call("desktop_set_value", ref_id=field, value="Ferro")
         self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "Ferro")
         self.call("desktop_click", ref_id=submit)
@@ -201,6 +269,76 @@ class Browser(unittest.TestCase):
         tree = json.loads(raw)["data"]["tree"]
         self.assertEqual(reference(tree, "textfield", "Private field"), "")
 
+    def test_unfocused_field_delivery(self) -> None:
+        self.observe("Search catalog")
+        snap = json.loads(run_driver("snapshot","--app","FerroBrowserFixture"))
+        field = reference(snap["data"]["tree"],"textfield","Search catalog")
+        self.assertTrue(field)
+        self.assertFalse(json.loads(run_driver("is",field,"--property","focused"))["data"]["result"])
+        failed = subprocess.run([BINARY,"set-value",field,"--timeout-ms=500","--stdin"],
+                                input="private-query Δ",text=True,capture_output=True,timeout=5)
+        self.assertNotEqual(failed.returncode,0)
+        self.assertNotIn("private-query",failed.stdout+failed.stderr)
+        error = json.loads(failed.stdout)["error"]
+        self.assertEqual(error["code"],"ACTION_FAILED")
+        self.assertEqual(json.loads(run_driver("get",field,"--property","value"))["data"]["value"],"")
+        self.assertEqual(error["disposition"],{"delivery":"delivered_unverified","retry":"unsafe"})
+
+    def test_link_destination(self) -> None:
+        tree = json.loads(self.observe("Open edition"))["data"]["tree"]
+
+        def editions(node: object) -> list[str]:
+            if not isinstance(node, dict):
+                return []
+            if node.get("role") == "link" and node.get("name") == "Open edition":
+                return [str(node["ref_id"])]
+            return [ref for child in node.get("children", []) for ref in editions(child)]
+
+        old, new = editions(tree)
+        self.assertNotEqual(old, new)
+        button = reference(tree, "button", "Search")
+        self.assertTrue(button)
+        for token, expected in ((old, "fixture://catalog/old"), (new, "fixture://catalog/new"), (button, None)):
+            data = json.loads(self.call("desktop_get", ref_id=token, property="url"))["data"]
+            self.assertEqual(data, {"ref": token, "property": "url", "value": expected})
+
+        snap = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture"))
+        _, current = editions(snap["data"]["tree"])
+        result = json.loads(run_driver("get", current, "--property", "url"))
+        self.assertEqual(result["data"]["value"], "fixture://catalog/new")
+        self.assertEqual(len(editions(json.loads(self.observe("Open edition"))["data"]["tree"])), 2)
+        assert self.browser.stdout
+        with selectors.DefaultSelector() as events:
+            events.register(self.browser.stdout, selectors.EVENT_READ)
+            self.assertFalse(events.select(0.1), "Reading a destination navigated the fixture")
+
+    def test_readable_field_text(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        field = reference(tree,"textfield","Search catalog")
+        self.assertTrue(field)
+        self.call("desktop_focus",ref_id=field)
+        for value in ("", "   ", "  Δ  "):
+            with self.subTest(value=value):
+                self.call("desktop_set_value",ref_id=field,value=value)
+                literal = json.loads(self.call("desktop_get",ref_id=field,property="value"))["data"]
+                readable = json.loads(self.call("desktop_get",ref_id=field))["data"]
+                self.assertEqual(literal["value"],value)
+                self.assertEqual(readable["value"],value if value.strip() else "Search catalog")
+
+    def test_field_stdin(self) -> None:
+        tree = json.loads(self.observe("Search catalog"))["data"]["tree"]
+        self.assertTrue(reference(tree, "textfield", "Search catalog"))
+        snap = json.loads(run_driver("snapshot", "--app", "FerroBrowserFixture"))
+        field = reference(snap["data"]["tree"], "textfield", "Search catalog")
+        self.assertTrue(field)
+        run_driver("focus", field)
+        for value in ("private-query Δ", "", "--timeout-ms=10"):
+            result = run_driver("set-value", field, "--timeout-ms=500", "--stdin", stdin=value)
+            self.assertNotIn("private-query", result)
+            self.assertEqual(json.loads(run_driver("get", field, "--property", "value"))["data"]["value"], value)
+        run_driver("set-value", field, "--", "--stdin")
+        self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], "--stdin")
+
     def test_cli_search(self) -> None:
         deadline = time.monotonic() + 5
         field = ""
@@ -209,7 +347,7 @@ class Browser(unittest.TestCase):
             field = reference(snap["data"]["tree"], "textfield", "Search catalog")
         self.assertTrue(field)
         submit = reference(snap["data"]["tree"], "button", "Search")
-        run_driver("focus", field)
+        run_driver("focus", field, "--timeout-ms=0")
         run_driver("set-value", field, "Ferro")
         self.assertEqual(json.loads(run_driver("get", field))["data"]["value"], "Ferro")
         run_driver("click", submit)
@@ -223,7 +361,14 @@ class Browser(unittest.TestCase):
         self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "café")
         self.assertTrue(json.loads(self.call("desktop_is", ref_id=field, property="focused"))["data"]["result"])
         self.call("desktop_clear", ref_id=field)
-        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "Search catalog")
+
+        self.call("desktop_set_value", timeout_ms=500, ref_id=field, value="--timeout-ms=10")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "--timeout-ms=10")
+        self.call("desktop_clear", ref_id=field, timeout_ms=90)
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field, property="value"))["data"]["value"], "")
+        self.assertEqual(json.loads(self.call("desktop_get", ref_id=field))["data"]["value"], "Search catalog")
 
     def test_wait_for_text_and_window(self) -> None:
         app = "FerroBrowserFixture"
@@ -310,6 +455,28 @@ class Browser(unittest.TestCase):
             self.assertEqual(match["path"], paths[match["name"]])
         self.assertIsNone(matches[1]["ref_id"])
         self.assertIsNone(matches[1]["value"])
+
+    def test_find_checkbox_states(self) -> None:
+        # The first read must discover the checkbox without client polling.
+        app = "FerroBrowserFixture"
+        first = self.call("desktop_snapshot",app=app)
+        self.assertIn("Include archived",first)
+        for states,count in ((["checked"],0),(["disabled=false","checked=0"],1),
+                             (["checked=false","checked=1"],0),(["focused=0"],1)):
+            args = [part for flag in states for part in ("--state",flag)]
+            cli = json.loads(run_driver("find","--app",app,"--role","checkbox","--count",*args))
+            self.assertEqual(cli["data"],{"count":count})
+            mcp = json.loads(self.call("desktop_find",app=app,role="checkbox",count=True,states=states))
+            self.assertEqual(mcp,cli)
+        match = json.loads(self.call("desktop_find",app=app,role="checkbox",first=True,
+                                     states=["checked=false","disabled=0"]))["data"]["match"]
+        self.assertEqual(match["name"],"Include archived")
+        self.call("desktop_check",ref_id=match["ref_id"])
+        fresh = json.loads(self.call("desktop_find",app=app,role="checkbox",count=True,states=["checked"]))
+        self.assertEqual(fresh["data"]["count"],1)
+        self.call("desktop_uncheck",ref_id=match["ref_id"])
+        cleared = json.loads(self.call("desktop_find",app=app,role="checkbox",count=True,states=["checked"]))
+        self.assertEqual(cleared["data"]["count"],0)
 
     def test_choice_web_form(self) -> None:
         tree = json.loads(self.observe("Include archived"))["data"]["tree"]

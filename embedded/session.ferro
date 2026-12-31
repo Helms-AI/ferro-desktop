@@ -38,17 +38,6 @@ pub fn sdk_fields(raw: str, record: SdkRecord) -> bool {
     true
 }
 
-pub fn sdk_seconds(raw: str) -> u64 {
-    if raw.len() > 20u64 || digits_end(raw, 0u64) != raw.len() { return 0u64 }
-    let value: u64 = 0u64
-    for i in 0..raw.len() {
-        let d: u64 = raw.byte(i).to_u64() - 48u64
-        if value > 1844674407370955161u64 || (value == 1844674407370955161u64 && d > 5u64) { return 0u64 }
-        value = value * 10u64 + d
-    }
-    value
-}
-
 pub fn sdk_string(raw: str) -> str {
     if raw.len() < 2u64 || raw.byte(0u64) != 34u8 { return "" }
     decode_target(raw)
@@ -67,7 +56,15 @@ pub fn sdk_standard_modes(raw: str) -> bool {
     false
 }
 
-pub fn sdk_optional_null(value: str) -> bool { value == "" || value == "null" }
+pub fn sdk_standard_environment() -> bool {
+    let env: Ptr = send_object(class_call("NSProcessInfo", "processInfo"), selector("environment"))
+    let mode: Ptr = dictionary_value(env, "CUA_DRIVER_PERMISSION_MODE")
+    if (!mode.is_null() && native_text(mode) != "standard") ||
+        !dictionary_value(env, "CUA_DRIVER_CAPABILITY_MANIFEST_FILE").is_null() ||
+        !dictionary_value(env, "CUA_DRIVER_POLICY_FILE").is_null() ||
+        !dictionary_value(env, "CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS").is_null() { return false }
+    true
+}
 
 pub fn sdk_configure(driver: Ptr, raw: str) -> bool {
     if !sdk_fields(raw, SdkRecord.Driver) { return false }
@@ -78,14 +75,9 @@ pub fn sdk_configure(driver: Ptr, raw: str) -> bool {
         !sdk_optional_null(member(auth, "compatibility_capability_manifest_path")) { return false }
     let ack: str = member(auth, "unrestricted_acknowledged")
     if ack != "false" && ack != "true" { return false }
-    let env: Ptr = send_object(class_call("NSProcessInfo", "processInfo"), selector("environment"))
-    let mode: Ptr = dictionary_value(env, "CUA_DRIVER_PERMISSION_MODE")
-    if (!mode.is_null() && native_text(mode) != "standard") ||
-        !dictionary_value(env, "CUA_DRIVER_CAPABILITY_MANIFEST_FILE").is_null() ||
-        !dictionary_value(env, "CUA_DRIVER_POLICY_FILE").is_null() ||
-        !dictionary_value(env, "CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS").is_null() { return false }
-    let ttl: u64 = sdk_seconds(member(auth, "max_session_ttl_seconds"))
-    let idle: u64 = sdk_seconds(member(auth, "max_idle_ttl_seconds"))
+    if !sdk_standard_environment() { return false }
+    let ttl: u64 = sdk_decimal(member(auth, "max_session_ttl_seconds"))
+    let idle: u64 = sdk_decimal(member(auth, "max_idle_ttl_seconds"))
     if idle == 0u64 || idle > ttl { return false }
     put(driver, "ttl", sdk_number(ttl))
     put(driver, "idle", sdk_number(idle))
@@ -106,8 +98,8 @@ pub fn sdk_terms(raw: str, mut terms: SessionTerms) -> bool {
     if !sdk_optional_null(lease) && lease.byte(0u64) != 34u8 { return false }
     terms.owner = sdk_string(lease)
     if sdk_blank(terms.owner) { terms.owner = snapshot_id() }
-    terms.ttl = sdk_seconds(member(raw, "ttl_seconds"))
-    terms.idle = sdk_seconds(member(raw, "idle_ttl_seconds"))
+    terms.ttl = sdk_decimal(member(raw, "ttl_seconds"))
+    terms.idle = sdk_decimal(member(raw, "idle_ttl_seconds"))
     terms.idle > 0u64 && terms.idle <= terms.ttl
 }
 
@@ -233,8 +225,16 @@ pub fn sdk_arguments(raw: str, label: str) -> str {
     result
 }
 
-pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
-    if session.is_null() { return sdk_inventory(name, raw) }
+pub fn sdk_route(driver: Ptr, session: Ptr, name: str, raw: str) -> str {
+    if session.is_null() {
+        if name != "list_windows" && name != "bring_to_front" { return sdk_execute(name, raw) }
+        let requested: str = sdk_string(member(raw,"session"))
+        if requested != "" && sdk_bound(driver,"public-${requested}") {
+            return sdk_refused("session requires its original handle")
+        }
+        if name == "bring_to_front" { return sdk_execute(name,raw) }
+        return sdk_execute(name,session_payload(raw))
+    }
     let label: str = native_text(dictionary_value(session, "label"))
     let args: str = sdk_arguments(raw, label)
     if args == "" {
@@ -244,5 +244,59 @@ pub fn sdk_route(session: Ptr, name: str, raw: str) -> str {
     let now: u64 = monotonic_ms()
     if sdk_expired(state, now) { return sdk_refused("session authorization expired or revoked") }
     put(state, "last", sdk_number(now))
-    sdk_inventory(name, args)
+    if name == "get_session" || name == "list_sessions" { return sdk_listing(name,state,label,args,now) }
+    sdk_execute(name, args)
+}
+
+// Only a validated lease reaches this point. Never scan the driver's other bindings.
+pub fn sdk_listing(tool: str, state: Ptr, label: str, args: str, now: u64) -> str {
+    let row: str = sdk_session_summary(state,label,now)
+    if tool == "get_session" {
+        return inventory_wire(DiscoveryResult { content: "Session status", structured: row, failed: false })
+    }
+    let limit: str = member(args,"limit")
+    let cursor: str = member(args,"cursor")
+    if !sdk_optional_null(cursor) && cursor.byte(0u64) != 34u8 { return sdk_listing_argument(tool,cursor,"a string") }
+    if !sdk_optional_null(limit) {
+        let count: u64 = sdk_decimal(limit)
+        if digits_end(limit,0u64) != limit.len() || limit.len() > 10u64 || count > 4294967295u64 {
+            return sdk_listing_argument(tool,limit,"u32")
+        }
+        if count == 0u64 || count > 100u64 {
+            return sdk_listing_error("invalid_limit","list_sessions.limit must be from 1 to 100")
+        }
+    }
+    if !sdk_optional_null(cursor) {
+        let page: SessionPage = sdk_page_offset(sdk_string(cursor))
+        if page == SessionPage.Invalid { return sdk_listing_error("invalid_cursor","invalid cursor") }
+        if page == SessionPage.Empty {
+            let empty: str = "{\"sessions\":[],\"next_cursor\":null}"
+            return inventory_wire(DiscoveryResult { content: "0 visible session(s).", structured: empty, failed: false })
+        }
+    }
+    let data: str = "{\"sessions\":[${row}],\"next_cursor\":null}"
+    inventory_wire(DiscoveryResult { content: "1 visible session(s).", structured: data, failed: false })
+}
+
+pub fn sdk_session_summary(state: Ptr, label: str, now: u64) -> str {
+    let elapsed: u64 = now-sdk_uint(state,"start")
+    let remaining: u64 = sdk_uint(state,"ttl")-elapsed/1000u64
+    let idle: u64 = sdk_uint(state,"idle")
+    let seconds: u64 = if remaining < idle { remaining } else { idle }
+    let expires: u64 = seconds-1u64
+    let name: str = quoted(label)
+    "{\"session\":${name},\"implicit\":false,\"state\":\"active\",\"client_kind\":\"direct\",\"transport\":\"daemon\",\"cursor_visible\":false,\"recording_active\":false,\"idle_seconds\":0,\"expires_in_seconds\":${expires}}"
+}
+
+pub enum SessionPage { Invalid, First, Empty }
+
+// One standard lease owns one binding. Validate the entire offset before classifying the page.
+pub fn sdk_page_offset(cursor: str) -> SessionPage {
+    if cursor.len() < 3u64 || fragment(cursor,0u64,2u64) != "o:" { return SessionPage.Invalid }
+    let start: u64 = if cursor.byte(2u64) == 43u8 { 3u64 } else { 2u64 }
+    if start == cursor.len() || digits_end(cursor,start) != cursor.len() { return SessionPage.Invalid }
+    while start < cursor.len() && cursor.byte(start) == 48u8 { start = start+1u64 }
+    if start == cursor.len() { return SessionPage.First }
+    if sdk_decimal(fragment(cursor,start,cursor.len())) == 0u64 { return SessionPage.Invalid }
+    SessionPage.Empty
 }

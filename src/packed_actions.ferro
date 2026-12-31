@@ -1,0 +1,189 @@
+namespace desktop;
+
+// The wire decoder has already validated JSON syntax. Count members too,
+// since looking up a required member alone would accept duplicate keys.
+pub fn packed_arity(raw: str) -> u64 {
+    if raw == "" || raw.byte(0u64) != 123u8 { return 0u64 }
+    let count: u64 = 0u64
+    let i: u64 = whitespace(raw,1u64)
+    while i < raw.len() && raw.byte(i) != 125u8 {
+        let start: u64 = whitespace(raw,whitespace(raw,string_end(raw,i))+1u64)
+        i = whitespace(raw,value_end(raw,start,0u64))
+        count = count + 1u64
+        if raw.byte(i) != 44u8 { break }
+        i = whitespace(raw,i+1u64)
+    }
+    count
+}
+
+// The wire accepts shorthand in addition to the object forms in tools/list.
+// Preserve whether a name was explicit so "2" never silently targets row 2.
+pub struct PackedControl {
+    pub row: str,
+    pub label: str,
+    pub value: str,
+    pub shorthand: bool,
+}
+
+pub fn packed_target(step: str) -> PackedControl {
+    let invalid: PackedControl = PackedControl { row:"",label:"",value:"",shorthand:false }
+    let edit: str = member(step,"set")
+    let target: str = if edit == "" { member(step,"click") } else { edit }
+    if target == "" { return invalid }
+    let value: str = ""
+    let fields: u64 = 1u64
+    if edit != "" {
+        if edit.byte(0u64) == 91u8 {
+            let first: u64 = whitespace(edit,1u64)
+            let last: u64 = value_end(edit,first,0u64)
+            let comma: u64 = whitespace(edit,last)
+            if comma >= edit.len() || edit.byte(comma) != 44u8 { return invalid }
+            let start: u64 = whitespace(edit,comma+1u64)
+            let end: u64 = value_end(edit,start,0u64)
+            if whitespace(edit,end)+1u64 != edit.len() { return invalid }
+            target = fragment(edit,first,last)
+            value = fragment(edit,start,end)
+        } else {
+            fields = 2u64
+            value = member(edit,"value")
+        }
+        if value == "" || value.byte(0u64) != 34u8 { return invalid }
+    }
+    let row: str = ""
+    let label: str = ""
+    let shorthand: bool = target.byte(0u64) == 34u8
+    if shorthand { label = target }
+    else if digit(target.byte(0u64)) { row = target }
+    else {
+        if packed_arity(target) != fields { return invalid }
+        row = member(target,"row")
+        label = member(target,"name")
+    }
+    if label != "" {
+        if label.byte(0u64) != 34u8 || row != "" { return invalid }
+    } else if row != "0" {
+        let number: u64 = sdk_decimal(row)
+        if number == 0u64 || number > 4294967295u64 { return invalid }
+    }
+    PackedControl { row:row,label:label,value:value,shorthand:shorthand }
+}
+
+pub fn ambiguous_packed_number(text: str) -> bool {
+    let index: str = text
+    if text.len() >= 2u64 && text.byte(0u64) == 91u8 && text.byte(text.len()-1u64) == 93u8 {
+        index = fragment(text,1u64,text.len()-1u64)
+    }
+    digits_end(index,0u64) == index.len()
+}
+
+pub fn packed_count(actions: str) -> u64 {
+    if actions == "" || actions.byte(0u64) != 91u8 { return 0u64 }
+    let n: u64 = 0u64
+    let i: u64 = whitespace(actions,1u64)
+    while i < actions.len() && actions.byte(i) != 93u8 {
+        let end: u64 = value_end(actions,i,0u64)
+        let step: str = fragment(actions,i,end)
+        if packed_arity(step) != 1u64 || n >= 12u64 { return 0u64 }
+        let expect: str = member(step,"expect")
+        if expect != "" {
+            if expect.byte(0u64) != 34u8 { return 0u64 }
+        } else {
+            let control: PackedControl = packed_target(step)
+            if control.row == "" && control.label == "" { return 0u64 }
+        }
+        n = n + 1u64
+        i = whitespace(actions,end)
+        if actions.byte(i) != 44u8 { break }
+        i = whitespace(actions,i+1u64)
+    }
+    n
+}
+
+pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut report: PackedReceipt) {
+    let actions: str = member(args,"actions")
+    if actions == "" { return }
+    let count: u64 = report.requested
+    let pid: i32 = refs.packed.pid
+    let id: i64 = window.id
+    let snapshot: str = refs.id
+    let reason: str = ""
+    if sdk_decimal(member(args,"view")) != refs.packed.views || refs.packed.frame.is_null() || id != refs.packed.window {
+        reason = "stale or missing view"
+    } else if window.inventory != refs.packed.inventory { reason = "window set changed" }
+    let i: u64 = whitespace(actions,1u64)
+    let has_expect: bool = false
+    let scan: u64 = i
+    let checked: u64 = 0u64
+    while reason == "" && checked < count {
+        let end: u64 = value_end(actions,scan,0u64)
+        let pending: str = fragment(actions,scan,end)
+        let wanted: str = member(pending,"expect")
+        let target: PackedControl = packed_target(pending)
+        if target.label != "" {
+            let label: str = exact_trim(decode_target(target.label))
+            if label == "" { reason = "empty control name" }
+            else if target.shorthand && ambiguous_packed_number(label) {
+                reason = "ambiguous numeric control, use an explicit row or name"
+            }
+        }
+        if wanted != "" {
+            has_expect = true
+            if exact_trim(decode_target(wanted)) == "" { reason = "empty expectation" }
+        }
+        checked = checked+1u64
+        if checked < count { scan = whitespace(actions,whitespace(actions,end)+1u64) }
+    }
+    while reason == "" && report.completed < count {
+        let end: u64 = value_end(actions,i,0u64)
+        let step: str = fragment(actions,i,end)
+        let edit: str = member(step,"set")
+        let control: PackedControl = packed_target(step)
+        let row: str = control.row
+        let tool: str = if edit == "" { "click" } else { "set_value" }
+        if process_instance(pid) != refs.packed.instance { reason = "process ended"; break }
+        if report.completed > 0u64 {
+            let current: PackedWindow = choose_packed_window(refs.packed,"")
+            if current.id != id || current.inventory != window.inventory { record_window_change(mut report); reason = "window set changed"; break }
+        }
+        let name: str = if edit == "" { "click" } else { "set" }
+        let started: u64 = monotonic_ms()
+        let wanted: str = member(step,"expect")
+        if wanted != "" {
+            reason = packed_lookup(refs.packed,decode_target(wanted),report.start,"","")
+            record_packed_step(mut report,"expect",started,reason == "")
+            if reason != "" { break }
+            if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
+            continue
+        }
+        let value: str = control.value
+        let extra: str = if edit == "" { "" } else { ",\"value\":${value}" }
+        let label: str = control.label
+        if label != "" {
+            reason = packed_lookup(refs.packed,decode_target(label),report.start,tool,extra)
+            if reason == "window set changed" { record_window_change(mut report) }
+            record_packed_step(mut report,name,started,reason == "")
+            if reason != "" { break }
+            report.note.push("${name} sent\n")
+            if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
+            continue
+        }
+        if snapshot == "" || member(refs.tokens,row) == "" {
+            if report.completed == 0u64 { record_packed_step(mut report,name,started,false) }
+            reason = "control [${row}] unavailable"
+            break
+        }
+        let raw: str = "{\"element_token\":\"${snapshot}:${row}\",\"pid\":${pid},\"window_id\":${id},\"post_action_wait\":\"none\"${extra}}"
+        let result: DiscoveryResult = token_action(tool,raw,"",false,refs)
+        record_packed_step(mut report,name,started,!result.failed)
+        if result.failed { reason = result.content; break }
+        report.note.push("${name} [${row}] sent\n")
+        if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
+    }
+    let attempted: u64 = report.attempted
+    let completed: u64 = report.completed
+    report.failed = completed != count
+    if attempted == 0u64 { report.note.push("No actions sent.\n") }
+    if reason != "" { report.note.push("${reason}\n") }
+    let status: str = if has_expect { "steps completed" } else { "sent" }
+    report.note.push("${completed}/${count} ${status}. Check effects before retrying.\n")
+}

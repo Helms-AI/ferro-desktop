@@ -1,0 +1,75 @@
+namespace desktop;
+
+// A tab belongs to one session generation and one privately owned pipe.
+// Only the opaque target and tab IDs may cross the public boundary.
+pub struct BrowserTab {
+    pub db: Ptr, pub channel: str, pub owner: str, pub generation: str,
+    pub page: str, pub attachment: str, pub window: str,
+    pub target: str, pub id: str,
+}
+pub struct BrowserObservation { pub error: str, pub text: str }
+
+pub fn new_browser_tab(pipe: BrowserPipe, sessions: StdioSessions, owner: str, generation: str, page: str, attachment: str, window: str) -> BrowserTab {
+    let first: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+    let second: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+    BrowserTab { db:sessions.db, channel:pipe.identity, owner:owner, generation:generation, page:page, attachment:attachment, window:window,
+        target:"bt-${first}", id:"tab-${second}" }
+}
+
+pub fn browser_owned(sessions: StdioSessions, label: str, tab: BrowserTab) -> bool {
+    if sessions.db.is_null() || sessions.db.to_u64() != tab.db.to_u64() || label != tab.owner || tab.generation == "" { return false }
+    if tab.page == "" || tab.attachment == "" || tab.window == "" || tab.id == "tab-" || tab.target == "bt-" { return false }
+    let binding: StdioBinding = StdioBinding { found:false, active:false, expired:false, generation:"", touched:0u64, dimension:"" }
+    binding_at(sessions.db,label,monotonic_ms(),mut binding) && binding.active && binding.generation == tab.generation
+}
+
+pub fn browser_refusal(reason: str) -> BrowserObservation {
+    BrowserObservation { error:reason, text:"" }
+}
+
+pub fn browser_document(mut pipe: BrowserPipe, tab: BrowserTab, deadline: u64) -> str {
+    let info: Ptr = browser_call(mut pipe,tab,BrowserRead.Target,deadline)
+    let target: Ptr = browser_field(info,"targetInfo",CFDictionaryGetTypeID())
+    if browser_string(target,"targetId") != tab.page || browser_string(target,"type") != "page" { return "" }
+    let window: Ptr = browser_call(mut pipe,tab,BrowserRead.Window,deadline)
+    let number: Ptr = browser_field(window,"windowId",CFNumberGetTypeID())
+    if native_text(send_object(number,selector("stringValue"))) != tab.window { return "" }
+    let tree: Ptr = browser_call(mut pipe,tab,BrowserRead.Frame,deadline)
+    let root: Ptr = browser_field(tree,"frameTree",CFDictionaryGetTypeID())
+    let frame: Ptr = browser_field(root,"frame",CFDictionaryGetTypeID())
+    let id: str = browser_string(frame,"id")
+    let loader: str = browser_string(frame,"loaderId")
+    if id == "" || loader == "" { return "" }
+    let key: str = quoted(id)
+    let document: str = quoted(loader)
+    "${key}:${document}"
+}
+
+pub fn observe_browser_tab(mut pipe: BrowserPipe, sessions: StdioSessions, label: str, tab: BrowserTab,
+                           target: str, selected: str, query: str, deadline: u64) -> BrowserObservation {
+    if pipe.identity == "" || pipe.identity == "mcp-" || pipe.identity != tab.channel { return browser_refusal("browser_binding_stale") }
+    if !browser_owned(sessions,label,tab) || target != tab.target { return browser_refusal("browser_binding_stale") }
+    if selected != tab.id { return browser_refusal("browser_tab_not_found") }
+    if !pipe.aligned { return browser_refusal("browser_action_unavailable") }
+    pipe.error = ""
+    let _ = browser_call(mut pipe,tab,BrowserRead.Events,deadline)
+    let document: str = browser_document(mut pipe,tab,deadline)
+    if pipe.error != "" { return browser_refusal(pipe.error) }
+    if document == "" { return browser_refusal("browser_binding_stale") }
+    let frame: Ptr = browser_call(mut pipe,tab,BrowserRead.Tree,deadline)
+    if pipe.error != "" { return browser_refusal(pipe.error) }
+    let measurement: Ptr = browser_call(mut pipe,tab,BrowserRead.Viewport,deadline)
+    if pipe.error != "" { return browser_refusal(pipe.error) }
+    let result: Ptr = browser_field(measurement,"result",CFDictionaryGetTypeID())
+    let view: Ptr = browser_field(result,"value",CFDictionaryGetTypeID())
+    if !dictionary_value(measurement,"exceptionDetails").is_null() || browser_field(view,"bounds",CFArrayGetTypeID()).is_null() {
+        return browser_refusal("browser_action_unavailable")
+    }
+    let rendered: BrowserTree = browser_snapshot_data(frame,view,query)
+    if rendered.failed { return browser_refusal("browser_action_unavailable") }
+    let current: str = browser_document(mut pipe,tab,deadline)
+    if pipe.error != "" { return browser_refusal(pipe.error) }
+    if current != document || !browser_owned(sessions,label,tab) { return browser_refusal("browser_binding_stale") }
+    if monotonic_ms() >= deadline { return browser_refusal("browser_action_unavailable") }
+    BrowserObservation { error:"", text:rendered.text }
+}

@@ -1,0 +1,129 @@
+namespace desktop;
+
+pub fn browser_prepare_schema() -> str {
+    "{\"name\":\"browser_prepare\",\"capabilities\":[\"browser.prepare\"],\"risk\":{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"},\"annotations\":{\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":true,\"readOnlyHint\":false},\"description\":\"Launch a separate Chrome window with a temporary profile. Ending the session closes the browser and removes its profile.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"allow_launch\":{\"type\":\"boolean\",\"default\":false},\"profile\":{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"isolated_new\"]}},\"required\":[\"mode\"],\"additionalProperties\":false},\"session\":{\"type\":\"string\"}},\"required\":[\"allow_launch\",\"profile\"],\"additionalProperties\":false}}"
+}
+
+// Never infer consent from the presence of a profile or from a prior call.
+pub fn isolated_request(raw: str, profile: bool) -> bool {
+    if raw.len() < 2u64 || raw.byte(0u64) != 123u8 { return false }
+    let pos: u64 = whitespace(raw,1u64)
+    let enabled: bool = false
+    let fresh: bool = false
+    while pos < raw.len() && raw.byte(pos) == 34u8 {
+        let end: u64 = string_end(raw,pos)
+        let key: str = decode_target(fragment(raw,pos,end))
+        let start: u64 = whitespace(raw,whitespace(raw,end)+1u64)
+        let stop: u64 = value_end(raw,start,0u64)
+        let value: str = fragment(raw,start,stop)
+        if !profile && key == "allow_launch" && !enabled && value == "true" { enabled = true }
+        else if !profile && key == "profile" && !fresh && isolated_request(value,true) { fresh = true }
+        else if profile && key == "mode" && !fresh && value.byte(0u64) == 34u8 && decode_target(value) == "isolated_new" { fresh = true }
+        else { return false }
+        pos = whitespace(raw,stop)
+        if pos >= raw.len() || raw.byte(pos) != 44u8 { break }
+        pos = whitespace(raw,pos+1u64)
+    }
+    fresh && (profile || enabled)
+}
+
+pub fn chrome_ready(fd: i32) -> bool {
+    let pipe: BrowserPipe = browser_pipe(fd,fd)
+    if pipe.storage.is_null() { return false }
+    let deadline: u64 = monotonic_ms()+10000u64
+    let ready: bool = false
+    if browser_write(fd,"{\"id\":1,\"method\":\"Browser.getVersion\"}",deadline) {
+        let packet: Ptr = browser_packet(mut pipe,deadline)
+        let result: Ptr = browser_field(packet,"result",CFDictionaryGetTypeID())
+        let serial: Ptr = browser_field(packet,"id",CFNumberGetTypeID())
+        ready = send_integer(serial,selector("integerValue")) == 1i64 && browser_string(result,"product") != ""
+    }
+    release_browser_pipe(mut pipe)
+    ready
+}
+
+pub fn browser_launch_failure() -> str {
+    sdk_listing_error("browser_route_unavailable","Could not start an isolated Chrome session")
+}
+
+pub fn launch_private_browser(raw: str, generation: str, mut refs: References) -> str {
+    if !isolated_request(session_payload(raw),false) {
+        return sdk_listing_error("invalid_arguments","Specify allow_launch true and an isolated_new profile")
+    }
+    if generation == "" || !refs.browser_host { return sdk_listing_error("browser_action_unavailable","A live MCP session is required") }
+    let field: str = member(raw,"session")
+    let owner: str = if sdk_optional_null(field) { "" } else { decode_target(field) }
+    let profile: str = chrome_profile()
+    if profile == "" { return browser_launch_failure() }
+    let identity: str = profile_identity(profile)
+    if identity == "" {
+        let _ = remove(profile.as_cstr())
+        return browser_launch_failure()
+    }
+    let pair: BrowserPair = BrowserPair { host:-1i32,child:-1i32 }
+    if socketpair(1i32,1i32,0i32,mut pair) != 0i32 {
+        let _ = remove_chrome_profile(profile,identity)
+        return browser_launch_failure()
+    }
+    let pid: i32 = chrome_spawn(profile,pair.child)
+    close_run_lease(pair.child)
+    if pid <= 1i32 {
+        close_run_lease(pair.host)
+        let _ = remove_chrome_profile(profile,identity)
+        return browser_launch_failure()
+    }
+    let instance: str = process_instance(pid)
+    if instance == "" || !chrome_ready(pair.host) {
+        if stop_chrome(pid,instance,pair.host) { let _ = remove_chrome_profile(profile,identity) }
+        return browser_launch_failure()
+    }
+    let entry: Ptr = new_map()
+    put(entry,"generation",ns_string(generation))
+    put(entry,"owner",ns_string(owner))
+    put(entry,"profile",ns_string(profile))
+    put(entry,"identity",ns_string(identity))
+    put(entry,"instance",ns_string(instance))
+    put(entry,"fd",pid_number(pair.host))
+    put(entry,"pid",pid_number(pid))
+    if refs.browsers.is_null() { refs.browsers = CFRetain(name_array()) }
+    CFArrayAppendValue(refs.browsers,entry)
+    let message: str = "Launched a separate Chrome window on a temporary profile."
+    let data: str = "{\"status\":\"ok\",\"prepared\":true,\"action\":\"launched_isolated_browser\",\"message\":\"${message}\",\"prepared_pid\":${pid},\"side_effects\":{\"launched_browser\":true,\"created_profile\":true},\"lifecycle\":{\"owner\":\"session\",\"idle_expires_in_seconds\":300,\"process_ends_with_session\":true,\"profile_persists_after_session\":false}}"
+    session_wire_ok("browser_prepare: ${message}",data)
+}
+
+extern fn CFArrayRemoveValueAtIndex(array: Ptr, index: i64)
+
+pub fn sweep_browsers(refs: References, closing: bool) -> u64 {
+    if refs.browsers.is_null() { return 0u64 }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let i: i64 = CFArrayGetCount(refs.browsers)
+    let now: u64 = monotonic_ms()
+    let wait: u64 = 0u64
+    while i > 0i64 {
+        i = i-1i64
+        let entry: Ptr = CFArrayGetValueAtIndex(refs.browsers,i)
+        let pid: i32 = send_pid(dictionary_value(entry,"pid"),selector("intValue"))
+        let fd: i32 = send_pid(dictionary_value(entry,"fd"),selector("intValue"))
+        let owner: str = browser_string(entry,"owner")
+        let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64,dimension:"" }
+        let exited: bool = chrome_exited(pid,now)
+        if !closing && !exited && !refs.sessions.db.is_null() && binding_at(refs.sessions.db,owner,now,mut binding) &&
+           binding.active && binding.generation == browser_string(entry,"generation") {
+            let left: u64 = 300000u64-(now-binding.touched)
+            if wait == 0u64 || left < wait { wait = left }
+            continue
+        }
+        if exited { close_run_lease(fd) }
+        if exited || stop_chrome(pid,browser_string(entry,"instance"),fd) {
+            let _ = remove_chrome_profile(browser_string(entry,"profile"),browser_string(entry,"identity"))
+        }
+        CFArrayRemoveValueAtIndex(refs.browsers,i)
+    }
+    objc_autoreleasePoolPop(pool)
+    wait
+}
+
+pub fn session_maintenance(refs: References) -> u64 {
+    sweep_browsers(refs,false)
+}

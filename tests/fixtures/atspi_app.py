@@ -28,6 +28,19 @@ if "--form" in sys.argv:
     entry.get_accessible().set_description("Catalog query")
     entry.get_accessible().set_accessible_id("catalog-query")
     entry.set_text("Initial")
+    if "--styles" in sys.argv:
+        from gi.repository import Pango
+        entry.set_text("Go 🦊 now")
+        attrs = Pango.AttrList()
+        weight = Pango.attr_weight_new(Pango.Weight.BOLD)
+        weight.start_index = len("Go 🦊 ".encode())
+        attrs.insert(weight)
+        attrs.insert(Pango.attr_size_new(14*Pango.SCALE))
+        attrs.insert(Pango.attr_foreground_new(0x1212,0x3434,0xabab))
+        attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
+        attrs.insert(Pango.attr_style_new(Pango.Style.ITALIC))
+        attrs.insert(Pango.attr_strikethrough_new(True))
+        entry.set_attributes(attrs)
     def changed(field: Gtk.Entry) -> None:
         if field.get_text()=="mask-request":
             field.set_visibility(False)
@@ -52,8 +65,15 @@ if "--choices" in sys.argv:
         choice = Gtk.CheckButton(label=label)
         choice.set_active(label=="Unavailable choice")
         choice.set_sensitive(label!="Unavailable choice")
+        if label == "Unavailable choice":
+            unavailable = choice
         choice.connect("toggled",revert if label=="Reverts" else changed)
         box.add(choice)
+    def enable_choice(control: Gtk.Button) -> None:
+        GLib.timeout_add(450,lambda: unavailable.set_sensitive(True))
+    enable = Gtk.Button(label="Enable choice")
+    enable.connect("clicked",enable_choice)
+    box.add(enable)
 if "--disclosures" in sys.argv:
     def changed_expansion(control: Gtk.Expander, prop: object) -> None:
         print(control.get_expanded(),flush=True)
@@ -105,6 +125,7 @@ if "--windows" in sys.argv:
     twin.connect("clicked",close_peer)
     peer.add(twin)
     peer.show_all()
+    if "--minimize-peer" in sys.argv: GLib.timeout_add(100,peer.iconify)
 if "--deep-inventory" in sys.argv:
     parent = box
     for _ in range(56):
@@ -201,6 +222,36 @@ if "--scroll" in sys.argv:
     viewport.get_vadjustment().connect("value-changed",moved)
 if "--negative-origin" in sys.argv:
     GLib.timeout_add(160,lambda: window.move(-40,-20))
+if "--clipboard" in sys.argv:
+    from gi.repository import Gdk
+    clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    payload = 'private "雪" 🌐\n'
+    if "--empty" in sys.argv: payload = ""
+    if "--large" in sys.argv: payload = "雪" * 6000000
+    if "--over-limit" in sys.argv: payload = "x" * (64 * 1024 * 1024 + 1)
+    if "--target" in sys.argv:
+        target = sys.argv[sys.argv.index("--target")+1]
+        atom = Gdk.Atom.intern(target,False)
+        def transfer(widget: Gtk.Widget, data: Gtk.SelectionData, info: int, timestamp: int) -> None:
+            if "--trace-selection" in sys.argv: print("text requested",flush=True)
+            raw = "café".encode("latin1" if target == "STRING" else "utf8")
+            if target=="image/png":
+                import base64
+                raw = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+                if "--bad-png" in sys.argv: raw = raw[:-1]+b"\0"
+            if target in ("text/uri-list","x-special/gnome-copied-files"):
+                raw = (b"# local\r\nfile:///tmp/caf%C3%A9%20%23.txt\r\nfile://remote/tmp/private\n"
+                       b"https://example.invalid/\nfile://LOCALHOST/tmp/second+item\n")
+                if "--malformed" in sys.argv: raw += b"file:///tmp/%GX"
+                if "--remote" in sys.argv: raw = b"file://remote/tmp/private"
+                if target.startswith("x-special/"): raw = b"cut\n"+raw
+            data.set(atom,8,raw)
+        window.realize()
+        window.connect("selection-get",transfer)
+        Gtk.selection_add_target(window,Gdk.SELECTION_CLIPBOARD,atom,1)
+        assert Gtk.selection_owner_set(window,Gdk.SELECTION_CLIPBOARD,Gdk.CURRENT_TIME)
+    else:
+        clipboard.set_text(payload,-1)
 window.show_all()
 window.get_accessible().get_parent().set_name("Decoy accessibility title")
 GLib.timeout_add(300, lambda: print("ready", flush=True))

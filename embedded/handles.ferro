@@ -1,0 +1,139 @@
+namespace desktop;
+
+// The adapter lock protects registration and removal. Readers retain one
+// record before dropping the lock so no accessibility call holds it.
+pub fn native_bucket(adapter: Ptr) -> str {
+    let id: u64 = adapter.to_u64()
+    "native-${id}"
+}
+
+pub enum NativeAccess { Issue, Read, Release }
+
+pub fn native_record(action: NativeAccess, adapter: Ptr, token: Ptr, record: Ptr) -> Ptr {
+    let host: Ptr = send_object(objc_getClass("NSProcessInfo".as_cstr()), selector("processInfo"))
+    let thread: Ptr = send_object(objc_getClass("NSThread".as_cstr()),selector("currentThread"))
+    let bucket: str = native_bucket(adapter)
+    let _ = objc_sync_enter(host)
+    let map: Ptr = objc_getAssociatedObject(host,selector("ferroDesktopDisplayAdapterRegistryV1"))
+    let result: Ptr = Ptr.null()
+    if !send_argument(map,selector("objectForKey:"),sdk_number(adapter.to_u64())).is_null() {
+        let handles: Ptr = dictionary_value(map,bucket)
+        match action {
+            .Issue => {
+                let last: i64 = send_integer(dictionary_value(map,"nextNative"),selector("longLongValue"))
+                if last < 9223372036854775807i64 {
+                    if handles.is_null() {
+                        handles = new_map()
+                        put(map,bucket,handles)
+                    }
+                    let id: u64 = last.to_u64() + 1u64
+                    let key: Ptr = sdk_number(id)
+                    put(map,"nextNative",key)
+                    put(record,"thread",thread)
+                    map_set(handles,selector("setObject:forKey:"),record,key)
+                    result = Ptr.from_u64(id)
+                }
+            },
+            .Read => {
+                let entry: Ptr = send_argument(handles,selector("objectForKey:"),sdk_number(token.to_u64()))
+                if !entry.is_null() && dictionary_value(entry,"thread") == thread {
+                    result = CFAutorelease(CFRetain(entry))
+                }
+            },
+            .Release => {
+                let key: Ptr = sdk_number(token.to_u64())
+                let entry: Ptr = send_argument(handles,selector("objectForKey:"),key)
+                if !entry.is_null() && dictionary_value(entry,"thread") == thread {
+                    append_object(handles,selector("removeObjectForKey:"),key)
+                    result = token
+                }
+            },
+        }
+    }
+    let _ = objc_sync_exit(host)
+    result
+}
+
+pub fn issue_native_handle(adapter: Ptr, owner: WindowSelection, root: Ptr, element: Ptr, out: Ptr) -> i32 {
+    if root.is_null() || element.is_null() { return abi_error(-7i32,"Element unavailable") }
+    let record: Ptr = new_map()
+    put(record,"root",root)
+    put(record,"element",element)
+    put(record,"pid",pid_number(owner.pid))
+    put(record,"instance",ns_string(owner.instance))
+    put(record,"app",ns_string(owner.app))
+    put(record,"window",ns_string(owner.window))
+    put(record,"title",ns_string(owner.title))
+    let token: Ptr = native_record(NativeAccess.Issue,adapter,Ptr.null(),record)
+    if token.is_null() { return abi_error(-10i32,"Cannot register element") }
+    output_pointer(out,token)
+    0i32
+}
+
+pub fn ad_find_exact(adapter: Ptr, win: Ptr, query: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    output_pointer(out,Ptr.null())
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = exact_window_state(true,adapter,win,query,Ptr.null(),out)
+    objc_autoreleasePoolPop(pool)
+    result
+}
+
+pub fn ad_free_handle(adapter: Ptr, handle: Ptr) -> i32 {
+    if access_adapter(HandleAction.Check,adapter,Ptr.null()).is_null() { return abi_error(-10i32,"Invalid adapter") }
+    if handle.is_null() { return 0i32 }
+    let token: Ptr = Ptr.from_u64(abi_field(handle,0u64,8u64))
+    if token.is_null() { return 0i32 }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let removed: Ptr = native_record(NativeAccess.Release,adapter,token,Ptr.null())
+    objc_autoreleasePoolPop(pool)
+    if removed.is_null() { return abi_error(-10i32,"Invalid element handle") }
+    output_pointer(handle,Ptr.null())
+    0i32
+}
+
+pub fn native_references(record: Ptr) -> References {
+    let refs: References = empty_refs()
+    refs.root = dictionary_value(record,"root")
+    refs.owner.pid = send_integer(dictionary_value(record,"pid"),selector("longLongValue")).to_i32()
+    refs.owner.app = native_text(dictionary_value(record,"app"))
+    refs.owner.window = native_text(dictionary_value(record,"window"))
+    refs.owner.instance = native_text(dictionary_value(record,"instance"))
+    refs.owner.title = native_text(dictionary_value(record,"title"))
+    refs
+}
+
+pub fn native_property(adapter: Ptr, handle: Ptr, property: Ptr, out: Ptr) -> i32 {
+    if handle.is_null() || !valid_capture_text(property) { return abi_error(-10i32,"Invalid property arguments") }
+    let key: str = Ptr.to_str(property)
+    if key != "bounds" && key != "value" { return abi_error(-10i32,"Expected bounds or value") }
+    let token: Ptr = Ptr.from_u64(abi_field(handle,0u64,8u64))
+    let record: Ptr = native_record(NativeAccess.Read,adapter,token,Ptr.null())
+    if record.is_null() { return abi_error(-10i32,"Invalid element handle") }
+    if AXIsProcessTrusted() == 0u8 { return abi_error(-1i32,"Accessibility permission required") }
+    let refs: References = native_references(record)
+    let element: Ptr = dictionary_value(record,"element")
+    if !same_window(refs,element) { return abi_error(-7i32,"Window identity changed") }
+    let text: str = ""
+    if key == "bounds" {
+        text = bounds_json(element)
+        if text == "null" { return 0i32 }
+    } else {
+        if ax_text(element,"AXRole") == "AXSecureTextField" || ax_text(element,"AXSubrole") == "AXSecureTextField" { return 0i32 }
+        let value: Ptr = ax_copy(element,"AXValue",CFStringGetTypeID())
+        if value.is_null() { return 0i32 }
+        text = native_text(value)
+        CFRelease(value)
+    }
+    if !same_window(refs,element) { return abi_error(-7i32,"Window identity changed") }
+    abi_envelope(out,text)
+}
+
+pub fn ad_get(adapter: Ptr, handle: Ptr, property: Ptr, out: Ptr) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    output_pointer(out,Ptr.null())
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let result: i32 = native_property(adapter,handle,property,out)
+    objc_autoreleasePoolPop(pool)
+    result
+}

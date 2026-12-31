@@ -70,7 +70,20 @@ pub fn sdk_pointer(task: Ptr, key: str) -> Ptr {
     Ptr.from_u64(send_integer(dictionary_value(task, key), selector("longLongValue")).to_u64())
 }
 
-pub fn sdk_inventory(name: str, raw: str) -> str {
+pub fn sdk_execute(name: str, raw: str) -> str {
+    if name == "get_session" {
+        let label: str = member(raw,"session")
+        if !sdk_optional_null(label) && label.byte(0u64) != 34u8 { return sdk_listing_argument(name,label,"a string") }
+        return sdk_listing_error("session_not_started","Session has not started")
+    }
+    if name == "list_sessions" {
+        return sdk_listing_error("transport_lease_required","list_sessions requires an authenticated transport lease")
+    }
+    if name == "bring_to_front" || name == "set_window_frame" {
+        if !sdk_standard_environment() { return sdk_refused("Unsupported host permission policy") }
+        if name == "bring_to_front" { return inventory_wire(bring_to_front(raw)) }
+        return inventory_wire(set_window_frame(raw))
+    }
     if name != "list_apps" && name != "list_windows" && name != "get_desktop_state" {
         return inventory_wire(discovery_failure("invoke", "unknown_tool", "Unsupported inventory tool"))
     }
@@ -88,7 +101,7 @@ pub fn fd_worker(task: Ptr) {
     let cancelled: bool = !dictionary_value(state, "cancelled").is_null()
     let _ = objc_sync_exit(state)
     if !cancelled && name == "" { put(driver, "shutdown", pid_number(1i32)) }
-    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_route(dictionary_value(task, "session"), name, raw) }
+    let data: str = if cancelled || !active || name == "" { "null" } else { sdk_route(driver, dictionary_value(task, "session"), name, raw) }
     let _ = objc_sync_exit(driver)
     let status: i32 = if cancelled { 5i32 } else if !active { 4i32 } else { 0i32 }
     let result: SdkBuffer = if status == 0i32 { sdk_bytes(data) } else { sdk_empty() }

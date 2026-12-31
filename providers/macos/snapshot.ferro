@@ -7,23 +7,23 @@ extern fn CFNullGetTypeID() -> u64
 
 // Attribute names are autoreleased strings in the capture pool. This array
 // borrows them until the traversal is complete.
-pub fn restore_attributes() -> Ptr {
+pub fn tree_attributes(states: bool) -> Ptr {
     let keys: Ptr = CFArrayCreateMutable(Ptr.null(),5i64,Ptr.null())
     if keys.is_null() { return Ptr.null() }
     let role: Ptr = ns_string("AXRole")
-    let subrole: Ptr = ns_string("AXSubrole")
-    let title: Ptr = ns_string("AXTitle")
-    let description: Ptr = ns_string("AXDescription")
-    let children: Ptr = ns_string("AXChildren")
-    if role.is_null() || subrole.is_null() || title.is_null() || description.is_null() || children.is_null() {
+    let second: Ptr = ns_string(if states { "AXEnabled" } else { "AXSubrole" })
+    let third: Ptr = ns_string(if states { "AXFocused" } else { "AXTitle" })
+    let fourth: Ptr = ns_string(if states { "AXExpanded" } else { "AXDescription" })
+    let fifth: Ptr = ns_string(if states { "AXDisclosing" } else { "AXChildren" })
+    if role.is_null() || second.is_null() || third.is_null() || fourth.is_null() || fifth.is_null() {
         CFRelease(keys)
         return Ptr.null()
     }
     CFArrayAppendValue(keys,role)
-    CFArrayAppendValue(keys,subrole)
-    CFArrayAppendValue(keys,title)
-    CFArrayAppendValue(keys,description)
-    CFArrayAppendValue(keys,children)
+    CFArrayAppendValue(keys,second)
+    CFArrayAppendValue(keys,third)
+    CFArrayAppendValue(keys,fourth)
+    CFArrayAppendValue(keys,fifth)
     keys
 }
 
@@ -45,18 +45,27 @@ pub fn optional_text(value: Ptr) -> str {
 
 // Validate each position before using any result. A failed batch falls
 // back to the same scalar reads as the original snapshot traversal.
-pub fn restore_values(element: Ptr, keys: Ptr) -> Ptr {
+pub fn tree_values(element: Ptr, keys: Ptr, states: bool) -> Ptr {
     if element.is_null() || keys.is_null() { return Ptr.null() }
     let slot: str = buffer_of(8u64)
     let status: i32 = AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr())
     if status != 0i32 { return Ptr.null() }
     let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
     if values.is_null() { return Ptr.null() }
-    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != 5i64 {
+    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != CFArrayGetCount(keys) {
         CFRelease(values)
         return Ptr.null()
     }
     let role: Ptr = CFArrayGetValueAtIndex(values,0i64)
+    if states {
+        if !role.is_null() && CFGetTypeID(role) == CFStringGetTypeID()
+            && optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFBooleanGetTypeID())
+            && optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFBooleanGetTypeID())
+            && optional_attribute(CFArrayGetValueAtIndex(values,3i64),CFBooleanGetTypeID())
+            && optional_attribute(CFArrayGetValueAtIndex(values,4i64),CFBooleanGetTypeID()) { return values }
+        CFRelease(values)
+        return Ptr.null()
+    }
     if role.is_null() || CFGetTypeID(role) != CFStringGetTypeID()
         || !optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFStringGetTypeID())
         || !optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFStringGetTypeID())
@@ -69,7 +78,11 @@ pub fn restore_values(element: Ptr, keys: Ptr) -> Ptr {
 }
 
 pub struct WalkState {
-    pub restore_keys: Ptr,
+    pub checked_empty_group: bool,
+    pub structural_keys: Ptr,
+    pub combined_keys: Ptr,
+    pub metadata_keys: Ptr,
+    pub state_keys: Ptr,
     pub plan: TreeReadPlan,
     pub view: TreeView,
     pub focused: Ptr,
@@ -80,6 +93,8 @@ pub struct WalkState {
     pub refs: u64,
     pub bounds: bool,
     pub remaining: u64,
+    pub visited: u64,
+    pub pending: u64,
     pub complete: bool,
 }
 
@@ -120,6 +135,26 @@ pub fn passive_reference(element: Ptr, name: str, role: str, location: str, mut 
     ",\"ref_id\":\"${token}\",\"available_actions\":[]"
 }
 
+pub fn state_flag(values: Ptr, index: i64) -> i32 {
+    let flag: Ptr = CFArrayGetValueAtIndex(values,index)
+    if CFGetTypeID(flag) != CFBooleanGetTypeID() { return -1i32 }
+    CFBooleanGetValue(flag).to_i32()
+}
+
+pub fn snapshot_states(element: Ptr, choice: str, keys: Ptr) -> str {
+    let values: Ptr = tree_values(element,keys,true)
+    if values.is_null() { return element_states(element,choice) }
+    let enabled: i32 = state_flag(values,1i64)
+    let focused: i32 = state_flag(values,2i64)
+    let expanded: i32 = state_flag(values,3i64)
+    if expanded < 0i32 { expanded = state_flag(values,4i64) }
+    if expanded < 0i32 && native_text(CFArrayGetValueAtIndex(values,0i64)) == "AXDisclosureTriangle" {
+        expanded = disclosure_state(element)
+    }
+    CFRelease(values)
+    render_states(enabled,focused,expanded,choice)
+}
+
 pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: str, location: str, mut walk: WalkState) -> str {
     let disclosure: bool = supports_disclosure(element, role, subrole)
     if role == "menuitem" && walk.view.surface != "" {
@@ -130,7 +165,9 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
     if !scrollable && !disclosure && role != "button" && role != "link" && role != "textfield" && !choice_role(role) && !(role == "group" && name != "") { return "" }
     if subrole == "AXSecureTextField" { return "" }
     let token: str = register_reference(element, name, role, location, mut walk)
-    if walk.plan.identity_only || walk.projection.format != "" { return token }
+    // Only serialized snapshots need this action list and state rendering.
+    // Search predicates and Cua projections collect their own evidence.
+    if !walk.plan.serialize { return token }
     if role == "group" && !disclosure { return ",\"ref_id\":\"${token}\",\"available_actions\":[]" }
     let actions: str = "\"Click\""
     if scrollable { actions = "\"Scroll\"" }
@@ -149,7 +186,7 @@ pub fn control_fields(element: Ptr, role: str, subrole: str, name: str, value: s
         if ax_flag(element, "AXEnabled") == 0i32 { return ",\"ref_id\":\"${token}\"" }
         return ",\"ref_id\":\"${token}\",\"available_actions\":[${actions}]"
     }
-    let flags: str = element_states(element, if choice_role(role) { value } else { "" })
+    let flags: str = snapshot_states(element, if choice_role(role) { value } else { "" }, walk.state_keys)
     let states: str = if flags == "[]" { "" } else { ",\"states\":${flags}" }
     ",\"ref_id\":\"${token}\",\"available_actions\":[${actions}]${states}"
 }
@@ -199,7 +236,7 @@ pub fn append_state(mut flags: str, name: str) {
     flags.push(quoted(name))
 }
 
-pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -> str {
+pub fn accessibility_flags(element: Ptr, subrole: str, value: str, walk: WalkState) -> str {
     let flags: str = ""
     if (!walk.focused.is_null() && CFEqual(element, walk.focused) != 0u8) || ax_flag(element, "AXFocused") == 1i32 { append_state(mut flags, "focused") }
     if ax_flag(element, "AXEnabled") == 0i32 { append_state(mut flags, "disabled") }
@@ -220,25 +257,69 @@ pub fn surface_states(element: Ptr, subrole: str, value: str, walk: WalkState) -
             }
         }
     }
-    if flags == "" { return "" }
-    ",\"states\":[${flags}]"
+    flags
+}
+
+// Each fallback is another native message. Its budget is what remains
+// after the preceding batch or scalar read.
+pub fn wait_attribute(element: Ptr, key: str, deadline: u64) -> str {
+    if !limit_ax_read(element,deadline) { return "" }
+    ax_text(element,key)
 }
 
 pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64) -> str {
-    walk.remaining = walk.remaining - 1u64
-    let values: Ptr = restore_values(element,walk.restore_keys)
-    let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
-    let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
+    let deadline: u64 = matches.state.deadline
+    let waiting: bool = matches.options.selection == "wait" && deadline != 0u64
+    if inventory_expired(deadline) || (waiting && !limit_ax_read(element,deadline)) {
+        walk.complete = false
+        walk.remaining = 0u64
+        return ""
+    }
+    let budget: u64 = if waiting { deadline } else { 0u64 }
+    let result: str = read_tree_node(element, depth, mut walk, mut matches, path, location, branch, raw, budget)
+    // A reference retained for the next request must not inherit this timeout.
+    if waiting { let _ = fd_ax_timeout(element,0.0) }
+    result
+}
+
+pub fn read_tree_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Matches, path: str, location: str, branch: Branch, raw: u64, deadline: u64) -> str {
+    // A timed Cua search spends its budget on matching rows. Ancestors
+    // supply context without consuming extra matches.
+    let filtering: bool = walk.projection.query != ""
+    walk.visited = walk.visited + 1u64
+    if !filtering { walk.remaining = walk.remaining - 1u64 }
+    // The structural batch includes children. Keep scalar reads at the
+    // projected depth limit until we know whether this node is indexed.
+    let at_limit: bool = walk.projection.format != "" && branch.indexed_depth >= walk.projection.limits.depth
+    // A depth boundary must not fetch children. When the provider refuses
+    // the larger group, preserve the original structure and row fallbacks.
+    let values: Ptr = Ptr.null()
+    if !at_limit {
+        if !walk.combined_keys.is_null() { values = tree_values(element,walk.combined_keys,false) }
+        if values.is_null() { values = tree_values(element,walk.structural_keys,false) }
+    }
+    let subrole: str = if values.is_null() { wait_attribute(element,"AXSubrole",deadline) } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
+    let native: str = if values.is_null() { wait_attribute(element,"AXRole",deadline) } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
-    let title: str = if values.is_null() { ax_text(element,"AXTitle") } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) }
-    let description: str = if !values.is_null() { optional_text(CFArrayGetValueAtIndex(values,3i64)) } else if title == "" || walk.projection.format != "" { ax_text(element, "AXDescription") } else { "" }
+    let title: str = if values.is_null() { wait_attribute(element,"AXTitle",deadline) } else { optional_text(CFArrayGetValueAtIndex(values,2i64)) }
+    let needs_description: bool = title == "" || walk.projection.format != "" || matches.options.selection == "wait"
+    let description: str = if !values.is_null() { optional_text(CFArrayGetValueAtIndex(values,3i64)) }
+        else if needs_description { wait_attribute(element,"AXDescription",deadline) } else { "" }
     let name: str = accessible_name(subrole, title, description)
     let value: str = ""
     if read_text_value(walk.plan,role,subrole,name) {
-        value = ax_text(element, "AXValue")
+        value = wait_attribute(element,"AXValue",deadline)
         if name == "" && role == "statictext" { name = value }
     }
-    if !walk.plan.identity_only && (choice_role(role) || role == "disclosure") { value = choice_value(element) }
+    if !walk.plan.identity_only && (choice_role(role) || role == "disclosure") && limit_ax_read(element,deadline) {
+        value = choice_value(element)
+    }
+    if inventory_expired(deadline) {
+        if !values.is_null() { CFRelease(values) }
+        walk.complete = false
+        walk.remaining = 0u64
+        return ""
+    }
     let projecting: bool = walk.projection.format != ""
     let render: bool = walk.plan.serialize
     let wrapper: bool = walk.plan.structural && layout_group(element, role, subrole, name)
@@ -247,8 +328,27 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     if !values.is_null() {
         let slot: Ptr = CFArrayGetValueAtIndex(values,4i64)
         if !slot.is_null() && CFGetTypeID(slot) == CFArrayGetTypeID() { children = CFRetain(slot) }
-        CFRelease(values)
     } else if walk.plan.structural { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    // WebKit can expose its window container before attaching its children.
+    // Recheck one empty container per ordinary snapshot, never a restore.
+    if walk.plan.serialize && !walk.checked_empty_group && raw == 1u64 && !stop &&
+       native == "AXGroup" && subrole == "" && name == "" && walk.view.surface == "" &&
+       (children.is_null() || CFArrayGetCount(children) == 0i64) {
+        walk.checked_empty_group = true
+        let end: u64 = matches.state.deadline
+        let now: u64 = monotonic_ms()
+        if end > now+50u64 {
+            pause_ms(50u64)
+            if limit_ax_read(element,end) {
+                let fresh: Ptr = ax_copy(element,"AXChildren",CFArrayGetTypeID())
+                let _ = fd_ax_timeout(element,0.0)
+                if !fresh.is_null() {
+                    if !children.is_null() { CFRelease(children) }
+                    children = fresh
+                }
+            }
+        }
+    }
     let truncated: bool = stop && !children.is_null() && CFArrayGetCount(children) > 0i64
     let passive: bool = (walk.view.skeleton == "true" || walk.view.surface != "") && role == "group" && !(walk.view.skeleton == "true" && truncated) && !supports_disclosure(element, role, subrole)
     let fields: str = if passive { "" } else { control_fields(element, role, subrole, name, value, location, mut walk) }
@@ -258,7 +358,6 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let next: Branch = branch
-    let filtering: bool = walk.projection.query != ""
     let prefix: TreePrefix = TreePrefix { rows: walk.projection.rows, markdown: walk.projection.markdown, count: walk.projection.count, hits: walk.projection.hits }
     if filtering {
         walk.projection.markdown = ""
@@ -266,11 +365,13 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     }
     if projecting {
         let identity: NodeIdentity = NodeIdentity { role: native, subrole: subrole, title: title, description: description }
-        next = project_element(mut walk.projection, branch, element, walk.id, fields, identity, name, value)
+        next = project_element(mut walk.projection, branch, element, walk.id, fields, identity, name, value, walk.metadata_keys, values)
     }
+    if !values.is_null() { CFRelease(values) }
     let indexed: bool = walk.projection.count > prefix.count
     if filtering && tree_match(walk.projection.markdown, walk.projection.query) {
         walk.projection.hits = walk.projection.hits + 1u64
+        walk.remaining = walk.remaining - 1u64
     }
     let emitted: bool = false
     let cut: bool = false
@@ -285,14 +386,17 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
             if rect != "null" { output.push(",\"bounds\":${rect}") }
         }
         output.push(fields)
-        if walk.view.surface != "" { output.push(surface_states(element, subrole, value, walk)) }
+        if walk.view.surface != "" {
+            let flags: str = accessibility_flags(element,subrole,value,walk)
+            if flags != "" { output.push(",\"states\":[${flags}]") }
+        }
     }
     let child_path: str = ""
     if matches.options.active {
         let id: str = walk.id
         let n: u64 = walk.refs
         let ref: str = if fields == "" { "" } else { "@${id}:e${n}" }
-        visit_match(mut matches, element, role, name, value, ref, path)
+        visit_match(mut matches, element, role, name, value, ref, path, subrole, description, walk)
         if matches.options.selection != "wait" && matches.options.selection != "count" {
             // Each branch owns its buffer, since growing a shared string can invalidate sibling paths.
             if path != "" { child_path.push(path); child_path.push(",") }
@@ -300,31 +404,44 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
         }
     }
     let boundary: bool = projecting && indexed && branch.indexed_depth >= walk.projection.limits.depth
-    if !walk.plan.structural && !boundary { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    if values.is_null() && !walk.plan.structural && !boundary && limit_ax_read(element,deadline) { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     if !children.is_null() {
         let total: i64 = CFArrayGetCount(children)
         if total > 0i64 && stop {
             // An explicit logical boundary is a complete result. An internal
             // resource limit must be visible to the caller, even on a wrapper.
             if walk.plan.structural && raw >= 50u64 && (wrapper || depth > 0u64) { cut = true }
-            if projecting || matches.options.selection == "wait" { walk.complete = false }
+            if projecting || matches.options.selection == "wait" || matches.state.property != "" { walk.complete = false }
             if render { output.push(",\"children_count\":${total}") }
         } else if total > 0i64 {
             let child_depth: u64 = if wrapper { depth } else { depth - 1u64 }
+            // Native containers reserve a small share for later siblings.
+            // Web content and linear query prefixes keep their traversal order.
+            let count: u64 = total.to_u64()
+            let held: u64 = 0u64
+            if projecting && walk.projection.limits.share_siblings && !next.web && count <= 16u64 {
+                held = if walk.remaining < count * 8u64 { walk.remaining } else { count * 8u64 }
+                walk.remaining = walk.remaining - held
+            }
             let index: i64 = 0i64
             while index < total {
+                if held > 0u64 {
+                    let extra: u64 = if index.to_u64() < held % count { 1u64 } else { 0u64 }
+                    walk.remaining = walk.remaining + held / count + extra
+                }
+                if projecting && monotonic_ms() >= walk.projection.deadline {
+                    walk.complete = false
+                    walk.pending = walk.pending + (total - index).to_u64()
+                    walk.projection.reason = "timeout"
+                    break
+                }
                 if walk.remaining == 0u64 {
                     cut = true
                     walk.complete = false
                     if projecting {
-                        let limit: u64 = walk.projection.limits.nodes
-                        walk.projection.reason = "Tree truncated at max_elements=${limit}"
+                        walk.pending = walk.pending + (total - index).to_u64()
+                        walk.projection.reason = "node_budget"
                     }
-                    break
-                }
-                if projecting && monotonic_ms() >= walk.projection.deadline {
-                    walk.complete = false
-                    walk.projection.reason = "Accessibility walk timed out"
                     break
                 }
                 let next_location: str = "${location}/${index}"
@@ -410,6 +527,7 @@ pub fn rooted_result(query: SnapshotQuery, live: References, session: str, persi
 }
 
 pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, expected: Ptr, restoring: bool, mut matches: Matches, mut refs: References) -> str {
+    if query.deadline != 0u64 { matches.state.deadline = query.deadline }
     let filter: FindOptions = matches.options
     let kind: str = query.view.surface
     let menu: bool = application_menu(kind)
@@ -420,17 +538,17 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         root = application_root(owner.pid, kind, mut read)
         branch = root
     } else {
-        let elements: Ptr = window_elements(owner.pid)
+        let elements: Ptr = timed_elements(owner.pid,query.deadline)
         if !elements.is_null() { let _ = CFAutorelease(elements) }
         root = unique_window(elements, owner.window)
         if root.is_null() { return observation_error(filter.active, "WINDOW_NOT_FOUND", "Cannot uniquely resolve the accessibility window") }
         if kind == "focused" {
             let app: Ptr = AXUIElementCreateApplication(owner.pid)
-            if app.is_null() { return observation_error(false, "APP_UNRESPONSIVE", "Cannot inspect focus") }
+            if app.is_null() { return observation_error(filter.active, "APP_UNRESPONSIVE", "Cannot inspect focus") }
             let focused: Ptr = surface_attr(app, "AXFocusedWindow", AXUIElementGetTypeID(), mut read)
             CFRelease(app)
             if read.status == 0i32 && (focused.is_null() || CFEqual(focused, root) == 0u8) {
-                return surface_problem("ELEMENT_NOT_FOUND", "No focused surface found", "")
+                return surface_problem(filter.active, "ELEMENT_NOT_FOUND", "No focused surface found", "")
             }
         }
         branch = window_branch(root, kind, mut read)
@@ -441,9 +559,9 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         if menu {
             let reason: str = if kind == "menu" { "No open menu" } else { "No menu bar found" }
             let hint: str = if kind == "menu" { "Open the menu, then take a fresh snapshot with --surface menu" } else { "Ensure the application exposes the menubar surface, then take a fresh snapshot with --surface menubar" }
-            return surface_problem("ELEMENT_NOT_FOUND", reason, ",\"suggestion\":\"${hint}\",\"details\":{\"complete\":true,\"kind\":\"surface_absent\",\"surface\":\"${kind}\"}")
+            return surface_problem(filter.active, "ELEMENT_NOT_FOUND", reason, ",\"suggestion\":\"${hint}\",\"details\":{\"complete\":true,\"kind\":\"surface_absent\",\"surface\":\"${kind}\"}")
         }
-        return surface_problem("ELEMENT_NOT_FOUND", "No open ${kind} in window ${window}", "")
+        return surface_problem(filter.active, "ELEMENT_NOT_FOUND", "No open ${kind} in window ${window}", "")
     }
     let selected: Ptr = scoped_element(branch, scope)
     if selected.is_null() || (!expected.is_null() && CFEqual(selected, expected) == 0u8) {
@@ -463,8 +581,9 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     refs.owner = owner
     refs.entries = CFArrayCreateMutable(Ptr.null(), 0i64, Ptr.null())
     refs.id = id
+    let started: u64 = monotonic_ms()
     let projection: TreeOutput = TreeOutput {
-        tokens: "", query: query.tree_query, limits: query.limits, deadline: monotonic_ms() + query.limits.timeout,
+        tokens: "", query: query.tree_query, limits: query.limits, deadline: started + query.limits.timeout,
         reason: "", observations: "", observed: 0u64, returned: 0u64, hits: 0u64,
         format: query.tree_format, count: 0u64, rows: "", markdown: "",
     }
@@ -480,14 +599,27 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
             CFRelease(process)
         }
     }
-    let keys: Ptr = if plan.identity_only { restore_attributes() } else { Ptr.null() }
+    let keys: Ptr = tree_attributes(false)
+    let state_keys: Ptr = if plan.serialize { tree_attributes(true) } else { Ptr.null() }
+    let metadata_keys: Ptr = if projection.format != "" && projection.format != "markdown" {
+        window_row_attributes()
+    } else { Ptr.null() }
+    let combined_keys: Ptr = combined_row_attributes(keys,metadata_keys)
     let walk: WalkState = WalkState {
-        restore_keys: keys, plan: plan, focused: focus, frame: frame,
+        checked_empty_group: false,
+        combined_keys: combined_keys,
+        metadata_keys: metadata_keys,
+        state_keys: state_keys,
+        structural_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
-        id: id, refs: 0u64, remaining: budget, complete: true,
+        id: id, refs: 0u64, visited: 0u64, pending: 0u64, remaining: budget, complete: true,
     }
     let tree: str = walk_node(selected, query.depth, mut walk, mut matches, "", scope, Branch { indexed_depth: 0u64, parent: "", depth: 0u64, role: "", web: false }, 0u64)
+    let elapsed: u64 = monotonic_ms() - started
     if !keys.is_null() { CFRelease(keys) }
+    if !state_keys.is_null() { CFRelease(state_keys) }
+    if !metadata_keys.is_null() { CFRelease(metadata_keys) }
+    if !combined_keys.is_null() { CFRelease(combined_keys) }
     CFRelease(selected)
     if !focus.is_null() { CFRelease(focus) }
     let current: WindowSelection = no_selection()
@@ -500,16 +632,20 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
         return observation_error(filter.active, "WINDOW_NOT_FOUND", "The target changed during capture")
     }
     if plan.identity_only { return "" }
+    if matches.state.property != "" { matches.complete = walk.complete; return "" }
     if filter.selection == "wait" {
         matches.complete = walk.complete
         return ""
     }
     if query.tree_format != "" {
+        // Restore the same traversal prefix without caching the query or labels.
+        if query.tree_query != "" { refs.limits.nodes = walk.visited }
         let revision: u64 = std.perf.now_ns() / 1000u64
         refs.revision = "${revision}"
         let tokens: str = walk.projection.tokens
         refs.tokens = "{${tokens}}"
-        return projected_tree(walk.projection, id, walk.complete, refs.revision)
+        let stats: WalkDiagnostics = WalkDiagnostics { include: query.walk_diagnostics, visited: walk.visited, pending: walk.pending, elapsed: elapsed }
+        return projected_tree(walk.projection, id, walk.complete, refs.revision, stats)
     }
     if filter.active { return find_envelope(matches, id, walk.complete) }
     let count: u64 = walk.refs
@@ -529,6 +665,7 @@ pub fn snapshot_result(query: SnapshotQuery, mut refs: References) -> str {
 }
 
 pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: References) -> str {
+    let command: str = if query.filter.active { "find" } else { "snapshot" }
     discard(mut refs)
     if AXIsProcessTrusted() == 0u8 { return observation_error(query.filter.active, "PERM_DENIED", "Accessibility permission required") }
     if application_menu(query.view.surface) {
@@ -537,16 +674,17 @@ pub fn poll_tree(query: SnapshotQuery, mut matches: Matches, mut refs: Reference
         let failure: str = surface_query(query.app, 0u32, mut read)
         if failure != "" {
             let error: str = member(failure, "error")
-            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":${error}}"
+            return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":${error}}"
         }
         return capture_tree(read.owner, query, query.scope, Ptr.null(), false, mut matches, mut refs)
     }
     let owner: WindowSelection = no_selection()
-    let inventory: str = scan_windows(query.app, true, query.window, mut owner)
+    let sink: InventorySink = text_inventory()
+    let inventory: str = collect_window_scope(query.app,true,query.window,WindowScope.Visible,query.deadline,mut owner,mut sink)
     if inventory == "" && query.view.surface != "" {
         let name: str = query.app
         let text: str = quoted("No running application matches '${name}'")
-        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"snapshot\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${text},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+        return "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"APP_NOT_FOUND\",\"message\":${text},\"suggestion\":\"Run 'list-apps' to see running applications, or launch the app first.\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
     }
     if inventory == "" { return observation_error(query.filter.active, "APP_NOT_FOUND", "No matching application") }
     if owner.matches == 0u64 { return observation_error(query.filter.active, "WINDOW_NOT_FOUND", "No matching window") }

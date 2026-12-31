@@ -41,6 +41,13 @@ class ActionABI(unittest.TestCase):
                 self.assertEqual(rows[0]["error"]["code"],"SNAPSHOT_NOT_FOUND")
 
     def test_form(self) -> None:
+        self.check_form(False)
+
+    def test_agent_run(self) -> None:
+        self.env.update(AGENT_DESKTOP_HOME=str(self.stage),DO_NOT_TRACK="1")
+        self.check_form(True)
+
+    def check_form(self, managed: bool) -> None:
         app = "FerroActionForm"
         bundle = build_fixture(app,"tests/fixtures/Browser.swift")
         for header, library in [(PIN, REFERENCE), (ROOT/"embedded", LIBRARY)]:
@@ -52,6 +59,9 @@ class ActionABI(unittest.TestCase):
                 try:
                     self.assertEqual(read_event(fixture),"fixture://catalog/ active=false")
                     cli = REFERENCE.parent/"agent-desktop" if library==REFERENCE else BUILD/"ferro-desktop"
+                    if managed:
+                        self.session = json.loads(subprocess.check_output(
+                            [cli,"session","start"],env=self.env,timeout=10))["data"]["session_id"]
                     prefix = [str(cli),"--session",self.session]
                     for _ in range(35):
                         snap = subprocess.check_output([*prefix,"snapshot","--app",app],env=self.env,timeout=10)

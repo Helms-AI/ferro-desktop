@@ -1,6 +1,14 @@
 namespace desktop;
 
+pub struct StateFilter {
+    pub required: u64,
+    pub excluded: u64,
+    pub error: str,
+    pub supplied: bool,
+}
+
 pub struct FindOptions {
+    pub predicates: StateFilter,
     pub active: bool,
     pub role: str,
     pub name: str,
@@ -16,7 +24,7 @@ pub struct FindOptions {
 }
 
 pub fn no_filter() -> FindOptions {
-    FindOptions { active: false, role: "", name: "", text: "", value: "", description: "", native_id: "", exact: false, selection: "", nth: 0u64, limit: 50u64, limited: false }
+    FindOptions { predicates:StateFilter { required:0u64,excluded:0u64,error:"",supplied:false }, active: false, role: "", name: "", text: "", value: "", description: "", native_id: "", exact: false, selection: "", nth: 0u64, limit: 50u64, limited: false }
 }
 
 pub fn find_flag(key: str) -> bool {
@@ -47,7 +55,16 @@ pub fn find_option(mut filter: FindOptions, key: str, value: str) -> bool {
     true
 }
 
+pub struct StateObservation {
+    pub element: Ptr,
+    pub property: str,
+    pub deadline: u64,
+    pub matched: bool,
+    pub value: bool,
+}
+
 pub struct Matches {
+    pub state: StateObservation,
     pub options: FindOptions,
     pub total: u64,
     pub rows: str,
@@ -57,7 +74,8 @@ pub struct Matches {
 }
 
 pub fn new_matches(options: FindOptions) -> Matches {
-    Matches { options: options, total: 0u64, rows: "", complete: false, first_role: "null", first_ref: "null" }
+    let state: StateObservation = StateObservation { element:Ptr.null(),property:"",deadline:0u64,matched:false,value:false }
+    Matches { state:state, options: options, total: 0u64, rows: "", complete: false, first_role: "null", first_ref: "null" }
 }
 
 pub fn find_envelope(matches: Matches, id: str, complete: bool) -> str {
@@ -82,7 +100,7 @@ pub fn find_properties(scope: str) -> str {
     let text: str = "{\"type\":\"string\"}"
     let flag: str = "{\"type\":\"boolean\"}"
     let number: str = "{\"type\":\"integer\",\"minimum\":0}"
-    "{\"app\":${text},${scope}\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
+    "{\"app\":${text},${scope}\"states\":{\"type\":\"array\",\"items\":{ \"type\":\"string\"},\"description\":\"Filter by state token (repeatable); append =true or =false\"},\"role\":${text},\"name\":${text},\"text\":${text},\"value\":${text},\"description\":${text},\"native_id\":${text},\"exact\":${flag},\"count\":${flag},\"first\":${flag},\"last\":${flag},\"limit\":${number},\"nth\":${number}}"
 }
 
 pub fn select_match(mut matches: Matches) -> bool {

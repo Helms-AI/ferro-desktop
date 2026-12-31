@@ -112,11 +112,15 @@ class Firefox(unittest.TestCase):
                 self.wait_title(expected)
                 self.assertEqual(x11("getwindowfocus"),guard)
                 self.assertEqual(x11("getmouselocation","--shell"),pointer)
-        if binary == "./ferro-desktop":
-            locked = named(root,"Locked")
-            self.assertIn("ref_id",locked)
-            denied = subprocess.run([*prefix,"click",locked["ref_id"]],stdout=subprocess.PIPE,timeout=10)
-            self.assertEqual(json.loads(denied.stdout)["error"]["code"],"ELEMENT_DISABLED")
+        locked = named(root,"Locked")
+        self.assertIn("ref_id",locked)
+        started = time.monotonic()
+        denied = subprocess.run([*prefix,"click",locked["ref_id"]],stdout=subprocess.PIPE,timeout=10)
+        self.assertEqual(denied.returncode,1)
+        error = json.loads(denied.stdout)["error"]
+        self.assertEqual(error["code"],"TIMEOUT")
+        self.assertEqual(error["disposition"]["delivery"],"not_delivered")
+        self.assertGreaterEqual(time.monotonic()-started,4.8)
         if role == "link":
             search = subprocess.run([*prefix,"find",*scope,"--role","link","--name",name,"--exact","--first"],capture_output=True,timeout=12)
             self.assertEqual(search.returncode,0,search.stdout[:240])

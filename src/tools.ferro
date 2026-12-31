@@ -4,24 +4,40 @@ pub fn observation_schema(name: str, description: str, properties: str) -> str {
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${properties},\"additionalProperties\":false,\"oneOf\":[{\"required\":[\"app\"]},{\"required\":[\"root\"]}],\"dependencies\":{\"window_id\":[\"app\"]}}}"
 }
 
-pub fn cua_read_tools() -> str {
-    let windows_tool: str = cua_window_schema()
+pub fn cua_read_tools(legacy: bool) -> str {
+    let windows_tool: str = cua_window_schema(legacy)
     let apps_tool: str = cua_app_schema()
     let metadata: str = metadata_schema()
     "${windows_tool},${apps_tool},${metadata}"
 }
 
-pub fn cua_read_catalog() -> str {
-    let tools: str = cua_read_tools()
-    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools}]}"
+pub fn cua_embedded_catalog() -> str {
+    let listing: str = list_sessions_schema()
+    let status: str = get_session_schema()
+    let tools: str = cua_read_tools(true)
+    let activation: str = foreground_schema()
+    let placement: str = placement_schema()
+    "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${tools},${placement},${activation},${listing},${status}]}"
 }
 
 pub fn tool_catalog(legacy: bool) -> str {
-    let read_tools: str = cua_read_tools()
+    let read_tools: str = cua_read_tools(legacy)
     let frame: str = frame_schema()
     let actions: str = token_catalog()
-    let cua: str = "${read_tools},${frame},${actions}"
-    if legacy { return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua}]}" }
+    let portable_clipboard: str = cua_clipboard_schemas()
+    let placement: str = placement_schema()
+    let foreground: str = foreground_schema()
+    let cua: str = "${read_tools},${frame},${actions},${portable_clipboard},${placement},${foreground}"
+    let config: str = config_schema()
+    let permissions_tool: str = permission_probe_schema()
+    if legacy {
+        let update: str = config_update_schema()
+        let lifecycle: str = mcp_session_catalog()
+        let prepare: str = browser_prepare_schema()
+        let state: str = browser_state_schema()
+        let browser: str = "${prepare},${state}"
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config},${update},${browser}]}" }
+    let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
     let permissions: str = tool_schema("desktop_permissions", "Check macOS permissions without prompting", "{}", false)
@@ -29,36 +45,101 @@ pub fn tool_catalog(legacy: bool) -> str {
     let mouse: str = "{\"name\":\"desktop_mouse_move\",\"description\":\"Glide the physical pointer with a visible screen glow. User movement interrupts delivery. Requires --headed mcp. Prefer accessible refs.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"xy\":{\"type\":\"string\",\"description\":\"Global point X,Y from the primary display top left\"}},\"required\":[\"xy\"],\"additionalProperties\":false}}"
     let displays: str = tool_schema("desktop_list_displays", "List active display IDs, point bounds and backing scales", "{}", false)
     let surfaces: str = tool_schema("desktop_list_surfaces", "List open accessibility menus, alerts, sheets and popovers for one application", "{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"}}", false)
-    let apps: str = tool_schema("desktop_list_apps", "List running applications", "{\"app\":{\"type\":\"string\"}}", false)
-    let windows: str = tool_schema("desktop_list_windows", "List visible windows for one app", "{\"app\":{\"type\":\"string\"}}", true)
+    let apps: str = app_list_schema()
+    let focus_window: str = focus_window_schema()
+    let minimize: str = state_schema("minimize","Minimize application window")
+    let restore: str = state_schema("restore","Restore minimized or maximized window")
+    let maximize: str = state_schema("maximize","Maximize or zoom application window")
+    let geometry: str = "{\"description\":\"Resize application window using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"height\":{\"description\":\"New window height in pixels\",\"type\":\"number\"},\"width\":{\"description\":\"New window width in pixels\",\"type\":\"number\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"}},\"required\":[\"width\",\"height\"],\"type\":\"object\"},\"name\":\"desktop_resize_window\"},{\"description\":\"Move application window to new position using macOS Accessibility\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"},\"x\":{\"description\":\"New window X position; write a negative value with = (--x=-100)\",\"type\":\"number\"},\"y\":{\"description\":\"New window Y position; write a negative value with = (--y=-100)\",\"type\":\"number\"}},\"required\":[\"x\",\"y\"],\"type\":\"object\"},\"name\":\"desktop_move_window\"}"
+    let windows: str = window_list_schema()
     let wait: str = wait_schema()
     let find: str = find_schema()
     let capture: str = tool_schema("desktop_screenshot", "Capture a window or display as PNG. Omitting all selectors captures the primary display.", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"output_path\":{\"type\":\"string\"},\"screen\":{\"type\":\"integer\"}}", false)
-    let snapshot: str = observation_schema("desktop_snapshot", "Read an application menu or window accessibility tree", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"surface\":{\"type\":\"string\",\"enum\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]},\"interactive_only\":{\"type\":\"boolean\"},\"compact\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50}}")
-    let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session")
+    let snapshot: str = observation_schema("desktop_snapshot", "Read an application menu or window accessibility tree", "{\"app\":{\"type\":\"string\"},\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Observation deadline in milliseconds (default 3000; raise for slow Chromium settles)\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"surface\":{\"type\":\"string\",\"enum\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]},\"interactive_only\":{\"type\":\"boolean\"},\"compact\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50}}")
+    let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session. Use property url for a live link destination without navigation or text-styles for the first 4096 UTF-16 units of formatted text.")
     let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
-    let clear: str = control_schema("desktop_clear", "Clear and verify a text field")
+    let clear: str = timed_ref_schema("desktop_clear", "Clear and verify a text field")
     let directional: str = directional_schema()
     let scroll: str = timed_ref_schema("desktop_scroll_to", "Reveal an accessible control and verify its visible bounds without wheel input")
     let expand: str = timed_ref_schema("desktop_expand", "Expand an accessible disclosure and verify its state")
     let collapse: str = timed_ref_schema("desktop_collapse", "Collapse an accessible disclosure and verify its state")
-    let check: str = control_schema("desktop_check", "Check a checkbox or switch if needed and verify its state")
-    let uncheck: str = control_schema("desktop_uncheck", "Uncheck a checkbox or switch if needed and verify its state")
-    let toggle: str = control_schema("desktop_toggle", "Press a checkbox or switch once and verify the change")
-    let click: str = control_schema("desktop_click", "Press a button or link using accessibility without physical input")
-    let focus: str = control_schema("desktop_focus", "Set accessibility focus and verify it")
+    let check: str = timed_ref_schema("desktop_check", "Check a checkbox or switch if needed and verify its state")
+    let uncheck: str = timed_ref_schema("desktop_uncheck", "Uncheck a checkbox or switch if needed and verify its state")
+    let toggle: str = timed_ref_schema("desktop_toggle", "Press a checkbox or switch once and verify the change")
+    let click: str = timed_ref_schema("desktop_click", "Press a button or link using accessibility without physical input")
+    let focus: str = timed_ref_schema("desktop_focus", "Set accessibility focus and verify it")
     let set_value: str = set_value_schema()
-    "{\"tools\":[${version},${health},${permissions},${apps},${surfaces},${windows},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${cua}]}"
+    let lifecycle: str = agent_lifecycle_catalog()
+    let hover: str = hover_schema()
+    let drag: str = drag_schema()
+    let wheel: str = mouse_wheel_schema()
+    let physical_click: str = pointer_schema("desktop_mouse_click")
+    let press_down: str = key_hold_schema("desktop_key_down")
+    let press_up: str = key_hold_schema("desktop_key_up")
+    let down: str = pointer_schema("desktop_mouse_down")
+    let up: str = pointer_schema("desktop_mouse_up")
+    let notifications: str = notification_catalog()
+    let dismiss: str = dismiss_schema()
+    let bulk: str = bulk_notification_schema()
+    let notification_action: str = notification_action_schema()
+    "{\"tools\":[${version},${health},${lifecycle},${hover},${drag},${wheel},${physical_click},${press_down},${press_up},${down},${up},${notifications},${notification_action},${dismiss},${bulk},${permissions},${permissions_tool},${config},${apps},${surfaces},${windows},${geometry},${focus_window},${minimize},${maximize},${restore},${displays},${mouse},${highlight_tool},${capture},${snapshot},${find},${wait},${get},${state},${clear},${directional},${scroll},${expand},${collapse},${check},${uncheck},${toggle},${click},${focus},${set_value},${clipboard},${cua}]}"
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    if request.legacy {
+        let result: str = legacy_request(request,params,mut refs)
+        let _ = sweep_browsers(refs,false)
+        return result
+    }
+    let tool: str = decode_target(member(params,"name"))
+    if lifecycle_tool(tool) { return agent_lifecycle_call(request,tool,member(params,"arguments")) }
+    if request.session.len() >= 9u64 && fragment(request.session,0u64,5u64) == "run-s" {
+        return agent_run_tool(request,params,mut refs)
+    }
+    dispatch_tool(request,params,mut refs)
+}
+
+pub fn dispatch_tool(request: RequestContext, params: str, mut refs: References) -> str {
+    scoped_tool(request,params,mut refs,new_agent_trace(request.session,""))
+}
+
+pub fn scoped_tool(request: RequestContext, params: str, mut refs: References, trace: AgentTrace) -> str {
     let name: str = member(params, "name")
+    if name == "\"get_config\"" { return rpc_result(request,inventory_wire(config_read(member(params,"arguments")))) }
+    if name == "\"check_permissions\"" {
+        return rpc_result(request,inventory_wire(permission_probe(member(params,"arguments"))))
+    }
     if name == "\"list_windows\"" { return cua_mcp(request, params, "list_windows", mut refs) }
     if name == "\"list_apps\"" { return cua_mcp(request, params, "list_apps", mut refs) }
     if name == "\"get_desktop_state\"" { return cua_mcp(request, params, "get_desktop_state", mut refs) }
     if name == "\"get_window_state\"" { return cua_mcp(request, params, "get_window_state", mut refs) }
-    if name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
+    if name == "\"bring_to_front\"" || name == "\"set_window_frame\"" || name == "\"click\"" || name == "\"set_value\"" { return cua_mcp(request, params, decode_target(name), mut refs) }
+    if name == "\"clipboard_read\"" || name == "\"clipboard_write\"" {
+        let raw: str = member(params, "arguments")
+        return rpc_result(request, inventory_wire(cua_clipboard(decode_target(name), if raw == "" { "{}" } else { raw })))
+    }
     if request.legacy { return rpc_error(request.id, 32602u32, "Unknown tool") }
+    if decode_target(name) == "desktop_hover" { return hover_call(request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_drag" { return drag_call(request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_mouse_wheel" { return wheel_call(request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_mouse_click" { return pointer_call("mouse-click",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_key_down" { return key_hold_call("key-down",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_key_up" { return key_hold_call("key-up",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_mouse_down" { return pointer_call("mouse-down",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_mouse_up" { return pointer_call("mouse-up",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_list_notifications" { return notification_call(request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_dismiss_all_notifications" { return bulk_notification_call(request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_dismiss_notification" { return notification_action_call("dismiss-notification",request,member(params,"arguments")) }
+    if decode_target(name) == "desktop_notification_action" { return notification_action_call("notification-action",request,member(params,"arguments")) }
+    if name == "\"desktop_clipboard_get\"" || name == "\"desktop_clipboard_set\"" || name == "\"desktop_clipboard_clear\"" {
+        let command: str = if name == "\"desktop_clipboard_get\"" { "clipboard-get" } else if name == "\"desktop_clipboard_set\"" { "clipboard-set" } else { "clipboard-clear" }
+        let args: str = member(params, "arguments")
+        let input: ClipboardRequest = ClipboardRequest { text: "", include_text: false, format: "text", output: "" }
+        if !parse_clipboard(command, if args == "" { "{}" } else { args }, mut input) {
+            return rpc_error(request.id, 32602u32, "Invalid clipboard arguments")
+        }
+        return tool_result(request, clipboard_report(command, input, request.session))
+    }
     if name == "\"desktop_highlight\"" { return highlight_call(request, member(params,"arguments"), refs) }
     if name == "\"desktop_mouse_move\"" { return mouse_call(request, member(params, "arguments")) }
     if name == "\"desktop_screenshot\"" { return screenshot_mcp(request, member(params, "arguments")) }
@@ -67,12 +148,25 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if !parse_wait(member(params, "arguments"), mut q) { return rpc_error(request.id, 32602u32, "Invalid wait arguments") }
         return tool_result(request, wait_result(q, mut refs, request.session, request.session != ""))
     }
+    if name == "\"desktop_focus_window\"" {
+        let args: str = member(params,"arguments")
+        return tool_result(request,focus_request(if args == "" { "{}" } else { args }))
+    }
+    if name == "\"desktop_minimize\"" || name == "\"desktop_maximize\"" || name == "\"desktop_restore\"" {
+        let action: str = fragment(name,9u64,name.len()-1u64)
+        let args: str = member(params,"arguments")
+        return tool_result(request,agent_placement(action,if args == "" { "{}" } else { args }))
+    }
+    if name == "\"desktop_move_window\"" || name == "\"desktop_resize_window\"" {
+        let command: str = if name == "\"desktop_move_window\"" { "move-window" } else { "resize-window" }
+        return tool_result(request,agent_placement(command,member(params,"arguments")))
+    }
     if name == "\"desktop_scroll\"" { return scroll_call(request,member(params,"arguments"),refs) }
     let command: str = control_command(name)
     if command != "" {
-        let args: ControlArgs = ControlArgs { token: "", value: "", has_value: false }
+        let args: ControlArgs = control_args("","")
         if !parse_control(command, member(params, "arguments"), mut args) { return rpc_error(request.id, 32602u32, "Invalid control arguments") }
-        return tool_result(request, dispatch_ref(request.session, refs, command, args.token, args.value))
+        return tool_result(request, dispatch_run_ref(request.session,refs,command,args,trace))
     }
     if name == "\"desktop_snapshot\"" || name == "\"desktop_find\"" {
         let target: SnapshotQuery = default_query()
@@ -86,14 +180,18 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if fields != "" && fields != "null" && (fields.byte(0u64) != 123u8 || whitespace(fields, 1u64) != fields.len() - 1u64) {
             return rpc_error(request.id, 32602u32, "Expected empty status arguments")
         }
-        return tool_result(request, status_envelope(request.session, request.session == "", refs))
+        return tool_result(request, scoped_status(request.session,trace.id,trace.segment != "",request.session == "",refs))
     }
     let surfaces_requested: bool = name == "\"desktop_list_surfaces\""
     let operation: Operation = Operation.Version
     if name == "\"desktop_permissions\"" { operation = Operation.Permissions }
     else if name == "\"desktop_list_displays\"" { operation = Operation.ListDisplays }
-    else if name == "\"desktop_list_apps\"" { operation = Operation.ListApps }
-    else if name == "\"desktop_list_windows\"" { operation = Operation.ListWindows }
+    else if name == "\"desktop_list_apps\"" || name == "\"desktop_list_windows\"" {
+        let command: str = if name == "\"desktop_list_apps\"" { "list-apps" } else { "list-windows" }
+        let inventory: InventoryRequest = inventory_defaults()
+        if !inventory_options(member(params,"arguments"),mut inventory) { return rpc_error(request.id,32602u32,"Invalid inventory arguments") }
+        return tool_result(request,listing_result(command,inventory))
+    }
     else if !surfaces_requested && name != "\"desktop_version\"" { return rpc_error(request.id, 32602u32, "Unknown tool") }
     let args: str = member(params, "arguments")
     let query: str = ""
@@ -103,28 +201,95 @@ pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> 
         if first != args.len() - 1u64 {
             let app: str = member(args, "app")
             let start: u64 = whitespace(args, whitespace(args, string_end(args, first)) + 1u64)
-            if (!surfaces_requested && name != "\"desktop_list_apps\"" && name != "\"desktop_list_windows\"") || app.len() < 2u64 || app.byte(0u64) != 34u8 || whitespace(args, start + app.len()) != args.len() - 1u64 {
+            if !surfaces_requested || app.len() < 2u64 || app.byte(0u64) != 34u8 || whitespace(args, start + app.len()) != args.len() - 1u64 {
                 return rpc_error(request.id, 32602u32, "Invalid arguments")
             }
             query = decode_target(app)
             if query == "" { return rpc_error(request.id, 32602u32, "Invalid app filter") }
         }
     }
-    if name == "\"desktop_list_windows\"" && query == "" { return rpc_error(request.id, 32602u32, "App required") }
     if surfaces_requested { return tool_result(request, surface_report(query)) }
     tool_result(request, operation_result(operation, query))
 }
 
-pub fn dispatch_ref(session: str, refs: References, command: str, token: str, value: str) -> str {
+pub fn dispatch_ref(session: str, refs: References, command: str, args: ControlArgs) -> str {
+    dispatch_run_ref(session,refs,command,args,new_agent_trace("",command))
+}
+
+pub fn dispatch_run_ref(session: str, refs: References, command: str, args: ControlArgs, trace: AgentTrace) -> str {
+    let token: str = args.token
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if session != "" && fragment(token, 0u64, prefix.len()) != prefix {
-        return cached_action(command, token, value, session)
+        return cached_action_in_run(command,args,session,trace)
     }
-    control_result(refs, command, token, value)
+    control_result(refs, command, args)
 }
 
 pub fn find_schema() -> str {
-    let props: str = find_properties("\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},")
-    observation_schema("desktop_find", "Find controls and text in one application window", props)
+    let props: str = find_properties("\"surface\":{\"type\":\"string\",\"enum\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]},\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Traversal deadline in milliseconds (default 5000; raise for a large tree such as a shell file dialog)\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},")
+    observation_schema("desktop_find", "Find controls and text in an application window or menu", props)
+}
+
+pub fn state_schema(action: str, description: str) -> str {
+    let properties: str = "{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"window_id\":{\"description\":\"Scope to a single window ID (from list-windows)\",\"type\":\"string\"}}"
+    "{\"name\":\"desktop_${action}\",\"description\":\"agent-desktop ${action}: ${description}\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":${properties},\"type\":\"object\"}}"
+}
+
+pub fn connection_label() -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let id: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+    let implicit: str = "mcp-${id}"
+    objc_autoreleasePoolPop(pool)
+    implicit
+}
+
+pub fn legacy_tool(tool: str) -> bool {
+    tool == "get_browser_state" || tool == "browser_prepare" || tool == "set_config" || tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
+        tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
+}
+
+pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, binding: StdioBinding, mut refs: References) -> str {
+    let sessions: StdioSessions = refs.sessions
+    let config: DriverConfig = driver_config()
+    if binding.dimension != "" { config.maximum = decimal_digits(binding.dimension) }
+    if tool == "get_browser_state" {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let result: str = private_browser_state(raw,binding.generation,refs)
+        objc_autoreleasePoolPop(pool)
+        return rpc_result(request,result)
+    }
+    if tool == "browser_prepare" {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let result: str = launch_private_browser(raw,binding.generation,mut refs)
+        objc_autoreleasePoolPop(pool)
+        return rpc_result(request,result)
+    }
+    if tool == "set_config" { return update_driver_config(request,raw,binding,sessions.db,config) }
+    if tool == "get_config" { return rpc_result(request,inventory_wire(config_report(raw,config,false,"Driver configuration"))) }
+    if tool == "get_window_state" && binding.generation == "" {
+        return cua_scoped_request(request,params,tool,request.session,true,config,mut refs)
+    }
+    if tool == "list_windows" { return rpc_result(request,inventory_wire(discover_windows(session_payload(raw)))) }
+    if tool == "check_permissions" { return rpc_result(request,inventory_wire(permission_probe(raw))) }
+    if tool == "set_window_frame" {
+        let missing: str = missing_frame_field(raw)
+        if missing != "" {
+            let detail: str = "missing field `${missing}`"
+            let data: str = "{\"code\":\"invalid_arguments\",\"detail\":\"${detail}\",\"tool\":\"set_window_frame\"}"
+            let error: DiscoveryResult = DiscoveryResult { content:"set_window_frame: invalid arguments: ${detail}",structured:data,failed:true }
+            return rpc_result(request,inventory_wire(error))
+        }
+    }
+    if binding.generation == "" || (tool != "get_window_state" && tool != "click" && tool != "set_value") { return dispatch_tool(request,params,mut refs) }
+    // A fresh generation never falls back to a previous token cache.
+    let private_refs: References = empty_refs()
+    private_refs.history = sessions.db
+    private_refs.text_only = refs.text_only
+    private_refs.use_capture_tool = refs.use_capture_tool
+    let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,config,mut private_refs)
+    // Keep only the bounded snapshot history between calls. Re-resolve native
+    // elements against the current session generation on every action.
+    discard(mut private_refs)
+    reply
 }

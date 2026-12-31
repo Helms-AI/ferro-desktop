@@ -1,0 +1,37 @@
+namespace desktop;
+
+pub fn pointer_decimal(value: str) -> str { screen_number(placement_number(value)) }
+
+pub fn pointer_result(command: str, headed: bool, input: PointerRequest) -> str {
+    if !headed { return reference_error(command,"POLICY_DENIED","Physical input requires --headed") }
+    if command == "mouse-click" {
+        if input.clicks == 0u32 || input.clicks > 100u32 {
+            return reference_error(command,"INVALID_ARGS","Mouse click count must be between 1 and 100")
+        }
+        let x: str = screen_number(input.point.x)
+        let y: str = screen_number(input.point.y)
+        let count: u32 = input.clicks
+        return pointer_at_point(command,input,"\"x\":${x},\"y\":${y},\"count\":${count}")
+    }
+    reference_error(command,"ACTION_NOT_SUPPORTED","${command} is unavailable in stateless mode. Use an atomic click or drag.")
+}
+
+pub fn pointer_call(command: str, request: RequestContext, args: str) -> str {
+    let input: PointerRequest = default_pointer()
+    if !pointer_options(args,command == "mouse-click",mut input) { return rpc_error(request.id,32602u32,"Expected xy, an optional button and distinct modifiers") }
+    tool_result(request,pointer_result(command,request.headed,input))
+}
+
+pub fn pointer_cli(command: str, start: u64, end: u64, headed: bool) -> str {
+    let invalid: str = reference_error(command,"INVALID_ARGS","Expected --xy X,Y, an optional button and distinct modifiers")
+    let fields: str = pointer_fields(command,start,end)
+    if fields == "" { return invalid }
+    let input: PointerRequest = default_pointer()
+    if command == "mouse-wheel" {
+        let wheel: WheelOptions = new_wheel()
+        if !read_wheel(fields,mut wheel) { return reference_error(command,"INVALID_ARGS","Expected --x and --y with optional line deltas and modifiers") }
+        return wheel_result(wheel,headed)
+    }
+    if !pointer_options(fields,command == "mouse-click",mut input) { return invalid }
+    pointer_result(command,headed,input)
+}

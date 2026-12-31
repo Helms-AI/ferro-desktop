@@ -1,19 +1,9 @@
 namespace desktop;
 
-pub struct WindowQuery {
-    pub pid: u64,
-    pub app: str,
-    pub visible_only: bool,
-}
-
-pub struct DiscoveryResult {
-    pub content: str,
-    pub structured: str,
-    pub failed: bool,
-}
-
-pub fn cua_window_schema() -> str {
+pub fn cua_window_schema(legacy: bool) -> str {
     let fields: str = "{\"pid\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":4294967295},\"app\":{\"type\":\"string\"},\"on_screen_only\":{\"type\":\"boolean\"}}"
+    // The direct legacy profile and text-only profile advertise the pinned wire contract.
+    if legacy { fields = "{\"app\":{\"description\":\"Only windows of apps with a name that contains this text (case-insensitive), or whose bundle id equals it. On macOS an app answers to its shown, possibly localized name and to its bundle's own name, so `Calculator` matches on every system language. Prefer this or `pid` over an unfiltered call, which returns every window on the host.\",\"type\":\"string\"},\"on_screen_only\":{\"description\":\"Drop windows not on the current Space.\",\"type\":\"boolean\"},\"pid\":{\"description\":\"Only this pid's windows, on every layer.\",\"type\":\"integer\"},\"session\":{\"description\":\"For multi-call work, prefer a short public session label and repeat it on every call that accepts it.\",\"type\":\"string\"}}" }
     discovery_schema("list_windows", "List macOS windows with numeric IDs. Filter by PID or app to limit disclosure. Includes off-screen windows by default.", fields, "window.list")
 }
 
@@ -26,41 +16,6 @@ pub fn discovery_schema(name: str, description: str, fields: str, capability: st
     let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}"
     let risk: str = "{\"class\":\"r2\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
     "{\"name\":\"${name}\",\"description\":\"${description}\",\"inputSchema\":{\"type\":\"object\",\"properties\":${fields},\"additionalProperties\":false},\"annotations\":${annotations},\"capabilities\":[\"${capability}\"],\"risk\":${risk}}"
-}
-
-pub fn parse_window_query(raw: str, mut query: WindowQuery) -> bool {
-    let start: u64 = whitespace(raw, 0u64)
-    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
-    let end: u64 = value_end(raw, start, 0u64)
-    if whitespace(raw, end) != raw.len() { return false }
-    let pos: u64 = whitespace(raw, start + 1u64)
-    let has_visible: bool = false
-    while pos < end - 1u64 {
-        let key_end: u64 = string_end(raw, pos)
-        let key: str = decode_target(fragment(raw, pos, key_end))
-        let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
-        let stop: u64 = value_end(raw, first, 0u64)
-        let value: str = fragment(raw, first, stop)
-        if key == "pid" && query.pid == 0u64 {
-            if value.len() > 10u64 || digits_end(value, 0u64) != value.len() { return false }
-            query.pid = decimal_digits(value)
-            if query.pid == 0u64 || query.pid > 4294967295u64 { return false }
-        } else if key == "app" && query.app == "" && raw.byte(first) == 34u8 {
-            let app: str = decode_target(value)
-            let left: u64 = whitespace(app, 0u64)
-            let right: u64 = app.len()
-            while right > left && whitespace(app, right - 1u64) == right { right = right - 1u64 }
-            query.app = fragment(app, left, right)
-            if query.app == "" { return false }
-        } else if key == "on_screen_only" && !has_visible && (value == "true" || value == "false") {
-            query.visible_only = value == "true"
-            has_visible = true
-        } else { return false }
-        pos = whitespace(raw, stop)
-        if pos == end - 1u64 { break }
-        pos = whitespace(raw, pos + 1u64)
-    }
-    true
 }
 
 pub fn discovery_failure(tool: str, code: str, detail: str) -> DiscoveryResult {
@@ -81,37 +36,7 @@ pub fn is_inventory(name: str) -> bool {
 }
 
 pub fn metadata_schema() -> str {
-    let fields: str = "{\"metadata_only\":{\"type\":\"string\",\"enum\":[\"display\",\"pointer\"]},\"session\":{\"type\":\"string\"}}"
-    let schema: str = "{\"type\":\"object\",\"properties\":${fields},\"required\":[\"metadata_only\"],\"additionalProperties\":false}"
-    let annotations: str = "{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}"
-    let risk: str = "{\"class\":\"r3\",\"enforcement\":\"metadata_only\",\"operation_sensitive\":true,\"version\":\"1\"}"
-    "{\"name\":\"get_desktop_state\",\"description\":\"Read main display dimensions or pointer coordinates in points without image capture.\",\"inputSchema\":${schema},\"annotations\":${annotations},\"capabilities\":[\"screen.dimensions\",\"screen.cursor.position\"],\"risk\":${risk}}"
-}
-
-pub struct MetadataQuery { pub mode: str, pub label: bool }
-
-pub fn parse_metadata(raw: str, desktop_state: bool, mut query: MetadataQuery) -> bool {
-    let start: u64 = whitespace(raw, 0u64)
-    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
-    let end: u64 = value_end(raw, start, 0u64)
-    if end > raw.len() || whitespace(raw, end) != raw.len() { return false }
-    let pos: u64 = whitespace(raw, start + 1u64)
-    while pos < end - 1u64 {
-        let key_end: u64 = string_end(raw, pos)
-        let key: str = decode_target(fragment(raw, pos, key_end))
-        let first: u64 = whitespace(raw, whitespace(raw, key_end) + 1u64)
-        if raw.byte(first) != 34u8 { return false }
-        let stop: u64 = string_end(raw, first)
-        if key == "session" && !query.label { query.label = true }
-        else if desktop_state && key == "metadata_only" && query.mode == "" {
-            query.mode = decode_target(fragment(raw, first, stop))
-            if query.mode != "display" && query.mode != "pointer" { return false }
-        } else { return false }
-        pos = whitespace(raw, stop)
-        if pos == end - 1u64 { break }
-        pos = whitespace(raw, pos + 1u64)
-    }
-    !desktop_state || query.mode != ""
+    desktop_metadata_schema("Read main display dimensions or pointer coordinates in points without image capture.")
 }
 
 pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
@@ -130,26 +55,45 @@ pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
     native_app_inventory()
 }
 
+// Explicitly opt in only at the standalone process boundary. Embedded
+// callers and the packed preview loop retain in-process capture.
+pub fn serve_desktop(session: str, legacy: bool, headed: bool, text_only: bool) -> u8 {
+    let refs: References = empty_refs()
+    refs.text_only = text_only
+    refs.use_capture_tool = allow_capture_tool()
+    if legacy {
+        refs.browser_host = true
+        let result: u8 = receive_messages(session,true,headed,mut refs)
+        close_connection(mut refs)
+        return result
+    }
+    serve_connection(session,legacy,headed,mut refs)
+}
+
 pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: References) -> str {
+    cua_scoped_request(request,params,tool,request.session,request.session != "",driver_config(),mut refs)
+}
+
+pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope: str, persist: bool, config: DriverConfig, mut refs: References) -> str {
     let raw: str = member(params, "arguments")
     let image: Ptr = Ptr.null()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", request.session, request.session != "", mut refs, mut image) }
-        else if tool == "click" || tool == "set_value" { token_action(tool, raw, request.session, request.session != "", refs) }
+    let result: DiscoveryResult = if tool == "get_window_state" { read_window_frame(raw, "", scope, persist, config, FrameDelivery { retain_data:false,use_capture_tool:refs.use_capture_tool }, mut refs, mut image) }
+        else if tool == "bring_to_front" { bring_to_front(raw) }
+        else if tool == "set_window_frame" { set_window_frame(raw) }
+        else if tool == "click" || tool == "set_value" { token_action(tool, raw, scope, persist, refs) }
         else { discover_inventory(tool, if raw == "" { "{}" } else { raw }) }
+    if !image.is_null() && refs.text_only {
+        CFRelease(image)
+        return rpc_result(request,inventory_wire(result))
+    }
     if !image.is_null() {
         let data: str = result.structured
         let text: str = quoted(result.content)
         let tail: str = ",{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}}"
-        return image_response(request, image, "", tail)
+        let mime: str = if decode_target(member(data,"screenshot_mime_type")) == "image/jpeg" { "image/jpeg" } else { "image/png" }
+        return image_response(request, image, "", tail, mime)
     }
     rpc_result(request, inventory_wire(result))
-}
-
-pub fn inventory_wire(result: DiscoveryResult) -> str {
-    let data: str = result.structured
-    let text: str = quoted(result.content)
-    let extra: str = if result.failed { ",\"isError\":true" } else { "" }
-    "{\"content\":[{\"type\":\"text\",\"text\":${text}}],\"structuredContent\":${data}${extra}}"
 }
 
 extern fn isatty(fd: i32) -> i32
@@ -169,7 +113,7 @@ pub fn cua_cli(start: u64, limit: u64, command: str, session: str) -> u8 {
             destination = std.sys.Env.raw_arg(i)
             if destination == "" { return 2u8 }
         }
-        else if tool == "" && (is_inventory(arg) || arg == "click" || arg == "set_value") { tool = arg }
+        else if tool == "" && (arg == "get_config" || arg == "check_permissions" || arg == "clipboard_read" || arg == "clipboard_write" || is_inventory(arg) || arg == "bring_to_front" || arg == "set_window_frame" || arg == "click" || arg == "set_value") { tool = arg }
         else if tool != "" && !supplied { raw = arg; supplied = true }
         else { return 2u8 }
         i = i + 1u64
@@ -186,8 +130,13 @@ pub fn cua_cli(start: u64, limit: u64, command: str, session: str) -> u8 {
     }
     let image: Ptr = Ptr.null()
     let refs: References = empty_refs()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, destination, session, true, mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { read_window_frame(raw, destination, session, true, driver_config(), FrameDelivery { retain_data:false,use_capture_tool:allow_capture_tool() }, mut refs, mut image) }
+        else if tool == "get_config" { config_read(if supplied { raw } else { "{}" }) }
+        else if tool == "check_permissions" { permission_probe(if supplied { raw } else { "{}" }) }
+        else if tool == "bring_to_front" { bring_to_front(raw) }
+        else if tool == "set_window_frame" { set_window_frame(raw) }
         else if tool == "click" || tool == "set_value" { token_action(tool, raw, session, true, refs) }
+        else if tool == "clipboard_read" || tool == "clipboard_write" { cua_clipboard(tool, if supplied { raw } else { "{}" }) }
         else { discover_inventory(tool, if supplied { raw } else { "{}" }) }
     discard(mut refs)
     let output: str = if text { result.content } else { result.structured }

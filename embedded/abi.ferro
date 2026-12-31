@@ -129,7 +129,10 @@ pub fn access_adapter(action: HandleAction, token: Ptr, session: Ptr) -> Ptr {
             let value: Ptr = send_argument(map, selector("objectForKey:"), name)
             if !value.is_null() { result = CFRetain(value) }
         },
-        .Destroy => { append_object(map, selector("removeObjectForKey:"), name) },
+        .Destroy => {
+            append_object(map, selector("removeObjectForKey:"), ns_string(native_bucket(token)))
+            append_object(map, selector("removeObjectForKey:"), name)
+        },
     }
     let _ = objc_sync_exit(host)
     objc_autoreleasePoolPop(pool)
@@ -181,24 +184,56 @@ pub fn ad_check_permissions(adapter: Ptr) -> i32 {
 pub fn ad_status(adapter: Ptr, out: Ptr) -> i32 {
     if out.is_null() { return abi_error(-10i32, "out is null") }
     output_pointer(out, Ptr.null())
-    let label: Ptr = access_adapter(HandleAction.Session, adapter, Ptr.null())
-    if label.is_null() { return abi_error(-10i32, "Invalid adapter") }
-    let data: str = status_envelope(native_text(label), false, empty_refs())
-    CFRelease(label)
-    abi_envelope(out, data)
+    let run: AdapterRun = adapter_run(adapter,"status")
+    if run.error != 0i32 { return run.error }
+    adapter_reply(run,out,scoped_status(run.key,run.trace.id,run.trace.segment != "",false,empty_refs()))
 }
 
 pub fn abi_envelope(out: Ptr, envelope: str) -> i32 {
     let length: u64 = envelope.len() + 1u64
     let owned: Ptr = CFAllocatorAllocate(Ptr.null(), length.to_i64(), 0u64)
-    output_pointer(out, owned)
-    if owned.is_null() { return abi_error(-12i32, "Allocation failed") }
+    if owned.is_null() {
+        output_pointer(out, Ptr.null())
+        return abi_error(-12i32, "Allocation failed")
+    }
     let _ = copy_bytes(owned, envelope.as_cstr(), length)
+    track_string(StringAction.Issue, owned)
+    output_pointer(out, owned)
     0i32
 }
 
+pub enum StringAction { Issue, Release }
+
+// Only addresses issued by abi_envelope belong to this API. Never read
+// through a caller-supplied pointer, even to check an allocation header.
+pub fn track_string(action: StringAction, value: Ptr) {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let host: Ptr = class_call("NSProcessInfo", "processInfo")
+    let key: Ptr = selector("ferroDesktopOwnedStringsV1")
+    let address: Ptr = sdk_number(value.to_u64())
+    let _ = objc_sync_enter(host)
+    let strings: Ptr = objc_getAssociatedObject(host, key)
+    match action {
+        .Issue => {
+            if strings.is_null() {
+                strings = class_call("NSMutableSet", "set")
+                objc_setAssociatedObject(host, key, strings, 1u64)
+            }
+            append_object(strings, selector("addObject:"), address)
+        },
+        .Release => {
+            if !send_argument(strings, selector("member:"), address).is_null() {
+                append_object(strings, selector("removeObject:"), address)
+                CFAllocatorDeallocate(Ptr.null(), value)
+            }
+        },
+    }
+    let _ = objc_sync_exit(host)
+    objc_autoreleasePoolPop(pool)
+}
+
 pub fn ad_free_string(value: Ptr) {
-    if !value.is_null() { CFAllocatorDeallocate(Ptr.null(), value) }
+    if !value.is_null() { track_string(StringAction.Release, value) }
 }
 
 pub fn ad_display_list_count(list: Ptr) -> u32 {
@@ -262,4 +297,101 @@ pub fn ad_list_displays(adapter: Ptr, out: Ptr) -> i32 {
     let status: i32 = export_displays(order, out)
     CFRelease(order.storage)
     status
+}
+
+pub fn embedded_trace_page(id: str, option: str, limit: i32, exporting: bool) -> str {
+    if id == "" { return trace_problem("No active session for trace command") }
+    let trace: AgentTrace = new_agent_trace(id,"trace")
+    let binding: AgentRunScope = agent_run_scope(id,mut trace)
+    if !binding.available { return reference_error("trace","INTERNAL","Cannot open the trace store") }
+    if binding.ended { return trace_problem("Session '${id}' has ended") }
+    if !binding.trace { release_agent_run(trace); return trace_problem("Session '${id}' has no trace directory") }
+    if !begin_trace(mut trace) { return reference_error("trace","INTERNAL","Cannot start the command trace") }
+    let fallback: u64 = if exporting { 5000u64 } else { 500u64 }
+    let count: u64 = if limit < 0i32 { fallback } else { limit.to_u64() }
+    let response: str = if exporting { export_agent_trace(id,option,count) } else { read_agent_trace(id,option,count) }
+    finish_trace(trace,if member(response,"ok") == "true" { 0u8 } else { 1u8 })
+    response
+}
+
+pub fn ad_trace_show(adapter: Ptr, limit: i32, prefix: Ptr, out: Ptr) -> i32 {
+    embedded_trace_request(adapter,limit,prefix,out,false)
+}
+
+pub fn ad_trace_export(adapter: Ptr, limit: i32, path: Ptr, out: Ptr) -> i32 {
+    embedded_trace_request(adapter,limit,path,out,true)
+}
+
+pub fn embedded_trace_request(adapter: Ptr, limit: i32, option: Ptr, out: Ptr, exporting: bool) -> i32 {
+    if out.is_null() { return abi_error(-10i32,"out is null") }
+    output_pointer(out,Ptr.null())
+    if !option.is_null() && !valid_capture_text(option) { return abi_error(-10i32,"Invalid trace option") }
+    let label: Ptr = access_adapter(HandleAction.Session,adapter,Ptr.null())
+    if label.is_null() { return abi_error(-10i32,"Invalid adapter") }
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let argument: str = if option.is_null() { "" } else { Ptr.to_str(option) }
+    let result: str = embedded_trace_page(native_text(label),argument,limit,exporting)
+    CFRelease(label)
+    let code: i32 = command_envelope(out,result)
+    objc_autoreleasePoolPop(pool)
+    code
+}
+
+// Resolve at command admission. Keeping an adapter alive must never keep an
+// ended run active or bind a public run ID directly to a private cache key.
+pub struct AdapterRun { pub key: str, pub trace: AgentTrace, pub error: i32 }
+
+pub fn adapter_run(adapter: Ptr, command: str) -> AdapterRun {
+    let label: Ptr = access_adapter(HandleAction.Session,adapter,Ptr.null())
+    let id: str = if label.is_null() { "" } else { native_text(label) }
+    let trace: AgentTrace = new_agent_trace(id,command)
+    let key: str = id
+    let error: i32 = 0i32
+    if label.is_null() { error = abi_error(-10i32,"Invalid adapter") }
+    else {
+        CFRelease(label)
+        if id.len() >= 9u64 && fragment(id,0u64,5u64) == "run-s" {
+            let binding: AgentRunScope = agent_run_scope(id,mut trace)
+            key = binding.key
+            if !binding.available { error = abi_error(-12i32,"Cannot open session store") }
+            else if binding.ended { error = abi_error(-10i32,"Session has ended") }
+            else if binding.trace && !begin_trace(mut trace) { error = abi_error(-12i32,"Cannot start command trace") }
+        }
+    }
+    AdapterRun { key:key,trace:trace,error:error }
+}
+
+pub fn adapter_reply(run: AdapterRun, out: Ptr, response: str) -> i32 {
+    let status: i32 = command_envelope(out,response)
+    if run.trace.lease >= 0i32 {
+        let code: str = member(member(response,"error"),"code")
+        complete_agent_trace(run.trace,if status == 0i32 { 0u8 } else { 1u8 },code)
+    }
+    status
+}
+
+extern fn fd_set_logger(callback: Ptr)
+extern fn fd_logger() -> Ptr
+extern fn fd_log_call(callback: Ptr, level: i32, message: Ptr)
+
+pub fn ad_set_log_callback(callback: Ptr) -> i32 {
+    fd_set_logger(callback)
+    0i32
+}
+
+pub fn adapter_debug(event: str) {
+    let callback: Ptr = fd_logger()
+    if callback.is_null() { return }
+    let slots: Ptr = error_slots()
+    let marker: str = "ai.helms.ferro-desktop.in-log-callback"
+    if !dictionary_value(slots,marker).is_null() { return }
+    put(slots,marker,pid_number(1i32))
+    fd_log_call(callback,4i32,event.as_cstr())
+    append_object(slots,selector("removeObjectForKey:"),ns_string(marker))
+}
+
+pub fn snapshot_debug(depth: u8, interactive: bool, compact: bool) {
+    let filtered: str = if interactive { "true" } else { "false" }
+    let short: str = if compact { "true" } else { "false" }
+    adapter_debug("{\"message\":\"tree: snapshot\",\"max_depth\":${depth},\"compact\":${short},\"interactive_only\":${filtered}}")
 }

@@ -13,8 +13,17 @@ permissions:
 
 jobs:
   ferro:
-    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-ci-desktop.yml@v1.0.1
+    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-ci-desktop.yml@v1.4.0
     with:
+      workflows-ref: v1.4.0
       marketplace: Helms-AI/ferro-marketplace
       plugin-path: plugin
+    secrets: inherit
+  backmerge:
+    needs: [ferro]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-backmerge-develop.yml@v1.4.0
     secrets: inherit

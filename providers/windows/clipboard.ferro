@@ -1,0 +1,107 @@
+namespace desktop;
+
+extern fn GetClipboardSequenceNumber() -> u32
+extern fn RegisterClipboardFormatA(name: Ptr) -> u32
+extern fn GetClipboardOwner() -> Ptr
+extern fn OpenClipboard(owner: Ptr) -> i32
+extern fn CloseClipboard() -> i32
+extern fn IsClipboardFormatAvailable(format: u32) -> i32
+extern fn GetClipboardData(format: u32) -> Ptr
+extern fn GlobalLock(block: Ptr) -> Ptr
+extern fn GlobalUnlock(block: Ptr) -> i32
+extern fn GlobalSize(block: Ptr) -> u64
+
+pub fn win_clipboard_failure() -> str {
+    win_error("clipboard-get","ACTION_FAILED","Unable to decode the requested clipboard format")
+}
+
+pub fn win_clipboard_text(data: Ptr, size: u64) -> str {
+    if size % 2u64 != 0u64 { return win_clipboard_failure() }
+    let units: u64 = 0u64
+    while units < size / 2u64 {
+        let value: u64 = 0u64
+        let _ = win_read(mut value,Ptr.from_u64(data.to_u64()+units*2u64),2u64)
+        if value == 0u64 { break }
+        units = units + 1u64
+        if units > 1000000u64 { return win_clipboard_failure() }
+    }
+    if units == 0u64 { return clipboard_get_success("{\"type\":\"text\",\"text\":\"\"}") }
+    let capacity: u64 = units * 3u64
+    let buffer: Ptr = LocalAlloc(64u32,capacity + 1u64)
+    if buffer.is_null() { return win_clipboard_failure() }
+    let n: i32 = WideCharToMultiByte(65001u32,0u32,data,units.to_i32(),buffer,capacity.to_i32(),Ptr.null(),Ptr.null())
+    let result: str = win_clipboard_failure()
+    if n > 0i32 {
+        let text: str = quoted(Ptr.to_str(buffer))
+        result = clipboard_get_success("{\"type\":\"text\",\"text\":${text}}")
+    }
+    let _ = LocalFree(buffer)
+    result
+}
+
+pub fn win_clipboard_opened(format: u32, files: bool) -> str {
+    if IsClipboardFormatAvailable(format) == 0i32 { return clipboard_missing(files) }
+    // The clipboard handle belongs to the system. Release only the borrowed lock.
+    let handle: Ptr = GetClipboardData(format)
+    if handle.is_null() { return clipboard_missing(files) }
+    let size: u64 = GlobalSize(handle)
+    if size == 0u64 { return win_clipboard_failure() }
+    if size > 67108864u64 { return win_error("clipboard-get","INVALID_ARGS","Clipboard payload exceeds 64 MiB") }
+    let data: Ptr = GlobalLock(handle)
+    if data.is_null() { return win_clipboard_failure() }
+    let result: str = if files { win_clipboard_files(data,size) } else { win_clipboard_text(data,size) }
+    let _ = GlobalUnlock(handle)
+    result
+}
+
+pub fn win_clipboard_get(requested: ClipboardFormat) -> str {
+    // A responsive owner can replace the contents between the probe and lock.
+    // Discard a changed observation and allow one fresh read, never a write.
+    for attempt in 0..2u64 {
+        let before: u32 = GetClipboardSequenceNumber()
+        let catalog: ClipboardCatalog = clipboard_catalog(false)
+        let result: str = win_clipboard_request(requested,mut catalog)
+        if member(result,"ok") != "true" || GetClipboardSequenceNumber() == before { return clipboard_format_result(requested,result) }
+    }
+    win_error("clipboard-get","TIMEOUT","Clipboard contents changed during both reads")
+}
+
+pub fn win_clipboard_request(requested: ClipboardFormat, mut catalog: ClipboardCatalog) -> str {
+    // Probe before taking the lock. A stopped owner cannot render on request.
+    let owner: Ptr = GetClipboardOwner()
+    if (!catalog.enabled || catalog.include_text) && !owner.is_null() {
+        let reply: u64 = 0u64
+        if SendMessageTimeoutW(owner,0u32,0u64,Ptr.null(),2u32,500u32,mut reply) == 0i64 {
+            return win_error("clipboard-get","APP_UNRESPONSIVE","The clipboard owner is not processing messages")
+        }
+    }
+    let files: bool = requested.files
+    if requested.automatic {
+        files = IsClipboardFormatAvailable(15u32) != 0i32
+        if !files {
+            let png: u32 = RegisterClipboardFormatA("PNG".as_cstr())
+            if png == 0u32 { return win_clipboard_failure() }
+            if IsClipboardFormatAvailable(png) != 0i32 || IsClipboardFormatAvailable(17u32) != 0i32 || IsClipboardFormatAvailable(8u32) != 0i32 {
+                return win_error("clipboard-get","ACTION_NOT_SUPPORTED","Automatic selection requires image support")
+            }
+        }
+    }
+    let format: u32 = if files { 15u32 } else { 13u32 }
+    if !catalog.enabled && IsClipboardFormatAvailable(format) == 0i32 { return clipboard_missing(files) }
+    for attempt in 0..5u64 {
+        if attempt > 0u64 { pause_ms(5u64) }
+        if OpenClipboard(Ptr.null()) != 0i32 {
+            let result: str = win_clipboard_failure()
+            if !catalog.enabled || win_list_formats(mut catalog) {
+                if catalog.enabled && !catalog.include_text {
+                    result = clipboard_missing(false)
+                } else {
+                    result = win_clipboard_opened(format,files)
+                }
+            }
+            if CloseClipboard() == 0i32 { return win_clipboard_failure() }
+            return result
+        }
+    }
+    win_error("clipboard-get","TIMEOUT","The clipboard is still in use")
+}

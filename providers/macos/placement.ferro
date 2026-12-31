@@ -1,0 +1,265 @@
+namespace desktop;
+
+extern fn AXValueCreate(kind: u32, mut point: ScreenPoint) -> Ptr
+
+pub enum WindowChange { Geometry, Minimize, Restore, Maximize, Focus, Foreground }
+
+pub struct FrameChange {
+    pub action: WindowChange,
+    pub position: bool,
+    pub size: bool,
+    pub frame: ScreenRect,
+    pub tolerance: f64,
+    pub size_threshold: f64,
+}
+
+pub struct FrameResult {
+    pub code: i32,
+    pub message: str,
+    pub attempted: bool,
+    pub changed: bool,
+    pub restored: bool,
+}
+
+pub fn frame_failure(code: i32, message: str) -> FrameResult {
+    FrameResult { code:code,message:message,attempted:false,changed:false,restored:false }
+}
+
+pub fn valid_frame_change(change: FrameChange) -> bool {
+    if change.action != WindowChange.Geometry { return !change.position && !change.size }
+    let frame: ScreenRect = change.frame
+    let position: bool = frame.x >= -10000000.0 && frame.x <= 10000000.0 && frame.y >= -10000000.0 && frame.y <= 10000000.0
+    let size: bool = frame.width > 0.0 && frame.width <= 10000000.0 && frame.height > 0.0 && frame.height <= 10000000.0
+    (change.position || change.size) && (!change.position || position) && (!change.size || size)
+}
+
+pub fn within_frame_delta(actual: f64, target: f64, delta: f64) -> bool {
+    actual >= target - delta && actual <= target + delta
+}
+
+pub fn same_frame_size(actual: ScreenRect, target: ScreenRect, delta: f64) -> bool {
+    within_frame_delta(actual.width,target.width,delta) && within_frame_delta(actual.height,target.height,delta)
+}
+
+pub fn frame_matches(actual: ScreenRect, request: FrameChange) -> bool {
+    let target: ScreenRect = request.frame
+    let positioned: bool = within_frame_delta(actual.x,target.x,request.tolerance) && within_frame_delta(actual.y,target.y,request.tolerance)
+    let sized: bool = same_frame_size(actual,target,request.tolerance)
+    return (!request.position || positioned) && (!request.size || sized)
+}
+
+pub fn placement_target(wanted: WindowSelection) -> Ptr {
+    let owner: WindowSelection = owned_window(wanted.pid,wanted.app,wanted.window)
+    if owner.matches != 1u64 || owner.instance != wanted.instance { return Ptr.null() }
+    exact_ax_window(wanted)
+}
+
+pub fn exact_ax_window(wanted: WindowSelection) -> Ptr {
+    if wanted.instance == "" || process_instance(wanted.pid) != wanted.instance { return Ptr.null() }
+    let app: Ptr = live_application(wanted.pid)
+    if app.is_null() || native_text(send_object(app,selector("localizedName"))) != wanted.app { return Ptr.null() }
+    let windows: Ptr = window_elements(wanted.pid)
+    if windows.is_null() { return Ptr.null() }
+    let window: Ptr = unique_window(windows,wanted.window)
+    if !window.is_null() { let _ = CFAutorelease(CFRetain(window)) }
+    CFRelease(windows)
+    window
+}
+
+pub fn frame_writable(window: Ptr, key: str) -> bool {
+    let writable: u8 = 0u8
+    AXUIElementIsAttributeSettable(window,ns_string(key),mut writable) == 0i32 && writable != 0u8
+}
+
+pub fn set_frame_pair(window: Ptr, position: bool, target: ScreenRect, mut result: FrameResult) -> bool {
+    let point: ScreenPoint = if position { ScreenPoint { x:target.x,y:target.y } } else {
+        ScreenPoint { x:target.width,y:target.height }
+    }
+    let value: Ptr = AXValueCreate(if position { 1u32 } else { 2u32 },mut point)
+    if value.is_null() { return false }
+    let key: str = if position { "AXPosition" } else { "AXSize" }
+    result.attempted = true
+    let status: i32 = AXUIElementSetAttributeValue(window,ns_string(key),value)
+    CFRelease(value)
+    if status == 0i32 { result.changed = true }
+    status == 0i32
+}
+
+pub fn place_under_lease(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    if change.action == WindowChange.Foreground { return present_exact_window(wanted) }
+    if change.action == WindowChange.Focus { return focus_selected_window(wanted) }
+    if change.action == WindowChange.Maximize { return maximize_window(wanted) }
+    if change.action != WindowChange.Geometry { return change_minimized(wanted,change.action == WindowChange.Minimize) }
+    apply_geometry(wanted,change)
+}
+
+pub fn apply_geometry(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    let window: Ptr = placement_target(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
+    let before: ScreenRect = ax_frame(window)
+    if before.width <= 0.0 || before.height <= 0.0 { return frame_failure(-4i32,"Window frame unavailable") }
+    let target: ScreenRect = change.frame
+    let moving: bool = change.position && (target.x != before.x || target.y != before.y)
+    let sizing: bool = change.size && !same_frame_size(before,target,change.size_threshold)
+    if (moving && !frame_writable(window,"AXPosition")) || (sizing && !frame_writable(window,"AXSize")) {
+        return frame_failure(-5i32,"Window does not support the requested change")
+    }
+    let result: FrameResult = frame_failure(-4i32,"Unable to verify the requested window frame")
+    if moving {
+        if process_instance(wanted.pid) != wanted.instance { return frame_failure(-7i32,"Process changed") }
+        if !set_frame_pair(window,true,target,mut result) { return result }
+    }
+    if sizing {
+        let current: Ptr = placement_target(wanted)
+        if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+        if !set_frame_pair(window,false,target,mut result) { return result }
+    }
+    let deadline: u64 = monotonic_ms()+500u64
+    let verified: u64 = 0u64
+    while monotonic_ms() < deadline {
+        let current: Ptr = placement_target(wanted)
+        if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+        let shot: Captured = empty_capture()
+        if !inspect_window(saved_window_id(wanted.window),mut shot) || shot.owner.pid != wanted.pid || shot.owner.instance != wanted.instance {
+            return result
+        }
+        if frame_matches(shot.bounds,change) {
+            if verified == 0u64 { verified = monotonic_ms() }
+            if !sizing || monotonic_ms() - verified >= 50u64 {
+                result.code = 0i32
+                result.message = ""
+                return result
+            }
+        } else { verified = 0u64 }
+        pause_ms(20u64)
+    }
+    result
+}
+
+pub fn place_window(wanted: WindowSelection, change: FrameChange) -> FrameResult {
+    if !valid_frame_change(change) { return frame_failure(-10i32,"Invalid window geometry") }
+    if AXIsProcessTrusted() == 0u8 { return frame_failure(-1i32,"Accessibility permission required") }
+    let lease: Ptr = open_private_db("ferro-desktop-actions-v1.sqlite3",true,1500i32)
+    if lease.is_null() { return frame_failure(-12i32,"Cannot open the interaction lease") }
+    let status: i32 = sqlite3_exec(lease,"BEGIN IMMEDIATE".as_cstr(),Ptr.null(),Ptr.null(),Ptr.null())
+    let result: FrameResult = if status == 0i32 { place_under_lease(wanted,change) }
+        else if status == 5i32 || status == 6i32 { frame_failure(-9i32,"Another interaction is still running") }
+        else { frame_failure(-12i32,"Cannot acquire the interaction lease") }
+    let _ = sqlite3_close(lease)
+    result
+}
+
+pub fn minimized_state(window: Ptr) -> i32 {
+    let flag: Ptr = ax_copy(window,"AXMinimized",CFBooleanGetTypeID())
+    if flag.is_null() { return -1i32 }
+    let value: i32 = CFBooleanGetValue(flag).to_i32()
+    CFRelease(flag)
+    value
+}
+
+// Minimized windows leave the on-screen inventory. Retain exact process
+// and AX window identity through the transition without choosing a sibling.
+pub fn change_minimized(wanted: WindowSelection, minimize: bool) -> FrameResult {
+    let window: Ptr = exact_ax_window(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
+    let before: i32 = minimized_state(window)
+    let desired: i32 = if minimize { 1i32 } else { 0i32 }
+    if before < 0i32 || !frame_writable(window,"AXMinimized") {
+        return frame_failure(-5i32,"Window does not support minimization")
+    }
+    if before == 0i32 && placement_target(wanted).is_null() { return frame_failure(-7i32,"Window unavailable") }
+    if before == desired { return frame_failure(0i32,"") }
+    let flag: Ptr = flag_object(objc_getClass("NSNumber".as_cstr()),selector("numberWithBool:"),desired.to_u8())
+    if process_instance(wanted.pid) != wanted.instance { return frame_failure(-7i32,"Process changed") }
+    let result: FrameResult = frame_failure(-4i32,"Unable to verify window state")
+    result.attempted = true
+    if AXUIElementSetAttributeValue(window,ns_string("AXMinimized"),flag) != 0i32 { return result }
+    result.changed = true
+    let deadline: u64 = monotonic_ms()+1500u64
+    while monotonic_ms() < deadline {
+        let current: Ptr = exact_ax_window(wanted)
+        if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+        if minimized_state(current) == desired && (minimize || !placement_target(wanted).is_null()) {
+            result.code = 0i32
+            result.message = ""
+            return result
+        }
+        pause_ms(25u64)
+    }
+    result
+}
+
+@link_name("objc_msgSend")
+extern fn screen_work_area(screen: Ptr, method: Ptr) -> ScreenRect
+
+pub fn maximize_window(wanted: WindowSelection) -> FrameResult {
+    let window: Ptr = placement_target(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window identity changed") }
+    let id: u32 = window_display(ax_frame(window))
+    let screens: Ptr = send_object(objc_getClass("NSScreen".as_cstr()),selector("screens"))
+    if id == 0u32 || screens.is_null() { return frame_failure(-4i32,"No active display") }
+    let index: i64 = 0i64
+    while index < CFArrayGetCount(screens) {
+        let screen: Ptr = CFArrayGetValueAtIndex(screens,index)
+        index = index + 1i64
+        let info: Ptr = send_object(screen,selector("deviceDescription"))
+        let number: Ptr = dictionary_value(info,"NSScreenNumber")
+        if number.is_null() || send_integer(number,selector("integerValue")) != id.to_i64() { continue }
+        let area: ScreenRect = screen_work_area(screen,selector("visibleFrame"))
+        let primary: ScreenRect = CGDisplayBounds(CGMainDisplayID())
+        area.y = primary.height - area.y - area.height
+        let change: FrameChange = FrameChange { action:WindowChange.Geometry,frame:area,position:true,size:true,tolerance:2.0,size_threshold:0.0 }
+        if !valid_frame_change(change) { return frame_failure(-4i32,"No usable display area") }
+        return apply_geometry(wanted,change)
+    }
+    frame_failure(-4i32,"Window display changed")
+}
+
+@link_name("objc_msgSend")
+extern fn activate_window_owner(app: Ptr, operation: Ptr, options: u64) -> u8
+
+pub fn focus_selected_window(wanted: WindowSelection) -> FrameResult {
+    if process_instance(wanted.pid) != wanted.instance { return frame_failure(-16i32,"Window owner changed") }
+    let window: Ptr = placement_target(wanted)
+    if window.is_null() { return frame_failure(-7i32,"Window unavailable") }
+    let app: Ptr = live_application(wanted.pid)
+    if app.is_null() || process_instance(wanted.pid) != wanted.instance { return frame_failure(-16i32,"Window owner changed") }
+    let target: Ptr = AXUIElementCreateApplication(wanted.pid)
+    if target.is_null() { return frame_failure(-16i32,"Cannot inspect the window owner") }
+    let _ = CFAutorelease(target)
+    let result: FrameResult = frame_failure(-4i32,"The application could not be activated")
+    let activation_limit: u64 = monotonic_ms()+500u64
+    if !limit_ax_read(target,activation_limit) { return result }
+    let active: i32 = ax_flag(target,"AXFrontmost")
+    if active < 0i32 || process_instance(wanted.pid) != wanted.instance { return result }
+    if active == 0i32 {
+        result.attempted = true
+        if activate_window_owner(app,selector("activateWithOptions:"),0u64) == 0u8 { return result }
+        result.changed = true
+        result.message = "The application did not become frontmost"
+        while ax_flag(target,"AXFrontmost") != 1i32 {
+            if !limit_ax_read(target,activation_limit) || process_instance(wanted.pid) != wanted.instance { return result }
+            pause_ms(15u64)
+        }
+    }
+    result.message = "Window identity changed before focus"
+    let current: Ptr = placement_target(wanted)
+    if current.is_null() || CFEqual(current,window) == 0u8 { return result }
+    let deadline: u64 = monotonic_ms()+500u64
+    if !limit_ax_read(window,deadline) { return result }
+    result.attempted = true
+    result.message = "The window rejected the raise operation"
+    if AXUIElementPerformAction(window,ns_string("AXRaise")) != 0i32 { return result }
+    result.changed = true
+    result.message = "The window did not become main and focused"
+    while limit_ax_read(window,deadline) && limit_ax_read(target,deadline) {
+        if process_instance(wanted.pid) != wanted.instance { return result }
+        if ax_flag(window,"AXMain") == 1i32 && ax_flag(window,"AXFocused") == 1i32 && ax_flag(target,"AXFrontmost") == 1i32 {
+            let verified: Ptr = placement_target(wanted)
+            if verified.is_null() || CFEqual(verified,window) == 0u8 { return result }
+            return frame_failure(0i32,"")
+        }
+        pause_ms(15u64)
+    }
+    result
+}

@@ -1,0 +1,107 @@
+namespace desktop;
+
+pub struct InventoryRequest {
+    pub app: str,
+    pub timeout: u64,
+    pub explicit_timeout: bool,
+}
+
+pub fn inventory_defaults() -> InventoryRequest {
+    InventoryRequest { app:"",timeout:5000u64,explicit_timeout:false }
+}
+
+pub fn parse_read_timeout(raw: str, mut timeout: u64) -> bool {
+    if raw == "" || raw.len() > 20u64 || digits_end(raw,0u64) != raw.len() { return false }
+    let value: u64 = 0u64
+    let index: u64 = 0u64
+    while index < raw.len() {
+        let digit_value: u64 = raw.byte(index).to_u64()-48u64
+        if value > 1844674407370955161u64 || (value == 1844674407370955161u64 && digit_value > 5u64) { return false }
+        value = value*10u64+digit_value
+        index = index+1u64
+    }
+    timeout = value
+    true
+}
+
+pub fn inventory_option(key: str, value: str, mut query: InventoryRequest) -> bool {
+    if key == "timeout_ms" {
+        if query.explicit_timeout || !parse_read_timeout(value,mut query.timeout) { return false }
+        query.explicit_timeout = true
+        return true
+    }
+    if key != "app" || value == "" || query.app != "" { return false }
+    query.app = value
+    true
+}
+
+pub fn window_inventory_args(start: u64, limit: u64, mut query: InventoryRequest) -> bool {
+    let at: u64 = start
+    while at < limit {
+        let arg: str = std.sys.Env.raw_arg(at)
+        at = at + 1u64
+        if arg.len() < 3u64 || fragment(arg,0u64,2u64) != "--" { return false }
+        let split: u64 = 2u64
+        while split < arg.len() && arg.byte(split) != 61u8 { split = split+1u64 }
+        let key: str = fragment(arg,2u64,split)
+        if key == "timeout-ms" { key = "timeout_ms" }
+        else if key != "app" { return false }
+        let value: str = ""
+        if split < arg.len() { value = fragment(arg,split+1u64,arg.len()) }
+        else {
+            if at == limit { return false }
+            value = std.sys.Env.raw_arg(at)
+            at = at + 1u64
+        }
+        if !inventory_option(key,value,mut query) { return false }
+    }
+    true
+}
+
+pub fn inventory_options(raw: str, mut query: InventoryRequest) -> bool {
+    if raw == "" { return true }
+    let start: u64 = whitespace(raw,0u64)
+    if start >= raw.len() || raw.byte(start) != 123u8 { return false }
+    let end: u64 = value_end(raw,start,0u64)
+    if end > raw.len() || whitespace(raw,end) != raw.len() { return false }
+    let at: u64 = whitespace(raw,start+1u64)
+    while at < end-1u64 {
+        let stop: u64 = string_end(raw,at)
+        let key: str = decode_target(fragment(raw,at,stop))
+        let first: u64 = whitespace(raw,whitespace(raw,stop)+1u64)
+        let last: u64 = value_end(raw,first,0u64)
+        let value: str = fragment(raw,first,last)
+        if key == "app" {
+            if value == "" || value.byte(0u64) != 34u8 { return false }
+            value = decode_target(value)
+        }
+        if !inventory_option(key,value,mut query) { return false }
+        at = whitespace(raw,last)
+        if at == end-1u64 { break }
+        at = whitespace(raw,at+1u64)
+    }
+    true
+}
+
+pub fn inventory_deadline_error(command: str, timeout: u64, elapsed: u64) -> str {
+    let disposition: str = "{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}"
+    let error: str = ""
+    if timeout > 86400000u64 {
+        error = "{\"code\":\"INVALID_ARGS\",\"message\":\"Timeout exceeds the 86400000ms maximum\",\"suggestion\":\"Choose a timeout between 0 and 86400000 milliseconds\",\"details\":{\"max_timeout_ms\":86400000,\"timeout_ms\":${timeout}},\"disposition\":${disposition}}"
+    } else {
+        let suggestion: str = if command == "find" {
+            "The search ran out of budget before it could answer. Raise --timeout-ms, or narrow the search with --root, --surface, or a more specific role and name."
+        } else { "The target application may be busy or unresponsive" }
+        let recovery: str = "{\"strategy\":\"inspect_state_then_retry_original\",\"retryable\":true,\"requires_fresh_snapshot\":true,\"retry_after_ms\":250}"
+        error = "{\"code\":\"TIMEOUT\",\"message\":\"Operation exceeded its deadline\",\"suggestion\":\"${suggestion}\",\"recovery\":${recovery},\"details\":{\"elapsed_ms\":${elapsed},\"kind\":\"deadline\",\"timeout_ms\":${timeout}},\"disposition\":${disposition}}"
+    }
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":${error}}"
+}
+
+pub fn window_list_schema() -> str {
+    "{\"name\":\"desktop_list_windows\",\"description\":\"List desktop windows, optionally filtered by application\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by exact case-insensitive name\",\"type\":\"string\"},\"timeout_ms\":{\"description\":\"Inventory deadline in milliseconds (default 5000)\",\"type\":\"integer\"}},\"type\":\"object\"}}"
+}
+
+pub fn app_list_schema() -> str {
+    "{\"name\":\"desktop_list_apps\",\"description\":\"List running applications\",\"inputSchema\":{\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Filter to application by name\",\"type\":\"string\"},\"timeout_ms\":{\"description\":\"Inventory deadline in milliseconds (default 5000)\",\"type\":\"integer\"}},\"type\":\"object\"}}"
+}

@@ -1,0 +1,151 @@
+namespace desktop;
+
+// Linux and Darwin LP64 z_stream. inflateInit_ validates the ABI size before use.
+pub struct PixelStream {
+    pub input: Ptr, pub remaining: u32, pub consumed: u64,
+    pub output: Ptr, pub available: u32, pub emitted: u64,
+    pub message: Ptr, pub state: Ptr, pub allocate: Ptr, pub free_fn: Ptr,
+    pub context: Ptr, pub kind: i32, pub checksum: u64, pub reserved: u64,
+}
+
+extern fn zlibVersion() -> Ptr
+extern fn inflateInit_(mut stream: PixelStream, version: Ptr, size: i32) -> i32
+extern fn inflate(mut stream: PixelStream, flush: i32) -> i32
+extern fn inflateEnd(mut stream: PixelStream) -> i32
+
+extern fn crc32(initial: u64, buffer: Ptr, count: u32) -> u64
+@link_name("memcpy")
+extern fn png_copy(mut value: u32, data: Ptr, count: u64) -> Ptr
+pub fn png_offset(data: Ptr, offset: u64) -> Ptr {
+    Ptr.from_u64(data.to_u64()+offset)
+}
+
+pub fn png_byte(data: Ptr, pos: u64) -> u64 {
+    let byte: u32 = 0u32
+    let _ = png_copy(mut byte, png_offset(data, pos), 1u64)
+    byte.to_u64()
+}
+
+pub fn png_word(data: Ptr, pos: u64) -> u64 {
+    let result: u64 = 0u64
+    let i: u64 = 0u64
+    while i < 4u64 {
+        result = result * 256u64 + png_byte(data, pos + i)
+        i = i + 1u64
+    }
+    result
+}
+
+pub fn png_chunks(data: Ptr, size: u64) -> bool {
+    if size < 45u64 || size > 67108864u64 { return false }
+    if png_word(data, 0u64) != 2303741511u64 || png_word(data, 4u64) != 218765834u64 { return false }
+    let width: u64 = png_word(data, 16u64)
+    let height: u64 = png_word(data, 20u64)
+    if height == 0u64 || width == 0u64 || width > 67108864u64 / height { return false }
+    let pos: u64 = 8u64
+    let count: u64 = 0u64
+    let pixels: bool = false
+    let ended: bool = false
+    while pos + 12u64 <= size && count < 65536u64 {
+        let length: u64 = png_word(data, pos)
+        let next: u64 = pos + length + 12u64
+        if next > size { return false }
+        let kind: u64 = png_word(data, pos + 4u64)
+        let i: u64 = 0u64
+        while i < 4u64 {
+            let code: u64 = png_byte(data, pos + 4u64 + i)
+            if !(code >= 65u64 && code <= 90u64) && !(i != 2u64 && code >= 97u64 && code <= 122u64) { return false }
+            i = i + 1u64
+        }
+        if crc32(0u64, png_offset(data, pos + 4u64), (length + 4u64).to_u32()) != png_word(data, next - 4u64) { return false }
+        if count == 0u64 {
+            if kind != 1229472850u64 || length != 13u64 { return false }
+        } else if kind == 1229472850u64 { return false }
+        else if kind == 1229209940u64 {
+            if ended { return false }
+            pixels = true
+        } else if kind == 1229278788u64 { return pixels && length == 0u64 && next == size }
+        else if pixels { ended = true }
+        pos = next
+        count = count + 1u64
+    }
+    false
+}
+
+pub fn png_pass(width: u64, height: u64, bits: u64, x: u64, y: u64, dx: u64, dy: u64) -> u64 {
+    if width <= x || height <= y { return 0u64 }
+    let columns: u64 = (width - x + dx - 1u64) / dx
+    let rows: u64 = (height - y + dy - 1u64) / dy
+    rows * (1u64 + (columns * bits + 7u64) / 8u64)
+}
+
+pub fn png_scanlines(data: Ptr) -> u64 {
+    let w: u64 = png_word(data, 16u64)
+    let h: u64 = png_word(data, 20u64)
+    let depth: u64 = png_byte(data, 24u64)
+    let color: u64 = png_byte(data, 25u64)
+    let interlace: u64 = png_byte(data, 28u64)
+    if png_byte(data, 26u64) != 0u64 || png_byte(data, 27u64) != 0u64 || interlace > 1u64 { return 0u64 }
+    let low: bool = depth == 1u64 || depth == 2u64 || depth == 4u64
+    if low && color != 0u64 && color != 3u64 { return 0u64 }
+    if !low && depth != 8u64 && (depth != 16u64 || color == 3u64) { return 0u64 }
+    let bits: u64 = depth
+    if color == 2u64 { bits = depth * 3u64 }
+    else if color == 4u64 { bits = depth * 2u64 }
+    else if color == 6u64 { bits = depth * 4u64 }
+    else if color != 0u64 && color != 3u64 { return 0u64 }
+    if interlace == 0u64 { return png_pass(w, h, bits, 0u64, 0u64, 1u64, 1u64) }
+    // Adam7 pass origins and strides.
+    let total: u64 = png_pass(w,h,bits,0u64,0u64,8u64,8u64)
+    total = total + png_pass(w,h,bits,4u64,0u64,8u64,8u64)
+    total = total + png_pass(w,h,bits,0u64,4u64,4u64,8u64)
+    total = total + png_pass(w,h,bits,2u64,0u64,4u64,4u64)
+    total = total + png_pass(w,h,bits,0u64,2u64,2u64,4u64)
+    total = total + png_pass(w,h,bits,1u64,0u64,2u64,2u64)
+    total + png_pass(w,h,bits,0u64,1u64,1u64,2u64)
+}
+
+// Called only after every chunk boundary and CRC has been checked.
+pub fn png_stream(data: Ptr, size: u64, buffer: Ptr, mut stream: PixelStream) -> bool {
+    let limit: u64 = png_scanlines(data)
+    if limit == 0u64 { return false }
+    let pos: u64 = 8u64
+    let finished: bool = false
+    while pos + 12u64 <= size {
+        let length: u64 = png_word(data, pos)
+        let kind: u64 = png_word(data, pos + 4u64)
+        pos = pos + 12u64 + length
+        if kind != 1229209940u64 || length == 0u64 { continue }
+        if finished || pos > size { return false }
+        stream.input = png_offset(data, pos - length - 4u64)
+        stream.remaining = length.to_u32()
+        while stream.remaining != 0u32 {
+            stream.output = buffer
+            stream.available = 65536u32
+            let status: i32 = inflate(mut stream, 0i32)
+            if stream.emitted > limit { return false }
+            if status == 1i32 {
+                if stream.remaining != 0u32 { return false }
+                finished = true
+                break
+            }
+            if status != 0i32 { return false }
+        }
+    }
+    finished && stream.emitted == limit
+}
+
+pub fn png_pixels(data: Ptr, size: u64) -> bool {
+    let nil: Ptr = Ptr.null()
+    let stream: PixelStream = PixelStream {
+        input: nil, remaining: 0u32, consumed: 0u64, output: nil, available: 0u32,
+        emitted: 0u64, message: nil, state: nil, allocate: nil, free_fn: nil,
+        context: nil, kind: 0i32, checksum: 0u64, reserved: 0u64,
+    }
+    if inflateInit_(mut stream, zlibVersion(), 112i32) != 0i32 { return false }
+    let buffer: Ptr = png_allocate(65536u64)
+    let ok: bool = !buffer.is_null() && png_stream(data, size, buffer, mut stream)
+    if !buffer.is_null() { png_release(buffer) }
+    let _ = inflateEnd(mut stream)
+    ok
+}

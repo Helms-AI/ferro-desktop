@@ -19,10 +19,10 @@ pub fn matches_node(options: FindOptions, element: Ptr, role: str, name: str, va
     matches_text(name, options.text, false) || matches_text(value, options.text, false) || matches_text(description, options.text, false)
 }
 
-pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, value: str, ref: str, path: str) {
+pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, value: str, ref: str, path: str, subrole: str, description: str, walk: WalkState) {
     let options: FindOptions = matches.options
     if options.selection == "wait" {
-        if !wait_contains(name, options.text) && !wait_contains(value, options.text) && !wait_contains(ax_text(element, "AXDescription"), options.text) { return }
+        if !wait_contains(name, options.text) && !wait_contains(value, options.text) && !wait_contains(description, options.text) { return }
         if matches.total == 0u64 {
             matches.first_role = quoted(role)
             if ref != "" { matches.first_ref = quoted(ref) }
@@ -31,13 +31,33 @@ pub fn visit_match(mut matches: Matches, element: Ptr, role: str, name: str, val
         return
     }
     if !matches_node(options, element, role, name, value) { return }
+    let predicates: StateFilter = options.predicates
+    let filtered: bool = predicates.required != 0u64 || predicates.excluded != 0u64
+    let flags: str = ""
+    if filtered {
+        flags = accessibility_flags(element,subrole,value,walk)
+        if !states_match(predicates,flags) { return }
+    }
     if !select_match(mut matches) { return }
+    if matches.state.property == "handle" {
+        matches.state.matched = true
+        matches.state.element = CFAutorelease(CFRetain(element))
+        return
+    }
+    if matches.state.property != "" {
+        let key: str = if matches.state.property == "selected" { "AXSelected" } else if matches.state.property == "focused" { "AXFocused" } else { "AXEnabled" }
+        let flag: i32 = ax_flag(element,key)
+        let state: bool = if matches.state.property == "disabled" { flag == 0i32 } else if matches.state.property == "enabled" { flag != 0i32 } else { flag == 1i32 }
+        matches.state.matched = true
+        matches.state.value = state
+        return
+    }
     let token: str = if ref == "" { "null" } else { quoted(ref) }
     let interactive: str = if ref == "" || (role == "group" && !supports_disclosure(element, role, ax_text(element, "AXSubrole"))) { "false" } else { "true" }
     let label: str = if name == "" { "null" } else { quoted(name) }
     let content: str = if value == "" { "null" } else { quoted(value) }
     let kind: str = quoted(role)
-    let states: str = element_states(element, if choice_role(role) { value } else { "" })
+    let states: str = if filtered { "[${flags}]" } else { element_states(element, if choice_role(role) { value } else { "" }) }
     let row: str = "{\"role\":${kind},\"name\":${label},\"value\":${content},\"ref_id\":${token},\"interactive\":${interactive},\"path\":[${path}],\"states\":${states}}"
     append_match(mut matches, row)
 }

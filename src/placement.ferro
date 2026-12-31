@@ -1,0 +1,50 @@
+namespace desktop;
+
+pub fn placement_number(raw: str) -> f64 { strtod(raw.as_cstr(),Ptr.null()) }
+
+pub fn missing_frame_field(args: str) -> str {
+    if member(args,"pid") == "" { return "pid" }
+    if member(args,"window_id") == "" { return "window_id" }
+    if member(args,"x") == "" { return "x" }
+    if member(args,"y") == "" { return "y" }
+    if member(args,"width") == "" { return "width" }
+    if member(args,"height") == "" { return "height" }
+    ""
+}
+
+pub fn set_window_frame(raw: str) -> DiscoveryResult {
+    let query: PlacementQuery = empty_placement()
+    if !parse_placement(raw,"set_window_frame",mut query) { return token_refusal("invalid_arguments","Expected one complete window frame","") }
+    let change: FrameChange = FrameChange { action:WindowChange.Geometry,tolerance:2.0,size_threshold:2.0,position:true,size:true,frame:query.frame }
+    if !valid_frame_change(change) { return token_refusal("invalid_arguments","Invalid window frame","") }
+    let info: Captured = empty_capture()
+    if !inspect_window(query.id,mut info) {
+        return token_refusal("window_not_found","No matching window for this process","")
+    }
+    if info.owner.pid != query.pid { return placement_mismatch(query,info.owner) }
+    let result: FrameResult = place_window(info.owner,change)
+    if result.code != 0i32 && !result.attempted {
+        let code: str = if result.code == -1i32 { "permission_denied" } else if result.code == -7i32 { "window_not_found" }
+            else if result.code == -9i32 { "timeout" } else { "route_unavailable" }
+        return token_refusal(code,result.message,"")
+    }
+    let confirmed: bool = result.code == 0i32
+    let text: str = if confirmed { "Set and verified the requested window frame." } else { "The frame could not be verified. Inspect the window before retrying." }
+    let effect: str = if confirmed { "confirmed" } else { "unverifiable" }
+    let evidence: str = if confirmed { ",\"evidence\":[{\"kind\":\"value_readback\",\"detail\":\"the window system reports the requested frame\"}]" } else { "" }
+    let data: str = "{\"delivery\":{\"mode\":\"not_applicable\"},\"route\":\"accessibility\",\"effect\":\"${effect}\",\"summary\":\"${text}\"${evidence}}"
+    DiscoveryResult { content:text,structured:data,failed:false }
+}
+
+pub fn placement_mismatch(query: PlacementQuery, owner: WindowSelection) -> DiscoveryResult {
+    let id: u32 = query.id
+    let requested: i32 = query.pid
+    let pid: i32 = owner.pid
+    let app: str = owner.app
+    let hint: str = "Call list_windows for a current pid and window_id."
+    let message: str = "window_pid_mismatch: window ${id} belongs to ${app} (pid ${pid}). Nothing was done. ${hint}"
+    let text: str = quoted(message)
+    let reason: str = "{\"code\":\"window_pid_mismatch\",\"message\":${text}}"
+    let data: str = "{\"status\":\"refused\",\"effect\":\"refused\",\"code\":\"window_pid_mismatch\",\"pid\":${requested},\"window_id\":${id},\"hint\":\"${hint}\",\"refusal\":${reason}}"
+    DiscoveryResult { content:message,structured:data,failed:true }
+}

@@ -8,7 +8,7 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 
 `crates/ffi/include/agent_desktop.h` at `b0b7277bea09b770ef9d1fb45aad667bc432cd57`
 
-57 of 89 declared names exported.
+89 of 89 declared names exported.
 
 | Symbol | Pinned C function type | Ferro declaration | Library |
 | --- | --- | --- | --- |
@@ -23,16 +23,16 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_app_list_free` | `void (struct AdAppList *)` | same spelling | exported |
 | `ad_app_list_get` | `const struct AdAppInfo *(const struct AdAppList *, uint32_t)` | same spelling | exported |
 | `ad_check_permissions` | `AdResult (const struct AdAdapter *)` | same spelling | exported |
-| `ad_clear_clipboard` | `AdResult (const struct AdAdapter *)` | absent | absent |
-| `ad_close_app` | `AdResult (const struct AdAdapter *, const char *, _Bool)` | absent | absent |
-| `ad_dismiss_all_notifications` | `AdResult (const struct AdAdapter *, const char *, struct AdNotificationList **, struct AdNotificationList **)` | absent | absent |
-| `ad_dismiss_all_notifications_free` | `void (struct AdNotificationList *, struct AdNotificationList *)` | absent | absent |
-| `ad_dismiss_notification` | `AdResult (const struct AdAdapter *, uint32_t, const char *, const char *, const char *)` | absent | absent |
+| `ad_clear_clipboard` | `AdResult (const struct AdAdapter *)` | same spelling | exported |
+| `ad_close_app` | `AdResult (const struct AdAdapter *, const char *, _Bool)` | same spelling | exported |
+| `ad_dismiss_all_notifications` | `AdResult (const struct AdAdapter *, const char *, struct AdNotificationList **, struct AdNotificationList **)` | same spelling | exported |
+| `ad_dismiss_all_notifications_free` | `void (struct AdNotificationList *, struct AdNotificationList *)` | same spelling | exported |
+| `ad_dismiss_notification` | `AdResult (const struct AdAdapter *, uint32_t, const char *, const char *, const char *)` | same spelling | exported |
 | `ad_display_info_size` | `size_t (void)` | same spelling | exported |
 | `ad_display_list_count` | `uint32_t (const struct AdDisplayList *)` | same spelling | exported |
 | `ad_display_list_free` | `void (struct AdDisplayList *)` | same spelling | exported |
 | `ad_display_list_get` | `const struct AdDisplayInfo *(const struct AdDisplayList *, uint32_t)` | `const AdDisplayInfo *(const struct AdDisplayList *, uint32_t)` | exported |
-| `ad_drag` | `AdResult (const struct AdAdapter *, const struct AdDragParams *)` | absent | absent |
+| `ad_drag` | `AdResult (const struct AdAdapter *, const struct AdDragParams *)` | same spelling | exported |
 | `ad_drag_params_size` | `size_t (void)` | same spelling | exported |
 | `ad_element_state_size` | `size_t (void)` | same spelling | exported |
 | `ad_exact_ref_entry_size` | `size_t (void)` | same spelling | exported |
@@ -44,20 +44,20 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_exact_window_list_count` | `uint32_t (const struct AdExactWindowList *)` | same spelling | exported |
 | `ad_exact_window_list_free` | `void (struct AdExactWindowList *)` | same spelling | exported |
 | `ad_exact_window_list_get` | `const struct AdExactWindowInfo *(const struct AdExactWindowList *, uint32_t)` | same spelling | exported |
-| `ad_execute_action` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, struct AdActionResult *)` | absent | absent |
-| `ad_execute_action_with_policy` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, int32_t, struct AdActionResult *)` | absent | absent |
+| `ad_execute_action` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, struct AdActionResult *)` | `AdResult (const struct AdAdapter *, const AdNativeHandle *, const AdAction *, AdActionResult *)` | exported |
+| `ad_execute_action_with_policy` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const struct AdAction *, int32_t, struct AdActionResult *)` | `AdResult (const struct AdAdapter *, const AdNativeHandle *, const AdAction *, int32_t, AdActionResult *)` | exported |
 | `ad_execute_by_ref` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, char **)` | same spelling | exported |
 | `ad_execute_by_ref_timeout` | `AdResult (const struct AdAdapter *, const char *, const struct AdAction *, int32_t, int64_t, char **)` | same spelling | exported |
 | `ad_execute_ref_action_exact_with_policy` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, const struct AdAction *, int32_t, struct AdActionResult *)` | same spelling | exported |
-| `ad_find_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, struct AdNativeHandle *)` | absent | absent |
-| `ad_focus_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *)` | absent | absent |
-| `ad_free_action_result` | `void (struct AdActionResult *)` | absent | absent |
-| `ad_free_handle` | `AdResult (const struct AdAdapter *, struct AdNativeHandle *)` | absent | absent |
+| `ad_find_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, const AdFindQuery *, AdNativeHandle *)` | exported |
+| `ad_focus_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *)` | exported |
+| `ad_free_action_result` | `void (struct AdActionResult *)` | `void (AdActionResult *)` | exported |
+| `ad_free_handle` | `AdResult (const struct AdAdapter *, struct AdNativeHandle *)` | `AdResult (const struct AdAdapter *, AdNativeHandle *)` | exported |
 | `ad_free_string` | `void (char *)` | same spelling | exported |
-| `ad_free_tree` | `void (struct AdNodeTree *)` | absent | absent |
-| `ad_get` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const char *, char **)` | absent | absent |
-| `ad_get_clipboard` | `AdResult (const struct AdAdapter *, char **)` | absent | absent |
-| `ad_get_tree_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdTreeOptions *, struct AdNodeTree *)` | absent | absent |
+| `ad_free_tree` | `void (struct AdNodeTree *)` | `void (AdNodeTree *)` | exported |
+| `ad_get` | `AdResult (const struct AdAdapter *, const struct AdNativeHandle *, const char *, char **)` | `AdResult (const struct AdAdapter *, const AdNativeHandle *, const char *, char **)` | exported |
+| `ad_get_clipboard` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |
+| `ad_get_tree_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdTreeOptions *, struct AdNodeTree *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, const AdTreeOptions *, AdNodeTree *)` | exported |
 | `ad_image_buffer_data` | `const uint8_t *(const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_image_buffer_format` | `AdImageFormat (const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_image_buffer_free` | `void (struct AdImageBuffer *)` | same spelling | exported |
@@ -66,41 +66,41 @@ Matching type spellings do not verify structure layout, enum values, lifetimes o
 | `ad_image_buffer_size` | `uint64_t (const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_image_buffer_width` | `uint32_t (const struct AdImageBuffer *)` | same spelling | exported |
 | `ad_init` | `AdResult (uint32_t)` | same spelling | exported |
-| `ad_is_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, const char *, _Bool *)` | absent | absent |
+| `ad_is_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, const struct AdFindQuery *, const char *, _Bool *)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, const AdFindQuery *, const char *, _Bool *)` | exported |
 | `ad_last_error_code` | `AdResult (void)` | same spelling | exported |
 | `ad_last_error_delivery_semantics` | `AdResult (struct AdDeliverySemantics *)` | same spelling | exported |
 | `ad_last_error_details` | `const char *(void)` | same spelling | exported |
 | `ad_last_error_message` | `const char *(void)` | same spelling | exported |
 | `ad_last_error_platform_detail` | `const char *(void)` | same spelling | exported |
 | `ad_last_error_suggestion` | `const char *(void)` | same spelling | exported |
-| `ad_launch_app_exact` | `AdResult (const struct AdAdapter *, const char *, uint64_t, struct AdExactWindowInfo *)` | absent | absent |
+| `ad_launch_app_exact` | `AdResult (const struct AdAdapter *, const char *, uint64_t, struct AdExactWindowInfo *)` | same spelling | exported |
 | `ad_list_apps` | `AdResult (const struct AdAdapter *, struct AdAppList **)` | same spelling | exported |
 | `ad_list_displays` | `AdResult (const struct AdAdapter *, struct AdDisplayList **)` | same spelling | exported |
-| `ad_list_notifications` | `AdResult (const struct AdAdapter *, const struct AdNotificationFilter *, struct AdNotificationList **)` | absent | absent |
+| `ad_list_notifications` | `AdResult (const struct AdAdapter *, const struct AdNotificationFilter *, struct AdNotificationList **)` | same spelling | exported |
 | `ad_list_surfaces_exact` | `AdResult (const struct AdAdapter *, uint32_t, struct AdExactSurfaceList **)` | same spelling | exported |
 | `ad_list_windows_exact` | `AdResult (const struct AdAdapter *, const char *, _Bool, struct AdExactWindowList **)` | same spelling | exported |
-| `ad_mouse_event` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *)` | absent | absent |
-| `ad_mouse_event_with_modifiers` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *, const int32_t *, uint32_t)` | absent | absent |
-| `ad_mouse_wheel` | `AdResult (const struct AdAdapter *, struct AdPoint, double, double, uint32_t)` | absent | absent |
-| `ad_notification_action` | `AdResult (const struct AdAdapter *, const struct AdNotificationActionRequest *, struct AdActionResult *)` | absent | absent |
-| `ad_notification_list_count` | `uint32_t (const struct AdNotificationList *)` | absent | absent |
-| `ad_notification_list_free` | `void (struct AdNotificationList *)` | absent | absent |
-| `ad_notification_list_get` | `const struct AdNotificationInfo *(const struct AdNotificationList *, uint32_t)` | absent | absent |
+| `ad_mouse_event` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *)` | same spelling | exported |
+| `ad_mouse_event_with_modifiers` | `AdResult (const struct AdAdapter *, const struct AdMouseEvent *, const int32_t *, uint32_t)` | same spelling | exported |
+| `ad_mouse_wheel` | `AdResult (const struct AdAdapter *, struct AdPoint, double, double, uint32_t)` | same spelling | exported |
+| `ad_notification_action` | `AdResult (const struct AdAdapter *, const struct AdNotificationActionRequest *, struct AdActionResult *)` | same spelling | exported |
+| `ad_notification_list_count` | `uint32_t (const struct AdNotificationList *)` | same spelling | exported |
+| `ad_notification_list_free` | `void (struct AdNotificationList *)` | same spelling | exported |
+| `ad_notification_list_get` | `const struct AdNotificationInfo *(const struct AdNotificationList *, uint32_t)` | same spelling | exported |
 | `ad_ref_entry_size` | `size_t (void)` | same spelling | exported |
-| `ad_release_exact_window_fields` | `void (struct AdExactWindowInfo *)` | absent | absent |
+| `ad_release_exact_window_fields` | `void (struct AdExactWindowInfo *)` | same spelling | exported |
 | `ad_resolve_element_exact` | `AdResult (const struct AdAdapter *, const struct AdExactRefEntry *, struct AdNativeHandle *)` | same spelling | exported |
 | `ad_screenshot` | `AdResult (const struct AdAdapter *, const struct AdScreenshotTarget *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdScreenshotTarget *, struct AdImageBuffer **)` | exported |
 | `ad_screenshot_window_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdImageBuffer **)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, struct AdImageBuffer **)` | exported |
-| `ad_set_clipboard` | `AdResult (const struct AdAdapter *, const char *)` | absent | absent |
-| `ad_set_log_callback` | `AdResult (void (*)(int32_t, const char *))` | absent | absent |
+| `ad_set_clipboard` | `AdResult (const struct AdAdapter *, const char *)` | same spelling | exported |
+| `ad_set_log_callback` | `AdResult (void (*)(int32_t, const char *))` | same spelling | exported |
 | `ad_snapshot` | `AdResult (const struct AdAdapter *, const char *, int32_t, uint8_t, _Bool, _Bool, char **)` | same spelling | exported |
 | `ad_status` | `AdResult (const struct AdAdapter *, char **)` | same spelling | exported |
-| `ad_trace_export` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | absent | absent |
-| `ad_trace_show` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | absent | absent |
+| `ad_trace_export` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | same spelling | exported |
+| `ad_trace_show` | `AdResult (const struct AdAdapter *, int32_t, const char *, char **)` | same spelling | exported |
 | `ad_version` | `AdResult (char **)` | same spelling | exported |
 | `ad_wait` | `AdResult (const struct AdAdapter *, const struct AdWaitArgs *, char **)` | same spelling | exported |
 | `ad_wait_args_size` | `size_t (void)` | same spelling | exported |
-| `ad_window_op_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdWindowOp)` | absent | absent |
+| `ad_window_op_exact` | `AdResult (const struct AdAdapter *, const struct AdExactWindowInfo *, struct AdWindowOp)` | `AdResult (const struct AdAdapter *, const AdExactWindowInfo *, AdWindowOp)` | exported |
 
 ## Cua Driver
 

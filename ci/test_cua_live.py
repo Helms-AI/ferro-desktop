@@ -108,11 +108,13 @@ class WindowContract(unittest.TestCase):
         for expected, actual, count in zip(reference, local, [2, 2, 2, 0], strict=True):
             self.assertEqual(len(expected["structuredContent"]["windows"]), count)
             self.assertEqual(actual["content"], expected["content"])
+            self.assertEqual(actual["structuredContent"]["current_space_id"],expected["structuredContent"]["current_space_id"])
             self.assertEqual(len(actual["structuredContent"]["windows"]), count)
             for original, candidate in zip(expected["structuredContent"]["windows"],
                                            actual["structuredContent"]["windows"], strict=True):
                 self.assertEqual(original["pid"], owner.pid)
-                for key in ("pid", "window_id", "app_name", "bounds", "title", "layer", "is_on_screen", "z_index"):
+                for key in ("pid", "window_id", "app_name", "bounds", "title", "layer", "is_on_screen", "z_index",
+                            "space_ids","current_space_id","on_current_space"):
                     self.assertEqual(candidate[key], original[key], key)
 
 
