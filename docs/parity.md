@@ -46,10 +46,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
-- [x] 0.202.0 candidate · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
-- [x] 0.202.0 candidate · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
-- [x] 0.202.0 candidate · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
-- [x] 0.202.0 candidate · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
+- [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
+- [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
+- [x] 0.202.0 · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
+- [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
 - [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability.
 - [ ] **Working now · WebKit tree budget** — The default-budget test for `get_window_state` timed out at five seconds in 0.201.0 and reported another error in 0.202.0. Check the four separate state and geometry reads per element.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
@@ -326,6 +326,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests.
 - [x] Installed 0.201.0 · Packed shorthand parsing and delivery, image defaults, progress, session image limits and text-only file output passed.
 - [ ] Installed 0.201.0 window capture — Both CLI file destination and legacy MCP default tree capture refused the fixture window. Both passed three unchanged reruns each. Check ownership and capture timing.
+- [x] Installed 0.202.0 from [marketplace 0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.201.0 from [marketplace 0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) — Runtime and headers matched the tag. Linux and Windows matched the tested binaries. MCP listed 65 tools.
 - [x] Installed 0.200.0 from marketplace 0.119.0 — Runtime, headers and CI artifacts matched. MCP listed 65 tools.
 - [x] Saved image size — 0.200.0 passed the saved-size case in both the full run and the clean marketplace install. The earlier 0.199.0 failure remains unexplained.
@@ -353,9 +354,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) carries 0.201.0 via [#252](https://github.com/Helms-AI/ferro-marketplace/pull/252) and [#253](https://github.com/Helms-AI/ferro-marketplace/pull/253). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) carries 0.202.0 via [#254](https://github.com/Helms-AI/ferro-marketplace/pull/254) and [#255](https://github.com/Helms-AI/ferro-marketplace/pull/255). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged in order after required checks. The newest runtime on main is 0.202.0.
-- **Verification in progress** — [0.202.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52904267007) and macOS regression checks.
+- **Verification in progress** — 0.202.0 macOS regression checks and installed comparisons.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -502,6 +503,8 @@ The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop s
 The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
+
+The local archive of the 0.202.0 plugin at marketplace tag `v0.121.0` (desktop source `9ae86c5`) had SHA-256 `33ec011f25a526d33df08b36c4fe378559b416d661bc29f55cfe2843e5dbd2b5`.
 
 The local archive of the 0.201.0 plugin at marketplace tag `v0.120.0` (desktop source `16524a7`) had SHA-256 `6b82286a2b3fa1921f666c311bc2f2b9ebae8999d70501cdde2e1215a2789053`.
 
@@ -3987,3 +3990,5 @@ Four instrumented runs verified 12 standard-input edits and four literal argumen
 The rebuilt CLI and MCP tests passed all six WebKit cases in 20.29 seconds. Delegated focus passed unchanged in 20.32 seconds. The offline checks passed, including the embedded library, 53 interoperability and session tests, ABI checks and the Windows object build. At 23:41 EST on December 30 the upstream heads were unchanged at agent-desktop `8b256fa` and Cua `80ddf2c`.
 
 [PR #184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged after all five required checks passed. The full macOS run passed the six WebKit cases, standard highlighting and both previously failing installed capture cases. Tree budget, session image limits and profile highlighting reported errors.
+
+[Packaging passed](https://github.com/Helms-AI/ferro-desktop/actions/runs/52904267007). Marketplace PRs #254 and #255 shipped the verified 0.202.0 installation. The image-defaults comparison failed on the pinned Cua side. The scoped-window wait and several session-token cases need follow-up.
