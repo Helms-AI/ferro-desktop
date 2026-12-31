@@ -311,8 +311,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.115.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.115.0) carries 0.196.0 via [#241](https://github.com/Helms-AI/ferro-marketplace/pull/241) and [#242](https://github.com/Helms-AI/ferro-marketplace/pull/242). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged in order after required checks. The newest runtime on main is 0.196.0.
-- **Verification in progress** — [0.197.0 concurrent CLI and MCP window capture](https://github.com/Helms-AI/ferro-desktop/pull/179). Installed 0.196.0 repaint stability remains open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#179](https://github.com/Helms-AI/ferro-desktop/pull/179) merged in order after required checks. The newest runtime on main is 0.197.0.
+- **Verification in progress** — [0.197.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52888069978) is running. All 251 macOS regressions passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3865,3 +3865,5 @@ The private fixture changed a three-point square while the window stayed in plac
 A separate CLI read stalled after the MCP server captured the private fixture. Keeping the event loop active and delaying from zero to one second did not resolve it. Eight serial CLI calls completed within 138 ms each. The system utility returned the correct window in seven checks.
 
 The CLI candidate uses a private temporary PNG with Apple's capture utility. It checks access and window identity before a bounded retry. A process-event test verified the opt-out launches no helper. All 17 capture checks passed with the retry. One intervening run failed file delivery during a rebuild. All 17 passed again on the next run. Forced termination can leave temporary data. MCP and embedded paths remain in process.
+
+[PR #179](https://github.com/Helms-AI/ferro-desktop/pull/179) merged after all five checks passed. The full macOS run passed all 251 tests with the original five-second CLI deadline.
