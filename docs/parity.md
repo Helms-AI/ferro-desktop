@@ -258,8 +258,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.107.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.107.0) carries 0.188.0 via [#224](https://github.com/Helms-AI/ferro-marketplace/pull/224) and [#225](https://github.com/Helms-AI/ferro-marketplace/pull/225). All 17 installed tests passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged in order after required checks. The newest runtime on main is 0.188.0.
-- **Verification in progress** — [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) passed the local macOS suite, Linux and Windows. Final CI is running.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) merged in order after required checks. The newest runtime on main is 0.189.0.
+- **Verification in progress** — [0.189.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52869444602) is running. All 236 macOS tests passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3719,3 +3719,5 @@ The second full 0.187.0 run passed all 232 tests unchanged in 278 seconds. The o
 [The paired tests](../tests/test_packed_apps.py) exercised two processes with two windows each. Initially only pinned Cua exposed `computer`. Both now number views, observe the front window, switch by owned ID, reject a foreign window, return a choice after a lost view and clear selection on stop. A subsequent binding to another process rejects the prior window. The test checked a numbered control, a query, PNG and JPEG signatures and the requested PNG width.
 
 Ferro-only checks read JPEG dimensions and compared quantization tables across saved quality and one-turn overrides. A malformed request or an unsupported action cannot deliver input. The packed implementation is read-only. A captured frame does not establish camera history, input mapping, full text equivalence, action receipts or replay.
+
+[PR #171](https://github.com/Helms-AI/ferro-desktop/pull/171) merged after all five checks passed. All 236 macOS tests passed locally. Installed verification and action turns remain open.
