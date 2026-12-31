@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed accessibility actions** — Run packed, launch and interoperability regressions for the new row actions. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed accessibility actions** — Verify [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) in CI and the full macOS suite, then test the installed package. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -248,6 +248,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.190.0 packed row actions — Both drivers set a private macOS text field, sent a single click before a missing row and rejected two stale views. The test compared refreshed views and requested, attempted and completed counts.
 - [x] 0.190.0 batch validation — Ferro rejected duplicate keys, malformed later actions, injected PIDs and a 13-action batch.
 - [x] 0.190.0 lost window — A private button hid its window on press. Ferro retained one completed click, stopped the second and rejected replay. Image-only input and malformed batches delivered nothing.
+- [x] 0.190.0 focused tests — All 12 packed, seven launch and 53 session and interoperability tests passed. Clean-clone inventory and session checks passed.
 - [ ] **Working now · Packed accessibility actions** — Verify the new action and recovery cases in the full regression suite and installed package.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [ ] Packed MCP `computer` — Compare waits, replay, camera updates and receipts.
