@@ -275,6 +275,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.194.0 progress order — Both drivers sent steps 1 and 2 with integer token zero before the final two-action receipt. The fixture received exactly one click. Ferro rejected duplicate progress tokens.
 - [x] 0.194.0 focused checks — 21 packed tests, seven launch tests and 53 session and interoperability checks passed. A clean clone passed inventory and session checks.
 - [x] 0.194.0 regression — The packed progress cases passed in the full macOS run. Only the five-second window JPEG deadline failed (246 of 247 passed).
+- [x] Installed 0.194.0 from marketplace 0.113.0 — The runtime reported the expected version and 65 default tools. The tagged headers and binaries matched.
 - [ ] Verify installed 0.194.0 progress notifications.
 - [x] 0.195.0 packed text expectations — On macOS both drivers matched trimmed mixed-case text, clicked the observed row once, then found delayed text. A literal pipe missed and prevented the next click.
 - [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
@@ -296,9 +297,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.112.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.112.0) carries 0.193.0 via [#234](https://github.com/Helms-AI/ferro-marketplace/pull/234) and [#235](https://github.com/Helms-AI/ferro-marketplace/pull/235). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.113.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.113.0) carries 0.194.0 via [#236](https://github.com/Helms-AI/ferro-marketplace/pull/236) and [#237](https://github.com/Helms-AI/ferro-marketplace/pull/237). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged in order after required checks. The newest runtime on main is 0.194.0.
-- **Verification in progress** — [0.194.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52881687891) is running. The window JPEG case passed unchanged in isolation after exceeding five seconds in the full suite.
+- **Verification in progress** — Installed 0.194.0 progress events and [0.195.0 text expectations](https://github.com/Helms-AI/ferro-desktop/pull/177). The local 0.195.0 suite reported a JPEG error.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -424,6 +425,8 @@ The local archive of the 0.191.0 plugin at marketplace tag `v0.110.0` (desktop s
 The local archive of the 0.192.0 plugin at marketplace tag `v0.111.0` (desktop source `97d6947`) had SHA-256 `61c8030e72a64cabf1d9d96a245ce523f9eff9d4ad5ac666b1a8520bd267b331`.
 
 The local archive of the 0.193.0 plugin at marketplace tag `v0.112.0` (desktop source `83602ac`) had SHA-256 `8a59e654123d064de513f600f576b9e6122cf01de0a5ed308e3736cf9a3d3738`.
+
+The local archive of the 0.194.0 plugin at marketplace tag `v0.113.0` (desktop source `d020e12`) had SHA-256 `6ed0af0a343a1875c24eaf5986b06fee041827c2b7352411c496d15395886c28`.
 
 ## Parity inventory
 
