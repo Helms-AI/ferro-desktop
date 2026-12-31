@@ -29,10 +29,14 @@ pub struct References {
 }
 
 pub fn empty_refs() -> References {
-    References { packed:PackedSelection { enabled:false,allow_focus:false,pid:0i32,instance:"",window:0i64,views:0u64,inventory:"",listed:false },text_only:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
+    References { packed:PackedSelection { enabled:false,allow_focus:false,pid:0i32,instance:"",window:0i64,views:0u64,inventory:"",frame:Ptr.null(),width:0u64,quality:0u64,listed:false },text_only:false,sessions:StdioSessions { db:Ptr.null(),implicit:"" },surface: "", skeleton: false, history: Ptr.null(), tokens: "", revision: "", limits: no_limits(), owner: no_selection(), root: Ptr.null(), entries: Ptr.null(), id: "", scope: "" }
 }
 
 pub fn discard(mut refs: References) {
+    if !refs.packed.frame.is_null() {
+        CFRelease(refs.packed.frame)
+        refs.packed.frame = Ptr.null()
+    }
     if !refs.entries.is_null() {
         let i: i64 = 0i64
         while i < CFArrayGetCount(refs.entries) {

@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub struct PackedSelection { pub enabled: bool, pub allow_focus: bool, pub pid: i32, pub instance: str, pub window: i64, pub views: u64, pub inventory: str, pub listed: bool }
+pub struct PackedSelection { pub enabled: bool, pub allow_focus: bool, pub pid: i32, pub instance: str, pub window: i64, pub views: u64, pub inventory: str, pub frame: Ptr, pub width: u64, pub quality: u64, pub listed: bool }
 
 pub fn packed_message(request: RequestContext, message: str, failed: bool) -> str {
     let text: str = quoted(message)

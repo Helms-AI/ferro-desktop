@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.192.0
+
+- Support explicit and implicit change waits on packed macOS views. Compare
+  the selected window with the previous image using its original settings.
+  Short-lived changes between samples may be missed.
+
 ## 0.191.0
 
 - Wait for a packed macOS window change and return updated window bounds.
