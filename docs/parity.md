@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window capture deadline** — Compare native capture paths after reproducing a five-second timeout on a private window. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed progress notifications** — Compare receipt order and progress tokens for partial, failed and stale action batches. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -271,11 +271,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
 - [x] 0.193.0 receipt regression — The new receipt cases passed in the full suite. The separate JPEG case timed out.
 - [ ] Verify installed receipts for standard and modern MCP.
-- [ ] Compare cancellation during dispatch, missing receipts, progress notifications and continuous preview history.
+- [ ] **Working now · Packed progress notifications** — Verify step notifications with integer and string tokens, partial batches, stale views and failed lookups.
+- [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
-- [ ] **Working now · Window capture deadline** — A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] Window capture deadline — A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -3798,3 +3799,5 @@ A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison diffe
 [The paired tests](../tests/test_packed_apps.py) exposed missing metadata on observation, stop, stale input, a lost view and partially delivered actions. Ferro now records step names, outcomes and monotonic offsets. The response distinguishes attempts from completions and clears the view identity when a refresh fails. The history describes actual samples during the wait. A running call cannot yet report an interrupted step with a missing receipt.
 
 [PR #175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged after all five checks passed. Receipt, repaint and both scroll tests passed locally. A 160-pixel JPEG capture exceeded the five-second CLI deadline.
+
+In two diagnostic runs of the original capture path, all 93 main-thread samples per stall showed a wait inside ScreenCaptureKit before encoding. An isolated build using a single-ID window array also stalled in ScreenCaptureKit. PNG and file output timed out in a separate control run. The production capture path remains unchanged.
