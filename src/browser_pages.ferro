@@ -97,50 +97,69 @@ pub fn browser_title_match(native: str, name: str) -> bool {
     fragment(name,0u64,head.len()) == head && fragment(name,name.len()-tail.len(),name.len()) == tail
 }
 
+// Apply the same title evidence before and after the tree read. Only
+// ambiguous candidates need to run the fixed visibility query.
+pub fn browser_title_choice(pages: BrowserPages, eligible: Ptr) -> str {
+    let best: str = ""
+    let length: u64 = 0u64
+    let i: i64 = CFArrayGetCount(pages.rows)
+    while i > 0i64 {
+        i = i-1i64
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        let id: str = browser_string(row,"tab")
+        if !eligible.is_null() && dictionary_value(eligible,id).is_null() { continue }
+        if browser_string(row,"matches") != "yes" { continue }
+        let name: str = browser_string(row,"title")
+        if name.len() == length { best = "" }
+        else if name.len() > length { length = name.len(); best = id }
+    }
+    best
+}
+
 pub fn resolve_visible_page(mut pipe: BrowserPipe, mut tab: BrowserTab, mut pages: BrowserPages, title: str, deadline: u64) -> bool {
     let count: i64 = CFArrayGetCount(pages.rows)
     if count == 1i64 {
         pages.active = browser_string(CFArrayGetValueAtIndex(pages.rows,0i64),"tab")
         return true
     }
-    let visible: i64 = 0i64
-    let shown: str = ""
-    let visible_ids: Ptr = new_map()
-    let best: str = ""
-    let length: u64 = 0u64
+    let native: str = browser_plain_title(title)
+    let candidates: Ptr = name_array()
     let i: i64 = 0i64
     while i < count {
         let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
-        i = i+1i64
-        let id: str = browser_string(row,"tab")
-        if count <= 32i64 {
-            if !attach_browser_page(mut pipe,mut tab,row,deadline) { return false }
-            let reply: Ptr = browser_call(mut pipe,tab,BrowserRead.Visibility,deadline)
-            if pipe.error != "" { return false }
-            let result: Ptr = browser_field(reply,"result",CFDictionaryGetTypeID())
-            let flag: Ptr = browser_field(result,"value",CFBooleanGetTypeID())
-            if dictionary_value(reply,"exceptionDetails").is_null() && !flag.is_null() && CFBooleanGetValue(flag) != 0u8 {
-                visible = visible+1i64
-                shown = id
-                put(visible_ids,id,row)
-            }
-        }
-    }
-    if visible == 1i64 { pages.active = shown; return true }
-    let native: str = browser_plain_title(title)
-    i = 0i64
-    while i < count {
-        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
-        i = i+1i64
-        let id: str = browser_string(row,"tab")
-        if visible > 0i64 && dictionary_value(visible_ids,id).is_null() { continue }
         let name: str = browser_plain_title(browser_string(row,"title"))
         if browser_title_match(native,name) {
-            if name.len() == length { best = "" }
-            else if name.len() > length { length = name.len(); best = id }
+            put(row,"matches",ns_string("yes"))
+            CFArrayAppendValue(candidates,row)
+        }
+        i = i+1i64
+    }
+    pages.active = browser_title_choice(pages,Ptr.null())
+    if pages.active != "" { return true }
+    // The limit applies to the pages needing a probe, not every open tab.
+    if CFArrayGetCount(candidates) == 0i64 { candidates = pages.rows }
+    let limit: i64 = CFArrayGetCount(candidates)
+    if limit > 32i64 { return true }
+    let visible: i64 = 0i64
+    let shown: str = ""
+    let visible_ids: Ptr = new_map()
+    i = 0i64
+    while i < limit {
+        let row: Ptr = CFArrayGetValueAtIndex(candidates,i)
+        i = i+1i64
+        if !attach_browser_page(mut pipe,mut tab,row,deadline) { return false }
+        let reply: Ptr = browser_call(mut pipe,tab,BrowserRead.Visibility,deadline)
+        if pipe.error != "" { return false }
+        let result: Ptr = browser_field(reply,"result",CFDictionaryGetTypeID())
+        let flag: Ptr = browser_field(result,"value",CFBooleanGetTypeID())
+        if dictionary_value(reply,"exceptionDetails").is_null() && !flag.is_null() && CFBooleanGetValue(flag) != 0u8 {
+            visible = visible+1i64
+            shown = tab.id
+            put(visible_ids,shown,row)
         }
     }
-    pages.active = best
+    if visible == 1i64 { pages.active = shown }
+    else if visible > 1i64 { pages.active = browser_title_choice(pages,visible_ids) }
     true
 }
 

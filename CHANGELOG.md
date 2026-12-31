@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.217.0
+
+- Limit visibility checks to Chrome tabs that can match the window
+  title. Two matching pages can now be distinguished even when more
+  than 32 tabs are open. Skip visibility checks when the title already
+  identifies the active page.
+
 ## 0.216.0
 
 - Inspect multiple tabs in one isolated Chrome window through macOS
