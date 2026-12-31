@@ -661,7 +661,7 @@ class Windows(unittest.TestCase):
         rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps({"pid":pid})))["windows"]
         row = next(r for r in rows if r["title"] == self.names[1])
         args = {"pid":pid,"window_id":row["window_id"],**row["bounds"]}
-        for action in (b"blank",b"spaces",b"owned"):
+        for action in (b"blank",b"spaces",b"unicode",b"owned"):
             self.fixture.stdin.write(action+b"\n")
             self.fixture.stdin.flush()
             handle, tool = json.loads(self.fixture.stdout.readline())
@@ -678,7 +678,7 @@ class Windows(unittest.TestCase):
     def test_cua_untitled_windows(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         pid = self.fixture.pid
-        for action in (b"blank", b"spaces", b"owned", b"minimized", b"hidden"):
+        for action in (b"blank", b"spaces", b"unicode", b"owned", b"minimized", b"hidden"):
             self.fixture.stdin.write(action+b"\n")
             self.fixture.stdin.flush()
             handle, tool = json.loads(self.fixture.stdout.readline())
@@ -686,7 +686,7 @@ class Windows(unittest.TestCase):
                 rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps(args)))["windows"]
                 own = {row["window_id"]:row for row in rows if row["pid"] == pid}
                 self.assertNotIn(tool,own)
-                if "pid" in args and action in (b"blank",b"spaces"):
+                if "pid" in args and action in (b"blank",b"spaces",b"unicode"):
                     self.assertIn(handle,own,action)
                     self.assertEqual(own[handle]["title"],"")
                     self.assertTrue(own[handle]["is_on_screen"])
@@ -2353,11 +2353,11 @@ if __name__ == "__main__":
                 elif request==b"show":
                     root.deiconify()
                     print("show",flush=True)
-                elif request in (b"blank",b"spaces",b"owned",b"minimized",b"hidden"):
+                elif request in (b"blank",b"spaces",b"unicode",b"owned",b"minimized",b"hidden"):
                     target = wintypes.HWND(ui.GetParent(wintypes.HWND(second.winfo_id())))
                     tool = wintypes.HWND(ui.GetParent(wintypes.HWND(palette.winfo_id())))
                     ui.SetWindowTextW(tool,"")
-                    ui.SetWindowTextW(target,"   " if request==b"spaces" else "")
+                    ui.SetWindowTextW(target,{b"spaces":"   ",b"unicode":"\u2003\u00a0"}.get(request,""))
                     ui.SetWindowLongPtrW(target,-8,owner_hwnd if request==b"owned" else wintypes.HWND())
                     if request in (b"minimized",b"hidden"):
                         ui.ShowWindow(target,7 if request==b"minimized" else 0)
