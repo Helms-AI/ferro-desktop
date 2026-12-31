@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed accessibility actions** — Check single-use views, row clicks, stale requests and batch validation on disposable controls. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed accessibility actions** — Check image-only views, failed refreshes and batch rejection before delivery. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -244,7 +244,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.189.0 focused checks — Ten packed tests, seven launch tests and 53 interoperability and session checks passed. The packed catalog contains exactly `apps` and `computer`.
 - [x] 0.189.0 regression — All 236 macOS tests passed in 340 seconds. Linux and Windows passed in PR CI.
 - [ ] Packed observation — Verify installed capture, lost targets, cross-session defaults, recovery and compact tree output.
-- [ ] **Working now · Packed accessibility actions** — Verify `computer` actions against current views, invalid batches and stale targets.
+- [x] 0.190.0 packed row actions — Both drivers set a private macOS text field, sent a single click before a missing row and rejected two stale views. The test compared refreshed views and requested, attempted and completed counts.
+- [x] 0.190.0 batch validation — Ferro rejected duplicate keys, malformed later actions, injected PIDs and a 13-action batch.
+- [ ] **Working now · Packed accessibility actions** — Check image-only views, failed refreshes and invalid batches on a selected app.
+- [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [ ] Packed MCP `computer` — Compare waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -324,6 +327,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
 The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
@@ -3722,3 +3726,8 @@ The second full 0.187.0 run passed all 232 tests unchanged in 278 seconds. The o
 Ferro-only checks read JPEG dimensions and compared quantization tables across saved quality and one-turn overrides. A malformed request or an unsupported action cannot deliver input. The packed implementation is read-only. A captured frame does not establish camera history, input mapping, full text equivalence, action receipts or replay.
 
 [PR #171](https://github.com/Helms-AI/ferro-desktop/pull/171) merged after all five checks passed. All 236 macOS tests passed locally. Installed verification and action turns remain open.
+
+
+## 0.190.0 — Packed accessibility actions
+
+[Paired tests](../tests/test_packed_apps.py) used a disposable app. Ferro initially returned an invalid-arguments error. Both drivers now show the edited text, stop after the first click when the second control is missing and report zero completed actions when the first control is missing. A stale view delivers nothing. Ferro used background accessibility. The pinned driver activated the fixture in one probe, so activation remains open.
