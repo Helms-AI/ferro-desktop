@@ -280,13 +280,15 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.195.0 packed text expectations — On macOS both drivers matched trimmed mixed-case text, clicked the observed row once, then found delayed text. A literal pipe missed and prevented the next click.
 - [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
 - [x] 0.195.0 focused checks — 22 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
-- [ ] **Working now · Packed text expectations** — Verify CI, full regressions and installation.
+- [x] 0.195.0 text regressions — The new case passed in the full suite. Only JPEG capture timed out (247 of 248 passed).
+- [ ] **Working now · Packed text expectations** — Verify CI and installation.
 - [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [ ] Window capture deadline — The JPEG test failed again in the 0.195.0 suite. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] Lossless repaint detection — Compare subtle changes after low-quality JPEG previews. Pinned Cua keeps a lossless frame. Ferro currently compares compressed previews.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
