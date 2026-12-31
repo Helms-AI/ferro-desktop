@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed progress notifications** — Compare receipt order and progress tokens for partial, failed and stale action batches. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed progress notifications** — Run regression and installed checks for ordered step notifications. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -271,7 +271,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
 - [x] 0.193.0 receipt regression — The new receipt cases passed in the full suite. The separate JPEG case timed out.
 - [ ] Verify installed receipts for standard and modern MCP.
-- [ ] **Working now · Packed progress notifications** — Verify step notifications with integer and string tokens, partial batches, stale views and failed lookups.
+- [x] 0.194.0 progress tokens — Both drivers echoed a quoted Unicode string and a negative integer. Failed first lookups emitted a failure event. No event was emitted for a skipped step, stale request, fractional token or absent token.
+- [x] 0.194.0 progress order — Both drivers sent steps 1 and 2 with integer token zero before the final two-action receipt. The fixture received exactly one click. Ferro rejected duplicate progress tokens.
+- [ ] **Working now · Packed progress notifications** — Verify regression behavior and installed notifications.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -353,6 +355,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.194.0 | Ordered notifications for packed step receipts. | Mid-dispatch cancellation and backpressure remain open. |
 | 0.193.0 | Packed receipts and sampled repaint timing. | Cancellation, missing receipts and continuous preview history remain open. |
 | 0.192.0 | Explicit and implicit waits for changes in a packed view. | Transient frames, replay and detailed receipts remain open. |
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
@@ -3801,3 +3804,8 @@ A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison diffe
 [PR #175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged after all five checks passed. Receipt, repaint and both scroll tests passed locally. A 160-pixel JPEG capture exceeded the five-second CLI deadline.
 
 In two diagnostic runs of the original capture path, all 93 main-thread samples per stall showed a wait inside ScreenCaptureKit before encoding. An isolated build using a single-ID window array also stalled in ScreenCaptureKit. PNG and file output timed out in a separate control run. The production capture path remains unchanged.
+
+
+## 0.194.0 — Packed step notifications
+
+[Paired MCP tests](../tests/test_packed_apps.py) initially saw no progress events from Ferro. Both drivers now report the attempted step number, total, token and result before the final reply. The two-step test sets a private text field then presses a button. Notifications contain neither the value nor the button title. Timing under backpressure and interrupted calls remain open.
