@@ -375,8 +375,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.123.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.123.0) carries 0.204.0 via [#258](https://github.com/Helms-AI/ferro-marketplace/pull/258) and [#259](https://github.com/Helms-AI/ferro-marketplace/pull/259). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) merged in order after required checks. The newest runtime on main is 0.204.0.
-- **Verification in progress** — [0.204.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915919982) passed. The installed suite passed 59 of 77 tests on the first run. Fifteen of the 18 failed installed cases passed unchanged. [#187](https://github.com/Helms-AI/ferro-desktop/pull/187) is in CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#187](https://github.com/Helms-AI/ferro-desktop/pull/187) merged in order after required checks. The newest runtime on main is 0.205.0.
+- **Verification in progress** — [0.205.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52920166712) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4073,3 +4073,5 @@ After implementing the native read, the AppKit test passed in 4.54 seconds. The 
 The instrumented tests for text styles and link destinations passed together in 21.48 seconds. The plain run had exactly the requested three characters and the correct offset, with no invented formatting. An empty result skipped the native range call. A response containing more than the requested range returned no text.
 
 [PR #187](https://github.com/Helms-AI/ferro-desktop/pull/187) starts from the merge of #186. The local checks passed for all 57 protocol and session tests, inventory, help, ABI, notification, MCP and Windows object builds. The clean checkout also passed discovery and direct session verification.
+
+[PR #187](https://github.com/Helms-AI/ferro-desktop/pull/187) merged after all five checks passed. Native reads on Windows and Linux remain open.
