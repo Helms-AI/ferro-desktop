@@ -88,11 +88,12 @@ pub fn browser_event(packet: Ptr, attachment: str) -> str {
     ""
 }
 
-pub enum BrowserRead { Pages, Attach, Events, Target, Window, Frame, Tree }
+pub enum BrowserRead { Pages, Attach, Visibility, Events, Target, Window, Frame, Tree }
 
 pub fn browser_call(mut pipe: BrowserPipe, tab: BrowserTab, read: BrowserRead, deadline: u64) -> Ptr {
     let method: str = match read {
         .Pages => "Target.getTargets",
+        .Visibility => "Runtime.evaluate",
         .Attach => "Target.attachToTarget",
         .Events => "Page.enable",
         .Target => "Target.getTargetInfo",
@@ -111,6 +112,10 @@ pub fn browser_call(mut pipe: BrowserPipe, tab: BrowserTab, read: BrowserRead, d
     let root: bool = window || method == "Target.getTargets" || method == "Target.attachToTarget"
     let scope: str = if method == "Target.getTargets" { "\"params\":{}" }
         else if method == "Target.attachToTarget" { "\"params\":{\"targetId\":${page},\"flatten\":true}" }
+        else if method == "Runtime.evaluate" {
+            // Fixed read-only probe. Never interpolate caller input into JavaScript.
+            "\"sessionId\":${session},\"params\":{\"expression\":\"document.visibilityState === 'visible'\",\"returnByValue\":true,\"includeCommandLineAPI\":false,\"awaitPromise\":false,\"userGesture\":false,\"silent\":true,\"timeout\":500}"
+        }
         else if window { "\"params\":{\"targetId\":${page}}" } else { "\"sessionId\":${session},\"params\":{}" }
     let packet: str = "{\"id\":${serial},\"method\":\"${method}\",${scope}}"
     pipe.aligned = false

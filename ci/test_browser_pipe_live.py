@@ -6,6 +6,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from build_library import BUILD
@@ -77,6 +78,72 @@ class Chrome:
 
 
 class LiveBrowser(unittest.TestCase):
+    def test_active_tab_with_duplicate_titles(self) -> None:
+        # Only the native window lookup is simulated. Use the same duplex
+        # socket layout as a browser prepared by the MCP session.
+        driver = test_browser_binding.BrowserBinding
+        self.addCleanup(driver.doClassCleanups)
+        driver.setUpClass()
+        host,child = socket.socketpair()
+        launch = """import os,sys
+fd=os.dup(int(sys.argv[1]))
+for target in (3,4):
+    os.dup2(fd,target)
+    os.set_inheritable(target,True)
+os.execv(sys.argv[2],sys.argv[2:])"""
+        executable = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        with host,child,tempfile.TemporaryDirectory(dir=BUILD) as profile:
+            browser = subprocess.Popen([sys.executable,"-c",launch,str(child.fileno()),executable,
+                                        "--user-data-dir="+str(Path(profile).resolve()),
+                                        "--headless","--disable-background-networking","--disable-sync",
+                                        "--no-first-run","--remote-debugging-pipe","about:blank"],
+                                       pass_fds=(child.fileno(),),stderr=subprocess.DEVNULL)
+            try:
+                child.close()
+                host.settimeout(10)
+                chrome = Chrome(host,host)
+                initial = field(chrome.send("Target.getTargets"),"targetInfos")
+                assert isinstance(initial,list)
+                blank, = [identifier(t,"targetId") for t in initial if field(t,"type")=="page"]
+                alpha,beta = chrome.tab("Alpha"),chrome.tab("Beta")
+                self.assertEqual(alpha.window,beta.window)
+                chrome.send("Target.closeTarget",targetId=blank)
+                until = time.monotonic()+5
+                while time.monotonic()<until:
+                    time.sleep(0.05)
+                    targets = field(chrome.send("Target.getTargets"),"targetInfos")
+                    assert isinstance(targets,list)
+                    pages = [t for t in targets if field(t,"type")=="page"]
+                    if len(pages)==2 and all(field(t,"title")=="Duplicate" for t in pages):
+                        break
+                else:
+                    self.fail("Two pages with the fixture title were expected")
+                fd = host.fileno()
+                text = subprocess.check_output([driver.driver,"repeat",str(fd),str(fd)],
+                                               text=True,pass_fds=(fd,),timeout=15)
+                first,second,selected = [field(json.loads(line),"structuredContent") for line in text.splitlines()]
+                tabs = field(first,"tabs")
+                assert isinstance(tabs,list)
+                self.assertEqual(len(tabs),2)
+                self.assertEqual(len({identifier(t,"tab_id") for t in tabs}),2)
+                active, = [identifier(t,"tab_id") for t in tabs if field(t,"active") is True]
+                for read in (first,second,selected):
+                    self.assertEqual(read.get("status") if isinstance(read,dict) else None,"ok",read)
+                    self.assertEqual(identifier(read,"tab_id"),active)
+                    self.assertEqual(identifier(read,"target_id"),identifier(first,"target_id"))
+                self.assertIn("Edition Beta",identifier(first,"snapshot"))
+                self.assertIn("Edition Beta",identifier(second,"snapshot"))
+                self.assertNotIn(alpha.page,text)
+                self.assertNotIn(beta.page,text)
+            finally:
+                browser.terminate()
+                try:
+                    browser.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    browser.kill()
+                    browser.wait()
+                    raise
+
     def test_duplicate_titles_and_closure(self) -> None:
         driver = test_browser_binding.BrowserBinding
         self.addCleanup(driver.doClassCleanups)
@@ -112,7 +179,9 @@ os.execv(sys.argv[3],sys.argv[3:])"""
                     self.assertIn(f'description="Edition {expected}"',text)
                     self.assertIn('StaticText "Yesterday"',text)
                 chrome.send("Target.closeTarget",targetId=first.page)
-                for _ in range(100):
+                until = time.monotonic()+5
+                while time.monotonic()<until:
+                    time.sleep(0.05)
                     pages = field(chrome.send("Target.getTargets"),"targetInfos")
                     if isinstance(pages,list) and all(identifier(t,"targetId")!=first.page for t in pages):
                         break

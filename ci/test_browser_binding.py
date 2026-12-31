@@ -26,7 +26,12 @@ class BrowserBinding(unittest.TestCase):
         entry.write_text(entry.read_text().replace("pub fn main()", "pub fn desktop_main()") + """
 pub fn sole_browser_window(pid: i32, number: u64) -> Ptr {
     if pid != getpid() || number != 19u64 { return Ptr.null() }
-    return CFRetain(new_map())
+    let info: Ptr = new_map()
+    let mode: str = std.sys.Env.raw_arg(1u64)
+    let title: str = if mode == "clipped" { "Work: A long quart…rterly report" }
+        else if mode == "short" { "Work: A…t" } else { "Edition   Preview - Google Chrome" }
+    put(info,"kCGWindowName",ns_string(title))
+    return CFRetain(info)
 }
 
 pub fn main() -> u8 {
@@ -37,20 +42,49 @@ pub fn main() -> u8 {
     let writer: i32 = decimal_digits(std.sys.Env.raw_arg(3u64)).to_i32()
     let now: u64 = monotonic_ms()
     if !write_binding(sessions.db,"one",now,"first",true,"") { return 2u8 }
-    if mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
+    if mode == "retitled" {
+        let entry: Ptr = new_map()
+        put(entry,"owner",ns_string("one"))
+        put(entry,"generation",ns_string("first"))
+        put(entry,"instance",ns_string(process_instance(getpid())))
+        let channel: BrowserPipe = browser_pipe(fd,writer)
+        let result: str = inspect_private_page(mut channel,entry,sessions,getpid(),19u64,"{}","Prior title")
+        std.sys.Stdio.write_out(result)
+        release_browser_pipe(mut channel)
+        let _ = sqlite3_close(sessions.db)
+        objc_autoreleasePoolPop(pool)
+        return 0u8
+    }
+    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short"
+    if group || mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
         let entry: Ptr = new_map()
         put(entry,"owner",ns_string("one"))
         put(entry,"generation",ns_string("first"))
         put(entry,"instance",ns_string(process_instance(getpid())))
         put(entry,"fd",pid_number(fd))
-        let result: str = inspect_browser_entry(entry,sessions,getpid(),19u64,"{\\\"query\\\":\\\"Edition\\\"}")
+        let options: str = if mode == "list" { "{}" } else { "{\\\"query\\\":\\\"Edition\\\"}" }
+        let result: str = inspect_browser_entry(entry,sessions,getpid(),19u64,options)
         std.sys.Stdio.write_out(result)
+        if mode == "twins" {
+            let data: str = member(result,"structuredContent")
+            let id: str = member(data,"tab_id")
+            let window: str = member(data,"target_id")
+            if id != "" && window != "" {
+                let selection: str = "{\\\"tab_id\\\":${id},\\\"refresh_target_id\\\":${window},\\\"include_snapshot\\\":true}"
+                std.sys.Stdio.write_out("\\n")
+                std.sys.Stdio.write_out(inspect_browser_entry(entry,sessions,getpid(),19u64,selection))
+                std.sys.Stdio.write_out("\\n")
+                std.sys.Stdio.write_out(inspect_browser_entry(entry,sessions,getpid(),19u64,"{}"))
+                std.sys.Stdio.write_out("\\n")
+                std.sys.Stdio.write_out(inspect_browser_entry(entry,sessions,getpid(),19u64,selection))
+            }
+        }
         if mode == "repeat" {
             std.sys.Stdio.write_out("\\n")
             let next: str = inspect_browser_entry(entry,sessions,getpid(),19u64,"{\\\"include_snapshot\\\":true}")
             std.sys.Stdio.write_out(next)
             std.sys.Stdio.write_out("\\n")
-            let id: str = quoted(browser_string(entry,"tab"))
+            let id: str = member(member(result,"structuredContent"),"tab_id")
             let selection: str = "{\\\"tab_id\\\":${id}}"
             std.sys.Stdio.write_out(inspect_browser_entry(entry,sessions,getpid(),19u64,selection))
         }
@@ -112,7 +146,12 @@ pub fn main() -> u8 {
                         if mode == "timeout":
                             continue
                         attached = method not in ("Browser.getWindowForTarget","Target.getTargets","Target.attachToTarget")
-                        self.assertEqual(request.get("sessionId"),"private" if attached else None)
+                        grouped = mode in ("twins","unknown","split","switch","title","list","clipped","short")
+                        session = request.get("sessionId")
+                        if grouped and attached:
+                            self.assertIn(session,("private","second"))
+                        else:
+                            self.assertEqual(session,"private" if attached else None)
                         result: object
                         if method == "Target.getTargets":
                             page = {"type":"page","targetId":"page","title":"Edition",
@@ -121,17 +160,41 @@ pub fn main() -> u8 {
                             if mode=="navigated" and calls.count(method)>1:
                                 page["url"]="https://example.invalid/changed"
                             pages = [page]
-                            if mode=="multiple" or (mode=="changed" and calls.count(method)>1):
+                            turn = calls.count(method)
+                            if mode=="multiple":
+                                pages.append(page.copy())
+                            if (grouped and turn<=4) or (mode=="changed" and turn>1):
                                 pages.append(page|{"targetId":"other"})
+                            if mode=="title":
+                                pages[1]["title"]="Edition Preview"
+                            if mode in ("clipped","short"):
+                                pages[1]["title"]="A long quarterly report"
+                            if grouped and turn>2:
+                                pages.reverse()
                             result = {"targetInfos":pages}
                         elif method == "Target.attachToTarget":
-                            self.assertEqual(request["params"],{"targetId":"page","flatten":True})
-                            result = {"sessionId":"private"}
+                            target = request["params"]["targetId"]
+                            self.assertIn(target,("page","other") if grouped else ("page",))
+                            self.assertEqual(request["params"],{"targetId":target,"flatten":True})
+                            result = {"sessionId":"private" if target=="page" else "second"}
+                        elif method == "Runtime.evaluate":
+                            self.assertTrue(grouped)
+                            self.assertEqual(request["params"]["expression"],"document.visibilityState === 'visible'")
+                            self.assertFalse(request["params"]["userGesture"])
+                            active = session=="second"
+                            if mode in ("unknown","list","clipped","short"):
+                                active = False
+                            if mode=="title":
+                                active = True
+                            if mode=="switch" and calls.count(method)>2:
+                                active = not active
+                            result = {"result":{"type":"boolean","value":active}}
                         elif method == "Target.getTargetInfo":
-                            result = {"targetInfo":{"type":"page","targetId":"page"}}
+                            result = {"targetInfo":{"type":"page","targetId":"other" if session=="second" else "page"}}
                         elif method == "Browser.getWindowForTarget":
-                            self.assertEqual(request["params"]["targetId"],"page")
-                            result = {"windowId":43 if mode == "moved" and calls.count(method)>1 else 42}
+                            target = request["params"]["targetId"]
+                            self.assertIn(target,("page","other") if grouped or mode=="changed" else ("page",))
+                            result = {"windowId":43 if (mode=="split" and target=="other") or (mode=="moved" and calls.count(method)>1) else 42}
                         elif method == "Page.enable":
                             result = {}
                         elif method == "Page.getFrameTree":
@@ -139,12 +202,12 @@ pub fn main() -> u8 {
                             result = {"frameTree":{"frame":{"id":"main","loaderId":"new" if changed else "original"}}}
                         elif method == "Accessibility.getFullAXTree":
                             result = {"nodes":[{"nodeId":"a","role":{"value":"generic"},
-                                                "description":{"value":"Edition 12"}}]}
+                                                "description":{"value":"Edition 23" if session=="second" else "Edition 12"}}]}
                         else:
                             self.fail(method)
                         reply: dict[str, object] = {"id":request["id"],"result":result}
                         if attached:
-                            reply["sessionId"] = "incorrect" if mode=="wrong_session" else "private"
+                            reply["sessionId"] = "incorrect" if mode=="wrong_session" else session
                         if mode=="closed":
                             reply = {"id":request["id"],"sessionId":"private",
                                      "error":{"code":-32001,"message":"Session with given id not found."}}
@@ -185,6 +248,59 @@ pub fn main() -> u8 {
         self.assertEqual(first["tab_id"],second["tab_id"])
         self.assertEqual(calls.count("Target.attachToTarget"),1)
         self.assertEqual(calls.count("Accessibility.getFullAXTree"),2)
+
+    def test_duplicate_titles_preserve_the_surviving_tab(self) -> None:
+        text,calls = self.observe("twins")
+        reads = [json.loads(line)["structuredContent"] for line in text.splitlines()]
+        self.assertEqual(len(reads),4,reads)
+        first,reordered,closed,stale = reads
+        self.assertEqual([t["active"] for t in first["tabs"]],[False,True])
+        self.assertEqual([t["title"] for t in first["tabs"]],["Edition","Edition"])
+        self.assertEqual(reordered["tabs"],first["tabs"][::-1])
+        self.assertEqual(first["tab_id"],reordered["tab_id"])
+        self.assertEqual(first["target_id"],closed["target_id"])
+        self.assertIn("Edition 23",first["snapshot"])
+        self.assertIn("Edition 23",reordered["snapshot"])
+        self.assertEqual(closed["tabs"][0]["tab_id"],first["tabs"][0]["tab_id"])
+        self.assertEqual(stale["code"],"browser_tab_not_found")
+        self.assertEqual(calls.count("Accessibility.getFullAXTree"),2)
+
+    def test_unresolved_active_tab_is_null(self) -> None:
+        text,calls = self.observe("list")
+        binding = json.loads(text)["structuredContent"]
+        self.assertEqual([t["active"] for t in binding["tabs"]],[None,None])
+        self.assertNotIn("tab_id",binding)
+        self.assertNotIn("Accessibility.getFullAXTree",calls)
+
+    def test_unique_longest_title_when_both_visible(self) -> None:
+        text,_ = self.observe("title")
+        binding = json.loads(text)["structuredContent"]
+        self.assertEqual([t["active"] for t in binding["tabs"]],[False,True])
+        self.assertIn("Edition 23",binding["snapshot"])
+
+    def test_shortened_titles_need_two_distinctive_ends(self) -> None:
+        text,_ = self.observe("clipped")
+        result = json.loads(text)["structuredContent"]
+        self.assertIn("Edition 23",result.get("snapshot",""),result)
+        text,calls = self.observe("short")
+        self.assertEqual(json.loads(text)["structuredContent"]["code"],"browser_tab_not_found")
+        self.assertNotIn("Accessibility.getFullAXTree",calls)
+
+    def test_refuse_unproved_selection(self) -> None:
+        for mode in ("unknown","split","switch"):
+            with self.subTest(mode=mode):
+                text,calls = self.observe(mode)
+                denied = json.loads(text)["structuredContent"]
+                self.assertNotIn("snapshot",denied)
+                self.assertNotIn("tabs",denied)
+                if mode!="switch":
+                    self.assertNotIn("Accessibility.getFullAXTree",calls)
+
+    def test_native_title_changes_before_publication(self) -> None:
+        text,_ = self.observe("retitled")
+        result = json.loads(text)["structuredContent"]
+        self.assertEqual(result.get("code"),"browser_binding_stale",result)
+        self.assertNotIn("tabs",result)
 
     def test_bound_pipe(self) -> None:
         for mode in ("normal","other_event"):

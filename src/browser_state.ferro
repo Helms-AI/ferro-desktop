@@ -2,7 +2,7 @@ namespace desktop;
 
 pub fn browser_state_schema() -> str {
     let fields: str = "\"pid\":{\"type\":\"integer\",\"minimum\":2},\"window_id\":{\"type\":\"integer\",\"minimum\":1},\"session\":{\"type\":\"string\"},\"refresh_target_id\":{\"type\":\"string\"},\"tab_id\":{\"type\":\"string\"},\"include_snapshot\":{\"type\":\"boolean\",\"default\":false},\"query\":{\"type\":\"string\",\"maxLength\":256}"
-    "{\"name\":\"get_browser_state\",\"description\":\"Inspect the single page in a visible session-owned temporary Chrome window. A query requests a filtered accessibility snapshot.\",\"capabilities\":[\"browser.state\"],\"risk\":{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"inputSchema\":{\"type\":\"object\",\"properties\":{${fields}},\"required\":[\"pid\",\"window_id\"],\"additionalProperties\":false}}"
+    "{\"name\":\"get_browser_state\",\"description\":\"Inspect tabs in a visible session-owned temporary Chrome window. A query requests a filtered accessibility snapshot.\",\"capabilities\":[\"browser.state\"],\"risk\":{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"inputSchema\":{\"type\":\"object\",\"properties\":{${fields}},\"required\":[\"pid\",\"window_id\"],\"additionalProperties\":false}}"
 }
 
 pub fn valid_browser_state(raw: str) -> bool {
@@ -37,7 +37,7 @@ pub fn valid_browser_state(raw: str) -> bool {
 }
 
 // Native window numbers and Chrome window IDs are different namespaces.
-// Only the one-visible-window, one-page case can be proved without disambiguation.
+// Only the single visible window case can be proved without disambiguation.
 pub fn sole_browser_window(pid: i32, number: u64) -> Ptr {
     let windows: Ptr = CGWindowListCopyWindowInfo(17u32,0u32)
     if windows.is_null() { return Ptr.null() }
@@ -56,24 +56,6 @@ pub fn sole_browser_window(pid: i32, number: u64) -> Ptr {
     found
 }
 
-pub fn sole_page(mut pipe: BrowserPipe, tab: BrowserTab, deadline: u64) -> Ptr {
-    let result: Ptr = browser_call(mut pipe,tab,BrowserRead.Pages,deadline)
-    let pages: Ptr = browser_field(result,"targetInfos",CFArrayGetTypeID())
-    if pages.is_null() { return Ptr.null() }
-    let found: Ptr = Ptr.null()
-    let i: i64 = CFArrayGetCount(pages)
-    while i > 0i64 {
-        i = i-1i64
-        let page: Ptr = CFArrayGetValueAtIndex(pages,i)
-        if browser_string(page,"type") != "page" { continue }
-        if !found.is_null() || browser_string(page,"targetId") == "" || browser_string(page,"subtype") != "" { return Ptr.null() }
-        let url: str = browser_string(page,"url")
-        if fragment(url,0u64,11u64) == "devtools://" || fragment(url,0u64,19u64) == "chrome-extension://" { return Ptr.null() }
-        found = page
-    }
-    found
-}
-
 pub fn chrome_window(mut pipe: BrowserPipe, tab: BrowserTab, deadline: u64) -> str {
     let result: Ptr = browser_call(mut pipe,tab,BrowserRead.Window,deadline)
     let number: Ptr = browser_field(result,"windowId",CFNumberGetTypeID())
@@ -81,82 +63,91 @@ pub fn chrome_window(mut pipe: BrowserPipe, tab: BrowserTab, deadline: u64) -> s
 }
 
 pub fn wrong_browser() -> str {
-    sdk_listing_error("browser_wrong_target_refused","Expected one window and one tab in this session's temporary browser")
+    sdk_listing_error("browser_wrong_target_refused","Expected one visible window with identifiable tabs in this session's temporary browser")
 }
 
 pub fn stale_browser() -> str {
     sdk_listing_error("browser_binding_stale","The browser binding changed. Inspect the window again.")
 }
 
-pub fn inspect_private_page(mut pipe: BrowserPipe, entry: Ptr, sessions: StdioSessions, pid: i32, native: u64, raw: str) -> str {
+pub fn browser_page_reply(pages: BrowserPages, target_id: str, title: str, extra: str, detail: str) -> str {
+    let rows: str = ""
+    let lines: str = ""
+    let count: i64 = CFArrayGetCount(pages.rows)
+    let i: i64 = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        let id: str = browser_string(row,"tab")
+        let label: str = quoted(browser_string(row,"title"))
+        let url: str = quoted(browser_string(row,"url"))
+        let active: str = if pages.active == "" { "null" } else if pages.active == id { "true" } else { "false" }
+        if i > 0i64 { rows.push(",") }
+        rows.push("{\"tab_id\":\"${id}\",\"title\":${label},\"url\":${url},\"active\":${active}}")
+        lines.push("\ntab_id=${id} active=${active} title=${label}")
+        i = i+1i64
+    }
+    let name: str = quoted(title)
+    let data: str = "{\"status\":\"ok\",\"mode\":\"bind\",\"target_id\":\"${target_id}\",\"binding_quality\":\"exact\",\"binding_route\":\"native_cdp_window\",\"endpoint_access_class\":\"driver_owned\",\"mutation_allowed\":false,\"native_title\":${name},\"tabs\":[${rows}]${extra}}"
+    session_wire_ok("bound target ${target_id} (exact) with ${count} tab(s)${lines}${detail}",data)
+}
+
+pub fn inspect_private_page(mut pipe: BrowserPipe, entry: Ptr, sessions: StdioSessions, pid: i32, native: u64, raw: str, title: str) -> str {
     let deadline: u64 = monotonic_ms()+3000u64
     let owner: str = browser_string(entry,"owner")
     let generation: str = browser_string(entry,"generation")
-    let tab: BrowserTab = new_browser_tab(pipe,sessions,owner,generation,"",browser_string(entry,"attachment"),"")
-    let page: Ptr = sole_page(mut pipe,tab,deadline)
-    if pipe.error != "" { return sdk_listing_error(pipe.error,"Unable to inspect Chrome tabs") }
-    if page.is_null() { return wrong_browser() }
-    tab.page = browser_string(page,"targetId")
-    tab.window = chrome_window(mut pipe,tab,deadline)
-    if tab.window == "" { return stale_browser() }
-    let previous: str = browser_string(entry,"page")
+    let tab: BrowserTab = new_browser_tab(pipe,sessions,owner,generation,"","","")
+    let previous: str = browser_string(entry,"target")
     if previous != "" {
-        if previous != tab.page || browser_string(entry,"window") != tab.window || browser_string(entry,"native") != "${native}" { return stale_browser() }
-        tab.id = browser_string(entry,"tab")
-        tab.target = browser_string(entry,"target")
+        if browser_string(entry,"native") != "${native}" { return stale_browser() }
+        tab.target = previous
     }
     let refresh: str = member(raw,"refresh_target_id")
     if refresh != "" && decode_target(refresh) != tab.target { return stale_browser() }
+    let pages: BrowserPages = browser_pages()
+    if !collect_pages(mut pipe,mut tab,dictionary_value(entry,"pages"),mut pages,deadline) {
+        if pipe.error != "" { return sdk_listing_error(pipe.error,"Unable to inspect Chrome tabs") }
+        return wrong_browser()
+    }
+    if previous != "" && browser_string(entry,"window") != pages.window { return stale_browser() }
+    // Retain private attachments across interrupted reads. A new inventory
+    // drops closed pages even when the requested tab is no longer present.
+    put(entry,"pages",pages.by_page)
+    if !resolve_visible_page(mut pipe,mut tab,mut pages,title,deadline) { return stale_browser() }
     let selected: str = member(raw,"tab_id")
-    if selected != "" && decode_target(selected) != tab.id { return sdk_listing_error("browser_tab_not_found","Tab does not belong to this window") }
     let query: str = member(raw,"query")
-    let tab_id: str = tab.id
-    let target_id: str = tab.target
+    let tab_id: str = if selected != "" { decode_target(selected) } else { pages.active }
     let extra: str = ""
     let detail: str = ""
     let snapshot_requested: bool = member(raw,"include_snapshot") == "true" || query != ""
     if selected != "" || snapshot_requested {
+        let row: Ptr = browser_page_for_id(pages,tab_id)
+        if row.is_null() { return sdk_listing_error("browser_tab_not_found","Select a tab ID from this window") }
         extra = ",\"tab_id\":\"${tab_id}\""
         detail = "\nSelected tab_id=${tab_id}"
-    }
-    if snapshot_requested {
-        if tab.attachment == "" {
-            let attached: Ptr = browser_call(mut pipe,tab,BrowserRead.Attach,deadline)
-            tab.attachment = browser_string(attached,"sessionId")
-            if tab.attachment == "" { return sdk_listing_error("browser_action_unavailable","Chrome refused the page attachment") }
-            put(entry,"attachment",ns_string(tab.attachment))
-            put(entry,"attachedPage",ns_string(tab.page))
+        if snapshot_requested {
+            if !attach_browser_page(mut pipe,mut tab,row,deadline) { return sdk_listing_error("browser_action_unavailable","Chrome refused the page attachment") }
+            let view: BrowserObservation = observe_browser_tab(mut pipe,sessions,owner,tab,tab.target,tab_id,decode_target(query),deadline)
+            if view.error != "" { return sdk_listing_error(view.error,"Unable to verify the page snapshot") }
+            let text: str = view.text
+            let snapshot: str = quoted(text)
+            extra = "${extra},\"snapshot\":${snapshot}"
+            detail = "${detail}\n${text}"
         }
-        if browser_string(entry,"attachedPage") != tab.page { return stale_browser() }
-        let view: BrowserObservation = observe_browser_tab(mut pipe,sessions,owner,tab,tab.target,tab.id,decode_target(query),deadline)
-        if view.error != "" { return sdk_listing_error(view.error,"Unable to verify the page snapshot") }
-        let text: str = view.text
-        let snapshot: str = quoted(view.text)
-        extra = "${extra},\"snapshot\":${snapshot}"
-        detail = "${detail}\n${text}"
     }
-    let current: Ptr = sole_page(mut pipe,tab,deadline)
-    if current.is_null() || browser_string(current,"targetId") != tab.page ||
-       browser_string(current,"url") != browser_string(page,"url") ||
-       browser_string(current,"title") != browser_string(page,"title") ||
-       chrome_window(mut pipe,tab,deadline) != tab.window { return stale_browser() }
+    let current: BrowserPages = browser_pages()
+    if !collect_pages(mut pipe,mut tab,pages.by_page,mut current,deadline) || !same_browser_pages(pages,current) { return stale_browser() }
+    if !resolve_visible_page(mut pipe,mut tab,mut current,title,deadline) || current.active != pages.active { return stale_browser() }
     let info: Ptr = sole_browser_window(pid,native)
     if info.is_null() { return stale_browser() }
-    let title: str = quoted(native_text(dictionary_value(info,"kCGWindowName")))
+    let final_title: str = native_text(dictionary_value(info,"kCGWindowName"))
     CFRelease(info)
     let binding: StdioBinding = StdioBinding { found:false,active:false,expired:false,generation:"",touched:0u64,dimension:"" }
-    if process_instance(pid) != browser_string(entry,"instance") || monotonic_ms() >= deadline ||
+    if title != final_title || process_instance(pid) != browser_string(entry,"instance") || monotonic_ms() >= deadline ||
        !binding_at(sessions.db,owner,monotonic_ms(),mut binding) || !binding.active || binding.generation != generation { return stale_browser() }
-    put(entry,"page",ns_string(tab.page))
-    put(entry,"window",ns_string(tab.window))
+    put(entry,"window",ns_string(pages.window))
     put(entry,"native",ns_string("${native}"))
     put(entry,"target",ns_string(tab.target))
-    put(entry,"tab",ns_string(tab.id))
-    let label: str = quoted(browser_string(current,"title"))
-    let url: str = quoted(browser_string(current,"url"))
-    let row: str = "{\"tab_id\":\"${tab_id}\",\"title\":${label},\"url\":${url},\"active\":true}"
-    let data: str = "{\"status\":\"ok\",\"mode\":\"bind\",\"target_id\":\"${target_id}\",\"binding_quality\":\"exact\",\"binding_route\":\"native_cdp_window\",\"endpoint_access_class\":\"driver_owned\",\"mutation_allowed\":false,\"native_title\":${title},\"tabs\":[${row}]${extra}}"
-    session_wire_ok("bound target ${target_id} (exact) with 1 tab(s)\ntab_id=${tab_id} active=true title=${label}${detail}",data)
+    browser_page_reply(pages,tab.target,title,extra,detail)
 }
 
 // Preserve message boundaries and serial numbers across MCP requests.
@@ -164,6 +155,7 @@ pub fn inspect_private_page(mut pipe: BrowserPipe, entry: Ptr, sessions: StdioSe
 pub fn inspect_browser_entry(entry: Ptr, sessions: StdioSessions, pid: i32, native: u64, raw: str) -> str {
     let info: Ptr = sole_browser_window(pid,native)
     if info.is_null() { return wrong_browser() }
+    let title: str = native_text(dictionary_value(info,"kCGWindowName"))
     CFRelease(info)
     if browser_string(entry,"lost") != "" { return stale_browser() }
     let fd: i32 = send_pid(dictionary_value(entry,"fd"),selector("intValue"))
@@ -179,7 +171,7 @@ pub fn inspect_browser_entry(entry: Ptr, sessions: StdioSessions, pid: i32, nati
         pipe.pending = CFDataGetLength(pending).to_u64()
         if pipe.pending > 0u64 { let _ = message_copy(pipe.storage,CFDataGetBytePtr(pending),pipe.pending) }
     }
-    let result: str = inspect_private_page(mut pipe,entry,sessions,pid,native,raw)
+    let result: str = inspect_private_page(mut pipe,entry,sessions,pid,native,raw,title)
     let serial: u64 = pipe.sequence
     let saved: Ptr = CFDataCreateMutable(Ptr.null(),0i64)
     if !pipe.aligned || saved.is_null() { put(entry,"lost",ns_string("true")) }

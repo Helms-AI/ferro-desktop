@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.216.0
+
+- Inspect multiple tabs in one isolated Chrome window through macOS
+  `get_browser_state`. Preserve tab IDs across refreshes and return
+  unknown activity when visibility and titles cannot distinguish pages.
+  Discard snapshots if the tab list or active page changes during a read.
+
 ## 0.215.0
 
 - Read the single page of a temporary Chrome window through
