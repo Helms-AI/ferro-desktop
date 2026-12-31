@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed action receipts** — Run regression and installed checks for packed receipts. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed action receipts** — Verify [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -268,6 +268,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.193.0 action receipts — Paired macOS tests verified view and window identity, action names, per-step timing, success, unattempted counts, stop and stale requests. The fixture text and button title stayed out of the timeline.
 - [x] 0.193.0 wait receipts — Both drivers recorded movement timing and sampled repaint history. A refused 3001 ms wait invalidated the view. A replay sent no click.
 - [x] 0.193.0 lost view and modern MCP — Ferro retained completed steps when refresh failed. The modern stop response contains both server information and the receipt under one metadata key.
+- [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
 - [ ] **Working now · Packed action receipts** — Run full regression and installed checks for standard and modern MCP.
 - [ ] Compare cancellation during dispatch, missing receipts, progress notifications and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
