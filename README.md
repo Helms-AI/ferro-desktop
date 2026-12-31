@@ -609,6 +609,19 @@ Without a destination, the CLI returns base64 PNG in JSON and MCP returns an ima
 
 By default `get_window_state` returns both a Markdown accessibility tree and a PNG. For accessibility alone, use numeric IDs from `list_windows`, set `include_screenshot` to false and omit all file destinations. For a PNG alone, set `include_accessibility_tree` to false. Set `max_image_dimension` to zero for native resolution or omit it for a 1366-pixel limit. Use `screenshot_out_file` to save the PNG. Inline CLI JSON uses `screenshot_png_b64`.
 
+On macOS the one-shot CLI `call get_window_state` uses Apple's
+`/usr/sbin/screencapture` for window pixels. It checks screen capture
+access and window ownership before requesting the image and rechecks
+the window before returning it. The utility may trigger a macOS privacy
+prompt. It writes a temporary PNG in a private directory under the
+account's temporary folder. Ferro removes it after reading. Forced
+termination can leave the file behind.
+
+Set `CUA_DRIVER_DISABLE_SCREENCAPTURE=1` to keep capture in process.
+In-process capture can stall when another client captures the same
+window. MCP and embedded callers keep using in-process capture.
+Accessibility-only calls with no file destination skip pixel capture.
+
 ### Browse by accessibility
 
 For example, after verifying the process and window IDs, send this argument object to `get_window_state`. Replace the example IDs with the live ones.

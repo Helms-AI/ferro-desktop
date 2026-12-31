@@ -3,6 +3,8 @@ import base64
 import json
 import os
 from pathlib import Path
+import select
+import selectors
 import stat
 import subprocess
 import tempfile
@@ -160,6 +162,63 @@ class Capture(unittest.TestCase):
                 self.assertGreater(width,160)
             else:
                 self.assertEqual(max(width,height),expected)
+
+    def test_in_process_capture(self) -> None:
+        args = {"pid":self.owner.pid,"window_id":int(self.red[2:]),"include_accessibility_tree":False,
+                "max_image_dimension":160,"screenshot_format":"jpeg"}
+        env = {**os.environ,"CUA_DRIVER_DISABLE_SCREENCAPTURE":"1"}
+        queue = select.kqueue()
+        self.addCleanup(queue.close)
+        with subprocess.Popen([BINARY,"call","get_window_state"],
+                stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,env=env) as proc:
+            event = select.kevent(proc.pid,filter=select.KQ_FILTER_PROC,
+                                  flags=select.KQ_EV_ADD,fflags=select.KQ_NOTE_FORK)
+            queue.control([event],0)
+            output,_ = proc.communicate(json.dumps(args),timeout=5)
+            self.assertEqual(proc.returncode,0)
+            self.assertEqual(json.loads(output)["screenshot_mime_type"],"image/jpeg")
+            self.assertFalse(any(e.fflags & select.KQ_NOTE_FORK for e in queue.control([],4,0)))
+
+    def test_window_concurrent(self) -> None:
+        args: dict[str,str | int] = {"pid":self.owner.pid,"window_id":int(self.red[2:]),
+                                    "include_accessibility_tree":False,"max_image_dimension":160,
+                                    "screenshot_format":"jpeg"}
+        with subprocess.Popen([BINARY,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as server:
+            assert server.stdin and server.stdout
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(server.stdout,selectors.EVENT_READ)
+                    for index in (1,2):
+                        request = {"jsonrpc":"2.0","id":index,"method":"tools/call","params":{
+                            "name":"get_window_state","arguments":args}}
+                        server.stdin.write(json.dumps(request).encode()+b"\n")
+                        server.stdin.flush()
+                        self.assertTrue(selector.select(5))
+                        reply = json.loads(server.stdout.readline())
+                        self.assertEqual(reply["id"],index)
+                        self.assertEqual(reply["result"]["content"][0]["mimeType"],"image/jpeg")
+                        if index == 1:
+                            with subprocess.Popen([BINARY,"call","get_window_state",json.dumps(args)],
+                                                  stdout=subprocess.PIPE,text=True) as client:
+                                try:
+                                    output,_ = client.communicate(timeout=5)
+                                except subprocess.TimeoutExpired:
+                                    client.kill()
+                                    raise
+                                self.assertEqual(client.returncode,0)
+                                result = json.loads(output)
+                            root = Path(subprocess.check_output(["getconf","DARWIN_USER_TEMP_DIR"],text=True).strip())
+                            self.assertFalse(list(root.glob(f"ferro-window-{client.pid}-*")))
+                            self.assertEqual(result["screenshot_mime_type"],"image/jpeg")
+                            self.assertEqual(sample(self.bundle,base64.b64decode(
+                                result["screenshot_png_b64"],validate=True))[2],"Red")
+            finally:
+                server.stdin.close()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    raise
 
     def test_window_jpeg(self) -> None:
         args: dict[str, str | int] = {"pid": self.owner.pid, "window_id": int(self.red[2:]),

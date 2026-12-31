@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.197.0
+
+- Use the macOS window capture utility for one-shot CLI `get_window_state`
+  images when another client may hold a capture. This briefly creates a
+  private PNG. Set `CUA_DRIVER_DISABLE_SCREENCAPTURE=1` to opt out.
+
 ## 0.196.0
 
 - Detect subtle window repaints after packed macOS JPEG previews. The

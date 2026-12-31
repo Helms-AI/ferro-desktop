@@ -115,7 +115,7 @@ pub fn cua_cli(start: u64, limit: u64, command: str, session: str) -> u8 {
     }
     let image: Ptr = Ptr.null()
     let refs: References = empty_refs()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, destination, session, true, driver_config(), mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { read_window_frame(raw, destination, session, true, driver_config(), FrameDelivery { retain_data:false,cli_window:allow_capture_tool() }, mut refs, mut image) }
         else if tool == "get_config" { config_read(if supplied { raw } else { "{}" }) }
         else if tool == "check_permissions" { permission_probe(if supplied { raw } else { "{}" }) }
         else if tool == "bring_to_front" { bring_to_front(raw) }
