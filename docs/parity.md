@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Untitled Windows applications** — Compare PID-filtered window listings with [Cua #9855](https://github.com/trycua/cua/pull/9855). [Current checks](#apps-and-windows)
+> **Working now · Untitled Windows applications** — [PR #191](https://github.com/Helms-AI/ferro-desktop/pull/191) tests PID-filtered window listings against [Cua #9855](https://github.com/trycua/cua/pull/9855). [Current checks](#apps-and-windows)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -4116,7 +4116,7 @@ Seventeen of 19 full-suite failures passed unchanged on rerun. Window JPEG captu
 
 The published v1.4.1 binary predates formatting support and returned `INVALID_ARGS`. An isolated arm64 build from `8b256fa` with the locked dependencies matched the installed Ferro Linux binary on all three test pages in 5.877 seconds. The original v1.3.1 comparison remains separate.
 
-The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 17 errors covered 40 distinct tests. Fourteen browser tests, eight token tests, seven packed tests, three captures, three disclosures, two event tests, two feedback tests and one scroll test need rechecking. Mixed text styles passed. Host load was high. The installed 0.206.0 run passed 51 of 78 tests, including mixed styles. The 27 failing installed tests generated 29 failure or error reports. Nine of the 40 full-suite failures recovered on retest. Thirty-one still failed, including twelve browser and seven token tests. The installed retest is running.
+The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 17 errors covered 40 distinct tests. Fourteen browser tests, eight token tests, seven packed tests, three captures, three disclosures, two event tests, two feedback tests and one scroll test need rechecking. Mixed text styles passed. Host load was high. The installed 0.206.0 run passed 51 of 78 tests, including mixed styles. The 27 failing installed tests generated 29 failure or error reports. Nine of the 40 full-suite failures recovered on retest. Thirty-one still failed, including twelve browser and seven token tests. Of the 27 installed tests rerun, 19 recovered. Eight still failed in capture destinations, window capture, web form choices, field clearing, the default time budget, cross-label token retention, saved image limits and JPEG output.
 
 ## 0.207.0 — Windows text styles
 
