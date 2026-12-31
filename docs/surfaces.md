@@ -282,7 +282,7 @@ Options shared across these pages include `-h, --help`.
 | --- | --- | --- | --- | --- |
 | `apps` | `focus`, `launch`, `select` | — | `7395cfd7b750` | different schema |
 | `browser` | `app`, `format`, `image`, `max_width`, `pid`, `profile`, `quality`, `query`, `steps`, `tab`, `window_id` | — | `d9d2c4fd7726` | absent |
-| `computer` | `actions`, `format`, `image_only`, `max_width`, `quality`, `query`, `replay`, `stop`, `view`, `wait_for`, `wait_ms`, `window` | — | `b27c269db80e` | absent |
+| `computer` | `actions`, `format`, `image_only`, `max_width`, `quality`, `query`, `replay`, `stop`, `view`, `wait_for`, `wait_ms`, `window` | — | `b27c269db80e` | different schema |
 
 ## Cua legacy MCP
 
@@ -446,11 +446,12 @@ Options shared across these pages include `-h, --help`.
 
 ## Ferro packed MCP
 
-1 advertised tools.
+2 advertised tools.
 
 | Tool | Input fields | Risk | Schema fingerprint | Ferro discovery |
 | --- | --- | --- | --- | --- |
 | `apps` | `focus`, `launch`, `select` | — | `aaad97c542f3` | local schema |
+| `computer` | `format`, `image_only`, `max_width`, `quality`, `query`, `stop`, `window` | — | `a3321c833262` | local schema |
 
 ## Ferro legacy MCP
 

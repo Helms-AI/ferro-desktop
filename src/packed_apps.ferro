@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub struct PackedSelection { pub enabled: bool, pub allow_focus: bool, pub pid: i32, pub instance: str }
+pub struct PackedSelection { pub enabled: bool, pub allow_focus: bool, pub pid: i32, pub instance: str, pub window: i64, pub views: u64, pub listed: bool }
 
 pub fn packed_message(request: RequestContext, message: str, failed: bool) -> str {
     let text: str = quoted(message)
@@ -11,10 +11,19 @@ pub fn packed_message(request: RequestContext, message: str, failed: bool) -> st
 pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str {
     if !refs.packed.enabled { return "" }
     if method == "\"tools/list\"" {
-        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List apps, select a PID or launch by name. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"launch\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Launch by app name, unique localized prefix, bundle ID or absolute .app path.\"},\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}}]}")
+        let computer: str = computer_catalog()
+        return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List apps, select a PID or launch by name. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"launch\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Launch by app name, unique localized prefix, bundle ID or absolute .app path.\"},\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}},${computer}]}")
     }
     if method != "\"tools/call\"" { return "" }
+    if member(params,"name") == "\"computer\"" { return packed_computer(request,member(params,"arguments"),mut refs) }
     if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
+    let previous: i64 = refs.packed.window
+    let result: str = packed_apps_request(request,params,mut refs)
+    if previous != 0i64 && refs.packed.window == 0i64 { release_packed_view(mut refs) }
+    result
+}
+
+pub fn packed_apps_request(request: RequestContext, params: str, mut refs: References) -> str {
     let args: str = member(params,"arguments")
     if args == "" { args = "{}" }
     let i: u64 = 1u64
@@ -163,6 +172,8 @@ pub fn packed_visible(request: RequestContext, all: Ptr, target: i32, focus: boo
                 if focus && !packed_on_screen(info) && i+1i64 < CFArrayGetCount(all) {
                     return packed_message(request,"ambiguous window order, cannot focus",true)
                 }
+                selection.window = 0i64
+                selection.listed = false
                 selection.pid = pid
                 selection.instance = instance
                 if focus {
