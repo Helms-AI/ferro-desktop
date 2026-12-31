@@ -300,6 +300,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.199.0 simultaneous macOS clients — Default and legacy MCP both timed out before the fix. Both delivered JPEGs within five seconds with the fix.
 - [ ] Investigate intermittent macOS compact snapshot window lookup and CLI JPEG failure. Both failed in the 0.198.0 suite (250 of 252 passed) and passed unchanged on immediate rerun.
 - [x] 0.199.0 macOS checks — 18 capture, 24 packed-app and seven launch tests passed. The clean checkout also passed live inventory and session checks.
+- [x] 0.199.0 capture regression group — All 18 passed again in the full macOS run, including concurrent MCP, opt-out and CLI JPEG.
 - [ ] **Working now · MCP window capture deadline** — Verify the 0.199.0 suite and installed behavior. The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
@@ -311,7 +312,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.198.0 focused checks — 24 packed, seven launch, 53 session and interoperability, two clean-clone checks and Windows object compilation passed.
 - [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
 - [x] Installed 0.198.0 from marketplace 0.117.0 — Runtime and headers matched the tag. The handshake found 65 tools.
-- [x] Installed 0.198.0 packed image defaults and overrides — The clean marketplace install passed the paired connection test for format, quality, dimensions, overrides and isolation across clients.
+- [x] Installed 0.198.0 packed image defaults and overrides — All 34 installed checks passed, including the paired connection test for format, quality, dimensions, overrides and isolation across clients.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
@@ -323,7 +324,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.117.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.117.0) carries 0.198.0 via [#245](https://github.com/Helms-AI/ferro-marketplace/pull/245) and [#246](https://github.com/Helms-AI/ferro-marketplace/pull/246). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged in order after required checks. The newest runtime on main is 0.198.0.
-- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) passed. Installed 0.198.0 checks and [0.199.0 CI](https://github.com/Helms-AI/ferro-desktop/pull/181) are in progress.
+- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) passed. All 34 installed checks passed. The 0.199.0 macOS regression suite and [0.199.0 CI](https://github.com/Helms-AI/ferro-desktop/pull/181) are in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
