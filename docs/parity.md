@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Link destinations** — Verify [#186](https://github.com/Helms-AI/ferro-desktop/pull/186) on Windows and Linux and check the installed build. The macOS link test passed in the suite. Search and navigation failed. [Current checks](#controls-and-text)
+> **Working now · Link destinations** — Check the packaged CLI and MCP tool. Windows and Linux passed. The macOS suite passed the link test and reported separate navigation, capture and wait failures. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -122,7 +122,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.204.0 candidate · macOS CLI accepts both forms of `get --timeout-ms`. Missing snapshots return `SNAPSHOT_NOT_FOUND` even with a zero budget. Duplicate, empty and negative values are rejected.
 - [x] 0.204.0 candidate · [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/commands/get.rs) and Ferro returned the same two link destinations and null for the button on one WebKit page. Neither navigated. Both returned `TIMEOUT` at zero milliseconds and `INVALID_ARGS` at 86,400,001.
 - [x] 0.204.0 candidate · macOS tests verified stale identity rejection before the URL read, 65,536 UTF-8 bytes, embedded NUL, five native error records, a delayed permission denial and no further identity reads after expiry.
-- [ ] **Working now · Link destinations** — Check Windows and Linux `PLATFORM_NOT_SUPPORTED`, macOS regressions, timing under load and the installed CLI and MCP tools.
+- [x] 0.204.0 candidate · [Windows](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821822370) and [Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821697480) returned `PLATFORM_NOT_SUPPORTED` for a URL read on a valid field. Both logs confirmed `test_form_wait_element` passed.
+- [ ] **Working now · Link destinations** — Verify the installed CLI and MCP tool against the same-name WebKit links. Check timing under full-suite load.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
@@ -435,7 +436,7 @@ published archives separately from development results.
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
 | 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Four of 258 macOS tests failed initially and passed unchanged on rerun. |
-| 0.204.0 candidate | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Other platforms and install checks remain open. |
+| 0.204.0 candidate | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Windows and Linux passed. Installed checks remain open. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
