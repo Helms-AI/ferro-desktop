@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Linux text styles** — Check the installed Linux runtime after [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) passes final verification. [Current checks](#controls-and-text)
+> **Working now · Windows text styles** — Test UI Automation text ranges and pagination through the CLI and MCP. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -133,7 +133,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.206.0 candidate · Linux GTK reported 14 pt, `#1234AB`, italic, underline and strikethrough. MCP matched the full CLI page. A field changed to password mode returned `STALE_REF` without its contents. Zero and excessive limits, zero timeout and a timeout above 24 hours were checked.
 - [x] Linux GTK · An empty field returned zero characters and no runs. A button without a text interface returned `ACTION_NOT_SUPPORTED`. The existing snapshot still read the field after that error.
 - [x] [Hosted Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52921386646/job/163842083772) · `test_form_text_styles` passed on the packaged runner. The GTK suite passed 92 tests and skipped 21. Three window checks and two event fault tests passed separately.
-- [ ] **Working now · Linux text styles** — The 0.205.0 Linux runtime rejected `get --property text-styles` with `INVALID_ARGS` on a live GTK field. Check the installed marketplace runtime against the GTK fixture. Windows reads remain open. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [ ] Installed Linux styles · Verify the marketplace runtime against the same GTK field that failed with `INVALID_ARGS` on 0.205.0.
+- [ ] **Working now · Windows text styles** — Verify `get --property text-styles` on Windows, including provider character units, unsupported controls and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
@@ -449,7 +450,7 @@ published archives separately from development results.
 | 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Four of 258 macOS tests failed initially and passed unchanged on rerun. |
 | [0.204.0](https://github.com/Helms-AI/ferro-desktop/pull/186) | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Windows and Linux passed. The full macOS run passed 242 of 261 tests. Sixteen of 19 passed on rerun. Late enablement, set-value feedback and AppKit scrolling still failed. |
 | [0.205.0](https://github.com/Helms-AI/ferro-desktop/pull/187) | Read macOS formatted text with CLI pagination and MCP first-page support. | Marketplace 0.124.0 verified. The macOS run passed 245 of 264 tests, including mixed styles. |
-| 0.206.0 candidate | Read Linux formatting in Unicode code points. | 92 Linux tests passed and 21 skipped. Three window checks and two fault tests passed. |
+| [0.206.0](https://github.com/Helms-AI/ferro-desktop/pull/188) | Read Linux formatting in Unicode code points. | 92 Linux tests passed and 21 skipped. Three window checks and two fault tests passed. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4089,6 +4090,6 @@ The 0.205.0 macOS suite ran 264 tests in 965.877 seconds. The mixed formatting t
 
 ## 0.206.0 — Linux text styles
 
-[PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) adds AT-SPI formatting. The GTK fixture reproduced an unknown property, a missing color and an excessive timeout accepted by the CLI. All three checks passed after the fixes. The isolated suite passed 92 of 113 tests with 21 skips. Three window tests and two event fault checks also passed. An expanded focused run verified the empty field and unsupported button. Hosted checks are pending.
+[PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) adds AT-SPI formatting. The GTK fixture reproduced an unknown property, a missing color and an excessive timeout accepted by the CLI. All three checks passed after the fixes. The isolated suite passed 92 of 113 tests with 21 skips. Three window tests and two event fault checks also passed. An expanded focused run verified the empty field and unsupported button. Hosted Linux confirmed the expanded test.
 
 [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged after all five checks passed. The installed 0.205.0 Linux package reproduced the original failure. Check the same GTK field against 0.206.0.
