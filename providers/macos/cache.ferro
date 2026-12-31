@@ -352,12 +352,10 @@ pub fn cached_action_in_run(command: str, args: ControlArgs, session: str, trace
     let invalid: str = mac_property_error(command,args)
     if invalid != "" { return invalid }
     let refs: References = empty_refs()
-    let deadline: u64 = if command == "get" { monotonic_ms() + timed_ref_budget(args.timeout) } else if disclosure_command(command) { disclosure_deadline(args.timeout) } else { 0u64 }
+    let deadline: u64 = if command == "get" { monotonic_ms() + timed_ref_budget(args.timeout) } else { 0u64 }
     let error: str = load_run_refs(command,args.token,session,mut refs,trace,deadline)
     if error != "" { return error }
-    let result: str = if command == "get" { live_property(refs,args,deadline) }
-        else if disclosure_command(command) { disclose_until(refs,command,args,deadline) }
-        else { control_result(refs,command,args) }
+    let result: str = if command == "get" { live_property(refs,args,deadline) } else { control_result(refs,command,args) }
     discard(mut refs)
     result
 }

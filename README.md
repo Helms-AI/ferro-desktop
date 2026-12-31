@@ -130,8 +130,9 @@ The MCP tools `desktop_expand` and `desktop_collapse` take `ref_id` and
 optional `timeout_ms`. The CLI accepts `--timeout-ms 500`. The default
 enablement wait is 5000 ms. A disabled disclosure returns ACTION_FAILED
 when checked once at zero and TIMEOUT when a positive wait expires.
-On macOS a positive timeout covers reference lookup, enablement, the
-interaction lock, delivery and verification. If a press was sent and
+After loading a saved reference, macOS uses one positive timeout for
+live target validation, enablement, the interaction lock, delivery and
+verification. If a press was sent and
 acknowledged but verification timed out, the error reports
 `delivered_unverified`. Inspect the control before deciding what to do next.
 A popup can take focus. Read `data.post_state` and `data.disposition`. An already satisfied
