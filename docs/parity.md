@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · `get_browser_state`** — Match the exact native window and tab to the session that launched Chrome. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · `get_browser_state`** — Verify window ownership and refresh against a live temporary Chrome profile on macOS. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -112,6 +112,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.213.0 · The [macOS live test](../ci/test_browser_pipe_live.py) read distinct tooltips from same-title Chrome tabs in one disposable window. Closing one returned `browser_binding_stale` and left its sibling readable.
 - [x] 0.214.0 · macOS legacy MCP advertised `browser_prepare`. Missing consent, invalid profile requests and conflicting attach options failed before launch. A live isolated Chrome process survived a different client ending the same label. Ending the owner’s session removed its profile and process. Reopening created a distinct profile and stdin closure cleaned it up.
 - [x] 0.214.0 · With no client traffic, the browser exited and the temporary profile disappeared after 300.72 seconds. The next `get_session` reported `session_not_started`. [Live lifecycle check](../ci/test_browser_lifecycle_live.py)
+- [x] 0.215.0 candidate · macOS MCP rejected malformed browser inputs and an unowned process. A simulated private pipe returned a filtered single-page snapshot and withheld results for multiple pages, tab changes, developer tools and extension pages.
 - [ ] **Working now · `get_browser_state`** — Resolve the owned PID and native window to opaque target and tab IDs. Verify refresh, viewport bounds, dialog handling, navigation and [tooltip filtering](https://github.com/trycua/cua/pull/11521). Keep named profiles, existing-profile authorization, cross-platform checks and intermittent cold two-second reads open.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
@@ -4293,3 +4294,7 @@ Reran all 16 failing methods from the macOS 0.212.0 suite. Ten recovered. Captur
 Installed 0.212.0 finished with five failures and two errors in capture. On 0.214.0 the new browser state test failed in all seven cases because MCP did not return a tool result.
 
 [PR #197](https://github.com/Helms-AI/ferro-desktop/pull/197) merged after all five checks passed. The macOS session can launch a separate temporary Chrome profile with explicit consent.
+
+## 0.215.0 — Browser window inspection
+
+Three macOS MCP tests and six browser binding tests passed. The first implementation returned a snapshot for a developer-tools page and accepted a null character in a filter. Regression tests now cover both refusals. Live window ownership and refresh checks remain open.
