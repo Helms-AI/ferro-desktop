@@ -1,0 +1,154 @@
+namespace desktop;
+
+// The page key never leaves the private transport. Each successful refresh
+// replaces the index, retiring opaque IDs for pages that disappeared.
+pub struct BrowserPages {
+    pub rows: Ptr, pub by_page: Ptr, pub window: str, pub active: str,
+}
+
+pub fn browser_pages() -> BrowserPages {
+    BrowserPages { rows:name_array(), by_page:new_map(), window:"", active:"" }
+}
+
+pub fn collect_pages(mut pipe: BrowserPipe, mut tab: BrowserTab, prior: Ptr, mut pages: BrowserPages, deadline: u64) -> bool {
+    tab.attachment = ""
+    let result: Ptr = browser_call(mut pipe,tab,BrowserRead.Pages,deadline)
+    let targets: Ptr = browser_field(result,"targetInfos",CFArrayGetTypeID())
+    if targets.is_null() { return false }
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(targets) {
+        let page: Ptr = CFArrayGetValueAtIndex(targets,i)
+        i = i+1i64
+        if browser_string(page,"type") != "page" { continue }
+        let key: str = browser_string(page,"targetId")
+        if key == "" || browser_string(page,"subtype") != "" || !dictionary_value(pages.by_page,key).is_null() { return false }
+        let url: str = browser_string(page,"url")
+        if fragment(url,0u64,11u64) == "devtools://" || fragment(url,0u64,19u64) == "chrome-extension://" { return false }
+        let row: Ptr = new_map()
+        let previous: Ptr = dictionary_value(prior,key)
+        let id: str = browser_string(previous,"tab")
+        if id == "" {
+            let uuid: str = native_text(send_object(class_call("NSUUID","UUID"),selector("UUIDString")))
+            if uuid == "" { return false }
+            id = "tab-${uuid}"
+        }
+        put(row,"page",ns_string(key))
+        put(row,"tab",ns_string(id))
+        put(row,"title",ns_string(browser_string(page,"title")))
+        put(row,"url",ns_string(url))
+        put(row,"attachment",ns_string(browser_string(previous,"attachment")))
+        put(pages.by_page,key,row)
+        CFArrayAppendValue(pages.rows,row)
+    }
+    // A native window alone is insufficient when Chrome reports several
+    // different windows. Never mix those pages into one binding.
+    i = 0i64
+    while i < CFArrayGetCount(pages.rows) {
+        tab.page = browser_string(CFArrayGetValueAtIndex(pages.rows,i),"page")
+        let window: str = chrome_window(mut pipe,tab,deadline)
+        if window == "" || (i > 0i64 && window != pages.window) { return false }
+        pages.window = window
+        i = i+1i64
+    }
+    tab.window = pages.window
+    i > 0i64
+}
+
+pub fn attach_browser_page(mut pipe: BrowserPipe, mut tab: BrowserTab, row: Ptr, deadline: u64) -> bool {
+    tab.page = browser_string(row,"page")
+    tab.id = browser_string(row,"tab")
+    tab.attachment = browser_string(row,"attachment")
+    if tab.attachment == "" {
+        let attached: Ptr = browser_call(mut pipe,tab,BrowserRead.Attach,deadline)
+        tab.attachment = browser_string(attached,"sessionId")
+        if tab.attachment == "" { return false }
+        put(row,"attachment",ns_string(tab.attachment))
+    }
+    true
+}
+
+pub fn browser_plain_title(title: str) -> str {
+    let separators: Ptr = class_call("NSCharacterSet","whitespaceAndNewlineCharacterSet")
+    let words: Ptr = send_argument(ns_string(title),selector("componentsSeparatedByCharactersInSet:"),separators)
+    if words.is_null() { return "" }
+    let text: str = ""
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(words) {
+        let word: str = native_text(CFArrayGetValueAtIndex(words,i))
+        i = i+1i64
+        if word == "" { continue }
+        if text != "" { text.push(" ") }
+        text.push(word)
+    }
+    text
+}
+
+pub fn resolve_visible_page(mut pipe: BrowserPipe, mut tab: BrowserTab, mut pages: BrowserPages, title: str, deadline: u64) -> bool {
+    let count: i64 = CFArrayGetCount(pages.rows)
+    if count == 1i64 {
+        pages.active = browser_string(CFArrayGetValueAtIndex(pages.rows,0i64),"tab")
+        return true
+    }
+    let visible: i64 = 0i64
+    let shown: str = ""
+    let visible_ids: Ptr = new_map()
+    let best: str = ""
+    let length: u64 = 0u64
+    let i: i64 = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        i = i+1i64
+        let id: str = browser_string(row,"tab")
+        if count <= 32i64 {
+            if !attach_browser_page(mut pipe,mut tab,row,deadline) { return false }
+            let reply: Ptr = browser_call(mut pipe,tab,BrowserRead.Visibility,deadline)
+            if pipe.error != "" { return false }
+            let result: Ptr = browser_field(reply,"result",CFDictionaryGetTypeID())
+            let flag: Ptr = browser_field(result,"value",CFBooleanGetTypeID())
+            if dictionary_value(reply,"exceptionDetails").is_null() && !flag.is_null() && CFBooleanGetValue(flag) != 0u8 {
+                visible = visible+1i64
+                shown = id
+                put(visible_ids,id,row)
+            }
+        }
+    }
+    if visible == 1i64 { pages.active = shown; return true }
+    let native: str = browser_plain_title(title)
+    i = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        i = i+1i64
+        let id: str = browser_string(row,"tab")
+        if visible > 0i64 && dictionary_value(visible_ids,id).is_null() { continue }
+        let name: str = browser_plain_title(browser_string(row,"title"))
+        if name != "" && title_contains(native,name) {
+            if name.len() == length { best = "" }
+            else if name.len() > length { length = name.len(); best = id }
+        }
+    }
+    pages.active = best
+    true
+}
+
+pub fn same_browser_pages(before: BrowserPages, after: BrowserPages) -> bool {
+    let i: i64 = CFArrayGetCount(before.rows)
+    if i != CFArrayGetCount(after.rows) || before.window != after.window { return false }
+    while i > 0i64 {
+        i = i-1i64
+        let row: Ptr = CFArrayGetValueAtIndex(before.rows,i)
+        let current: Ptr = dictionary_value(after.by_page,browser_string(row,"page"))
+        if current.is_null() || browser_string(row,"title") != browser_string(current,"title") ||
+           browser_string(row,"url") != browser_string(current,"url") { return false }
+    }
+    true
+}
+
+pub fn browser_page_for_id(pages: BrowserPages, id: str) -> Ptr {
+    let i: i64 = CFArrayGetCount(pages.rows)
+    while i > 0i64 {
+        i = i-1i64
+        let row: Ptr = CFArrayGetValueAtIndex(pages.rows,i)
+        if browser_string(row,"tab") == id { return row }
+    }
+    Ptr.null()
+}

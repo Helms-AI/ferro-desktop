@@ -1,8 +1,12 @@
 """Opt-in binding checks using only an isolated Chrome launched by this test."""
+from pathlib import Path
+import subprocess
+import tempfile
 import time
 import unittest
 
-from test_browser_lifecycle_live import launch
+from build_library import BUILD
+from test_browser_lifecycle_live import launch, profile_path
 from test_browser_prepare import connection
 
 
@@ -11,6 +15,50 @@ class BrowserState(unittest.TestCase):
         for text_only in (False,True):
             with self.subTest(text_only=text_only):
                 self.check_binding(text_only)
+
+    def test_background_tab_does_not_take_focus(self) -> None:
+        with tempfile.TemporaryDirectory(dir=BUILD) as fixture, connection() as client:
+            pid = launch(client)
+            profile = profile_path(pid)
+            urls: list[str] = []
+            for name in ("Alpha","Beta"):
+                page = Path(fixture)/f"{name}.html"
+                page.write_text(f'<title>Duplicate</title><p><span title="Edition {name}">Yesterday</span></p>')
+                urls.append(page.resolve().as_uri())
+            # Chrome forwards these files to its own existing private profile.
+            # Never issue a profile-free launch or address the user's browser.
+            executable = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+            subprocess.run([executable,"--user-data-dir="+str(profile),"--no-first-run",
+                            "--disable-sync","--disable-background-networking",*urls],
+                           check=True,timeout=15,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            deadline = time.monotonic()+10
+            while True:
+                listing = client.call("list_windows",session="isolated",pid=pid,on_screen_only=True)
+                assert isinstance(listing,dict)
+                normal = [w for w in listing["windows"] if w["pid"]==pid and w["layer"]==0]
+                if len(normal)==1 and "Duplicate" in normal[0]["title"]:
+                    break
+                if time.monotonic()>=deadline:
+                    self.fail("The disposable window never displayed the local page")
+                time.sleep(0.1)
+            args = {"pid":pid,"window_id":normal[0]["window_id"]}
+            first = client.call("get_browser_state",session="isolated",**args)
+            assert isinstance(first,dict)
+            self.assertEqual(first.get("binding_quality"),"exact",first)
+            twins = [t for t in first["tabs"] if t["title"]=="Duplicate"]
+            self.assertEqual(len(twins),2)
+            active, = [t for t in twins if t["active"] is True]
+            background, = [t for t in twins if t["active"] is False]
+            self.assertNotEqual(active["tab_id"],background["tab_id"])
+            for tab in (background,active):
+                result = client.call("get_browser_state",session="isolated",**args,
+                                     refresh_target_id=first["target_id"],tab_id=tab["tab_id"],query="Edition")
+                assert isinstance(result,dict)
+                self.assertEqual(result.get("tab_id"),tab["tab_id"],result)
+                expected = ("Alpha","Beta")[urls.index(tab["url"])]
+                self.assertIn("Edition "+expected,result["snapshot"])
+                self.assertIn("Yesterday",result["snapshot"])
+                self.assertEqual([t["tab_id"] for t in result["tabs"] if t["active"]],[active["tab_id"]])
 
     def check_binding(self, text_only: bool) -> None:
         with connection(text_only=text_only) as client:

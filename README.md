@@ -1143,10 +1143,17 @@ separate process. Do not automatically retry a launch if its reply is lost.
 On that same connection, call `get_browser_state` with the session label,
 `pid` set to the returned `prepared_pid`, and `window_id` from `list_windows`.
 Use `on_screen_only` with `list_windows` and choose the visible layer-zero
-window. This works with one visible normal window and one page. Ambiguous windows or
-tabs are refused. The response contains an opaque `target_id` and a
-`tab_id` in `tabs`. Pass those values as `refresh_target_id` and `tab_id`
-to check the same binding on the next read.
+window. Use one visible normal window per temporary browser. Ferro refuses
+to combine pages from different Chrome windows.
+
+The response contains an opaque `target_id` for the window. Each entry in
+`tabs` has a `tab_id`, URL, title and `active` state. Ferro checks page
+visibility for up to 32 tabs. If it cannot identify the active page,
+`active` is null. Choose a specific `tab_id` for the next snapshot.
+
+Pass `refresh_target_id` and `tab_id` to check the same window and tab
+again. IDs follow the page even when tabs change order or share a title.
+If a tab closes, read the list again before selecting a replacement.
 
 Set `include_snapshot` to true for a Chrome accessibility tree. Passing
 a `query` requests a filtered tree. Separate alternatives with `|`.
