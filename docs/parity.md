@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · macOS disclosure stability** — Reproduce the failed CLI expansion and MCP timeout on the same fixture. [Current checks](#controls-and-text)
+> **Working now · macOS disclosure stability** — [PR #194](https://github.com/Helms-AI/ferro-desktop/pull/194) tests the action deadline after a slow accessibility reply. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -371,6 +371,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.203.0 · 65 of 74 passed in the first run. All nine failures passed unchanged in the isolated rerun. Full-run timing remains open.
 - [x] Installed 0.204.0 from [marketplace 0.123.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.123.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.205.0 from [marketplace 0.124.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.124.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
+- [x] 0.209.0 · All 264 full-suite macOS tests passed in 479.243 seconds, including profile feedback and both disclosure methods.
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -481,7 +482,7 @@ published archives separately from development results.
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
 | [0.210.0](https://github.com/Helms-AI/ferro-desktop/pull/193) | Bound macOS accessibility reads during text waits. | All 18 focused macOS tests passed, including recovery and WebKit waits. |
-| 0.211.0 candidate | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks pending. |
+| [0.211.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/194) | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks pending. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4190,6 +4191,8 @@ Marketplace 0.128.0 installed from its verified tag. The 0.209.0 runtime reporte
 [PR #192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged after all five checks passed. This fixture and evidence update leaves the runtime at 0.209.0.
 
 Ten 0.209.0 cold browser launches alternated between local and installed builds. Each launch loaded the background fixture, found “Open edition” within the original ten-second budget and selected only the fixture process. Local waits took 0.439–0.676 seconds. Installed waits took 0.556–1.447 seconds.
+
+The full macOS suite passed all 264 tests in 479.243 seconds. This clean run includes the CLI and MCP disclosure methods and profile feedback that failed on 0.208.0.
 
 ## 0.210.0 — macOS text waits
 
