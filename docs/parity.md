@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit field edits under load** — Check whether editing still fails after focus succeeds in the full suite. [Current checks](#window-accessibility)
+> **Working now · WebKit field edits under load** — Trace the failed standard-input edit and checkbox sequence in the macOS regression run. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -44,7 +44,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 candidate · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
 - [x] 0.201.0 candidate · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun.
-- [ ] **Working now · WebKit field edits under load** — Three of four search trials failed after focus. Search, unfocused editing, delayed links and profile highlighting passed separately. Investigate 0.179.0 form selection and field clearing failures. Keep timeouts unchanged.
+- [x] 0.201.0 candidate · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
+- [ ] **Working now · WebKit field edits under load** — Standard-input editing and the checkbox sequence failed in the full run. Reproduce both without changing deadlines. Three earlier search trials failed during editing.
+- [ ] WebKit tree budget — Investigate the error in the 0.201.0 default-budget test for `get_window_state`.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
