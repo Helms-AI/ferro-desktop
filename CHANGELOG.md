@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.189.0
+
+- Add read-only `computer` to macOS packed MCP. Observe the selected app,
+  switch windows, filter numbered controls, request PNG or JPEG frames
+  and clear selection with stop. Actions and replay remain open.
+
 ## 0.188.0
 
 - Reject remote-debugging port and pipe switches and protected permission

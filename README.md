@@ -863,8 +863,18 @@ share a bundle ID, the driver asks Launch Services to resolve that ID only
 when all matching instances have the same bundle URL. It checks the
 returned path before selecting a process. Different paths leave the
 previous selection intact.
-Browser hints, `computer` and
-`browser` remain open on the parity checklist.
+
+Call `computer` with `{}` after selecting an app to read its front window.
+The result includes a numbered view, accessibility controls and a window
+image. Use `{"window":123}` to switch to another listed window in that app.
+A window from a different process is refused. Use `{"stop":true}` to discard
+the current view and clear the selection.
+
+For an image without controls, use `{"image_only":true,"format":"jpeg","quality":75,"max_width":800}`.
+For a filtered tree, use `{"query":"Save"}`. The default size cap is 1024 pixels.
+Per-request format and quality overrides leave saved settings intact.
+This packed profile supports observation only. Actions, waits, replay,
+browser hints and `browser` remain open on the parity checklist.
 
 ## Private Cua sessions on Linux
 
@@ -1388,7 +1398,7 @@ Send zero to restore the default for a tree setting.
 The macOS driver stores packed MCP preferences for `image.format`
 (`png` or `jpeg`) and `image.quality` (1–95). Use `default` to reset a
 key to PNG or quality 85. Read the saved values with `get_config`.
-The packed tools are still unavailable. Legacy screenshots remain PNG.
+Packed `computer` reads these defaults. Legacy screenshots default to PNG.
 
 The macOS `cursor.badges` preference accepts `minimal`, `verbose`, `off`
 or `default`. Resetting restores `minimal`. The preference applies across

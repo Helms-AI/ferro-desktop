@@ -1,4 +1,5 @@
 """Compare the packed apps contract using a private fixture and isolated homes."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,8 @@ PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 
 def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
-             applications_home: Path | None = None) -> list[str]:
+             applications_home: Path | None = None,
+             turns: list[tuple[str,dict[str,str | int | bool]]] | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
             {"select":pid,"focus":True}, {"select":pid}, {"select":0}, {}]
@@ -31,8 +33,12 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
         json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}})]
     frames.append(json.dumps({"jsonrpc":"2.0","id":9,"method":"tools/call",
         "params":{"name":"apps","arguments":{}}}))
-    frames.extend(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
-        "params":{"name":"apps","arguments":a}}) for i,a in enumerate(args,3))
+    if turns is None:
+        frames.extend(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+            "params":{"name":"apps","arguments":a}}) for i,a in enumerate(args,3))
+    else:
+        frames.extend(json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+            "params":{"name":name,"arguments":arguments}}) for i,(name,arguments) in enumerate(turns,10))
     with tempfile.TemporaryDirectory(dir=".build") as home:
         env = {"HOME":os.path.abspath(applications_home or home),"PATH":os.defpath,"CUA_HOME":os.path.abspath(home+"/.cua"),
                "CUA_TELEMETRY":"0","DO_NOT_TRACK":"1"}
@@ -64,6 +70,127 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
 
 @unittest.skipUnless(platform.system()=="Darwin","macOS window fixture")
 class PackedApps(unittest.TestCase):
+    def test_computer_observation(self) -> None:
+        bundle = build_fixture("FerroView"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        owners: list[Fixture] = []
+        for _ in range(2):
+            app = Fixture(bundle)
+            owners.append(app)
+            self.addCleanup(app.close)
+            with selectors.DefaultSelector() as selector:
+                selector.register(app.stdout,selectors.EVENT_READ)
+                self.assertTrue(selector.select(5))
+                self.assertEqual(app.stdout.readline().strip(),"ready")
+        target,other = owners
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                initial = {json.loads(line)["id"]:json.loads(line)["result"]
+                           for line in exchange(driver,target.pid,turns=[]) if "id" in json.loads(line)}
+                self.assertIn("computer",[tool["name"] for tool in initial[2]["tools"]])
+                text = initial[9]["content"][0]["text"]
+                rows = json.JSONDecoder().raw_decode(text.split("first: ",1)[1])[0]
+                own = next(row for row in rows if row["pid"] == target.pid)
+                foreign = next(row["window_id"] for row in rows if row["pid"] == other.pid)
+                front = own["window_id"]
+                back = next(w["window_id"] for w in own["windows"] if w["window_id"] != front)
+                turns: list[tuple[str,dict[str,str | int | bool]]] = [
+                    ("computer",{}),("apps",{"select":target.pid}),("computer",{}),
+                    ("computer",{"window":back,"format":"jpeg","quality":75,"max_width":150,"image_only":True}),
+                    ("computer",{"window":foreign}),("computer",{}),
+                    ("computer",{"window":front,"query":"Select","max_width":180}),
+                    ("computer",{"quality":60}),("computer",{"query":"Select","image_only":True}),
+                    ("computer",{"stop":True}),("computer",{}),("apps",{}),
+                    ("apps",{"select":target.pid}),("computer",{"window":back}),
+                    ("apps",{"select":other.pid}),("computer",{"window":front}),
+                    ("computer",{"window":foreign}),("computer",{"stop":True})]
+                replies = {json.loads(line)["id"]:json.loads(line) for line in
+                           exchange(driver,target.pid,turns=turns) if "id" in json.loads(line)}
+                def message(index: int) -> str:
+                    return "\n".join(part["text"] for part in replies[index]["result"]["content"] if part["type"]=="text")
+                def pixels(index: int, mime: str) -> bytes:
+                    image, = [part for part in replies[index]["result"]["content"] if part["type"]=="image"]
+                    self.assertEqual(image["mimeType"],mime)
+                    return base64.b64decode(image["data"],validate=True)
+                for i in (10,14,17,18,20):
+                    self.assertTrue(replies[i]["result"].get("isError"),i)
+                    self.assertTrue(all(p["type"]=="text" for p in replies[i]["result"]["content"]))
+                self.assertIn("No app selected",message(10))
+                self.assertIn(f"Current view 1 · window {front}",message(12))
+                self.assertIn("Select ",message(12))
+                self.assertIn("[0]",message(12))
+                self.assertNotIn(str(foreign)+chr(34)+":",message(12))
+                self.assertTrue(pixels(12,"image/png").startswith(b"\x89PNG\r\n\x1a\n"))
+                self.assertIn(f"Current view 2 · window {back}",message(13))
+                self.assertIn("Image only",message(13))
+                self.assertNotIn("AXButton",message(13))
+                self.assertTrue(pixels(13,"image/jpeg").startswith(b"\xff\xd8"))
+                self.assertIn("window outside authorized app",message(14))
+                self.assertIn("Choose one listed window",message(15))
+                self.assertIn(f"Current view 3 · window {front}",message(16))
+                self.assertIn("Select ",message(16))
+                self.assertEqual(int.from_bytes(pixels(16,"image/png")[16:20],"big"),180)
+                self.assertIn("quality",message(17))
+                self.assertIn("query needs accessibility",message(18))
+                self.assertIn("Stopped.",message(19))
+                self.assertIn("No app selected",message(20))
+                self.assertTrue("Selected: none." in message(21))
+                self.assertIn(f"window {back}",message(23))
+                self.assertIn(f"(pid {other.pid})",message(24))
+                self.assertTrue(replies[25]["result"]["isError"])
+                self.assertIn("window outside authorized app",message(25))
+                self.assertIn(f"window {foreign}",message(26))
+                self.assertIn("Stopped.",message(27))
+
+    def test_observation_options(self) -> None:
+        bundle = build_fixture("FerroImage"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        app = Fixture(bundle)
+        self.addCleanup(app.close)
+        with selectors.DefaultSelector() as selector:
+            selector.register(app.stdout,selectors.EVENT_READ)
+            self.assertTrue(selector.select(5))
+            self.assertEqual(app.stdout.readline().strip(),"ready")
+        with tempfile.TemporaryDirectory(dir=".build") as folder:
+            home = Path(folder).resolve()
+            frame = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                "name":"set_config","arguments":{"image.format":"jpeg","image.quality":37}}})
+            result = subprocess.check_output([BINARY,"mcp","--legacy-mcp"],input=frame+"\n",text=True,
+                                             env={"HOME":str(home),"PATH":os.defpath},timeout=8)
+            self.assertFalse(json.loads(result)["result"].get("isError"))
+            turns: list[tuple[str,dict[str,str | int | bool]]] = [
+                ("apps",{"select":app.pid}),("computer",{"image_only":True,"max_width":150}),
+                ("computer",{"format":"png","image_only":True}),("computer",{"quality":90,"max_width":150}),
+                ("computer",{"max_width":150}),("computer",{"format":"gif"}),
+                ("computer",{"max_width":0}),("computer",{"quality":96}),
+                ("computer",{"query":" | "}),("computer",{"query":"a"*257})]
+            replies = {json.loads(line)["id"]:json.loads(line)["result"] for line in
+                       exchange(BINARY,app.pid,applications_home=home,turns=turns) if "id" in json.loads(line)}
+            def jpeg_tables(index: int) -> bytes:
+                image, = [part for part in replies[index]["content"] if part["type"]=="image"]
+                self.assertEqual(image["mimeType"],"image/jpeg")
+                jpeg = base64.b64decode(image["data"],validate=True)
+                offset = jpeg.index(b"\xff\xc0")
+                self.assertEqual(int.from_bytes(jpeg[offset+7:offset+9],"big"),150)
+                table = jpeg.index(b"\xff\xdb")
+                return jpeg[table+5:table+69]
+            self.assertEqual(replies[12]["content"][-1]["mimeType"],"image/png")
+            self.assertNotEqual(jpeg_tables(11),jpeg_tables(13))
+            self.assertEqual(jpeg_tables(11),jpeg_tables(14))
+            for index in range(15,20):
+                self.assertTrue(replies[index]["isError"])
+                self.assertTrue(all(part["type"]=="text" for part in replies[index]["content"]))
+
+    def test_computer_argument_refusals(self) -> None:
+        invalid = ['{"stop":true,"stop":false}','{"format":1}','{"window":-1}','{"image_only":0}',
+                   '{"max_width":"1"}','{"pid":1}','{"actions":[{"click":[0,0]}]}','[]']
+        frames = ['{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"computer","arguments":%s}}' %
+                  (index,args) for index,args in enumerate(invalid)]
+        result = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input="\n".join(frames)+"\n",text=True,timeout=6)
+        self.assertEqual([json.loads(line)["error"]["code"] for line in result.splitlines()],[-32602]*len(frames))
+
     def test_select(self) -> None:
         app = Fixture(build_fixture("FerroWindowFixture","tests/fixtures/Windows.swift"))
         self.addCleanup(app.close)
@@ -94,7 +221,7 @@ class PackedApps(unittest.TestCase):
                 self.assertTrue(replies[7]["result"]["isError"])
                 self.assertTrue(f"Selected: {app.pid}." in message(8))
                 if binary == BINARY:
-                    self.assertEqual(len(replies[2]["result"]["tools"]),1)
+                    self.assertEqual([tool["name"] for tool in replies[2]["result"]["tools"]],["apps","computer"])
                     initial = next(json.loads(line) for line in exchange(binary,app.pid) if json.loads(line).get("id")==9)
                     self.assertTrue("Selected: none." in initial["result"]["content"][0]["text"])
 
