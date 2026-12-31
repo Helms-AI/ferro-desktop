@@ -5,7 +5,16 @@
 
 extern "C" {
 HRESULT fd_client(IUIAutomation** result) {
-    return CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(result));
+    *result = nullptr;
+    IUIAutomation2* client = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&client));
+    if (FAILED(hr)) return hr;
+    hr = client->put_ConnectionTimeout(2000);
+    if (SUCCEEDED(hr)) hr = client->put_TransactionTimeout(20000);
+    if (SUCCEEDED(hr)) hr = client->put_AutoSetFocus(FALSE);
+    if (FAILED(hr)) client->Release();
+    else *result = client;
+    return hr;
 }
 HRESULT fd_walker(IUIAutomation* client, IUIAutomationTreeWalker** result) {
     return client->get_RawViewWalker(result);

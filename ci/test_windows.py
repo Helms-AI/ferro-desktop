@@ -121,12 +121,13 @@ class Windows(unittest.TestCase):
         ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
         reply = subprocess.run([self.binary,"get",ref,"--property","text-styles"],capture_output=True,timeout=12)
         actual = json.loads(reply.stdout)
-        self.assertEqual(actual["ok"],expected["ok"],(expected,actual))
-        if expected["ok"]:
-            self.assertEqual(actual["data"]["value"],expected["data"]["value"])
-        else:
-            self.assertEqual(expected["error"]["code"],"ACTION_NOT_SUPPORTED",expected)
-            self.assertEqual(actual["error"]["code"],expected["error"]["code"])
+        self.assertTrue(expected["ok"],expected)
+        self.assertTrue(actual["ok"],actual)
+        self.assertEqual(actual["data"]["value"],expected["data"]["value"])
+        self.assertEqual(actual["data"]["value"]["runs"][0]["text"],"Initial")
+        part = json.loads(self.cli(self.binary,"get",ref,"--property=text-styles","--offset=1","--limit=3"))
+        wanted = json.loads(self.style_reference("--offset=1","--limit=3"))
+        self.assertEqual(part["data"]["value"],wanted["data"]["value"])
 
     def test_rich_text_styles(self) -> None:
         args = ["find","--app",self.app,"--window-id",self.target(),"--native-id","105","--first"]
@@ -1718,11 +1719,10 @@ class Windows(unittest.TestCase):
                 query = json.dumps({"name":"desktop_get","arguments":{"ref_id":field,"property":"text-styles"}})
                 style = json.loads(call("tools/call",query))["result"]["structuredContent"]
                 expected = json.loads(self.style_reference())
-                self.assertEqual(style["ok"],expected["ok"],(style,expected))
-                if expected["ok"]:
-                    self.assertEqual(style["data"]["value"],expected["data"]["value"])
-                else:
-                    self.assertEqual(style["error"]["code"],expected["error"]["code"])
+                self.assertTrue(expected["ok"],expected)
+                self.assertTrue(style["ok"],style)
+                self.assertEqual(style["data"]["value"],expected["data"]["value"])
+                self.assertEqual(style["data"]["value"]["runs"][0]["text"],"Initial")
                 for bad in ({"ref_id":field},{"ref_id":field,"value":"a\0b"},{"ref_id":field,"value":123}):
                     query = json.dumps({"name":"desktop_set_value","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
