@@ -61,7 +61,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.203.0 · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
 - [x] 0.203.0 · Reference identity — Saving and restoring used grouped identifier and subrole reads. Short, unsupported and malformed replies fell back safely. A changed identifier invalidated the reference.
 - [x] 0.203.0 · Expanded and filtered WebKit trees, full formats, partial reference restoration and all 11 session-token tests passed together after the identity change.
-- [ ] WebKit tree budget — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Check these cases under full-suite load and confirm the installed build.
+- [x] WebKit tree budget · The 250-element default, 2,000-element override and targeted late record passed in both full and installed 0.208.0 and 0.209.0 runs under the original five-second client deadline.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -202,8 +202,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
 - [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
 - [x] 0.172.0 token checks — All 11 passed in the full run, including all seven prior errors across filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
-- [ ] Installed 0.202.0 — 57 of 74 checks passed. Of those 17, eleven passed unchanged on rerun. Checkbox discovery, tree budget, initial field snapshot, token label, cross-client retirement and saved image limits remain open. Search timed out on the initial snapshot before editing.
-- [ ] 0.202.0 token tests — Seven cases encountered fixture setup or MCP response timeouts. Four also timed out during cleanup. Three still timed out in a separate run. Recheck cross-session isolation, label retirement and token actions.
+- [x] Installed regression recheck · The six outstanding 0.202.0 cases passed on installed 0.208.0 and 0.209.0. Both covered checkbox discovery, tree budget, initial field snapshot, token label, cross-client retirement and saved image limits. Search and editing also passed.
+- [x] 0.202.0 token recheck · All eleven token tests passed in the 0.208.0 and 0.209.0 full and installed runs, including cross-session isolation, label retirement, token actions and cleanup.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
 ### Configuration and permissions
@@ -289,7 +289,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.188.0 focused checks — All seven launch and seven packed app tests passed. The isolated inventory and session checks passed.
 - [x] 0.188.0 regression — All 233 local macOS tests passed in 313 seconds, including WebKit scroll. Linux and Windows passed in PR CI.
 - [x] Installed 0.188.0 refused both debugging switches and preserved selection. Host bundle checks used the process-local probe only.
-- [ ] Packed MCP `apps` — Recheck the pinned Cua debugging refusal that timed out on the installed 0.204.0 rerun. Verify live Space changes, browser hints and other operating systems.
+- [x] Packed MCP `apps` · Debugging refusal preserved the selected process on both the pinned Cua and installed 0.208.0 runtimes. The 0.209.0 full run also passed.
+- [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [x] 0.189.0 packed observation — In a paired test with two private macOS processes, `computer` observed the selected front window, switched to another owned window and refused an ID from the second process. Stop cleared the selection.
 - [x] 0.189.0 packed images — Both drivers returned a PNG with numbered controls, an image-only JPEG and a 180-pixel-wide PNG with query results. Invalid quality and image-only queries produced no image.
