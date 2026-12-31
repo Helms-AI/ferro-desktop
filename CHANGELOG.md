@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.205.0
+
+- Read macOS text formatting through `get REF --property text-styles`
+  and the first page through `desktop_get`. The CLI accepts `--offset`
+  and `--limit` in UTF-16 units. Unknown attributes are omitted.
+- Return at most 256 runs per page. Continue at the last reported end
+  when the result is truncated.
+
 ## 0.204.0
 
 - Read a macOS link destination without navigation using `get REF --property url`

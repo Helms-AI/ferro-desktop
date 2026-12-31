@@ -15,7 +15,7 @@ pub fn property_error(command: str, key: str, editable: bool) -> str {
     if command == "get" {
         if key == "text" || key == "value" || key == "title" || key == "bounds" || key == "role" || key == "states" || key == "url" { return "" }
     } else if key == "visible" || key == "enabled" || key == "checked" || key == "focused" || key == "expanded" || key == "selected" || (editable && key == "editable") { return "" }
-    let keys: str = if command == "get" { "text, value, title, bounds, role, states, url (macOS)" } else { "visible, enabled, checked, focused, expanded, selected" }
+    let keys: str = if command == "get" { "text, value, title, bounds, role, states, url (macOS), text-styles (macOS)" } else { "visible, enabled, checked, focused, expanded, selected" }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"INVALID_ARGS\",\"message\":\"Unknown property. Valid: ${keys}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
@@ -23,12 +23,25 @@ pub fn property_args(start: u64, limit: u64, mut args: ControlArgs) -> bool {
     read_args(start,limit,false,mut args)
 }
 
-pub fn read_args(start: u64, limit: u64, timed: bool, mut args: ControlArgs) -> bool {
+pub fn read_args(start: u64, limit: u64, extended_get: bool, mut args: ControlArgs) -> bool {
     let i: u64 = start
     while i < limit {
         let arg: str = std.sys.Env.raw_arg(i)
         i = i + 1u64
-        if timed && (arg == "--timeout-ms" || fragment(arg,0u64,13u64) == "--timeout-ms=") {
+        let offset: bool = arg == "--offset" || fragment(arg,0u64,9u64) == "--offset="
+        let length: bool = arg == "--limit" || fragment(arg,0u64,8u64) == "--limit="
+        if extended_get && (offset || length) {
+            if (offset && args.offset != "") || (length && args.limit != "") { return false }
+            let raw: str = ""
+            if arg == "--offset" || arg == "--limit" {
+                if i == limit { return false }
+                raw = std.sys.Env.raw_arg(i)
+                i = i + 1u64
+            } else { raw = fragment(arg,if offset { 9u64 } else { 8u64 },arg.len()) }
+            let number: u64 = 0u64
+            if !parse_read_timeout(raw,mut number) { return false }
+            if offset { args.offset = raw } else { args.limit = raw }
+        } else if extended_get && (arg == "--timeout-ms" || fragment(arg,0u64,13u64) == "--timeout-ms=") {
             if args.timeout != "" { return false }
             if arg == "--timeout-ms" {
                 if i == limit { return false }
@@ -75,10 +88,12 @@ pub struct ControlArgs {
     pub has_value: bool,
     pub piped: bool,
     pub timeout: str,
+    pub offset: str,
+    pub limit: str,
 }
 
 pub fn control_args(token: str, value: str) -> ControlArgs {
-    ControlArgs { token: token, value: value, has_value: false, piped: false, timeout: "" }
+    ControlArgs { token: token, value: value, has_value: false, piped: false, timeout: "", offset: "", limit: "" }
 }
 
 pub fn parse_control(command: str, args: str, mut parsed: ControlArgs) -> bool {

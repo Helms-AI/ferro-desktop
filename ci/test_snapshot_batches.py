@@ -34,6 +34,7 @@ class SnapshotReads(unittest.TestCase):
         for symbol, replacement in (("AXUIElementPerformAction", "fixtureAction"),
                                     ("AXUIElementSetAttributeValue", "fixtureSet"),
                                     ("AXUIElementCopyAttributeValue", "fixtureScalar"),
+                                    ("AXUIElementCopyParameterizedAttributeValue", "fixtureAttributed"),
                                     ("AXUIElementCopyMultipleAttributeValues", "fixtureBatch")):
             if f"@{symbol}(" not in code:
                 raise RuntimeError(f"Missing provider call {symbol}")
@@ -217,6 +218,40 @@ class SnapshotReads(unittest.TestCase):
                                      capture_output=True, text=True, timeout=5)
             self.assertNotIn("read destination", expired.stderr)
             self.assertEqual(json.loads(expired.stdout)["error"]["code"], "TIMEOUT")
+
+    def test_style_reads(self) -> None:
+        name = "FerroStyleAttributes"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Disclosure.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        token = reference(json.loads(snap.stdout)["data"]["tree"], "disclosure", "Details")
+        self.assertTrue(token)
+        errors = {"count-missing": "ACTION_NOT_SUPPORTED", "count-denied": "PERM_DENIED",
+                  "unsupported": "ACTION_NOT_SUPPORTED", "denied": "PERM_DENIED", "stale": "STALE_REF",
+                  "timeout": "TIMEOUT", "wrong": "ACTION_NOT_SUPPORTED", "long": "ACTION_NOT_SUPPORTED"}
+        for mode in ["empty", "plain", *errors]:
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary, "get", token, "--property", "text-styles",
+                                         "--offset=2", "--limit=3"],
+                                        env={**env, "FIXTURE_READS": "style-" + mode},
+                                        capture_output=True, text=True, timeout=5)
+                self.assertNotIn("fixture-only-sentinel", result.stdout + result.stderr)
+                self.assertNotIn("press attempt", result.stderr)
+                if mode == "empty" or mode.startswith("count-"):
+                    self.assertNotIn("range ", result.stderr)
+                else:
+                    self.assertEqual(result.stderr.count("range 2 3"), 1)
+                reply = json.loads(result.stdout)
+                if mode in errors:
+                    self.assertEqual(reply["error"]["code"], errors[mode])
+                elif mode == "empty":
+                    self.assertEqual(reply["data"]["value"], {"runs": [], "total_chars": 0, "truncated": False})
+                else:
+                    self.assertEqual(reply["data"]["value"], {"runs": [{"start": 2, "end": 5, "text": "abc"}],
+                                                              "total_chars": 7, "truncated": True})
 
     def test_partial_tree(self) -> None:
         name = "FerroBatchPartial"

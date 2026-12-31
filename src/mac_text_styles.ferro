@@ -1,0 +1,207 @@
+namespace desktop;
+
+// Accessibility ranges count UTF-16 code units on macOS.
+pub struct CharacterSpan { pub location: i64, pub length: i64 }
+
+@link_name("AXValueCreate")
+extern fn create_character_range(kind: u32, mut span: CharacterSpan) -> Ptr
+extern fn AXUIElementCopyParameterizedAttributeValue(element: Ptr, key: Ptr, argument: Ptr, out: Ptr) -> i32
+extern fn CFAttributedStringGetTypeID() -> u64
+extern fn CFAttributedStringGetString(text: Ptr) -> Ptr
+extern fn CFAttributedStringGetLength(text: Ptr) -> i64
+extern fn CFAttributedStringGetAttributesAndLongestEffectiveRange(text: Ptr, index: i64, span: CharacterSpan, mut effective: CharacterSpan) -> Ptr
+extern fn CFStringGetCharacterAtIndex(text: Ptr, index: i64) -> u16
+extern fn CTFontCreateWithName(name: Ptr, size: f64, matrix: Ptr) -> Ptr
+extern fn CTFontCopyPostScriptName(font: Ptr) -> Ptr
+extern fn CTFontGetSymbolicTraits(font: Ptr) -> u32
+extern fn CGColorGetTypeID() -> u64
+extern fn CGColorGetNumberOfComponents(color: Ptr) -> u64
+extern fn CGColorGetComponents(color: Ptr) -> Ptr
+
+pub fn style_attribute(attributes: Ptr, key: str, kind: u64) -> Ptr {
+    if attributes.is_null() { return Ptr.null() }
+    let item: Ptr = dictionary_value(attributes,key)
+    if item.is_null() || CFGetTypeID(item) != kind { return Ptr.null() }
+    item
+}
+
+pub fn font_traits(name: Ptr) -> i64 {
+    let text: str = native_text(name)
+    if text == "" || text.byte(0u64) == 46u8 { return -1i64 }
+    let font: Ptr = CTFontCreateWithName(name,0.0,Ptr.null())
+    if font.is_null() { return -1i64 }
+    let loaded: Ptr = CTFontCopyPostScriptName(font)
+    let traits: i64 = -1i64
+    if !loaded.is_null() {
+        if CFEqual(loaded,name) != 0u8 { traits = CTFontGetSymbolicTraits(font).to_i64() }
+        CFRelease(loaded)
+    }
+    CFRelease(font)
+    traits
+}
+
+pub fn style_flag(attributes: Ptr, key: str, traits: i64, mask: i64) -> str {
+    let item: Ptr = dictionary_value(attributes,key)
+    if !item.is_null() && (CFGetTypeID(item) == CFBooleanGetTypeID() || CFGetTypeID(item) == CFNumberGetTypeID()) {
+        if send_integer(item,selector("longLongValue")) != 0i64 { return "true" }
+        return "false"
+    }
+    if traits < 0i64 { return "" }
+    if traits / mask % 2i64 == 1i64 { return "true" }
+    "false"
+}
+
+pub fn style_channel(components: Ptr, index: u64) -> str {
+    let number: Ptr = CFNumberCreate(Ptr.null(),6i64,Ptr.from_u64(components.to_u64()+index*8u64))
+    if number.is_null() { return "" }
+    let value: f64 = epoch_time(number,selector("doubleValue"))
+    CFRelease(number)
+    if value != value { return "" }
+    color_component(value)
+}
+
+pub fn style_color(color: Ptr) -> str {
+    if color.is_null() { return "" }
+    let count: u64 = CGColorGetNumberOfComponents(color)
+    if count != 2u64 && count != 4u64 { return "" }
+    let data: Ptr = CGColorGetComponents(color)
+    if data.is_null() { return "" }
+    let red: str = style_channel(data,0u64)
+    let green: str = if count == 2u64 { red } else { style_channel(data,1u64) }
+    let blue: str = if count == 2u64 { red } else { style_channel(data,2u64) }
+    if red == "" || green == "" || blue == "" { return "" }
+    "#${red}${green}${blue}"
+}
+
+pub fn style_field(mut fields: str, key: str, value: str) {
+    if value == "" || value == "null" { return }
+    fields.push(",")
+    fields.push(quoted(key))
+    fields.push(":")
+    fields.push(value)
+}
+
+pub fn style_fields(attributes: Ptr) -> str {
+    if attributes.is_null() || CFGetTypeID(attributes) != CFDictionaryGetTypeID() { return "" }
+    let fields: str = ""
+    let font: Ptr = style_attribute(attributes,"AXFont",CFDictionaryGetTypeID())
+    let family: Ptr = style_attribute(font,"AXFontFamily",CFStringGetTypeID())
+    if !family.is_null() { style_field(mut fields,"font_family",quoted(native_text(family))) }
+    let size: Ptr = style_attribute(font,"AXFontSize",CFNumberGetTypeID())
+    if !size.is_null() { style_field(mut fields,"font_size_pt",float_json(native_text(send_object(size,selector("stringValue"))))) }
+    let traits: i64 = font_traits(style_attribute(font,"AXFontName",CFStringGetTypeID()))
+    style_field(mut fields,"bold",style_flag(attributes,"AXFontBold",traits,2i64))
+    style_field(mut fields,"italic",style_flag(attributes,"AXFontItalic",traits,1i64))
+    style_field(mut fields,"underline",style_flag(attributes,"AXUnderline",-1i64,1i64))
+    style_field(mut fields,"strikethrough",style_flag(attributes,"AXStrikethrough",-1i64,1i64))
+    let color: str = style_color(style_attribute(attributes,"AXForegroundColor",CGColorGetTypeID()))
+    if color != "" { style_field(mut fields,"color_hex",quoted(color)) }
+    let level: Ptr = style_attribute(attributes,"AXListItemLevel",CFNumberGetTypeID())
+    if !level.is_null() { style_field(mut fields,"list_style",quoted("list")) }
+    let aligned: Ptr = style_attribute(attributes,"AXATextAlignmentValue",CFNumberGetTypeID())
+    if !aligned.is_null() {
+        let alignment: str = style_alignment(send_integer(aligned,selector("longLongValue")))
+        if alignment != "" { style_field(mut fields,"alignment",quoted(alignment)) }
+    }
+    fields
+}
+
+pub fn style_text(text: Ptr, start: u64, end: u64) -> str {
+    let value: str = ""
+    let index: u64 = start
+    while index < end {
+        let scalar: u64 = CFStringGetCharacterAtIndex(text,index.to_i64()).to_u64()
+        index = index+1u64
+        if scalar >= 55296u64 && scalar < 57344u64 {
+            let low: u64 = if index < end { CFStringGetCharacterAtIndex(text,index.to_i64()).to_u64() } else { 0u64 }
+            if scalar < 56320u64 && low >= 56320u64 && low < 57344u64 {
+                scalar = 65536u64+(scalar-55296u64)*1024u64+low-56320u64
+                index = index+1u64
+            } else { scalar = 65533u64 }
+        }
+        append_scalar(mut value,scalar)
+    }
+    value
+}
+
+pub fn emit_style(mut runs: str, text: Ptr, offset: u64, start: u64, end: u64, fields: str) {
+    let content: str = quoted(style_text(text,start-offset,end-offset))
+    if runs != "" { runs.push(",") }
+    runs.push("{\"start\":${start},\"end\":${end},\"text\":${content}${fields}}")
+}
+
+pub fn style_page(token: str, page: StyleWindow, runs: str) -> str {
+    let total: u64 = page.total
+    let truncated: str = if page.cursor < total { "true" } else { "false" }
+    let value: str = "{\"runs\":[${runs}],\"total_chars\":${total},\"truncated\":${truncated}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"text-styles\",\"ref\":\"${token}\",\"value\":${value}}}"
+}
+
+pub fn style_unavailable() -> str {
+    reference_error("get","ACTION_NOT_SUPPORTED","This element does not report text formatting")
+}
+
+pub fn collect_styles(styled: Ptr, token: str, mut page: StyleWindow, deadline: u64) -> str {
+    let text: Ptr = CFAttributedStringGetString(styled)
+    let length: u64 = CFAttributedStringGetLength(styled).to_u64()
+    let offset: u64 = page.cursor
+    if text.is_null() || length > page.stop-offset { return style_unavailable() }
+    let last: u64 = if length > 1u64 { CFStringGetCharacterAtIndex(text,length.to_i64()-1i64).to_u64() } else { 0u64 }
+    let size: u64 = style_length(length,last)
+    let start: u64 = offset
+    let runs: str = ""
+    while page.cursor-offset < size {
+        if inventory_expired(deadline) { return reference_error("get","TIMEOUT","Style read timed out") }
+        let at: u64 = page.cursor-offset
+        let range: CharacterSpan = CharacterSpan { location:at.to_i64(), length:(size-at).to_i64() }
+        let span: CharacterSpan = CharacterSpan { location:0i64, length:0i64 }
+        let attributes: Ptr = CFAttributedStringGetAttributesAndLongestEffectiveRange(styled,at.to_i64(),range,mut span)
+        if span.location != range.location || span.length <= 0i64 || span.length > range.length { return style_unavailable() }
+        let fields: str = style_fields(attributes)
+        let before: u64 = page.cursor
+        let previous: str = page.previous
+        if !accept_style(mut page,fields,before+span.length.to_u64()) { break }
+        if before > offset && fields != previous {
+            emit_style(mut runs,text,offset,start,before,previous)
+            start = before
+        }
+    }
+    if page.cursor > start { emit_style(mut runs,text,offset,start,page.cursor,page.previous) }
+    style_page(token,page,runs)
+}
+
+pub fn style_error(key: str, status: i32) -> str {
+    if status == 0i32 || optional_ax_absence(status) || status == -25213i32 { return style_unavailable() }
+    attribute_failure(key,status.to_i64())
+}
+
+pub fn read_styles(element: Ptr, args: ControlArgs, deadline: u64) -> str {
+    let status: i32 = 0i32
+    let count: Ptr = copy_attribute(element,"AXNumberOfCharacters",CFNumberGetTypeID(),mut status)
+    if count.is_null() { return style_error("AXNumberOfCharacters",status) }
+    let total: i64 = send_integer(count,selector("longLongValue"))
+    CFRelease(count)
+    if total < 0i64 { return style_unavailable() }
+    let offset: u64 = decimal_digits(args.offset)
+    let limit: u64 = if args.limit == "" { 4096u64 } else { decimal_digits(args.limit) }
+    let page: StyleWindow = style_window(offset,limit,total.to_u64())
+    if page.cursor == page.stop { return style_page(args.token,page,"") }
+    if !limit_ax_read(element,deadline) { return reference_error("get","TIMEOUT","Style read timed out") }
+    let span: CharacterSpan = CharacterSpan { location:page.cursor.to_i64(), length:(page.stop-page.cursor).to_i64() }
+    let param: Ptr = create_character_range(4u32,mut span)
+    if param.is_null() { return style_unavailable() }
+    let data: str = buffer_of(8u64)
+    let key: str = "AXAttributedStringForRange"
+    status = AXUIElementCopyParameterizedAttributeValue(element,ns_string(key),param,data.as_cstr())
+    CFRelease(param)
+    let styled: Ptr = Ptr.from_u64(little_word(data,0u64))
+    if status != 0i32 || styled.is_null() {
+        if !styled.is_null() { CFRelease(styled) }
+        return style_error(key,status)
+    }
+    let result: str = if CFGetTypeID(styled) == CFAttributedStringGetTypeID() {
+        collect_styles(styled,args.token,mut page,deadline)
+    } else { style_unavailable() }
+    CFRelease(styled)
+    result
+}
