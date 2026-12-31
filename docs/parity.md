@@ -44,7 +44,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
 - [x] 0.201.0 · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
-- [ ] **Working now · WebKit waits on macOS** — Determine why the browser fixture’s “Open edition” link missed the ten-second wait in nine 0.207.0 token tests. Reproduce with a cold browser and the installed package. Keep the same deadlines.
+- [ ] **Working now · WebKit waits on macOS** — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Capture the driver error and elapsed time without extending the ten-second wait.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
 - [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
@@ -4140,6 +4140,8 @@ The [bounded client run](https://github.com/Helms-AI/ferro-desktop/actions/runs/
 The publisher’s direct push was rejected by branch protection. The catalog change passed through [#265](https://github.com/Helms-AI/ferro-marketplace/pull/265) after [#264](https://github.com/Helms-AI/ferro-marketplace/pull/264). The annotated marketplace tag points to the catalog merge and the installed runtime matches the tested artifacts.
 
 The macOS 0.207.0 suite passed 249 of 264 tests in 1,186.969 seconds. There were two failures and 14 errors across 15 tests. Nine waits for the browser fixture’s “Open edition” label failed before token behavior could be checked. Ten distinct token tests, two disclosure cases, a WebKit scroll, a window event and a saved image limit still need verification. The one-minute load average reached 510 near the end of the run. Load alone does not establish the cause.
+
+The installed 0.207.0 suite passed 51 of 78 tests in 609.998 seconds. The 27 failing tests generated 30 reports. Nine browser setup waits failed. Seven returned status 1 without the test harness recording the driver error and two exceeded the 15-second subprocess limit. Other failures included browser tree content, window capture and image limits.
 
 ## 0.208.0 — Interrupted formatting reads
 
