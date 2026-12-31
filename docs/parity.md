@@ -345,8 +345,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.119.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.119.0) carries 0.200.0 via [#249](https://github.com/Helms-AI/ferro-marketplace/pull/249) and [#250](https://github.com/Helms-AI/ferro-marketplace/pull/250). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#182](https://github.com/Helms-AI/ferro-desktop/pull/182) merged in order after required checks. The newest runtime on main is 0.200.0.
-- **Verification in progress** — 251 of 256 macOS checks passed on 0.200.0. Four of five failures passed on rerun. WebKit focus timed out again. 52 of 54 installed comparisons passed. Two pinned Cua timeouts passed unchanged on rerun.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#183](https://github.com/Helms-AI/ferro-desktop/pull/183) merged in order after required checks. The newest runtime on main is 0.201.0.
+- **Verification in progress** — [0.201.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52899529686) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3957,3 +3957,5 @@ The paired shorthand test verified both field values, button callbacks and recei
 The 0.200.0 WebKit search case timed out twice before focus delivery. After confirming the process and window, the candidate reads role, subrole, title and description together. It falls back to individual reads for unsupported or incomplete replies and verifies the enabled state before dispatch. The fixture injected a 200 ms delay per scalar subrole read. The previous code read it three times and missed the 500 ms test deadline. The new code passed without changing the deadline.
 
 A second fixture delayed the indicator geometry read by 600 ms. The old code missed the focus deadline before making an attempt. The candidate confirms background focus and rechecks the window before drawing feedback. The delayed fixture and standard highlight passed. Headed behavior is unchanged. Three search trials failed during editing under load. The isolated four-test rerun passed in 51.9 seconds. The load-related cases remain open.
+
+[PR #183](https://github.com/Helms-AI/ferro-desktop/pull/183) merged after all five checks passed. The local macOS suite also reported errors or failures for session image limits and both page highlights. At 23:09 EST agent-desktop remained at `8b256fa`. [Cua #11556](https://github.com/trycua/cua/pull/11556) updated only Cua Spaces release files.
