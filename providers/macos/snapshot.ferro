@@ -78,6 +78,7 @@ pub fn tree_values(element: Ptr, keys: Ptr, states: bool) -> Ptr {
 }
 
 pub struct WalkState {
+    pub checked_empty_group: bool,
     pub structural_keys: Ptr,
     pub combined_keys: Ptr,
     pub metadata_keys: Ptr,
@@ -328,6 +329,26 @@ pub fn read_tree_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches
         let slot: Ptr = CFArrayGetValueAtIndex(values,4i64)
         if !slot.is_null() && CFGetTypeID(slot) == CFArrayGetTypeID() { children = CFRetain(slot) }
     } else if walk.plan.structural { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
+    // WebKit can expose its window container before attaching its children.
+    // Recheck one empty container per ordinary snapshot, never a restore.
+    if walk.plan.serialize && !walk.checked_empty_group && raw == 1u64 && !stop &&
+       native == "AXGroup" && subrole == "" && name == "" && walk.view.surface == "" &&
+       (children.is_null() || CFArrayGetCount(children) == 0i64) {
+        walk.checked_empty_group = true
+        let end: u64 = matches.state.deadline
+        let now: u64 = monotonic_ms()
+        if end > now+50u64 {
+            pause_ms(50u64)
+            if limit_ax_read(element,end) {
+                let fresh: Ptr = ax_copy(element,"AXChildren",CFArrayGetTypeID())
+                let _ = fd_ax_timeout(element,0.0)
+                if !fresh.is_null() {
+                    if !children.is_null() { CFRelease(children) }
+                    children = fresh
+                }
+            }
+        }
+    }
     let truncated: bool = stop && !children.is_null() && CFArrayGetCount(children) > 0i64
     let passive: bool = (walk.view.skeleton == "true" || walk.view.surface != "") && role == "group" && !(walk.view.skeleton == "true" && truncated) && !supports_disclosure(element, role, subrole)
     let fields: str = if passive { "" } else { control_fields(element, role, subrole, name, value, location, mut walk) }
@@ -585,6 +606,7 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     } else { Ptr.null() }
     let combined_keys: Ptr = combined_row_attributes(keys,metadata_keys)
     let walk: WalkState = WalkState {
+        checked_empty_group: false,
         combined_keys: combined_keys,
         metadata_keys: metadata_keys,
         state_keys: state_keys,
