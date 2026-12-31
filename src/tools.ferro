@@ -267,6 +267,7 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     let private_refs: References = empty_refs()
     private_refs.history = sessions.db
     private_refs.text_only = refs.text_only
+    private_refs.use_capture_tool = refs.use_capture_tool
     let reply: str = cua_scoped_request(request,params,tool,binding.generation,false,config,mut private_refs)
     // Keep only the bounded snapshot history between calls. Re-resolve native
     // elements against the current session generation on every action.

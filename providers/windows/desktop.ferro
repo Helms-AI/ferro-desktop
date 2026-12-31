@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.198.0" }
+pub fn product_version() -> str { "0.199.0" }
 
 pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str { "" }
 

@@ -159,7 +159,7 @@ pub fn window_capture(q: CaptureQuery, mut shot: Captured) -> i32 {
     let infinity: f64 = strtod("inf".as_cstr(), Ptr.null())
     let automatic: ScreenRect = ScreenRect { x: infinity, y: infinity, width: 0.0, height: 0.0 }
     let flags: u32 = if q.frame_only { 9u32 } else { 8u32 }
-    let image: Ptr = if q.cli_window { cli_window_image(id,shot) } else { CGWindowListCreateImage(automatic, 8u32, id, flags) }
+    let image: Ptr = if q.use_capture_tool { capture_tool_image(id,shot) } else { CGWindowListCreateImage(automatic, 8u32, id, flags) }
     if image.is_null() { return -12i32 }
     let status: i32 = -7i32
     if same_capture_window(id,shot) {

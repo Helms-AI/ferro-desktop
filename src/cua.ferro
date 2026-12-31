@@ -55,6 +55,15 @@ pub fn discover_inventory(tool: str, raw: str) -> DiscoveryResult {
     native_app_inventory()
 }
 
+// Explicitly opt in only at the standalone process boundary. Embedded
+// callers and the packed preview loop retain in-process capture.
+pub fn serve_desktop(session: str, legacy: bool, headed: bool, text_only: bool) -> u8 {
+    let refs: References = empty_refs()
+    refs.text_only = text_only
+    refs.use_capture_tool = allow_capture_tool()
+    serve_connection(session,legacy,headed,mut refs)
+}
+
 pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: References) -> str {
     cua_scoped_request(request,params,tool,request.session,request.session != "",driver_config(),mut refs)
 }
@@ -62,7 +71,7 @@ pub fn cua_mcp(request: RequestContext, params: str, tool: str, mut refs: Refere
 pub fn cua_scoped_request(request: RequestContext, params: str, tool: str, scope: str, persist: bool, config: DriverConfig, mut refs: References) -> str {
     let raw: str = member(params, "arguments")
     let image: Ptr = Ptr.null()
-    let result: DiscoveryResult = if tool == "get_window_state" { discover_frame(raw, "", scope, persist, config, mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { read_window_frame(raw, "", scope, persist, config, FrameDelivery { retain_data:false,use_capture_tool:refs.use_capture_tool }, mut refs, mut image) }
         else if tool == "bring_to_front" { bring_to_front(raw) }
         else if tool == "set_window_frame" { set_window_frame(raw) }
         else if tool == "click" || tool == "set_value" { token_action(tool, raw, scope, persist, refs) }
@@ -115,7 +124,7 @@ pub fn cua_cli(start: u64, limit: u64, command: str, session: str) -> u8 {
     }
     let image: Ptr = Ptr.null()
     let refs: References = empty_refs()
-    let result: DiscoveryResult = if tool == "get_window_state" { read_window_frame(raw, destination, session, true, driver_config(), FrameDelivery { retain_data:false,cli_window:allow_capture_tool() }, mut refs, mut image) }
+    let result: DiscoveryResult = if tool == "get_window_state" { read_window_frame(raw, destination, session, true, driver_config(), FrameDelivery { retain_data:false,use_capture_tool:allow_capture_tool() }, mut refs, mut image) }
         else if tool == "get_config" { config_read(if supplied { raw } else { "{}" }) }
         else if tool == "check_permissions" { permission_probe(if supplied { raw } else { "{}" }) }
         else if tool == "bring_to_front" { bring_to_front(raw) }

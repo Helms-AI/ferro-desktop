@@ -8,6 +8,7 @@ import selectors
 import stat
 import subprocess
 import tempfile
+import time
 from typing import TypedDict
 import unittest
 
@@ -163,27 +164,89 @@ class Capture(unittest.TestCase):
             else:
                 self.assertEqual(max(width,height),expected)
 
+    def monitor_children(self, pid: int) -> select.kqueue:
+        # A packaged launcher runs uname and dirname before exec. Observe
+        # the native process from before delivery through the capture.
+        with BINARY.open("rb") as binary:
+            launcher = binary.read(2) == b"#!"
+        if launcher:
+            deadline = time.monotonic()+3
+            while time.monotonic() < deadline:
+                command = subprocess.check_output(["ps","-p",str(pid),"-o","comm="],text=True,timeout=2)
+                if Path(command.strip()).name == "ferro-desktop-macos-arm64":
+                    break
+                time.sleep(0.01)
+            else:
+                self.fail("Packaged launcher did not enter the native runtime")
+        queue = select.kqueue()
+        self.addCleanup(queue.close)
+        event = select.kevent(pid,filter=select.KQ_FILTER_PROC,flags=select.KQ_EV_ADD,
+                              fflags=select.KQ_NOTE_FORK)
+        queue.control([event],0)
+        return queue
+
     def test_in_process_capture(self) -> None:
         args = {"pid":self.owner.pid,"window_id":int(self.red[2:]),"include_accessibility_tree":False,
                 "max_image_dimension":160,"screenshot_format":"jpeg"}
         env = {**os.environ,"CUA_DRIVER_DISABLE_SCREENCAPTURE":"1"}
-        queue = select.kqueue()
-        self.addCleanup(queue.close)
         with subprocess.Popen([BINARY,"call","get_window_state"],
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,env=env) as proc:
-            event = select.kevent(proc.pid,filter=select.KQ_FILTER_PROC,
-                                  flags=select.KQ_EV_ADD,fflags=select.KQ_NOTE_FORK)
-            queue.control([event],0)
+            queue = self.monitor_children(proc.pid)
             output,_ = proc.communicate(json.dumps(args),timeout=5)
             self.assertEqual(proc.returncode,0)
             self.assertEqual(json.loads(output)["screenshot_mime_type"],"image/jpeg")
             self.assertFalse(any(e.fflags & select.KQ_NOTE_FORK for e in queue.control([],4,0)))
 
+    def test_window_mcp_clients(self) -> None:
+        args: dict[str,str | int] = {"pid":self.owner.pid,"window_id":int(self.red[2:]),
+                                    "include_accessibility_tree":False,"max_image_dimension":160,
+                                    "screenshot_format":"jpeg"}
+        env = {**os.environ,"CUA_DRIVER_DISABLE_SCREENCAPTURE":"1"}
+        with subprocess.Popen([BINARY,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,env=env) as server:
+            assert server.stdin and server.stdout
+            try:
+                queue = self.monitor_children(server.pid)
+                message = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                    "name":"get_window_state","arguments":args}}
+                server.stdin.write(json.dumps(message).encode()+b"\n")
+                server.stdin.flush()
+                with selectors.DefaultSelector() as selector:
+                    selector.register(server.stdout,selectors.EVENT_READ)
+                    self.assertTrue(selector.select(5))
+                first = json.loads(server.stdout.readline())["result"]
+                self.assertFalse(any(e.fflags & select.KQ_NOTE_FORK for e in queue.control([],4,0)))
+                self.assertEqual(first["content"][0]["mimeType"],"image/jpeg")
+                for flags in ((),("--legacy-mcp",)):
+                    with self.subTest(flags=flags):
+                        with subprocess.Popen([BINARY,"mcp",*flags],stdin=subprocess.PIPE,
+                                              stdout=subprocess.PIPE,text=True) as client:
+                            try:
+                                output,_ = client.communicate(json.dumps(message)+"\n",timeout=5)
+                            except subprocess.TimeoutExpired:
+                                client.kill()
+                                raise
+                            self.assertEqual(client.returncode,0)
+                            reply = json.loads(output)["result"]
+                        root = Path(subprocess.check_output(["getconf","DARWIN_USER_TEMP_DIR"],text=True).strip())
+                        self.assertFalse(list(root.glob(f"ferro-window-{client.pid}-*")))
+                        self.assertFalse(reply.get("isError"))
+                        image = reply["content"][0]
+                        self.assertEqual(image["mimeType"],"image/jpeg")
+                        self.assertEqual(sample(self.bundle,base64.b64decode(image["data"],validate=True))[2],"Red")
+            finally:
+                server.stdin.close()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    raise
+
     def test_window_concurrent(self) -> None:
         args: dict[str,str | int] = {"pid":self.owner.pid,"window_id":int(self.red[2:]),
                                     "include_accessibility_tree":False,"max_image_dimension":160,
                                     "screenshot_format":"jpeg"}
-        with subprocess.Popen([BINARY,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as server:
+        env = {**os.environ,"CUA_DRIVER_DISABLE_SCREENCAPTURE":"1"}
+        with subprocess.Popen([BINARY,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,env=env) as server:
             assert server.stdin and server.stdout
             try:
                 with selectors.DefaultSelector() as selector:
