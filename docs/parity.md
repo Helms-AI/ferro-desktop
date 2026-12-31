@@ -53,7 +53,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability.
 - [x] 0.203.0 candidate · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
 - [x] 0.203.0 candidate · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
-- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Compare the expanded tree with 0.202.0 on one window. Check filtered queries and partial references.
+- [x] 0.203.0 candidate · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
+- [x] 0.203.0 candidate · Reference identity — Saving and restoring used grouped identifier and subrole reads. Short, unsupported and malformed replies fell back safely. A changed identifier invalidated the reference.
+- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Verify filtered queries and partial references after grouping the reads used to save and restore references.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -4011,3 +4013,7 @@ The 0.202.0 install run took 501.32 seconds. Four of the 17 failed tests also re
 All eight initial large-window comparisons exceeded the five-second client deadline. A diagnostic run measured 236 ms for 236 nodes and 1,208 ms for 282 nodes, with one 25-node section taking 631 ms. All eleven token tests passed with the separate metadata groups, but a filtered query timed out and a partial reference was stale.
 
 The combined fixture first observed zero combined requests for 15 visited nodes. After an initial timeout, the new traversal passed all formats and six response paths with unchanged deadlines in 23.21 seconds. The normal path used 37 native attribute calls compared with 47 when metadata was a separate group. Neither request includes field values. At a depth boundary the driver still avoids fetching children.
+
+The combined build passed all 14 tree and token tests in 39.35 seconds at lower load after 13 failed under heavy load. In an isolated comparison using the fixture navigation event and window owner as setup, the first pair matched and the next six reads timed out. A second run passed all eight reads at limits of 250 and 2,000 nodes. End-to-end times were 468–542 ms on 0.202.0 and 348–430 ms on the candidate. Traversal alone took 214–275 ms and 97–136 ms respectively. These figures predate the reference change.
+
+The old reference test recorded no grouped reads. Grouping the three identity attributes reduced the fixture’s normal attribute calls from 37 to 31 and passed the stale-identity and fallback checks. The subsequent combined, Markdown and full format subtests timed out in that run.
