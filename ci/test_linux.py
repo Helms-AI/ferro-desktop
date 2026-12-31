@@ -32,6 +32,7 @@ class LinuxDesktop(unittest.TestCase):
 
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
+        if self._testMethodName == "test_form_text_styles": flags.append("--styles")
         if self._testMethodName.startswith("test_clipboard"): flags = ["--clipboard"]
         if self._testMethodName.startswith("test_clipboard_cua"):
             flags.extend(["--target","UTF8_STRING","--trace-selection"])
@@ -439,6 +440,50 @@ class LinuxDesktop(unittest.TestCase):
                     self.assertEqual(bool(ready.select(.5 if changed else .12)),changed)
                     if changed:
                         self.assertEqual(self.app.stdout.readline().strip(),str(expected))
+
+    def test_form_text_styles(self) -> None:
+        result = json.loads(self.cli("find","--app","FerroLinuxFixture","--name","Query","--first"))
+        ref = result["data"]["match"]["ref_id"]
+        args = ("get",ref,"--property","text-styles")
+        reply = subprocess.run([self.bin,*args],capture_output=True,text=True,timeout=8)
+        self.assertEqual(reply.returncode,0,reply.stdout)
+        page = json.loads(reply.stdout)["data"]["value"]
+        for opts,code in [(("--limit=0",),"INVALID_ARGS"),(("--limit","16385"),"INVALID_ARGS"),
+                          (("--timeout-ms=0",),"TIMEOUT"),(("--timeout-ms=86400001",),"INVALID_ARGS")]:
+            failure = subprocess.run([self.bin,*args,*opts],capture_output=True,text=True,timeout=8)
+            self.assertNotEqual(failure.returncode,0,opts)
+            self.assertEqual(json.loads(failure.stdout)["error"]["code"],code)
+        self.assertEqual(page["total_chars"],8)
+        self.assertFalse(page["truncated"])
+        self.assertEqual([(r["start"],r["end"],r["text"],r["bold"]) for r in page["runs"]],
+                         [(0,5,"Go 🦊 ",False),(5,8,"now",True)])
+        part = json.loads(self.cli(*args,"--offset","3","--limit","3"))["data"]["value"]
+        self.assertTrue(part["truncated"])
+        self.assertEqual([r["text"] for r in part["runs"]],["🦊 ","n"])
+        self.assertEqual(json.loads(self.cli(*args,"--offset=9"))["data"]["value"],
+                         {"total_chars":8,"truncated":False,"runs":[]})
+
+        client = self.rpc()
+        tree = json.loads(self.invoke(client,"snapshot",app="FerroLinuxFixture"))["result"]["structuredContent"]["data"]
+        controls = tree["tree"]["children"][0]["children"]
+        by_name = {node["name"]:node["ref_id"] for node in controls if "ref_id" in node}
+        button = self.invoke(client,"get",ref_id=by_name["Search café"],property="text-styles")
+        self.assertIn("ACTION_NOT_SUPPORTED",button)
+        token = by_name["Query"]
+        live = self.invoke(client,"get",ref_id=token,property="text-styles")
+        self.assertEqual(json.loads(live)["result"]["structuredContent"]["data"]["value"],page)
+        self.invoke(client,"clear",ref_id=token)
+        empty = self.invoke(client,"get",ref_id=token,property="text-styles")
+        self.assertEqual(json.loads(empty)["result"]["structuredContent"]["data"]["value"],
+                         {"total_chars":0,"truncated":False,"runs":[]})
+        self.invoke(client,"set_value",ref_id=token,value="mask-request")
+        hidden = self.invoke(client,"get",ref_id=token,property="text-styles")
+        self.assertNotIn("never-return-this",hidden)
+        self.assertIn("STALE_REF",hidden)
+        for run in page["runs"]:
+            self.assertEqual(run.get("color_hex"),"#1234AB",run)
+            self.assertEqual(run["font_size_pt"],14)
+            self.assertTrue(run["italic"] and run["underline"] and run["strikethrough"])
 
     def test_form_wait_element(self) -> None:
         scope = ["--app","FerroLinuxFixture"]

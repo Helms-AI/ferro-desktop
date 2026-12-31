@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.206.0
+
+- Read Linux text formatting over AT-SPI with `get REF --property text-styles`
+  or `desktop_get`. CLI offsets and limits count Unicode code points.
+- Apply the Linux `get --timeout-ms` budget to snapshot restoration and
+  formatting reads. Reject timeouts longer than 24 hours.
+
 ## 0.205.0
 
 - Read macOS text formatting through `get REF --property text-styles`

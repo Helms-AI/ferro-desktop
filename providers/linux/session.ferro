@@ -155,7 +155,7 @@ pub fn load_linux_record(fd: i32, session: str) -> str {
     data
 }
 
-pub fn linux_restore(record: str, command: str, token: str, mut refs: References) -> str {
+pub fn linux_restore(record: str, command: str, token: str, deadline: u64, mut refs: References) -> str {
     let id: str = decode_target(member(record, "id"))
     let prefix: str = "@${id}:e"
     let pid: str = member(record, "pid")
@@ -177,7 +177,7 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
     if depth != "" && !view_option(mut options, "max_depth", depth) {
         return linux_failure(command,"STALE_REF","Take a fresh window snapshot")
     }
-    let live: str = linux_query("snapshot", name, window, options, mut refs)
+    let live: str = linux_query_until("snapshot",name,window,options,deadline,false,mut refs)
     if member(live, "ok") != "true" || refs.id == "" || atspi_accessible_get_process_id(refs.window, Ptr.null()) != owner
         || !linux_same_target(refs, decode_target(member(record, "signature")), number) {
         return linux_failure(command, "STALE_REF", "The window or referenced control changed")
@@ -187,22 +187,45 @@ pub fn linux_restore(record: str, command: str, token: str, mut refs: References
 }
 
 pub fn linux_attempt(session: str, refs: References, command: str, token: str, input: str, headed: bool) -> str {
-    if session == "" { return linux_control(refs, command, token, input, headed) }
+    linux_attempt_until(session,refs,command,headed,control_args(token,input),0u64)
+}
+
+pub fn linux_attempt_until(session: str, refs: References, command: str, headed: bool, args: ControlArgs, deadline: u64) -> str {
+    let token: str = args.token
+    if session == "" { return linux_control_until(refs,command,headed,args,deadline) }
     let fd: i32 = linux_lease(false)
     if fd < 0i32 { return linux_failure(command, "SNAPSHOT_NOT_FOUND", "No available private snapshot for this session") }
     let saved: References = empty_refs()
-    let failure: str = linux_restore(load_linux_record(fd, session), command, token, mut saved)
-    let result: str = if failure == "" { linux_control(saved, command, token, input, headed) } else { failure }
+    let failure: str = linux_restore(load_linux_record(fd, session), command, token, deadline, mut saved)
+    let result: str = if failure == "" { linux_control_until(saved,command,headed,args,deadline) } else { failure }
     close_connection(mut saved)
     let _ = g_close(fd, Ptr.null())
     result
 }
 
 pub fn linux_dispatch(session: str, refs: References, command: str, args: ControlArgs, headed: bool) -> str {
-    let invalid: str = property_error(command,args.value,true)
+    let styles: bool = command == "get" && args.value == "text-styles"
+    if !styles && (args.offset != "" || args.limit != "") {
+        return linux_failure(command,"INVALID_ARGS","--offset and --limit apply only to --property text-styles")
+    }
+    if styles && args.limit != "" && (decimal_digits(args.limit) == 0u64 || decimal_digits(args.limit) > 16384u64) {
+        return linux_failure(command,"INVALID_ARGS","--limit must be from 1 to 16384 characters")
+    }
+    let invalid: str = if styles { "" } else { property_error(command,args.value,true) }
     if invalid != "" { return invalid }
     let token: str = args.token
     let input: str = if command == "focus" || command == "scroll-to" { args.timeout } else { args.value }
+    if command == "get" {
+        let started: u64 = monotonic_ms()
+        let duration: u64 = timed_ref_budget(args.timeout)
+        if duration > 86400000u64 { return inventory_deadline_error(command,duration,0u64) }
+        let deadline: u64 = started+duration
+        let response: str = linux_attempt_until(session,refs,command,headed,args,deadline)
+        atspi_set_timeout(1000i32,2000i32)
+        let elapsed: u64 = monotonic_ms()-started
+        if elapsed >= duration && member(member(response,"error"),"code") != quoted("SNAPSHOT_NOT_FOUND") { return inventory_deadline_error(command,duration,elapsed) }
+        return response
+    }
     if !disclosure_command(command) && !waits_for_enablement(command) { return linux_attempt(session,refs,command,token,input,headed) }
     let budget: u64 = timed_ref_budget(args.timeout)
     let end: u64 = g_get_monotonic_time().to_u64()/1000u64 + budget

@@ -28,6 +28,19 @@ if "--form" in sys.argv:
     entry.get_accessible().set_description("Catalog query")
     entry.get_accessible().set_accessible_id("catalog-query")
     entry.set_text("Initial")
+    if "--styles" in sys.argv:
+        from gi.repository import Pango
+        entry.set_text("Go 🦊 now")
+        attrs = Pango.AttrList()
+        weight = Pango.attr_weight_new(Pango.Weight.BOLD)
+        weight.start_index = len("Go 🦊 ".encode())
+        attrs.insert(weight)
+        attrs.insert(Pango.attr_size_new(14*Pango.SCALE))
+        attrs.insert(Pango.attr_foreground_new(0x1212,0x3434,0xabab))
+        attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
+        attrs.insert(Pango.attr_style_new(Pango.Style.ITALIC))
+        attrs.insert(Pango.attr_strikethrough_new(True))
+        entry.set_attributes(attrs)
     def changed(field: Gtk.Entry) -> None:
         if field.get_text()=="mask-request":
             field.set_visibility(False)
