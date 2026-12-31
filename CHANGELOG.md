@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.219.0
+
+- Include clipped CSS bounds and unique selectors for supported controls
+  in Chrome accessibility snapshots on macOS. Keep ambiguous labels unlinked.
+
 ## 0.218.0
 
 - Withhold Chrome snapshots when a candidate tab's visibility check

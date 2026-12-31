@@ -23,7 +23,22 @@ class BrowserState(unittest.TestCase):
             urls: list[str] = []
             for name in ("Alpha","Beta"):
                 page = Path(fixture)/f"{name}.html"
-                page.write_text(f'<title>Duplicate</title><p><span title="Edition {name}">Yesterday</span></p>')
+                page.write_text(
+                    f'<title>Duplicate</title><p><span title="Edition {name}">Yesterday</span></p>'
+                    '<button id="edition" style="position:fixed;left:16px;top:80px;width:120px;height:32px">Edition action</button>'
+                    '<button id="edge" style="position:fixed;left:-20px;top:120px;width:100px;height:30px">Edition edge</button>'
+                    '<button id="outside" style="position:fixed;left:-200px;top:10px;width:100px">Edition outside</button>'
+                    '<div style="opacity:0"><button id="ghost">Edition hidden</button></div>'
+                    '<label for="city">Edition City</label><input id="city">'
+                    '<span id="place">Edition Place</span><input aria-labelledby="place" id="location">'
+                    '<div id="panel"><template shadowrootmode="open">'
+                    '<button id="nested" style="position:fixed;left:2px;top:170px;width:100px;height:24px">Edition nested</button>'
+                    '</template></div>'
+                    '<button id="outer">Edition shared</button>'
+                    '<iframe id="child" style="position:fixed;left:30px;top:210px;width:200px;height:100px" '
+                    'srcdoc="<button id=inside>Edition shared</button>"></iframe>'
+                    '<button id="first">Edition twin</button><button id="second">Edition twin</button>'
+                )
                 urls.append(page.resolve().as_uri())
             # Chrome forwards these files to its own existing private profile.
             # Never issue a profile-free launch or address the user's browser.
@@ -58,6 +73,19 @@ class BrowserState(unittest.TestCase):
                 expected = ("Alpha","Beta")[urls.index(tab["url"])]
                 self.assertIn("Edition "+expected,result["snapshot"])
                 self.assertIn("Yesterday",result["snapshot"])
+                self.assertIn('button "Edition action"',result["snapshot"])
+                self.assertIn('bounds=[16,80,120,32] ref="#edition"',result["snapshot"])
+                self.assertIn('bounds=[0,120,80,30] ref="#edge"',result["snapshot"])
+                for key in ("city","location"):
+                    with self.subTest(control=key):
+                        self.assertIn(f'ref="#{key}"',result["snapshot"])
+                with self.subTest(control="nested"):
+                    self.assertIn('bounds=[2,170,100,24] ref="#panel >>> #nested"',result["snapshot"])
+                self.assertNotIn('ref="#outer"',result["snapshot"])
+                self.assertNotIn('ref="#ghost"',result["snapshot"])
+                self.assertNotIn('ref="#outside"',result["snapshot"])
+                self.assertNotIn('ref="#first"',result["snapshot"])
+                self.assertNotIn('ref="#second"',result["snapshot"])
                 self.assertEqual([t["tab_id"] for t in result["tabs"] if t["active"]],[active["tab_id"]])
 
     def check_binding(self, text_only: bool) -> None:

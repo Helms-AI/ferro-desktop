@@ -140,6 +140,8 @@ pub fn main() -> u8 {
                         packet, pending = pending.split(b"\0",1)
                         request = json.loads(packet)
                         method = request["method"]
+                        if method=="Runtime.evaluate" and "getBoundingClientRect" in request["params"]["expression"]:
+                            method = "Viewport"
                         calls.append(method)
                         if mode == "repeat":
                             self.assertEqual(request["id"],len(calls)+1)
@@ -180,6 +182,15 @@ pub fn main() -> u8 {
                             self.assertIn(target,("page","other") if grouped else ("page",))
                             self.assertEqual(request["params"],{"targetId":target,"flatten":True})
                             result = {"sessionId":"private" if target=="page" else "second"}
+                        elif method == "Viewport":
+                            params = request["params"]
+                            self.assertTrue(params["returnByValue"])
+                            self.assertFalse(params["userGesture"])
+                            self.assertFalse(params["awaitPromise"])
+                            self.assertNotIn("Edition",params["expression"])
+                            result = {"result":{"type":"object","value":{"bounds":[]}}}
+                            if mode=="view_error":
+                                result = {"exceptionDetails":{"text":"unavailable"}}
                         elif method == "Runtime.evaluate":
                             self.assertTrue(grouped)
                             self.assertEqual(request["params"]["expression"],"document.visibilityState === 'visible'")
@@ -343,6 +354,14 @@ pub fn main() -> u8 {
         self.assertEqual(json.loads(text)["structuredContent"]["code"],"browser_tab_not_found")
         self.assertNotIn("Runtime.evaluate",calls)
         self.assertNotIn("Target.attachToTarget",calls)
+
+    def test_viewport_is_checked_before_publication(self) -> None:
+        text,calls = self.observe("inspect")
+        self.assertIn("Edition",text)
+        index = calls.index("Accessibility.getFullAXTree")
+        self.assertEqual(calls[index+1:index+3],["Viewport","Target.getTargetInfo"])
+        self.assertNotIn("Viewport",self.observe("list")[1])
+        self.assertEqual(self.observe("view_error")[0],"browser_action_unavailable")
 
     def test_bound_pipe(self) -> None:
         for mode in ("normal","other_event"):
