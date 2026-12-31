@@ -149,10 +149,12 @@ pub fn packed_frame_change(selection: PackedSelection) -> i32 {
     status
 }
 
-pub fn observe_computer(request: RequestContext, raw: str, mut refs: References) -> str {
+pub fn observe_computer(request: RequestContext, params: str, mut refs: References) -> str {
+    let raw: str = member(params,"arguments")
     let args: str = if raw == "" { "{}" } else { raw }
     if !observation_fields(args) { return rpc_error(request.id,32602u32,"Invalid computer request, nothing sent") }
     let receipt: PackedReceipt = new_receipt(packed_count(member(args,"actions")))
+    receipt.progress = packed_progress_token(member(member(params,"_meta"),"progressToken"))
     if member(args,"stop") == "true" {
         clear_packed_target(mut refs)
         return packed_text(request,receipt,"Stopped. No actions sent. Previews discarded.",false)
@@ -270,9 +272,9 @@ pub fn observe_computer(request: RequestContext, raw: str, mut refs: References)
     stream_response(start,image,"{\"type\":\"text\",\"text\":${text}},","],\"isError\":${failed}}",mime)
 }
 
-pub fn packed_computer(request: RequestContext, args: str, mut refs: References) -> str {
+pub fn packed_computer(request: RequestContext, params: str, mut refs: References) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
-    let response: str = observe_computer(request,args,mut refs)
+    let response: str = observe_computer(request,params,mut refs)
     objc_autoreleasePoolPop(pool)
     response
 }

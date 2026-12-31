@@ -881,6 +881,12 @@ delivery and stops when a control becomes unavailable. Check the receipt
 and refreshed view before retrying. A sent click can have an effect even
 if the next image fails.
 
+Supply `params._meta.progressToken` on a packed `computer` request to
+receive `notifications/progress` before the final response. Use a string
+or integer. Each completed attempt reports its step number, the requested
+total and whether it returned successfully. Skipped actions produce no
+event. Keep reading until the matching response ID arrives.
+
 Read `result._meta["ai.cua/live"]` for the current view, window, delivery
 counts and timeline. Each attempted step has an action name, start and
 end offsets in milliseconds and a success flag. The timeline omits typed

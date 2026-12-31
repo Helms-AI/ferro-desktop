@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.194.0
+
+- Emit ordered MCP progress notifications for packed action attempts with
+  string or integer tokens. Reject duplicate progress tokens before dispatch.
+
 ## 0.193.0
 
 - Report packed macOS view identity, unattempted actions, step timing and

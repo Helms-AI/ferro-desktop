@@ -15,7 +15,7 @@ pub fn profile_response(request: RequestContext, method: str, params: str, mut r
         return rpc_result(request,"{\"tools\":[{\"name\":\"apps\",\"description\":\"List apps, select a PID or launch by name. Focus requires host permission.\",\"inputSchema\":{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"launch\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Launch by app name, unique localized prefix, bundle ID or absolute .app path.\"},\"select\":{\"type\":\"integer\",\"minimum\":1},\"focus\":{\"type\":\"boolean\"}}}},${computer}]}")
     }
     if method != "\"tools/call\"" { return "" }
-    if member(params,"name") == "\"computer\"" { return packed_computer(request,member(params,"arguments"),mut refs) }
+    if member(params,"name") == "\"computer\"" { return packed_computer(request,params,mut refs) }
     if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
     let report: PackedReceipt = new_receipt(0u64)
     let previous: i64 = refs.packed.window
