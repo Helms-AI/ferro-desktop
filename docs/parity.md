@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed view changes** — Verify [#174](https://github.com/Helms-AI/ferro-desktop/pull/174) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed action receipts** — Compare per-step timing, stopped sessions, stale views and partial delivery with pinned Cua. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -263,7 +263,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.192.0 change waits — Both drivers returned the delayed button title before a 3000 ms deadline after one click, with `wait_for: change` or `wait_ms` alone. Changing the requested image from JPEG to PNG on a stable fixture took at least 350 ms as requested.
 - [x] Installed 0.191.0 — All 24 tests passed. They include stable window deadlines, changed bounds, click delivery, recovery and launch behavior.
 - [x] 0.192.0 focused checks — 16 packed tests, seven launch tests, 53 session and interoperability tests, clean-clone inventory and session checks and the Windows object build passed.
-- [ ] **Working now · Packed view changes** — Verify explicit and implicit change waits in the full suite and installed package.
+- [x] 0.192.0 change regression — Both wait forms passed in the full suite. Four isolated scroll reruns passed. Cursor movement was also observed during both two-second intervals without a driver. The original cause remains unresolved.
+- [ ] Verify explicit and implicit change waits in the installed package.
+- [ ] **Working now · Packed action receipts** — Verify timing, privacy, unattempted actions, view identity and stopped sessions.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
