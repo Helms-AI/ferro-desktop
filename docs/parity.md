@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Browser snapshots** — Compare accessibility descriptions, HTML tooltips and unnamed containers against [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · Browser snapshots** — Preserve distinct tooltips when filtering a browser accessibility tree. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -105,7 +105,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Screens and browsers
 
 - [ ] [Native browser tabs](https://github.com/trycua/cua/pull/11548) — Compare `browser_window_tabs` and `select_browser_tab` on macOS, Windows and Linux across CLI, MCP, SDKs and C ABI 1.3. Check private and excluded windows, session ownership, stale references and time limits.
-- [ ] **Working now · Browser snapshots** — [Cua #11521](https://github.com/trycua/cua/pull/11521) · Include distinct accessibility descriptions and HTML tooltips, even on unnamed containers. Check duplicate suppression.
+- [ ] **Working now · Browser snapshots** — [Cua #11521](https://github.com/trycua/cua/pull/11521) · Include distinct accessibility descriptions and HTML tooltips, even on unnamed containers. Keep the description when a direct child matches a query and the child text when its parent’s description matches. Verify through a session-owned browser tab.
+  - An isolated macOS Chrome fixture returned an unnamed `generic` node with the title “Edition 12” above “Yesterday”. The “Open” button carried “Preview edition”. The “Close” button repeated its name in its description, which Ferro should omit. The native WebKit tests do not exercise this CDP path.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
