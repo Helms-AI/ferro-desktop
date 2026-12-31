@@ -11,7 +11,7 @@ pub struct DriverConfig {
 pub fn driver_config() -> DriverConfig {
     let saved: SavedWalk = SavedWalk { nodes:"null",depth:"null",timeout:"null" }
     let limits: TreeLimits = TreeLimits { share_siblings:true,nodes:250u64,depth:25u64,timeout:1000u64 }
-    let config: DriverConfig = DriverConfig { limits:limits,saved:saved,maximum:1366u64,badges:"minimal",image:ImageDefaults { format:"png", quality:85u64 } }
+    let config: DriverConfig = DriverConfig { limits:limits,saved:saved,maximum:1366u64,badges:"minimal",image:default_image_settings() }
     load_driver_settings(mut config)
     config
 }

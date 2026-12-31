@@ -5,6 +5,10 @@ pub struct ImageDefaults {
     pub quality: u64,
 }
 
+pub fn default_image_settings() -> ImageDefaults {
+    ImageDefaults { format:"png",quality:85u64 }
+}
+
 pub struct ImageEdit {
     pub format: str,
     pub quality: str,
@@ -13,8 +17,8 @@ pub struct ImageEdit {
 }
 
 pub fn image_setting_schema() -> str {
-    let format: str = "\"image.format\":{\"type\":\"string\",\"enum\":[\"png\",\"jpeg\",\"default\"],\"description\":\"Saved packed screenshot format. Legacy screenshots remain PNG.\"}"
-    let quality: str = "\"image.quality\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":95,\"description\":\"Saved JPEG quality for packed screenshots.\"}"
+    let format: str = "\"image.format\":{\"type\":\"string\",\"enum\":[\"png\",\"jpeg\",\"default\"],\"description\":\"Screenshot format for new packed MCP connections. Legacy screenshots remain PNG.\"}"
+    let quality: str = "\"image.quality\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":95,\"description\":\"JPEG quality for new packed MCP connections.\"}"
     "${format},${quality}"
 }
 

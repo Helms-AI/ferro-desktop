@@ -3,7 +3,7 @@ namespace desktop;
 // A literal envelope can be copied to foreign callers without allocating
 // intermediate Ferro string buffers on every version probe.
 pub fn version_envelope() -> str {
-    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.197.0\"}}"
+    "{\"version\":\"2.6\",\"ok\":true,\"command\":\"version\",\"data\":{\"os\":\"macos\",\"target\":\"aarch64\",\"version\":\"0.198.0\"}}"
 }
 
 pub fn product_version() -> str { decode_target(member(member(version_envelope(), "data"), "version")) }
@@ -116,6 +116,9 @@ pub fn dispatch_cli(command: str, start: u64, limit: u64, count: u64, session: s
     if command == "mcp" && (count == 2u64 || count == 3u64) && std.sys.Env.raw_arg(start) == "--packed-mcp" {
         let refs: References = empty_refs()
         if count == 3u64 && std.sys.Env.raw_arg(start+1u64) != "--allow-foreground" { return help_error() }
+        // Saved preview defaults belong to this connection, even across app selections.
+        let config: DriverConfig = driver_config()
+        refs.packed.image = config.image
         refs.packed.enabled = true
         refs.packed.allow_focus = count == 3u64
         return serve_connection(session,false,false,mut refs)

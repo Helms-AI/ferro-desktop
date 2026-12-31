@@ -180,13 +180,13 @@ pub fn observe_computer(request: RequestContext, params: str, mut refs: Referenc
     if wait > 3000u64 { return packed_observation_error(request,receipt,"No actions sent. wait exceeds 3000 ms",mut refs) }
     let config: DriverConfig = driver_config()
     let format: str = member(args,"format")
-    let encoding: str = if sdk_optional_null(format) { config.image.format } else { decode_target(format) }
+    let encoding: str = if sdk_optional_null(format) { refs.packed.image.format } else { decode_target(format) }
     if encoding != "png" && encoding != "jpeg" { return packed_observation_error(request,receipt,"format must be png or jpeg",mut refs) }
     let quality: str = member(args,"quality")
     let preview_quality: u64 = 0u64
     let options: str = ""
     if encoding == "jpeg" {
-        let value: u64 = if sdk_optional_null(quality) { config.image.quality } else { sdk_decimal(quality) }
+        let value: u64 = if sdk_optional_null(quality) { refs.packed.image.quality } else { sdk_decimal(quality) }
         if value == 0u64 || value > 95u64 { return packed_observation_error(request,receipt,"quality must be from 1 to 95",mut refs) }
         preview_quality = value
     } else if !sdk_optional_null(quality) { return packed_observation_error(request,receipt,"quality applies only with format: \"jpeg\"",mut refs) }

@@ -1448,7 +1448,11 @@ Send zero to restore the default for a tree setting.
 The macOS driver stores packed MCP preferences for `image.format`
 (`png` or `jpeg`) and `image.quality` (1–95). Use `default` to reset a
 key to PNG or quality 85. Read the saved values with `get_config`.
-Packed `computer` reads these defaults. Legacy screenshots default to PNG.
+Packed `computer` reads these defaults when the MCP connection starts.
+Changing the saved values affects new connections. Existing connections
+keep their settings even after stopping and selecting an app again.
+A request can override the image format, JPEG quality and size for one
+observation. Legacy screenshots default to PNG.
 
 The macOS `cursor.badges` preference accepts `minimal`, `verbose`, `off`
 or `default`. Resetting restores `minimal`. The preference applies across

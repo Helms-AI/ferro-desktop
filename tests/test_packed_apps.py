@@ -1,5 +1,5 @@
 """Compare the packed apps contract using a private fixture and isolated homes."""
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TypeAlias
 import base64
 import json
@@ -25,7 +25,7 @@ PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
              applications_home: Path | None = None,
              tokens: Mapping[int,str | int | float] | None = None,
-             repaint: Path | None = None,
+             after_reply: Callable[[int],None] | None = None,
              elapsed: dict[int,float] | None = None,
              turns: Sequence[Turn] | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
@@ -87,8 +87,8 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
                                 continue
                             if reply.get("id")!=request["id"] or pending:
                                 raise AssertionError("Unexpected packed response order")
-                            if repaint is not None and request["id"] == 11:
-                                repaint.touch()
+                            if after_reply is not None:
+                                after_reply(request["id"])
                             if elapsed is not None:
                                 elapsed[request["id"]] = time.monotonic()-started
                             break
@@ -175,6 +175,82 @@ class PackedApps(unittest.TestCase):
                 self.assertIn("window outside authorized app",message(25))
                 self.assertIn(f"window {foreign}",message(26))
                 self.assertIn("Stopped.",message(27))
+
+    def test_connection_image_defaults(self) -> None:
+        bundle = build_fixture("FerroDefaults"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        app = Fixture(bundle)
+        self.addCleanup(app.close)
+        with selectors.DefaultSelector() as selector:
+            selector.register(app.stdout,selectors.EVENT_READ)
+            self.assertTrue(selector.select(5))
+            self.assertEqual(app.stdout.readline().strip(),"ready")
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name), tempfile.TemporaryDirectory(dir=".build") as folder:
+                home = Path(folder).resolve()
+                def save(encoding: str, quality: int) -> None:
+                    frames = [
+                        {"id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+                         "capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}},
+                        {"method":"notifications/initialized"},
+                        {"id":2,"method":"tools/call","params":{"name":"set_config",
+                         "arguments":{"image.format":encoding,"image.quality":quality}}}]
+                    flags = ["--direct","--no-overlay"] if driver == PIN else []
+                    env = {"HOME":str(home),"CUA_HOME":str(home/".cua"),"PATH":os.defpath,
+                           "CUA_TELEMETRY":"0","DO_NOT_TRACK":"1"}
+                    data = "".join(json.dumps({"jsonrpc":"2.0",**frame})+"\n" for frame in frames)
+                    out = subprocess.check_output([driver.resolve(),"mcp",*flags,"--legacy-mcp"],
+                                                  cwd=home,env=env,input=data,text=True,timeout=8)
+                    reply, = [r["result"] for r in map(json.loads,out.splitlines()) if r.get("id")==2]
+                    self.assertFalse(reply.get("isError"))
+
+                def switch(index: int) -> None:
+                    if index == 11:
+                        save("png",91)
+
+                def table(lines: list[str], index: int, mime: str, width: int) -> bytes:
+                    result, = [r["result"] for r in map(json.loads,lines) if r.get("id")==index]
+                    self.assertFalse(result.get("isError"))
+                    image, = [part for part in result["content"] if part["type"]=="image"]
+                    self.assertEqual(image["mimeType"],mime,index)
+                    pixels = base64.b64decode(image["data"],validate=True)
+                    if mime == "image/png":
+                        self.assertTrue(pixels.startswith(b"\x89PNG\r\n\x1a\n"))
+                        self.assertEqual(int.from_bytes(pixels[16:20],"big"),width)
+                        return b""
+                    self.assertTrue(pixels.startswith(b"\xff\xd8") and pixels.endswith(b"\xff\xd9"))
+                    header = pixels.index(b"\xff\xc0")
+                    self.assertEqual(int.from_bytes(pixels[header+7:header+9],"big"),width)
+                    start = pixels.index(b"\xff\xdb")+5
+                    self.assertEqual(len(pixels[start:start+64]),64)
+                    return pixels[start:start+64]
+
+                save("jpeg",37)
+                turns: list[Turn] = [
+                    ("apps",{"select":app.pid}),
+                    ("computer",{"image_only":True,"max_width":150}),
+                    ("computer",{"max_width":150}),
+                    ("computer",{"format":"png","max_width":175}),
+                    ("computer",{"format":"jpeg","quality":91,"max_width":150}),
+                    ("computer",{"max_width":150}),
+                    ("computer",{"stop":True}),("apps",{"select":app.pid}),
+                    ("computer",{"max_width":150})]
+                current = exchange(driver,app.pid,applications_home=home,turns=turns,after_reply=switch)
+                original = table(current,11,"image/jpeg",150)
+                self.assertEqual(table(current,12,"image/jpeg",150),original)
+                table(current,13,"image/png",175)
+                override = table(current,14,"image/jpeg",150)
+                self.assertNotEqual(override,original)
+                self.assertEqual(table(current,15,"image/jpeg",150),original)
+                self.assertEqual(table(current,18,"image/jpeg",150),original)
+                fresh: list[Turn] = [*turns[:2],("computer",{"format":"jpeg","max_width":150}),
+                                     ("computer",{"max_width":150})]
+                later = exchange(driver,app.pid,applications_home=home,turns=fresh)
+                table(later,11,"image/png",150)
+                self.assertEqual(table(later,12,"image/jpeg",150),override)
+                table(later,13,"image/png",150)
 
     def test_observation_options(self) -> None:
         bundle = build_fixture("FerroImage"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
@@ -303,8 +379,11 @@ class PackedApps(unittest.TestCase):
                                      "format":"jpeg","quality":1,"max_width":170}),
                         ("computer",{"wait_for":"change","wait_ms":1450,"image_only":True,
                                      "format":"jpeg","quality":1,"max_width":170})]
+                    def repaint(index: int) -> None:
+                        if index == 11:
+                            app.lease.with_suffix(".paint").touch()
                     rows = {r["id"]:r["result"] for r in map(json.loads,exchange(
-                        driver,app.pid,turns=turns,repaint=app.lease.with_suffix(".paint"))) if "id" in r}
+                        driver,app.pid,turns=turns,after_reply=repaint)) if "id" in r}
                     first = rows[11]["content"][-1]
                     last = rows[12]["content"][-1]
                     self.assertEqual(first["mimeType"],"image/jpeg")
