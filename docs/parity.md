@@ -304,8 +304,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.114.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.114.0) carries 0.195.0 via [#238](https://github.com/Helms-AI/ferro-marketplace/pull/238) and [#239](https://github.com/Helms-AI/ferro-marketplace/pull/239). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged in order after required checks. The newest runtime on main is 0.195.0.
-- **Verification in progress** — Installed 0.195.0 text expectations and [0.196.0 lossless repaint detection](https://github.com/Helms-AI/ferro-desktop/pull/178). The local 0.196.0 suite reported a JPEG error.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged in order after required checks. The newest runtime on main is 0.196.0.
+- **Verification in progress** — [0.196.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52884905852) is running. The local suite passed 248 of 249 tests. The window JPEG timeout remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3845,3 +3845,5 @@ The paired fixture failed on Ferro with invalid parameters before implementation
 ## 0.196.0 — Lossless repaint detection
 
 The private fixture changed a three-point square while the window stayed in place. A quality-one JPEG hid the difference. Pinned Cua detected the change and Ferro originally missed it. Ferro now keeps a lossless image at the observed resolution and encodes the preview from that same capture. Three paired runs detected the change, then reported zero changes in a still interval of 1450 ms. The existing delayed repaint test also passed.
+
+[PR #178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged after all five checks passed. The full macOS run detected the small change with matching JPEG scan data and a still interval. The separate CLI JPEG case exceeded five seconds.
