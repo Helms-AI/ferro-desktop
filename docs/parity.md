@@ -388,7 +388,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) carries 0.206.0 via [#262](https://github.com/Helms-AI/ferro-marketplace/pull/262) and [#263](https://github.com/Helms-AI/ferro-marketplace/pull/263). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged in order after required checks. The newest runtime on main is 0.206.0.
-- **Verification in progress** — [0.206.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922218596) passed. The full macOS suite and [Windows text style checks](https://github.com/Helms-AI/ferro-desktop/pull/189) are running.
+- **Verification in progress** — [0.206.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922218596) passed. The 0.206.0 macOS run passed 224 of 264 tests. Installed checks and [Windows text style checks](https://github.com/Helms-AI/ferro-desktop/pull/189) are running.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4107,6 +4107,8 @@ Seventeen of 19 full-suite failures passed unchanged on rerun. Window JPEG captu
 [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged after all five checks passed. The installed 0.205.0 Linux package reproduced the original failure. The same test passed in 1.698 seconds on the freshly installed 0.206.0 launcher and binary in an isolated Linux desktop. Marketplace #262 and #263 merged. The installed binary matched the tested artifact.
 
 The published v1.4.1 binary predates formatting support and returned `INVALID_ARGS`. An isolated arm64 build from `8b256fa` with the locked dependencies matched the installed Ferro Linux binary on all three test pages in 5.877 seconds. The original v1.3.1 comparison remains separate.
+
+The macOS 0.206.0 suite ran 264 tests in 1,342.101 seconds. The 30 failures and 17 errors covered 40 distinct tests. Fourteen browser tests, eight token tests, seven packed tests, three captures, three disclosures, two event tests, two feedback tests and one scroll test need rechecking. Mixed text styles passed. Host load was high. The cause of each failure remains unverified.
 
 ## 0.207.0 — Windows text styles
 
