@@ -117,7 +117,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.215.0 · A live headless Chrome process with a simulated native window kept the same target and tab IDs across three calls. Filtered and unfiltered snapshots preserved “Edition 43” with “Yesterday”. Selecting only the tab returned its ID without a snapshot.
 - [x] 0.215.0 · [Live macOS test](../ci/test_browser_state_live.py) passed twice in legacy and text-only MCP. One visible Chrome window returned stable IDs and an accessibility snapshot on refresh. Hidden helper windows, foreign clients, other labels, unknown IDs and a restarted session could not read the page.
 - [x] 0.216.0 candidate · [Live headless Chrome](../ci/test_browser_pipe_live.py) returned distinct IDs for same-title tabs. The visible tab retained its ID and “Edition Beta” tooltip. The native window was simulated.
-- [x] 0.216.0 candidate · Eleven binding tests passed. A simulated reorder and closure preserved the surviving ID, a missing tab was refused and a visibility change during a read discarded the snapshot. Ambiguous titles with no visible page produced unknown activity.
+- [x] 0.216.0 candidate · Twelve binding tests passed. A shortened title needed two matching fragments of at least eight characters each. A simulated reorder and closure preserved the surviving ID, a missing tab was refused and a visibility change during a read discarded the snapshot. Ambiguous titles with no visible page produced unknown activity.
 - [ ] **Working now · `get_browser_state`** — Verify active and background tabs with identical titles in a visible macOS window. Check the explicit selection leaves the visible tab unchanged.
 - [ ] Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
@@ -398,6 +398,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
 - [x] 0.213.0 isolated reruns · Session image limits, token editing and the installed unfocused field case passed unchanged.
 - [ ] 0.213.0 macOS · 261 of 264 source tests and 75 of 78 installed tests passed on the first run. WebKit scrolling still timed out in isolation. Installed stdin delivery and clearing the field also timed out on retry.
+- [ ] 0.214.0 macOS · 12 distinct test methods reported failures or errors. Recheck six WebKit methods, three image methods, CLI and MCP disclosure, and profile feedback. The runner counted three reports for the feedback method.
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -518,6 +519,7 @@ published archives separately from development results.
 | [0.213.0](https://github.com/Helms-AI/ferro-desktop/pull/196) | Validate the pipe, session, window, tab and document during Chrome observation. | Five protocol tests, seven renderer tests and a private live test passed. Cold background reads remain intermittent. Installed from marketplace 0.132.0. |
 | [0.214.0](https://github.com/Helms-AI/ferro-desktop/pull/197) | Launch isolated Chrome on macOS with explicit consent. | Private profile, cross-client ownership, end, restart and EOF verified. Idle expiry verified at 300.72 seconds. |
 | [0.215.0](https://github.com/Helms-AI/ferro-desktop/pull/198) | Inspect a session-owned Chrome page in macOS MCP. | Live legacy and text-only reads passed with a visible window, one tab and a temporary profile. |
+| 0.216.0 candidate | Select and refresh tabs in one temporary Chrome window. | Two live headless checks and 12 binding tests passed. Native background-tab selection awaits verification. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4328,3 +4330,5 @@ The next failing case used two real headless Chrome tabs titled “Duplicate” 
 ## 0.216.0 — Multiple tabs in a single window
 
 A private two-page Chrome fixture reproduced the empty result. The candidate groups pages by Chrome window, keeps stable IDs by page and checks the full inventory before and after each observation. Headless Chrome passed both tests. A simulated window was used for the new duplicate-title inspection.
+
+When visibility was ambiguous, title matching failed for a shortened report name. The regression now checks both a distinctive pair of fragments and a one-letter pair. Only the distinctive pair can select a page.
