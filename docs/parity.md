@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window capture deadline** — Reproduce the recurring macOS timeout under repeated captures and isolate where the five-second budget goes. [Current checks](#interfaces-and-runtime)
+> **Working now · Window capture deadline** — Verify concurrent macOS CLI and MCP reads, opt-out and temporary cleanup. Investigate intermittent JPEG failure after a successful concurrent read. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -295,7 +295,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
 - [x] Installed 0.196.0 from marketplace 0.115.0 — Runtime and headers matched the tag. The handshake found 65 tools.
-- [ ] Verify installed 0.196.0 lossless repaint behavior after all five checks passed on #178.
+- [ ] Installed 0.196.0 repaint stability — 31 of 33 passed. Pinned Cua missed progress events and Ferro reported an extra still frame. The progress case passed on repeat. Two of three repaint repeats passed. One JPEG scan changed. Isolate the fixture from unrelated window changes.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
