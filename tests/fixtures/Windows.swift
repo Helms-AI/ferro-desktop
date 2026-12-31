@@ -33,6 +33,29 @@ final class UnreadableField: NSTextField {
     override func accessibilityValue() -> String? { nil }
 }
 
+// Draw one atomic, opaque change without a layer transition or window chrome.
+@MainActor
+final class RepaintView: NSView {
+    private var painted = false
+
+    override var isOpaque: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.setFill()
+        bounds.fill()
+        if painted {
+            NSColor(srgbRed: 3.0 / 255, green: 3.0 / 255, blue: 3.0 / 255, alpha: 1).setFill()
+            NSRect(x: 256, y: 80, width: 3, height: 3).fill()
+        }
+    }
+
+    func paint() {
+        painted = true
+        needsDisplay = true
+        displayIfNeeded()
+    }
+}
+
 @main
 @MainActor
 struct Windows {
@@ -49,6 +72,17 @@ struct Windows {
         let counter = Counter()
         let windows = ["One", "Two"].map { name -> NSWindow in
             let frame = NSRect(x: name == "One" ? 80 : 460, y: 200, width: 340, height: 140)
+            if CommandLine.arguments.contains("--subtle") {
+                let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+                window.title = "Repaint \(name)"
+                window.hasShadow = false
+                window.colorSpace = .sRGB
+                window.animationBehavior = .none
+                window.contentView = RepaintView(frame: NSRect(origin: .zero, size: frame.size))
+                window.orderBack(nil)
+                window.display()
+                return window
+            }
             let resizable = CommandLine.arguments.contains("--window-ops")
             let style: NSWindow.StyleMask = resizable ? [.titled, .closable, .resizable, .miniaturizable] : [.titled, .closable]
             let window = NSWindow(contentRect: frame, styleMask: style,
@@ -74,12 +108,6 @@ struct Windows {
                 secure.stringValue = "fixture"
                 window.contentView?.addSubview(secure)
             }
-            if CommandLine.arguments.contains("--subtle") {
-                let patch = NSView(frame: NSRect(x: 256, y: 80, width: 3, height: 3))
-                patch.wantsLayer = true
-                patch.layer?.backgroundColor = NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1).cgColor
-                window.contentView?.addSubview(patch)
-            }
             window.orderBack(nil)
             return window
         }
@@ -90,8 +118,8 @@ struct Windows {
                 timer.invalidate()
                 MainActor.assumeIsolated {
                     for window in windows {
-                        window.contentView?.subviews.last?.layer?.backgroundColor = NSColor(srgbRed: 0.512, green: 0.512, blue: 0.512, alpha: 1).cgColor
-                        window.display()
+                        guard let view = window.contentView as? RepaintView else { preconditionFailure() }
+                        view.paint()
                     }
                 }
             }
