@@ -1156,11 +1156,13 @@ If valid probes cannot identify the active page,
 `active` is null. Choose a specific `tab_id` for the next snapshot.
 
 Snapshots can include `bounds=[x,y,width,height]` in viewport CSS pixels and
-a unique CSS `ref` for visible controls in the main document. Ferro matches
+a unique CSS `ref` for visible controls. Ferro matches
 the role and accessible name before filtering. Duplicate labels get no
 reference. Measurements use a fixed Chrome protocol expression with no
 caller input. The probe skips pages with more than 4,096 candidate controls.
-Frames and shadow roots still lack these measurements.
+Selectors use ` >>> ` to enter open shadow roots and ` >> ` to enter
+same-origin frames. Chrome may omit a frame's controls from the main
+accessibility tree. Ferro only annotates controls present in that tree.
 
 Pass `refresh_target_id` and `tab_id` to check the same window and tab
 again. IDs follow the page even when tabs change order or share a title.
