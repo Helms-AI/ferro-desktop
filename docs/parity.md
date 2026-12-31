@@ -392,8 +392,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) carries 0.207.0 via [#264](https://github.com/Helms-AI/ferro-marketplace/pull/264) and [#265](https://github.com/Helms-AI/ferro-marketplace/pull/265). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#189](https://github.com/Helms-AI/ferro-desktop/pull/189) merged in order after required checks. The newest runtime on main is 0.207.0.
-- **Verification in progress** — [0.207.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52927463212) passed. Installed runtime and 65 tools verified. [PR #190](https://github.com/Helms-AI/ferro-desktop/pull/190) is in CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#190](https://github.com/Helms-AI/ferro-desktop/pull/190) merged in order after required checks. The newest runtime on main is 0.208.0.
+- **Verification in progress** — [0.208.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52929559838) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4133,3 +4133,5 @@ The publisher’s direct push was rejected by branch protection. The catalog cha
 A Linux timeout after the first run discarded completed text on 0.206.0 and 0.207.0. A missing second attribute table returned false success. The candidate passed four Linux interruption scenarios with clean recovery and both existing event tests in 14.13 seconds. The [Windows failure run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52927619411/job/163862564924) reported an early timeout as unsupported and a lost element as success. The corrected Windows suite passed 69 tests, including both failure cases and recovery.
 
 The local menu dismissal check failed twice. The separate event timeout check saw only two samples on a subsequent run. Both passed on hosted Linux. The reference library log callback failed once, then passed unchanged with both Ferro header checks.
+
+[PR #190](https://github.com/Helms-AI/ferro-desktop/pull/190) merged after all five checks passed. Early and late timeouts, native failures and follow-up reads passed on Linux and Windows.
