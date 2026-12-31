@@ -236,8 +236,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [x] 0.189.0 packed observation — In a paired test with two private macOS processes, `computer` observed the selected front window, switched to another owned window and refused an ID from the second process. Stop cleared the selection.
-- [x] 0.189.0 packed images — Both drivers returned PNG controls, image-only JPEG and a 180-pixel-wide PNG with query results. Invalid quality and image-only queries produced no image.
-- [ ] **Working now · Packed computer observation** — Compare `computer` selection, window ownership, views, images, query and stop.
+- [x] 0.189.0 packed images — Both drivers returned a PNG with numbered controls, an image-only JPEG and a 180-pixel-wide PNG with query results. Invalid quality and image-only queries produced no image.
+- [x] 0.189.0 process switch — After binding to a second instance of the same private app, both drivers refused the old window and observed the new one.
+- [x] 0.189.0 packed image defaults — Ferro used saved JPEG quality 37, accepted PNG and quality 90 overrides, then returned to the original encoding table. The JPEG header confirmed a 150-pixel width.
+- [x] 0.189.0 argument handling — Malformed fields, a supplied PID, duplicate stop flags and unsupported action input were rejected without delivery.
+- [ ] **Working now · Packed computer observation** — Verify full regression, CI, installed capture and recovery. Check lost targets, cross-session defaults and compact tree output.
 - [ ] Packed MCP `computer` — Compare actions, waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -317,6 +320,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | Selection recovery passed. Installed checks are pending. |
+| 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
 The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
 
@@ -3706,3 +3710,9 @@ The second full 0.187.0 run passed all 232 tests unchanged in 278 seconds. The o
 [The selection test](../tests/test_packed_apps.py) compared both switch spellings on the same private app. Version 0.187.0 reported an ordinary name miss. Pinned Cua and 0.188.0 both reported a debugging refusal and still listed the original selected PID on the next request.
 
 [PR #170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged after all five checks passed. All 233 macOS tests passed. The packed computer observation contract is next.
+
+## 0.189.0 — Packed computer observation
+
+[The paired tests](../tests/test_packed_apps.py) exercised two processes with two windows each. Initially only pinned Cua exposed `computer`. Both now number views, observe the front window, switch by owned ID, reject a foreign window, return a choice after a lost view and clear selection on stop. A subsequent binding to another process rejects the prior window. The test checked a numbered control, a query, PNG and JPEG signatures and the requested PNG width.
+
+Ferro-only checks read JPEG dimensions and compared quantization tables across saved quality and one-turn overrides. A malformed request or an unsupported action cannot deliver input. The packed implementation is read-only. A captured frame does not establish camera history, input mapping, full text equivalence, action receipts or replay.
