@@ -272,8 +272,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.109.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.109.0) carries 0.190.0 via [#228](https://github.com/Helms-AI/ferro-marketplace/pull/228) and [#229](https://github.com/Helms-AI/ferro-marketplace/pull/229). All 22 clean-install tests passed. Headers and runtimes matched the tagged package. Linux and Windows binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged in order after required checks. The newest runtime on main is 0.190.0.
-- **Verification in progress** — [0.191.0 window waits](https://github.com/Helms-AI/ferro-desktop/pull/173) are in CI and macOS regression testing.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged in order after required checks. The newest runtime on main is 0.191.0.
+- **Verification in progress** — [0.191.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52874973071) is running. The first local suite passed 239 of 240 cases. Scroll verification is in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3759,3 +3759,5 @@ The failed-refresh test initially lost the receipt. The corrected response retai
 [The paired wait test](../tests/test_packed_apps.py) initially passed only with pinned Cua. Both drivers now wait on the previously observed window and refuse excessive waits before delivery. Timings cover the whole round trip. Window changes and camera changes require separate checks.
 
 The first movement probe found that Ferro kept the old window list. The refreshed list now changes on both drivers. The early-return assertion applies only to Ferro because the pinned driver took the full wait in the first probe. The stable wait, movement and lost-window tests passed together.
+
+[PR #173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged after all five checks passed. In three follow-up runs, pinned Cua returned in 3339, 3363 and 3325 ms. Ferro returned in 726, 728 and 677 ms. Each driver reported the changed bounds. Cua waits on desktop structure events when connected. Ferro polls the inventory. Event timing and transient changes remain open.
