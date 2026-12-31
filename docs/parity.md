@@ -139,7 +139,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 WebKit scrolling and standard page feedback passed. Profile focus, value editing and scroll-to also passed.
 - [x] 0.173.0 profile feedback — The targeted run passed focus, value editing, scrolling, CLI and MCP highlights and click feedback. Recheck stability in the full run.
 - [ ] `browser_prepare` — Verify named profiles, existing-profile consent and revocation, reconnect, delivery modes and cleanup on Windows and Linux.
-- [ ] `get_browser_state` — Verify multi-window selection, screenshot regions, coordinate spaces, embedded pages and cross-platform behavior.
+- [ ] `get_browser_state` — Verify multi-window selection, screenshot regions, coordinate spaces, embedded pages and cross-platform behavior. The installed 0.215.0 legacy live check passed. The text-only fixture saw two visible windows at startup and stopped before requesting state. Verify readiness without guessing which window to read.
 - [ ] `browser_cdp` — Check tab ownership, permission boundaries and recovery across supported browsers. Compare Chrome and Safari routes.
 
 ### Controls and text
@@ -401,7 +401,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.212.0 isolated reruns · All nine WebKit cases and the MCP disclosure test recovered. Four capture methods and both scroll methods still failed. The two client modes failed separately in the same capture test.
 - [x] 0.213.0 isolated reruns · Session image limits, token editing and the installed unfocused field case passed unchanged.
 - [ ] macOS regression checks — Resolve recurring failures in the full suite and installed runtime without extending deadlines.
-  - 0.214.0 macOS · The installed run passed 77 of 78. JPEG capture errored. In the source run, 12 distinct test methods reported failures or errors. Recheck six WebKit methods, three image methods, CLI and MCP disclosure, and profile feedback. The runner counted three reports for the feedback method.
+  - 0.214.0 macOS · All 12 source methods passed unchanged on rerun in 76.063 seconds, covering WebKit, image capture, disclosure and profile feedback. Installed JPEG capture also recovered after 77 of 78 passed initially. The full suite still needs a stable run.
   - 0.213.0 macOS · 261 of 264 source tests and 75 of 78 installed tests passed on the first run. WebKit scrolling still timed out in isolation. Installed stdin delivery and clearing the field also timed out on retry.
   - Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
   - Earlier runs · Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
@@ -448,7 +448,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.134.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.134.0) carries 0.215.0 via [#280](https://github.com/Helms-AI/ferro-marketplace/pull/280) and [#281](https://github.com/Helms-AI/ferro-marketplace/pull/281). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#198](https://github.com/Helms-AI/ferro-desktop/pull/198) merged in order after required checks. The newest runtime on main is 0.215.0.
-- **Verification in progress** — [0.215.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52950138828) passed. The macOS 0.214.0 reruns are in progress.
+- **Verification in progress** — [0.215.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52950138828) passed. [PR #199](https://github.com/Helms-AI/ferro-desktop/pull/199) and macOS 0.215.0 regressions are running.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -525,7 +525,7 @@ published archives separately from development results.
 | [0.213.0](https://github.com/Helms-AI/ferro-desktop/pull/196) | Validate the pipe, session, window, tab and document during Chrome observation. | Five protocol tests, seven renderer tests and a private live test passed. Cold background reads remain intermittent. Installed from marketplace 0.132.0. |
 | [0.214.0](https://github.com/Helms-AI/ferro-desktop/pull/197) | Launch isolated Chrome on macOS with explicit consent. | Private profile, cross-client ownership, end, restart and EOF verified. Idle expiry verified at 300.72 seconds. |
 | [0.215.0](https://github.com/Helms-AI/ferro-desktop/pull/198) | Inspect a session-owned Chrome page in macOS MCP. | Live legacy and text-only reads passed with a visible window, one tab and a temporary profile. |
-| 0.216.0 candidate | Select and refresh tabs in one temporary Chrome window. | Native background-tab selection and 13 binding tests passed. Repeated headless timing remains open. |
+| [0.216.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/199) | Select and refresh tabs in one temporary Chrome window. | Native background-tab selection and 13 binding tests passed. Repeated headless timing remains open. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4346,3 +4346,5 @@ When visibility was ambiguous, title matching failed for a shortened report name
 Headless timing · A diagnostic run spent 1,828 ms reading visibility and then exceeded the three-second read deadline during the next visibility check. A separate accessibility call took 1,906 ms within a two-second budget. Repeated reads remain open.
 
 The real native window test ran against two files in a temporary Chrome profile. Both explicit tab reads returned the matching tooltip and the same visible tab. The native title regression first returned an incorrect success when the title changed. It now returns `browser_binding_stale`.
+
+[PR #199](https://github.com/Helms-AI/ferro-desktop/pull/199) passed staged discovery, browser argument checks, all 13 binding tests and MCP session checks before submission. The offline build and 57 interoperability and session checks passed.
