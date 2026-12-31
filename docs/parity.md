@@ -412,7 +412,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
 - [x] Installed 0.198.0 from marketplace 0.117.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [x] Installed 0.198.0 packed image defaults and overrides — All 34 installed checks passed, including the paired connection test for format, quality, dimensions, overrides and isolation across clients.
-- [ ] [Python SDK transfers](https://github.com/trycua/cua/pull/11570) — Verify empty and large binary payloads, byte fidelity, ownership and failure recovery across the native boundary.
+- [ ] [Python SDK transfers](https://github.com/trycua/cua/pull/11570) — Verify empty and large binary payloads, byte fidelity, ownership and failure recovery across the native boundary. [Bulk writes](https://github.com/trycua/cua/pull/11573) also need mixed text and byte writes across buffer growth, stable wire bytes and bounded per-call overhead.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
@@ -513,6 +513,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 04:53 EST on December 31, [Cua 76a950f](https://github.com/trycua/cua/commit/76a950fc5e1e630af8f3624bd53353cd9b8cdef3) changed Python writes to native buffers. This extends the existing Python transfer row. Agent-desktop remained at `8b256fa`.
 
 At 04:35 EST on December 31, [agent-desktop](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) remained at `8b256fa`. [Three new Cua changes](https://github.com/trycua/cua/compare/70b01d273459ad3d16ea902dd462fae6fb06be03...e49af6f04cc910b9397c3b4cc4425832e9a04808) affect install locks, large tree changes and daemon replies. Each has an open comparison above. The browser observation code and pinned baselines are unchanged.
 
@@ -4263,3 +4265,5 @@ A replaced channel initially sent eight requests. It now refuses before sending 
 The private fixture passed, then a repeat returned `browser_action_unavailable` for the first tab. Timed repeats showed intermittent unavailability on the background tab under a two-second deadline. The automated checks use a synthetic stream. Run `python3 -B ci/test_browser_pipe_live.py` for the isolated Chrome comparison on macOS.
 
 The installed 0.211.0 run passed 77/78 tests. The second clear reported unverified delivery. A repeat failed at snapshot setup. All four source failures passed in isolation. The 0.212.0 full run has also reported browser failures.
+
+During the 0.212.0 macOS suite the one-minute system load average reached 619 on 18 logical CPUs. Browser cases failed during this interval. Retain the failures and rerun under lower load to distinguish scheduling delays from behavior differences.
