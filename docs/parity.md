@@ -360,6 +360,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.203.0 · 65 of 74 passed in the first run. All nine failures passed unchanged in the isolated rerun. Full-run timing remains open.
 - [x] Installed 0.204.0 from [marketplace 0.123.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.123.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.205.0 from [marketplace 0.124.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.124.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
+- [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.203.0 from [marketplace 0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -462,7 +463,8 @@ published archives separately from development results.
 | [0.205.0](https://github.com/Helms-AI/ferro-desktop/pull/187) | Read macOS formatted text with CLI pagination and MCP first-page support. | Marketplace 0.124.0 verified. The macOS run passed 245 of 264 tests, including mixed styles. |
 | [0.206.0](https://github.com/Helms-AI/ferro-desktop/pull/188) | Read Linux formatting in Unicode code points. | 92 Linux tests passed and 21 skipped. Three window checks and two fault tests passed. Installed Linux styles passed on marketplace 0.125.0. |
 | [0.207.0](https://github.com/Helms-AI/ferro-desktop/pull/189) | Read Windows UI Automation character ranges. | All 68 Windows tests passed, including the scroll regression. Marketplace 0.126.0 installed and verified. |
-| 0.208.0 candidate | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Final verification is running. |
+| [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Packaging is running. |
+| [0.209.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | Testing inventory and exact handle lookup. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4135,3 +4137,7 @@ A Linux timeout after the first run discarded completed text on 0.206.0 and 0.20
 The local menu dismissal check failed twice. The separate event timeout check saw only two samples on a subsequent run. Both passed on hosted Linux. The reference library log callback failed once, then passed unchanged with both Ferro header checks.
 
 [PR #190](https://github.com/Helms-AI/ferro-desktop/pull/190) merged after all five checks passed. Early and late timeouts, native failures and follow-up reads passed on Linux and Windows.
+
+## 0.209.0 — Untitled Windows applications
+
+[Cua #9855](https://github.com/trycua/cua/pull/9855) allows visible untitled windows in process queries and exact handle lookups. The Windows fixture tests empty titles, ASCII and Unicode whitespace, owned windows, tool palettes, minimized windows and hidden windows. It also checks that global and app-only queries exclude blank titles.
