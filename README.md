@@ -879,7 +879,11 @@ or `{"view":2,"actions":[{"set":{"row":2,"value":"Hello"}}]}` with the
 actual view and control numbers. Ferro checks the whole batch syntax before
 delivery and stops when a control becomes unavailable. Check the receipt
 and refreshed view before retrying. A sent click can have an effect even
-if the next image fails. Other action types, waits, replay,
+if the next image fails.
+
+Use `{"wait_for":"window","wait_ms":350}` after observing a window to
+wait for a window change before refreshing. The default is 1500 ms.
+The maximum is 3000 ms. Other action types, camera change waits, replay,
 browser hints and `browser` remain open on the parity checklist.
 
 ## Private Cua sessions on Linux

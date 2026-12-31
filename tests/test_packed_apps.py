@@ -10,6 +10,7 @@ import subprocess
 import selectors
 import shutil
 import tempfile
+import time
 import unittest
 import uuid
 from fixture_app import Fixture, build_fixture
@@ -23,6 +24,7 @@ PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
              applications_home: Path | None = None,
+             elapsed: dict[int,float] | None = None,
              turns: Sequence[Turn] | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
     args = [{"select":str(pid)}, {"select":pid,"launch":"Never launch this"},
@@ -55,6 +57,7 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
                 with selectors.DefaultSelector() as selector:
                     selector.register(proc.stdout, selectors.EVENT_READ)
                     for frame in frames:
+                        started = time.monotonic()
                         proc.stdin.write(frame+"\n")
                         proc.stdin.flush()
                         if "id" not in json.loads(frame):
@@ -64,6 +67,8 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
                         line = proc.stdout.readline()
                         if not line:
                             raise AssertionError(f"{binary.name} rejected packed MCP")
+                        if elapsed is not None:
+                            elapsed[json.loads(frame)["id"]] = time.monotonic()-started
                         responses.append(line)
                 proc.stdin.close()
                 proc.wait(timeout=6)
@@ -200,6 +205,67 @@ class PackedApps(unittest.TestCase):
                   (index,args) for index,args in enumerate(invalid)]
         result = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input="\n".join(frames)+"\n",text=True,timeout=6)
         self.assertEqual([json.loads(line)["error"]["code"] for line in result.splitlines()],[-32602]*len(frames))
+
+    def test_window_move_wait(self) -> None:
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(build_fixture("FerroMove"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift"),"--move-on-press")
+                self.addCleanup(app.close)
+                with selectors.DefaultSelector() as selector:
+                    selector.register(app.stdout,selectors.EVENT_READ)
+                    self.assertTrue(selector.select(5))
+                    self.assertEqual(app.stdout.readline().strip(),"ready")
+                    click: RowAction = {"click":{"row":1}}
+                    turns: list[Turn] = [
+                        ("apps",{"select":app.pid}),("computer",{}),
+                        ("computer",{"view":1,"actions":[click],"wait_for":"window","wait_ms":3000}),
+                        ("computer",{"stop":True})]
+                    elapsed: dict[int,float] = {}
+                    rows = {json.loads(line)["id"]:json.loads(line) for line in
+                            exchange(driver,app.pid,turns=turns,elapsed=elapsed) if "id" in json.loads(line)}
+                    self.assertTrue(selector.select(2))
+                    self.assertIn("1 Select",app.stdout.readline())
+                    if driver == BINARY:
+                        self.assertLess(elapsed[12],3)
+                    def listing(index: int) -> str:
+                        return " ".join(part["text"] for part in rows[index]["result"]["content"] if part["type"]=="text")
+                    self.assertIn("Current view 2",listing(12))
+                    self.assertIn("Windows:",listing(12),listing(12)[:350])
+                    self.assertNotEqual(listing(11).split("Windows:")[1].splitlines()[0],
+                                        listing(12).split("Windows:")[1].splitlines()[0])
+
+    def test_window_wait(self) -> None:
+        app = Fixture(build_fixture("FerroWait"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift"))
+        self.addCleanup(app.close)
+        with selectors.DefaultSelector() as selector:
+            selector.register(app.stdout,selectors.EVENT_READ)
+            self.assertTrue(selector.select(5))
+            self.assertEqual(app.stdout.readline().strip(),"ready")
+            click: RowAction = {"click":{"row":1}}
+            turns: list[Turn] = [
+                ("apps",{"select":app.pid}),("computer",{}),
+                ("computer",{"wait_for":"window","wait_ms":350}),
+                ("computer",{"wait_for":"window"}),
+                ("computer",{"view":3,"actions":[click],"wait_ms":3001}),
+                ("computer",{"stop":True})]
+            for driver in (PIN,BINARY):
+                if driver == PIN and not PIN.exists():
+                    continue
+                with self.subTest(driver=driver.name):
+                    elapsed: dict[int,float] = {}
+                    rows = {json.loads(line)["id"]:json.loads(line) for line in
+                            exchange(driver,app.pid,turns=turns,elapsed=elapsed) if "id" in json.loads(line)}
+                    for index,deadline in ((12,0.35),(13,1.5)):
+                        self.assertIn("result",rows[index])
+                        result = rows[index]["result"]
+                        self.assertFalse(result.get("isError",False))
+                        self.assertIn(f"Current view {index-10} ·",result["content"][0]["text"])
+                        self.assertGreaterEqual(elapsed[index],deadline)
+                    self.assertTrue(rows[14]["result"]["isError"])
+                    self.assertIn("3000"," ".join(part["text"] for part in rows[14]["result"]["content"] if part["type"]=="text"))
+                    self.assertFalse(selector.select(0.2))
 
     def test_lost_view_receipt(self) -> None:
         app = Fixture(build_fixture("FerroHide"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift"),"--hide-on-press")

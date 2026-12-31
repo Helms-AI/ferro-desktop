@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.191.0
+
+- Wait for a packed macOS window change and return updated window bounds.
+  Refuse excessive waits before sending input.
+
 ## 0.190.0
 
 - Support packed macOS accessibility clicks and text edits on numbered
