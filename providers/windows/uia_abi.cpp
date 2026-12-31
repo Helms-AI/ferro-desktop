@@ -5,6 +5,9 @@
 
 extern "C" {
 HRESULT fd_client(IUIAutomation** result) {
+    return CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(result));
+}
+HRESULT fd_style_client(IUIAutomation** result) {
     *result = nullptr;
     IUIAutomation2* client = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&client));

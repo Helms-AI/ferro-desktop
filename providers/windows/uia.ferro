@@ -5,6 +5,7 @@ extern fn CoUninitialize()
 extern fn SysFreeString(value: Ptr)
 extern fn SysStringLen(value: Ptr) -> u32
 extern fn fd_client(mut out: u64) -> i32
+extern fn fd_style_client(mut out: u64) -> i32
 extern fn fd_walker(client: Ptr, mut out: u64) -> i32
 extern fn fd_root(client: Ptr, window: Ptr, mut out: u64) -> i32
 extern fn fd_child(walker: Ptr, parent: Ptr, mut out: u64) -> i32
@@ -362,7 +363,9 @@ pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> 
     let walker: u64 = 0u64
     let root: u64 = 0u64
     let result: str = win_error(command,"ACTION_FAILED","UI Automation could not open the selected window")
-    if fd_client(mut client) >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
+    let styles: bool = read.command == "get" && read.property == "text-styles"
+    let opened: i32 = if styles { fd_style_client(mut client) } else { fd_client(mut client) }
+    if opened >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
         && fd_root(Ptr.from_u64(client),window,mut root) >= 0i32 && root != 0u64 {
         result = uia_capture(query,command,selected,window,Ptr.from_u64(client),Ptr.from_u64(walker),Ptr.from_u64(root),read,mut refs)
     }
