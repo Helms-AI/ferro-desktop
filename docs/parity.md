@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Linux text styles** — Verify [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) on hosted Linux and check the installed package. [Current checks](#controls-and-text)
+> **Working now · Linux text styles** — Check the installed Linux runtime after [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) passes final verification. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -132,7 +132,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Linux GTK · AT-SPI returned plain and bold runs for eight Unicode characters. A three-character page starting at the emoji crossed the style boundary. An offset past the end returned an empty final page.
 - [x] 0.206.0 candidate · Linux GTK reported 14 pt, `#1234AB`, italic, underline and strikethrough. MCP matched the full CLI page. A field changed to password mode returned `STALE_REF` without its contents. Zero and excessive limits, zero timeout and a timeout above 24 hours were checked.
 - [x] Linux GTK · An empty field returned zero characters and no runs. A button without a text interface returned `ACTION_NOT_SUPPORTED`. The existing snapshot still read the field after that error.
-- [ ] **Working now · Linux text styles** — The 0.205.0 Linux runtime rejected `get --property text-styles` with `INVALID_ARGS` on a live GTK field. Verify [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) on hosted Linux and check the installed package. Windows reads remain open. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [x] [Hosted Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52921386646/job/163842083772) · `test_form_text_styles` passed on the packaged runner. The GTK suite passed 92 tests and skipped 21. Three window checks and two event fault tests passed separately.
+- [ ] **Working now · Linux text styles** — The 0.205.0 Linux runtime rejected `get --property text-styles` with `INVALID_ARGS` on a live GTK field. Check the installed marketplace runtime against the GTK fixture. Windows reads remain open. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
