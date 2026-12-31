@@ -82,7 +82,8 @@ class Windows(unittest.TestCase):
 
     def setUp(self) -> None:
         self.names = ['Ferro "Catalog" café 🚀','Ferro Δεύτερο']
-        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        extra = ["--styles"] if self._testMethodName == "test_rich_text_styles" else []
+        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names,*extra],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         self.addCleanup(self.fixture.wait,timeout=5)
         self.addCleanup(self.fixture.terminate)
         assert self.fixture.stdout
@@ -95,6 +96,19 @@ class Windows(unittest.TestCase):
     def tearDown(self) -> None:
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+
+    def test_rich_text_styles(self) -> None:
+        args = ["find","--app",self.app,"--window-id",self.target(),"--native-id","105","--first"]
+        field = json.loads(self.cli(self.binary,*args))["data"]["match"]["ref_id"]
+        page = json.loads(self.cli(self.binary,"get",field,"--property=text-styles","--limit=10"))["data"]["value"]
+        self.assertEqual([(run["start"],run["end"],run["text"]) for run in page["runs"]],
+                         [(0,6,"Alpha "),(6,10,"Beta")])
+        styled = page["runs"][1]
+        self.assertTrue(styled["bold"])
+        self.assertTrue(styled["italic"])
+        self.assertEqual(styled["color_hex"],"#1234AB")
+        self.assertEqual(styled["font_size_pt"],14)
+        self.assertEqual(self.native_text(),"Alpha Beta")
 
     def test_form_text_styles(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
@@ -2044,6 +2058,13 @@ class Browser(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
+        rich = "--styles" in sys.argv
+        if rich:
+            rich_library = ctypes.WinDLL("Msftedit.dll")
+            class CharacterFormat(ctypes.Structure):
+                _fields_ = [("size",wintypes.UINT),("mask",wintypes.DWORD),("effects",wintypes.DWORD),
+                            ("height",wintypes.LONG),("offset",wintypes.LONG),("color",wintypes.DWORD),
+                            ("charset",ctypes.c_ubyte),("pitch",ctypes.c_ubyte),("face",ctypes.c_wchar*32)]
         mixed: dict[bytes,int] = {}
         root = tk.Tk()
         second = tk.Toplevel(root)
@@ -2063,6 +2084,8 @@ if __name__ == "__main__":
                         ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
                         ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6),("BUTTON","Revert",3),
                         ("COMBOBOX","",3)]
+            if rich and index == 0:
+                controls[5] = ("RICHEDIT50W","Alpha Beta",0x0004)
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,128 if kind=="COMBOBOX" else 28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
@@ -2078,6 +2101,15 @@ if __name__ == "__main__":
                     save = hwnd
                 if row==5 and index==0:
                     field = hwnd
+                    if rich:
+                        send = ctypes.WinDLL("user32").SendMessageW
+                        send.argtypes = [wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+                        send.restype = ctypes.c_ssize_t
+                        send(hwnd,0x00B1,6,10)  # EM_SETSEL
+                        fmt = CharacterFormat(ctypes.sizeof(CharacterFormat),0xC0000003,3,280,0,0xAB3412)
+                        if not send(hwnd,0x0444,1,ctypes.addressof(fmt)):  # EM_SETCHARFORMAT, SCF_SELECTION
+                            raise RuntimeError("Failed to format the selected range")
+                        send(hwnd,0x00B1,0,0)
                 if row==8 and index==0:
                     checkbox = hwnd
                 if row==12 and index==0:
