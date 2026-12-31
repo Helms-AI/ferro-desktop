@@ -12,6 +12,8 @@ static int resolvingDelegate;
 static int wrote = 0;
 static int choiceReady = 0;
 static int bound = 0;
+static unsigned enabledReads;
+static uint64_t editStart;
 
 AXError fixtureAction(AXUIElementRef node, CFStringRef action) {
     if (CFEqual(action,kAXPressAction)) fputs("press attempt\n",stderr);
@@ -25,6 +27,10 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
         focusTarget = node;
         if (!strcmp(mode,"focus-invalid")) return kAXErrorInvalidUIElement;
         return !strcmp(mode,"focus-uncertain") ? kAXErrorFailure : kAXErrorSuccess;
+    }
+    if (mode && !strncmp(mode,"edit-",5) && CFEqual(key,kAXValueAttribute)) {
+        fputs("edit attempt\n",stderr);
+        editStart = clock_gettime_nsec_np(CLOCK_MONOTONIC);
     }
     if (mode && strcmp(mode, "write") == 0 && CFEqual(key, kAXValueAttribute)) {
         fputs("write attempt\n", stderr);
@@ -80,6 +86,29 @@ AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
             return kAXErrorSuccess;
         }
     }
+    if (mode && !strncmp(mode,"edit-",5)) {
+        if (CFEqual(key,kAXWindowAttribute)) {
+            bound = 1;
+            if (enabledReads && !strcmp(mode,"edit-moved")) {
+                fputs("changed window\n",stderr);
+                *result = CFRetain(node);
+                return kAXErrorSuccess;
+            }
+        }
+        if (editStart && !strcmp(mode,"edit-late") && CFEqual(key,kAXValueAttribute)) {
+            fputs("edit readback\n",stderr);
+            if (clock_gettime_nsec_np(CLOCK_MONOTONIC) - editStart < 320000000ULL) {
+                *result = CFRetain(CFSTR(""));
+                return kAXErrorSuccess;
+            }
+        }
+        if (bound && CFEqual(key,kAXEnabledAttribute) && enabledReads < 2 && strcmp(mode,"edit-late")) {
+            ++enabledReads;
+            fputs("edit enabled\n",stderr);
+            if (!strcmp(mode,"edit-invalid")) return kAXErrorInvalidUIElement;
+            if (enabledReads == 1 || !strcmp(mode,"edit-busy")) return kAXErrorCannotComplete;
+        }
+    }
     if (CFEqual(key,kAXEnabledAttribute)) choiceReady = 1;
     if (choiceReady && mode && strncmp(mode, "choice-", 7) == 0 && CFEqual(key,kAXValueAttribute)) {
         static unsigned reads = 0;
@@ -121,6 +150,12 @@ AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttribu
         }
     }
     const char *mode = getenv("FIXTURE_READS");
+    if (bound && enabledReads && mode && !strcmp(mode,"edit-secure")) {
+        fputs("changed identity\n",stderr);
+        const void *identity[] = { kAXTextFieldRole, kAXSecureTextFieldSubrole, CFSTR("Search catalog"), kCFNull };
+        *result = CFArrayCreate(NULL,identity,4,&kCFTypeArrayCallBacks);
+        return kAXErrorSuccess;
+    }
     if (bound && !focusTarget && mode && !strncmp(mode,"focus-",6)) {
         fputs("bound identity\n",stderr);
         if (!strcmp(mode,"focus-secure") || !strcmp(mode,"focus-renamed")) {
