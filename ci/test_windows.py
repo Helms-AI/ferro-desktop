@@ -655,6 +655,45 @@ class Windows(unittest.TestCase):
         for profile in ("--legacy-mcp","--text-only"):
             self.assertEqual(probe(self.binary,[profile]),reference)
 
+    def test_cua_untitled_frame(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        pid = self.fixture.pid
+        rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps({"pid":pid})))["windows"]
+        row = next(r for r in rows if r["title"] == self.names[1])
+        args = {"pid":pid,"window_id":row["window_id"],**row["bounds"]}
+        for action in (b"blank",b"spaces",b"unicode",b"owned"):
+            self.fixture.stdin.write(action+b"\n")
+            self.fixture.stdin.flush()
+            handle, tool = json.loads(self.fixture.stdout.readline())
+            self.assertEqual(handle,row["window_id"])
+            for target in (handle,tool):
+                result = subprocess.run([self.binary,"call","set_window_frame",json.dumps({**args,"window_id":target})],
+                                        capture_output=True,timeout=8)
+                if action == b"owned" or target == tool:
+                    self.assertNotEqual(result.returncode,0)
+                else:
+                    self.assertEqual(result.returncode,0,result.stdout)
+                    self.assertEqual(json.loads(result.stdout)["effect"],"confirmed")
+
+    def test_cua_untitled_windows(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        pid = self.fixture.pid
+        for action in (b"blank", b"spaces", b"unicode", b"owned", b"minimized", b"hidden"):
+            self.fixture.stdin.write(action+b"\n")
+            self.fixture.stdin.flush()
+            handle, tool = json.loads(self.fixture.stdout.readline())
+            for args in ({"pid":pid},{"pid":pid,"on_screen_only":True},{},{"app":"python"}):
+                rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps(args)))["windows"]
+                own = {row["window_id"]:row for row in rows if row["pid"] == pid}
+                self.assertNotIn(tool,own)
+                if "pid" in args and action in (b"blank",b"spaces",b"unicode"):
+                    self.assertIn(handle,own,action)
+                    self.assertEqual(own[handle]["title"],"")
+                    self.assertTrue(own[handle]["is_on_screen"])
+                else:
+                    self.assertNotIn(handle,own,action)
+                self.assertIn(self.names[0],[row["title"] for row in own.values()])
+
     def test_cua_window_inventory(self) -> None:
         pin = Path(".build/cua-0.87.0/cua-driver.exe").resolve()
         frames = [json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
@@ -1659,7 +1698,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.208.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.209.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -2314,6 +2353,15 @@ if __name__ == "__main__":
                 elif request==b"show":
                     root.deiconify()
                     print("show",flush=True)
+                elif request in (b"blank",b"spaces",b"unicode",b"owned",b"minimized",b"hidden"):
+                    target = wintypes.HWND(ui.GetParent(wintypes.HWND(second.winfo_id())))
+                    tool = wintypes.HWND(ui.GetParent(wintypes.HWND(palette.winfo_id())))
+                    ui.SetWindowTextW(tool,"")
+                    ui.SetWindowTextW(target,{b"spaces":"   ",b"unicode":"\u2003\u00a0"}.get(request,""))
+                    ui.SetWindowLongPtrW(target,-8,owner_hwnd if request==b"owned" else wintypes.HWND())
+                    if request in (b"minimized",b"hidden"):
+                        ui.ShowWindow(target,7 if request==b"minimized" else 0)
+                    print(json.dumps([target.value,tool.value]),flush=True)
                 elif request==b"rename-window":
                     second.title("Renamed")
                     print("renamed-window",flush=True)
