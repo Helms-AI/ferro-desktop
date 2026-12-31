@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed text expectations** — Run the regression suite and verify the packaged build. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed text expectations** — Verify [#177](https://github.com/Helms-AI/ferro-desktop/pull/177) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -278,7 +278,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify installed 0.194.0 progress notifications.
 - [x] 0.195.0 packed text expectations — On macOS both drivers matched trimmed mixed-case text, clicked the observed row once, then found delayed text. A literal pipe missed and prevented the next click.
 - [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
-- [ ] **Working now · Packed text expectations** — Verify regressions and installation.
+- [x] 0.195.0 focused checks — 22 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
+- [ ] **Working now · Packed text expectations** — Verify CI, full regressions and installation.
 - [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
