@@ -286,8 +286,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.111.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.111.0) carries 0.192.0 via [#232](https://github.com/Helms-AI/ferro-marketplace/pull/232) and [#233](https://github.com/Helms-AI/ferro-marketplace/pull/233). A clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#174](https://github.com/Helms-AI/ferro-desktop/pull/174) merged in order after required checks. The newest runtime on main is 0.192.0.
-- **Verification in progress** — Installed 0.192.0 behavior checks and [0.193.0 action receipts](https://github.com/Helms-AI/ferro-desktop/pull/175). The macOS suite reported a JPEG error.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged in order after required checks. The newest runtime on main is 0.193.0.
+- **Verification in progress** — [0.193.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52879679938) is running. The local suite passed 243 of 244 tests. The CLI JPEG timeout is under investigation.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3795,3 +3795,5 @@ A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison diffe
 ## 0.193.0 — Packed action receipts
 
 [The paired tests](../tests/test_packed_apps.py) exposed missing metadata on observation, stop, stale input, a lost view and partially delivered actions. Ferro now records step names, outcomes and monotonic offsets. The response distinguishes attempts from completions and clears the view identity when a refresh fails. The history describes actual samples during the wait. A running call cannot yet report an interrupted step with a missing receipt.
+
+[PR #175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged after all five checks passed. Receipt, repaint and both scroll tests passed locally. A 160-pixel JPEG capture exceeded the five-second CLI deadline.
