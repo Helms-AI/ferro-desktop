@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Browser snapshots** — Expose private tab observation through the browser session tools. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · Browser sessions** — Verify automatic cleanup after five idle minutes, then expose the owned window through `get_browser_state`. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -110,7 +110,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.212.0 · The [macOS renderer](../src/browser_snapshot.ferro) kept “Edition 12” and “Yesterday” together when either matched in a captured private Chrome tree. “Open” kept “Preview edition” and “Close” omitted a duplicate description. [Seven tests](../ci/test_browser_snapshot.py) cover filtering, order, bounds, Unicode, malformed trees and output limits.
 - [x] 0.213.0 · The [private pipe tests](../ci/test_browser_binding.py) reject stale session generations, replaced channels and foreign IDs before reading. Navigation discards the in-flight result. The next read succeeds without reusing the discarded reply.
 - [x] 0.213.0 · The [macOS live test](../ci/test_browser_pipe_live.py) read distinct tooltips from same-title Chrome tabs in one disposable window. Closing one returned `browser_binding_stale` and left its sibling readable.
-- [ ] **Working now · Browser snapshots** — Connect `browser_prepare` and `get_browser_state` to session-owned Chrome tabs. Verify automatic cleanup, permissions, refresh, viewport bounds, dialog handling, navigation and [tooltip filtering](https://github.com/trycua/cua/pull/11521) across platforms. Two-second probes intermittently failed on the first background tab. Keep cold-start reliability open.
+- [x] 0.214.0 candidate · macOS legacy MCP advertised `browser_prepare`. Missing consent, invalid profile requests and conflicting attach options failed before launch. A live isolated Chrome process survived a different client ending the same label. Ending the owner’s session removed its profile and process. Reopening created a distinct profile and stdin closure cleaned it up.
+- [ ] **Working now · Browser sessions** — Verify idle expiry without traffic, then connect `get_browser_state` to the session-owned window and tab. Verify refresh, viewport bounds, dialog handling, navigation and [tooltip filtering](https://github.com/trycua/cua/pull/11521). Keep named profiles, existing-profile authorization, cross-platform checks and intermittent cold two-second reads open.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -496,9 +497,10 @@ published archives separately from development results.
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
 | [0.210.0](https://github.com/Helms-AI/ferro-desktop/pull/193) | Bound macOS accessibility reads during text waits. | All 18 focused macOS tests passed, including recovery and WebKit waits. Full run 261/264, installed 75/78. Six isolated reruns passed. |
-| [0.212.0](https://github.com/Helms-AI/ferro-desktop/pull/195) | Render descriptions and unique bounds in macOS Chrome accessibility trees. | Seven fixture tests passed. Captured Chrome output matched tooltip queries. Installed from marketplace 0.131.0. Public session binding remains open. |
+| [0.212.0](https://github.com/Helms-AI/ferro-desktop/pull/195) | Render descriptions and unique bounds in macOS Chrome accessibility trees. | Seven fixture tests passed. Captured Chrome output matched tooltip queries. Installed from marketplace 0.131.0. Full macOS run 248/264. Public session binding remains open. |
 | [0.211.0](https://github.com/Helms-AI/ferro-desktop/pull/194) | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks passed. Installed from marketplace 0.130.0. Source 260/264 and installed 77/78. |
 | [0.213.0](https://github.com/Helms-AI/ferro-desktop/pull/196) | Validate the pipe, session, window, tab and document during Chrome observation. | Five protocol tests, seven renderer tests and a private live test passed. Cold background reads remain intermittent. |
+| 0.214.0 candidate | Launch isolated Chrome on macOS with explicit consent. | Private profile, cross-client ownership, end, restart and EOF verified. Idle expiry running. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4269,3 +4271,9 @@ The installed 0.211.0 run passed 77/78 tests. The second clear reported unverifi
 During the 0.212.0 macOS suite the one-minute system load average reached 619 on 18 logical CPUs. Browser cases failed during this interval. Retain the failures and rerun under lower load to distinguish scheduling delays from behavior differences.
 
 [PR #196](https://github.com/Helms-AI/ferro-desktop/pull/196) merged after five checks passed. Public browser preparation and browser state remain open.
+
+The 0.212.0 macOS run passed 248/264 tests in 827.427 seconds. Nine WebKit, four capture, one disclosure and two scroll cases failed. Retest under lower load.
+
+## 0.214.0 — Isolated browser preparation
+
+Legacy MCP originally omitted the tool and rejected every request as unknown. Discovery and refusal tests now pass. A live Chrome launch with an isolated profile passed session isolation, cleanup and restart checks. The normal mixed MCP catalog is unchanged. Windows and Linux do not yet advertise this command.
