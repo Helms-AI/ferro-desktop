@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Windows text styles** — Test UI Automation text ranges and pagination through the CLI and MCP. [Current checks](#controls-and-text)
+> **Working now · Windows text styles** — Compare classic Edit and RichEdit results with agent-desktop v1.4.1 on Windows. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -134,7 +134,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Linux GTK · An empty field returned zero characters and no runs. A button without a text interface returned `ACTION_NOT_SUPPORTED`. The existing snapshot still read the field after that error.
 - [x] [Hosted Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52921386646/job/163842083772) · `test_form_text_styles` passed on the packaged runner. The GTK suite passed 92 tests and skipped 21. Three window checks and two event fault tests passed separately.
 - [x] Installed Linux styles · The same [GTK test](../ci/test_linux.py) that failed with `INVALID_ARGS` on 0.205.0 passed on 0.206.0 via [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0). CLI and MCP returned the same page, including the emoji, both weights and color. Password masking invalidated the reference.
-- [ ] **Working now · Windows text styles** — [CLI and MCP rejected the property](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795). Verify provider character units, unsupported controls and mixed runs in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [x] [Windows RichEdit](https://github.com/Helms-AI/ferro-desktop/actions/runs/52923242330/job/163848282603) · The first implementation separated Alpha and Beta into two runs. Beta reported bold, italic, 14 points and `#1234AB`. The native field remained unchanged.
+- [ ] [Interrupted formatting reads](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/tree/text_style.rs) · Keep completed runs on a timeout after progress and return an error for other native failures. Verify the behavior separately on Windows and Linux.
+- [ ] **Working now · Windows text styles** — [CLI and MCP rejected the property](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795). The classic Edit field now returns `ACTION_NOT_SUPPORTED`. Compare it with agent-desktop v1.4.1 in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
