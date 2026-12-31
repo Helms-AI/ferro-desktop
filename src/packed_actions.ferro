@@ -1,13 +1,5 @@
 namespace desktop;
 
-pub struct PackedReceipt {
-    pub attempted: u64,
-    pub completed: u64,
-    pub note: str,
-    pub suffix: str,
-    pub failed: bool,
-}
-
 // The wire decoder has already validated JSON syntax. Count members too,
 // since looking up a required member alone would accept duplicate keys.
 pub fn packed_arity(raw: str) -> u64 {
@@ -50,11 +42,10 @@ pub fn packed_count(actions: str) -> u64 {
     n
 }
 
-pub fn deliver_packed(args: str, window: PackedWindow, refs: References) -> PackedReceipt {
-    let report: PackedReceipt = PackedReceipt { attempted:0u64,completed:0u64,note:"",suffix:"",failed:false }
+pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut report: PackedReceipt) {
     let actions: str = member(args,"actions")
-    if actions == "" { return report }
-    let count: u64 = packed_count(actions)
+    if actions == "" { return }
+    let count: u64 = report.requested
     let pid: i32 = refs.packed.pid
     let id: i64 = window.id
     let snapshot: str = refs.id
@@ -73,21 +64,22 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References) -> Pack
         if process_instance(pid) != refs.packed.instance { reason = "process ended"; break }
         if report.completed > 0u64 {
             let current: PackedWindow = choose_packed_window(refs.packed,"")
-            if current.id != id || current.inventory != window.inventory { reason = "window set changed"; break }
+            if current.id != id || current.inventory != window.inventory { record_window_change(mut report); reason = "window set changed"; break }
         }
+        let name: str = if edit == "" { "click" } else { "set" }
+        let started: u64 = monotonic_ms()
         if member(refs.tokens,row) == "" {
-            if report.completed == 0u64 { report.attempted = 1u64 }
+            if report.completed == 0u64 { record_packed_step(mut report,name,started,false) }
             reason = "control [${row}] unavailable"
             break
         }
         let value: str = member(control,"value")
         let extra: str = if edit == "" { "" } else { ",\"value\":${value}" }
         let raw: str = "{\"element_token\":\"${snapshot}:${row}\",\"pid\":${pid},\"window_id\":${id},\"post_action_wait\":\"none\"${extra}}"
-        report.attempted = report.attempted + 1u64
         let result: DiscoveryResult = token_action(tool,raw,"",false,refs)
+        record_packed_step(mut report,name,started,!result.failed)
         if result.failed { reason = result.content; break }
-        report.completed = report.completed + 1u64
-        report.note.push("${tool} [${row}] sent\n")
+        report.note.push("${name} [${row}] sent\n")
         if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
     }
     let attempted: u64 = report.attempted
@@ -96,6 +88,4 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References) -> Pack
     if attempted == 0u64 { report.note.push("No actions sent.\n") }
     if reason != "" { report.note.push("${reason}\n") }
     report.note.push("${completed}/${count} sent. Check effects before retrying.\n")
-    report.suffix = ",\"_meta\":{\"ai.cua/live\":{\"requested\":${count},\"attempted\":${attempted},\"completed\":${completed}}}"
-    report
 }

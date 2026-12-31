@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.193.0
+
+- Report packed macOS view identity, unattempted actions, step timing and
+  sampled repaint history. Retain completed steps when a refresh fails.
+  Reject reuse of a view invalidated by an excessive wait.
+
 ## 0.192.0
 
 - Support explicit and implicit change waits on packed macOS views. Compare

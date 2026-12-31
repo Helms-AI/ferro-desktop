@@ -17,10 +17,16 @@ pub fn profile_response(request: RequestContext, method: str, params: str, mut r
     if method != "\"tools/call\"" { return "" }
     if member(params,"name") == "\"computer\"" { return packed_computer(request,member(params,"arguments"),mut refs) }
     if member(params,"name") != "\"apps\"" { return rpc_error(request.id,32602u32,"unknown tool") }
+    let report: PackedReceipt = new_receipt(0u64)
     let previous: i64 = refs.packed.window
     let result: str = packed_apps_request(request,params,mut refs)
     if previous != 0i64 && refs.packed.window == 0i64 { release_packed_view(mut refs) }
-    result
+    let body: str = member(result,"result")
+    if body == "" { return result }
+    let content: str = member(body,"content")
+    let failed: str = if member(body,"isError") == "true" { "true" } else { "false" }
+    let start: str = packed_header(request,report,refs.packed.views,refs.packed.window)
+    "${start}\"content\":${content},\"isError\":${failed}}}"
 }
 
 pub fn packed_apps_request(request: RequestContext, params: str, mut refs: References) -> str {

@@ -881,6 +881,14 @@ delivery and stops when a control becomes unavailable. Check the receipt
 and refreshed view before retrying. A sent click can have an effect even
 if the next image fails.
 
+Read `result._meta["ai.cua/live"]` for the current view, window, delivery
+counts and timeline. Each attempted step has an action name, start and
+end offsets in milliseconds and a success flag. The timeline omits typed
+values, app text and images. A successful step records delivery. Check
+the refreshed view for the outcome. If refresh fails, the receipt keeps
+the counts and clears the view and window. Preview history covers samples
+taken during a change wait. In-flight cancellation remains open.
+
 Use `{"wait_for":"window","wait_ms":350}` after observing a window to
 wait for a window change before refreshing. The default is 1500 ms.
 The maximum is 3000 ms. Use `{"wait_for":"change","wait_ms":900}` or

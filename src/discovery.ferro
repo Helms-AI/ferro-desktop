@@ -24,13 +24,21 @@ pub struct RequestContext {
 }
 
 pub fn rpc_open(request: RequestContext) -> str {
+    rpc_open_meta(request,"")
+}
+
+pub fn rpc_open_meta(request: RequestContext, extra: str) -> str {
     let id: str = request.id
     let start: str = "{\"jsonrpc\":\"2.0\",\"id\":${id},\"result\":{"
+    let fields: str = ""
     if request.modern {
         let version: str = product_version()
-        let info: str = "{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}"
-        start.push("\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":${info}},")
+        start.push("\"resultType\":\"complete\",")
+        fields.push("\"io.modelcontextprotocol/serverInfo\":{\"name\":\"ferro-desktop\",\"version\":\"${version}\"}")
+        if extra != "" { fields.push(",") }
     }
+    fields.push(extra)
+    if fields != "" { start.push("\"_meta\":{${fields}},") }
     start
 }
 
