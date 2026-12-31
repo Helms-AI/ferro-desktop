@@ -27,7 +27,10 @@ class BrowserBinding(unittest.TestCase):
 pub fn sole_browser_window(pid: i32, number: u64) -> Ptr {
     if pid != getpid() || number != 19u64 { return Ptr.null() }
     let info: Ptr = new_map()
-    put(info,"kCGWindowName",ns_string("Edition   Preview - Google Chrome"))
+    let mode: str = std.sys.Env.raw_arg(1u64)
+    let title: str = if mode == "clipped" { "Work: A long quart…rterly report" }
+        else if mode == "short" { "Work: A…t" } else { "Edition   Preview - Google Chrome" }
+    put(info,"kCGWindowName",ns_string(title))
     return CFRetain(info)
 }
 
@@ -39,7 +42,7 @@ pub fn main() -> u8 {
     let writer: i32 = decimal_digits(std.sys.Env.raw_arg(3u64)).to_i32()
     let now: u64 = monotonic_ms()
     if !write_binding(sessions.db,"one",now,"first",true,"") { return 2u8 }
-    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list"
+    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short"
     if group || mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
         let entry: Ptr = new_map()
         put(entry,"owner",ns_string("one"))
@@ -130,7 +133,7 @@ pub fn main() -> u8 {
                         if mode == "timeout":
                             continue
                         attached = method not in ("Browser.getWindowForTarget","Target.getTargets","Target.attachToTarget")
-                        grouped = mode in ("twins","unknown","split","switch","title","list")
+                        grouped = mode in ("twins","unknown","split","switch","title","list","clipped","short")
                         session = request.get("sessionId")
                         if grouped and attached:
                             self.assertIn(session,("private","second"))
@@ -151,6 +154,8 @@ pub fn main() -> u8 {
                                 pages.append(page|{"targetId":"other"})
                             if mode=="title":
                                 pages[1]["title"]="Edition Preview"
+                            if mode in ("clipped","short"):
+                                pages[1]["title"]="A long quarterly report"
                             if grouped and turn>2:
                                 pages.reverse()
                             result = {"targetInfos":pages}
@@ -164,7 +169,7 @@ pub fn main() -> u8 {
                             self.assertEqual(request["params"]["expression"],"document.visibilityState === 'visible'")
                             self.assertFalse(request["params"]["userGesture"])
                             active = session=="second"
-                            if mode in ("unknown","list"):
+                            if mode in ("unknown","list","clipped","short"):
                                 active = False
                             if mode=="title":
                                 active = True
@@ -259,6 +264,14 @@ pub fn main() -> u8 {
         binding = json.loads(text)["structuredContent"]
         self.assertEqual([t["active"] for t in binding["tabs"]],[False,True])
         self.assertIn("Edition 23",binding["snapshot"])
+
+    def test_shortened_titles_need_two_distinctive_ends(self) -> None:
+        text,_ = self.observe("clipped")
+        result = json.loads(text)["structuredContent"]
+        self.assertIn("Edition 23",result.get("snapshot",""),result)
+        text,calls = self.observe("short")
+        self.assertEqual(json.loads(text)["structuredContent"]["code"],"browser_tab_not_found")
+        self.assertNotIn("Accessibility.getFullAXTree",calls)
 
     def test_refuse_unproved_selection(self) -> None:
         for mode in ("unknown","split","switch"):

@@ -83,6 +83,20 @@ pub fn browser_plain_title(title: str) -> str {
     text
 }
 
+// Chrome sometimes shortens a native title in the middle and prefixes
+// the profile name. Require both long ends before trusting this fallback.
+pub fn browser_title_match(native: str, name: str) -> bool {
+    if name == "" { return false }
+    if title_contains(native,name) { return true }
+    let parts: Ptr = send_argument(ns_string(native),selector("componentsSeparatedByString:"),ns_string("…"))
+    if parts.is_null() || CFArrayGetCount(parts) != 2i64 { return false }
+    let labels: Ptr = send_argument(CFArrayGetValueAtIndex(parts,0i64),selector("componentsSeparatedByString:"),ns_string(": "))
+    let head: str = native_text(send_object(labels,selector("lastObject")))
+    let tail: str = native_text(CFArrayGetValueAtIndex(parts,1i64))
+    if scalar_count(head) < 8u64 || scalar_count(tail) < 8u64 || tail.len() > name.len() { return false }
+    fragment(name,0u64,head.len()) == head && fragment(name,name.len()-tail.len(),name.len()) == tail
+}
+
 pub fn resolve_visible_page(mut pipe: BrowserPipe, mut tab: BrowserTab, mut pages: BrowserPages, title: str, deadline: u64) -> bool {
     let count: i64 = CFArrayGetCount(pages.rows)
     if count == 1i64 {
@@ -121,7 +135,7 @@ pub fn resolve_visible_page(mut pipe: BrowserPipe, mut tab: BrowserTab, mut page
         let id: str = browser_string(row,"tab")
         if visible > 0i64 && dictionary_value(visible_ids,id).is_null() { continue }
         let name: str = browser_plain_title(browser_string(row,"title"))
-        if name != "" && title_contains(native,name) {
+        if browser_title_match(native,name) {
             if name.len() == length { best = "" }
             else if name.len() > length { length = name.len(); best = id }
         }
