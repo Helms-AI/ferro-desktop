@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.211.0
+
+- Keep macOS disclosure actions within a single positive timeout. If time
+  runs out before delivery, no press is sent. If the app acknowledges a
+  press too late to verify the result, Ferro reports it as unverified
+  and does not repeat it.
+
 ## 0.210.0
 
 - On macOS, text waits now give each accessibility read the remaining

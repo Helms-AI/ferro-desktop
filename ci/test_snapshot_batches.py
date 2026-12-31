@@ -359,6 +359,35 @@ class SnapshotReads(unittest.TestCase):
                 recovered = subprocess.check_output(command,env={**env,"FIXTURE_READS":mode},stderr=subprocess.PIPE,timeout=6)
                 self.assertTrue(json.loads(recovered)["data"]["found"])
 
+    def test_disclosure_deadline(self) -> None:
+        name = "FerroTimedDisclosure"
+        fixture = Fixture(build_fixture(name,"tests/fixtures/Disclosure.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture),"ready")
+        env = {"HOME":str(self.stage),"PATH":"/usr/bin:/bin"}
+        raw = subprocess.check_output([self.binary,"snapshot","--app",name],env=env,timeout=5)
+        token = reference(json.loads(raw)["data"]["tree"],"disclosure","Details")
+        self.assertTrue(token)
+        command = [self.binary,"expand",token,"--timeout-ms=500"]
+        for phase, code, delivery, presses in (
+            ("enabled","TIMEOUT","not_delivered",0),
+            ("delivery","TIMEOUT","delivered_unverified",1),
+            ("uncertain","ACTION_FAILED","unknown",1),
+        ):
+            with self.subTest(phase=phase):
+                result = subprocess.run(command,env={**env,"FIXTURE_READS":"disclosure-"+phase},
+                                        capture_output=True,text=True,timeout=5)
+                if phase == "enabled":
+                    self.assertIn("slow enablement",result.stderr)
+                self.assertEqual(result.stderr.count("press attempt\n"),presses)
+                self.assertEqual(result.returncode,1)
+                error = json.loads(result.stdout)["error"]
+                self.assertEqual(error["code"],code)
+                self.assertEqual(error["disposition"],{"delivery":delivery,"retry":"unsafe" if presses else "safe"})
+        recovered = subprocess.check_output(command,env=env,stderr=subprocess.PIPE,timeout=5)
+        self.assertEqual(json.loads(recovered)["data"]["disposition"]["delivery"],"delivered_verified")
+        self.assertEqual(read_event(fixture),"Details 1 active=false")
+
     def test_edit_enablement(self) -> None:
         name = "FerroEnableEditor"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))

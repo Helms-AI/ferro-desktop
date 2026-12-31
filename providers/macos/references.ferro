@@ -237,6 +237,7 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
     if command == "scroll" { return directional_scroll(refs,element,role,input) }
     if command == "scroll-to" { return mac_scroll(refs,element) }
     if disclosure_command(command) {
+        if inventory_expired(policy.disclosure_end) { return disclosure_expired(command) }
         if !supports_disclosure(element, role, ax_text(element, "AXSubrole")) {
             return reference_error(command, "ACTION_NOT_SUPPORTED", "This control does not support expansion")
         }
@@ -280,6 +281,8 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
         else { write_field(element,input,command,end-now) }
     } else if editing && policy.bounded {
         write_field(element,input,command,policy.remaining)
+    } else if disclosure_command(command) {
+        apply_disclosure(element,role,command,policy.disclosure_end)
     } else { deliver_control(element,role,command,input,editing) }
     if after_focus && member(result,"ok") == "true" && confirm_target_window(refs,element) {
         panel = control_feedback(refs.owner,element)
@@ -289,7 +292,6 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
 }
 
 pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editing: bool) -> str {
-    if disclosure_command(command) { return apply_disclosure(element, role, command) }
     if choice_command(command) { return apply_choice(element, role, command) }
     if command == "focus" { return focus_control(element) }
     if editing { return write_field(element, input, command, timed_ref_budget("")) }
@@ -338,7 +340,7 @@ pub fn control_result(refs: References, command: str, args: ControlArgs) -> str 
         let end: u64 = monotonic_ms() + budget
         // Preserve the existing default lease and visibility policy. Only
         // pre-delivery enablement uses the default five-second budget.
-        let stats: LeaseStats = LeaseStats { bounded:args.timeout != "",remaining:budget,conflicts:0u64,held:0u64 }
+        let stats: LeaseStats = LeaseStats { bounded:args.timeout != "",remaining:budget,conflicts:0u64,held:0u64,disclosure_end:0u64 }
         loop {
             let result: str = measured_control(refs,command,token,input,false,"",Ptr.null(),mut stats)
             if !disabled_before_delivery(result) { return result }
@@ -351,20 +353,17 @@ pub fn control_result(refs: References, command: str, args: ControlArgs) -> str 
         }
     }
     if command == "focus" {
-        let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(args.timeout),conflicts:0u64,held:0u64 }
+        let stats: LeaseStats = LeaseStats { bounded:true,remaining:timed_ref_budget(args.timeout),conflicts:0u64,held:0u64,disclosure_end:0u64 }
         return measured_control(refs,command,token,"",false,"",Ptr.null(),mut stats)
     }
     if disclosure_command(command) {
-        let pool: Ptr = objc_autoreleasePoolPush()
-        let error: str = wait_disclosure(refs, command, token, args.timeout)
-        objc_autoreleasePoolPop(pool)
-        if error != "" { return error }
+        return disclose_until(refs,command,args,disclosure_deadline(args.timeout))
     }
     guarded_control(refs, command, token, input, false, "", Ptr.null())
 }
 
 pub fn guarded_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr) -> str {
-    let stats: LeaseStats = LeaseStats { bounded: false, remaining: 1500u64, conflicts: 0u64, held: 0u64 }
+    let stats: LeaseStats = LeaseStats { bounded: false, remaining: 1500u64, conflicts: 0u64, held: 0u64, disclosure_end: 0u64 }
     measured_control(refs, command, token, input, check_current, session, history, mut stats)
 }
 
@@ -373,17 +372,19 @@ pub struct LeaseStats {
     pub remaining: u64,
     pub conflicts: u64,
     pub held: u64,
+    pub disclosure_end: u64,
 }
 
 pub fn measured_control(refs: References, command: str, token: str, input: str, check_current: bool, session: str, history: Ptr, mut stats: LeaseStats) -> str {
     // Serialize mutations across local clients. Resolve again under the lease before delivery.
     let lease: Ptr = Ptr.null()
     if command != "get" && command != "is" {
-        lease = open_private_db("ferro-desktop-actions-v1.sqlite3", true, if stats.bounded { 0i32 } else { 1500i32 })
+        let bounded_lease: bool = stats.bounded || disclosure_command(command)
+        lease = open_private_db("ferro-desktop-actions-v1.sqlite3", true, if bounded_lease { 0i32 } else { 1500i32 })
         if lease.is_null() { return reference_error(command, "INTERNAL", "Cannot open the interaction lease") }
         let started: u64 = monotonic_ms()
         let status: i32 = sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null())
-        while stats.bounded && (status == 5i32 || status == 6i32) && monotonic_ms() - started < stats.remaining {
+        while bounded_lease && !inventory_expired(stats.disclosure_end) && (status == 5i32 || status == 6i32) && monotonic_ms() - started < stats.remaining {
             stats.conflicts = stats.conflicts + 1u64
             wait_pause(started, stats.remaining)
             status = sqlite3_exec(lease, "BEGIN IMMEDIATE".as_cstr(), Ptr.null(), Ptr.null(), Ptr.null())
@@ -396,7 +397,9 @@ pub fn measured_control(refs: References, command: str, token: str, input: str, 
     }
     let pool: Ptr = objc_autoreleasePoolPush()
     let acquired: u64 = monotonic_ms()
-    let result: str = if check_current && !current_tokens(session, refs, history) {
+    let result: str = if inventory_expired(stats.disclosure_end) {
+        disclosure_expired(command)
+    } else if check_current && !current_tokens(session, refs, history) {
         reference_error(command, "STALE_REF", "A newer snapshot replaced these tokens")
     } else { resolve_control(refs, command, token, input, stats) }
     objc_autoreleasePoolPop(pool)
