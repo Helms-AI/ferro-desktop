@@ -3,11 +3,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p .build/linux-release .build/linux-artifact
-archive=ferro-v0.2.0-linux-aarch64.tar.gz
-digest=e3186c46e47713781cdfd044f7268f6a8cb65cd6bd201e1e3f905ddb5a97bea2
+archive=ferro-v0.5.1-linux-aarch64.tar.gz
+digest=c70dec65cecc15d502856bcbe6cbccdfffa5f667924313e710b26c8c89ecd1cc
 if [ ! -f ".build/linux-release/$archive" ]; then
     curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
-        "https://github.com/Helms-AI/ferro/releases/download/v0.2.0/$archive" -o ".build/linux-release/$archive"
+        "https://github.com/Helms-AI/ferro/releases/download/v0.5.1/$archive" -o ".build/linux-release/$archive"
 fi
 printf '%s  %s\n' "$digest" ".build/linux-release/$archive" | shasum -a 256 -c -
 tar xzf ".build/linux-release/$archive" -C .build/linux-release ferro
