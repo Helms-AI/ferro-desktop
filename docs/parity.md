@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit waits on macOS** — Investigate the nine failed waits for “Open edition” before token checks. [Current checks](#window-accessibility)
+> **Working now · WebKit waits on macOS** — Stop individual accessibility reads after a late reply. Check recovery and diagnose cold browser waits. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -44,7 +44,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
 - [x] 0.201.0 · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
-- [ ] **Working now · WebKit waits on macOS** — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Capture the driver error and elapsed time without extending the ten-second wait.
+- [x] 0.210.0 candidate · In an isolated traversal, a late failed batch triggered five extra reads and a late individual read triggered four. Both now stop without another attribute request.
+- [ ] **Working now · WebKit waits on macOS** — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Check failure recovery against live fixtures and collect error codes and elapsed time on cold launches. Keep the ten-second wait.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
 - [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
@@ -470,6 +471,7 @@ published archives separately from development results.
 | [0.207.0](https://github.com/Helms-AI/ferro-desktop/pull/189) | Read Windows UI Automation character ranges. | All 68 Windows tests passed, including the scroll regression. Marketplace 0.126.0 installed and verified. |
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
+| 0.210.0 candidate | Bound macOS accessibility reads during text waits. | Isolated timeout checks passed. Live recovery and cold WebKit checks remain open. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4170,3 +4172,7 @@ Marketplace 0.128.0 installed from its verified tag. The 0.209.0 runtime reporte
 [Windows rerun](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932807983/job/163879622584) passed 72 tests in 185.689 seconds. Showing the fixture without activation preserved the foreground window. Both the setup check and the final focus and pointer checks passed.
 
 [PR #192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged after all five checks passed. This fixture and evidence update leaves the runtime at 0.209.0.
+
+## 0.210.0 — macOS text waits
+
+A private traversal test used the same accessibility read functions as the command, with delayed replies from a test provider. A failed batch incurred five extra individual reads after the deadline. A stalled first individual read incurred four. Both paths stopped at the late reply after the fix. This result alone does not explain the seven installed status-1 exits. The token setup now records the wait error and elapsed time.
