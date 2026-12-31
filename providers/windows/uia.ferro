@@ -5,6 +5,7 @@ extern fn CoUninitialize()
 extern fn SysFreeString(value: Ptr)
 extern fn SysStringLen(value: Ptr) -> u32
 extern fn fd_client(mut out: u64) -> i32
+extern fn fd_style_client(mut out: u64) -> i32
 extern fn fd_walker(client: Ptr, mut out: u64) -> i32
 extern fn fd_root(client: Ptr, window: Ptr, mut out: u64) -> i32
 extern fn fd_child(walker: Ptr, parent: Ptr, mut out: u64) -> i32
@@ -189,7 +190,7 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
     let token: str = ""
     let scrollable: bool = !secure && fd_scroll_available(element) != 0i32
     if scrollable { result.push(",\"available_actions\":[\"Scroll\"]") }
-    if !secure && (scrollable || role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
+    if !secure && (scrollable || role == "document" || role == "button" || role == "link" || role == "checkbox" || role == "textfield" || role == "menuitem" || role == "radiobutton" || role == "combobox" || role == "treeitem" || role == "tab") {
         let runtime: str = runtime_identity(element)
         let identity: str = quoted(name)
         let automation: str = quoted(native)
@@ -202,6 +203,9 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
                     let _ = fd_retain(element)
                     walk.target = element.to_u64()
                     walk.reply = "pending"
+                } else if walk.read.command == "get" && walk.read.property == "text-styles" {
+                    let styles: str = win_styles(element,walk.read,walk.buffer,walk.deadline)
+                    walk.reply = if win_target_matches(element,walk,code) { styles } else { win_error("get","STALE_REF","The text control changed") }
                 } else { walk.reply = win_property(walk.read,element,walk.buffer,role,name,flags) }
             }
         } else { walk.keys.push(signature) }
@@ -359,7 +363,9 @@ pub fn win_search(query: SnapshotQuery, read: WinRead, mut refs: References) -> 
     let walker: u64 = 0u64
     let root: u64 = 0u64
     let result: str = win_error(command,"ACTION_FAILED","UI Automation could not open the selected window")
-    if fd_client(mut client) >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
+    let styles: bool = read.command == "get" && read.property == "text-styles"
+    let opened: i32 = if styles { fd_style_client(mut client) } else { fd_client(mut client) }
+    if opened >= 0i32 && client != 0u64 && fd_walker(Ptr.from_u64(client),mut walker) >= 0i32 && walker != 0u64
         && fd_root(Ptr.from_u64(client),window,mut root) >= 0i32 && root != 0u64 {
         result = uia_capture(query,command,selected,window,Ptr.from_u64(client),Ptr.from_u64(walker),Ptr.from_u64(root),read,mut refs)
     }

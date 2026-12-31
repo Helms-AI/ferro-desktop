@@ -1,6 +1,6 @@
 namespace desktop;
 
-pub fn product_version() -> str { "0.206.0" }
+pub fn product_version() -> str { "0.207.0" }
 
 pub fn profile_response(request: RequestContext, method: str, params: str, mut refs: References) -> str { "" }
 
@@ -260,7 +260,7 @@ pub fn main() -> u8 {
         if !buffer.is_null() { release_field_buffer(buffer) }
     } else if command == "get" || command == "is" {
         let args: ControlArgs = control_args("","")
-        if !property_args(start,count,mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
+        if !read_args(start,count,command == "get",mut args) || fragment(args.token,0u64,2u64) != "@s" { return help_error() }
         response = win_resolve(session,command,args,headed,mut refs)
     } else {
         if (command != "version" && command != "list-displays") || count != start { return help_error() }

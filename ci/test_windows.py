@@ -82,7 +82,10 @@ class Windows(unittest.TestCase):
 
     def setUp(self) -> None:
         self.names = ['Ferro "Catalog" café 🚀','Ferro Δεύτερο']
-        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        extra = ["--styles"] if self._testMethodName == "test_rich_text_styles" else []
+        if self._testMethodName == "test_form_text_styles":
+            extra = ["--plain-range"]
+        self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names,*extra],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         self.addCleanup(self.fixture.wait,timeout=5)
         self.addCleanup(self.fixture.terminate)
         assert self.fixture.stdout
@@ -95,6 +98,98 @@ class Windows(unittest.TestCase):
     def tearDown(self) -> None:
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
+
+    def style_reference(self, *flags: str) -> str:
+        binary = Path(".build/styles-pin/target/debug/agent-desktop.exe").resolve(strict=True)
+        with tempfile.TemporaryDirectory(dir=".build") as directory:
+            env = {**os.environ,"AGENT_DESKTOP_HOME":str(Path(directory).resolve()/"state"),"DO_NOT_TRACK":"1"}
+            scope = ["--app",self.app,"--window-id",self.target()]
+            found = subprocess.run([binary,"find",*scope,"--native-id","105","--first"],
+                                   env=env,timeout=12,capture_output=True)
+            self.assertNotIn(b"secret-fixture",found.stdout)
+            self.assertEqual(found.returncode,0,(found.stdout[:500],found.stderr[:200]))
+            field = json.loads(found.stdout)["data"]["match"]["ref_id"]
+            result = subprocess.run([binary,"get",field,"--property","text-styles",*flags],
+                                    env=env,capture_output=True,timeout=12)
+            self.assertNotIn(b"secret-fixture",result.stdout)
+            return result.stdout.decode("utf-8")
+
+    def test_classic_text_styles(self) -> None:
+        expected = json.loads(self.style_reference())
+        print("Classic edit reference",expected.get("error",{}).get("code","supported"),flush=True)
+        scope = ["--app",self.app,"--window-id",self.target()]
+        ref = json.loads(self.cli(self.binary,"find",*scope,"--native-id","105","--first"))["data"]["match"]["ref_id"]
+        reply = subprocess.run([self.binary,"get",ref,"--property","text-styles"],capture_output=True,timeout=12)
+        actual = json.loads(reply.stdout)
+        self.assertTrue(expected["ok"],expected)
+        self.assertTrue(actual["ok"],actual)
+        self.assertEqual(actual["data"]["value"],expected["data"]["value"])
+        self.assertEqual(actual["data"]["value"]["runs"][0]["text"],"Initial")
+        part = json.loads(self.cli(self.binary,"get",ref,"--property=text-styles","--offset=1","--limit=3"))
+        wanted = json.loads(self.style_reference("--offset=1","--limit=3"))
+        self.assertEqual(part["data"]["value"],wanted["data"]["value"])
+
+    def test_rich_text_styles(self) -> None:
+        args = ["find","--app",self.app,"--window-id",self.target(),"--native-id","105","--first"]
+        field = json.loads(self.cli(self.binary,*args))["data"]["match"]["ref_id"]
+        page = json.loads(self.cli(self.binary,"get",field,"--property=text-styles","--limit=10"))["data"]["value"]
+        self.assertEqual([(run["start"],run["end"],run["text"]) for run in page["runs"]],
+                         [(0,6,"Alpha "),(6,10,"Beta")])
+        styled = page["runs"][1]
+        self.assertTrue(styled["bold"])
+        self.assertTrue(styled["italic"])
+        self.assertEqual(styled["color_hex"],"#1234AB")
+        self.assertEqual(styled["font_size_pt"],14)
+        self.assertEqual(self.native_text(),"Alpha Beta")
+        reference = json.loads(self.style_reference("--limit=10"))
+        self.assertTrue(reference["ok"],reference)
+        self.assertEqual(page,reference["data"]["value"])
+
+    def test_form_text_styles(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        def ref(control: str) -> str:
+            result = json.loads(self.cli(self.binary,"find",*scope,"--native-id",control,"--first"))
+            token: str = result["data"]["match"]["ref_id"]
+            self.assertTrue(token)
+            return token
+        field = ref("105")
+        args = ["get",field,"--property","text-styles"]
+        page = json.loads(self.cli(self.binary,*args))["data"]["value"]
+        self.assertEqual(page["total_chars"],7)
+        self.assertFalse(page["truncated"])
+        self.assertEqual(page,json.loads(self.style_reference())["data"]["value"])
+        with subprocess.Popen([self.binary,"mcp"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+            assert proc.stdin and proc.stdout
+            try:
+                find = {"name":"desktop_find","arguments":{"app":self.app,"window_id":scope[-1],"native_id":"105","first":True}}
+                proc.stdin.write(json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":find}).encode()+b"\n")
+                proc.stdin.flush()
+                current = json.loads(proc.stdout.readline())["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                get = {"name":"desktop_get","arguments":{"ref_id":current,"property":"text-styles"}}
+                proc.stdin.write(json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/call","params":get}).encode()+b"\n")
+                proc.stdin.flush()
+                style = json.loads(proc.stdout.readline())["result"]["structuredContent"]
+                self.assertTrue(style["ok"],style)
+                self.assertEqual(style["data"]["value"]["runs"][0]["text"],"Initial")
+                self.assertEqual(style["data"]["value"],page)
+            finally:
+                proc.stdin.close()
+                proc.wait(timeout=8)
+        self.assertEqual([(r["start"],r["end"],r["text"]) for r in page["runs"]],[(0,7,"Initial")])
+        part = json.loads(self.cli(self.binary,*args,"--offset=1","--limit","3"))["data"]["value"]
+        self.assertTrue(part["truncated"])
+        self.assertEqual([(r["start"],r["end"],r["text"]) for r in part["runs"]],[(1,4,"nit")])
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--offset","7"))["data"]["value"],
+                         {"runs":[],"total_chars":7,"truncated":False})
+        for flags,code in [(("--limit=0",),"INVALID_ARGS"),(("--limit","16385"),"INVALID_ARGS"),
+                           (("--timeout-ms=0",),"TIMEOUT"),(("--timeout-ms=86400001",),"INVALID_ARGS")]:
+            failure = subprocess.run([self.binary,*args,*flags],capture_output=True,timeout=10)
+            self.assertNotEqual(failure.returncode,0)
+            self.assertEqual(json.loads(failure.stdout)["error"]["code"],code)
+        unsupported = subprocess.run([self.binary,"get",ref("100"),"--property=text-styles"],
+                                     capture_output=True,timeout=10)
+        self.assertEqual(json.loads(unsupported.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        self.assertEqual(self.native_text(),"Initial")
 
     def test_form_wait_element(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
@@ -1540,7 +1635,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.206.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.207.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))
@@ -1621,6 +1716,13 @@ class Windows(unittest.TestCase):
                     self.assertEqual(data["value" if tool=="get" else "result"],expected)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"105","first":True}})
                 field = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                query = json.dumps({"name":"desktop_get","arguments":{"ref_id":field,"property":"text-styles"}})
+                style = json.loads(call("tools/call",query))["result"]["structuredContent"]
+                expected = json.loads(self.style_reference())
+                self.assertTrue(expected["ok"],expected)
+                self.assertTrue(style["ok"],style)
+                self.assertEqual(style["data"]["value"],expected["data"]["value"])
+                self.assertEqual(style["data"]["value"]["runs"][0]["text"],"Initial")
                 for bad in ({"ref_id":field},{"ref_id":field,"value":"a\0b"},{"ref_id":field,"value":123}):
                     query = json.dumps({"name":"desktop_set_value","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
@@ -2012,6 +2114,14 @@ class Browser(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:2]==["--fixture"]:
+        rich = "--styles" in sys.argv
+        plain_range = "--plain-range" in sys.argv
+        if rich or plain_range:
+            rich_library = ctypes.WinDLL("Msftedit.dll")
+            class CharacterFormat(ctypes.Structure):
+                _fields_ = [("size",wintypes.UINT),("mask",wintypes.DWORD),("effects",wintypes.DWORD),
+                            ("height",wintypes.LONG),("offset",wintypes.LONG),("color",wintypes.DWORD),
+                            ("charset",ctypes.c_ubyte),("pitch",ctypes.c_ubyte),("face",ctypes.c_wchar*32)]
         mixed: dict[bytes,int] = {}
         root = tk.Tk()
         second = tk.Toplevel(root)
@@ -2031,6 +2141,10 @@ if __name__ == "__main__":
                         ("BUTTON","Subscribe",3),("BUTTON","Locked option",0x08000003),
                         ("BUTTON","Mixed option",6),("BUTTON","Other mixed",6),("BUTTON","Revert",3),
                         ("COMBOBOX","",3)]
+            if plain_range and index == 0:
+                controls[5] = ("RICHEDIT50W","Initial",0)
+            if rich and index == 0:
+                controls[5] = ("RICHEDIT50W","Alpha Beta",0x0004)
             for row,(kind,label,style) in enumerate(controls):
                 hwnd = create(0,kind,label,0x50000000|style,5,4+row*32,180,128 if kind=="COMBOBOX" else 28,item.winfo_id(),100+row,None,None)
                 if not hwnd:
@@ -2046,6 +2160,15 @@ if __name__ == "__main__":
                     save = hwnd
                 if row==5 and index==0:
                     field = hwnd
+                    if rich:
+                        send = ctypes.WinDLL("user32").SendMessageW
+                        send.argtypes = [wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+                        send.restype = ctypes.c_ssize_t
+                        send(hwnd,0x00B1,6,10)  # EM_SETSEL
+                        fmt = CharacterFormat(ctypes.sizeof(CharacterFormat),0xC0000003,3,280,0,0xAB3412)
+                        if not send(hwnd,0x0444,1,ctypes.addressof(fmt)):  # EM_SETCHARFORMAT, SCF_SELECTION
+                            raise RuntimeError("Failed to format the selected range")
+                        send(hwnd,0x00B1,0,0)
                 if row==8 and index==0:
                     checkbox = hwnd
                 if row==12 and index==0:
