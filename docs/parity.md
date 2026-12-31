@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Window capture deadline** — Verify concurrent macOS CLI and MCP reads, opt-out and temporary cleanup. Investigate intermittent JPEG failure after a successful concurrent read. [Current checks](#interfaces-and-runtime)
+> **Working now · Window capture deadline** — Verify [#179](https://github.com/Helms-AI/ferro-desktop/pull/179) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -291,7 +291,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.196.0 timeout reproduction — A CLI control took 87 ms. After one, nine or 44 successful MCP captures, a separate CLI process timed out with MCP open. Closing MCP helped only in the one-capture case.
 - [x] Local macOS capture comparison — Eight serial CLI reads passed. A concurrent read failed after MCP captured the same fixture. Seven system-tool reads returned the correct window in 150–209 ms. The candidate passed 17 capture checks, including helper opt-out. An earlier run failed one JPEG read.
 - [x] 0.197.0 local concurrent capture — A CLI JPEG read between two MCP reads of the same fixture returned the correct window. The private directory was removed. With `CUA_DRIVER_DISABLE_SCREENCAPTURE=1`, the CLI launched no helper.
-- [ ] **Working now · Window capture deadline** — Repeat file output after one failure during a rebuild. Check CI and installation. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [x] 0.197.0 focused checks — 17 capture, 23 packed, seven launch, 53 session and interoperability, two clean-clone checks and Windows object compilation passed.
+- [ ] **Working now · Window capture deadline** — Verify full regression, CI and installation. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
@@ -309,7 +310,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.115.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.115.0) carries 0.196.0 via [#241](https://github.com/Helms-AI/ferro-marketplace/pull/241) and [#242](https://github.com/Helms-AI/ferro-marketplace/pull/242). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged in order after required checks. The newest runtime on main is 0.196.0.
-- **Verification in progress** — Installed 0.196.0 repaint tests and macOS window capture deadlines with concurrent CLI and MCP clients.
+- **Verification in progress** — [0.197.0 concurrent CLI and MCP window capture](https://github.com/Helms-AI/ferro-desktop/pull/179). Installed 0.196.0 repaint stability remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
