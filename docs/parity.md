@@ -381,8 +381,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.124.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.124.0) carries 0.205.0 via [#260](https://github.com/Helms-AI/ferro-marketplace/pull/260) and [#261](https://github.com/Helms-AI/ferro-marketplace/pull/261). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#187](https://github.com/Helms-AI/ferro-desktop/pull/187) merged in order after required checks. The newest runtime on main is 0.205.0.
-- **Verification in progress** — [0.205.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52920166712) passed. Installed feature checks and [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) are running.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged in order after required checks. The newest runtime on main is 0.206.0.
+- **Verification in progress** — [0.206.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922218596) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4090,3 +4090,5 @@ The 0.205.0 macOS suite ran 264 tests in 965.877 seconds. The mixed formatting t
 ## 0.206.0 — Linux text styles
 
 [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) adds AT-SPI formatting. The GTK fixture reproduced an unknown property, a missing color and an excessive timeout accepted by the CLI. All three checks passed after the fixes. The isolated suite passed 92 of 113 tests with 21 skips. Three window tests and two event fault checks also passed. An expanded focused run verified the empty field and unsupported button. Hosted checks are pending.
+
+[PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged after all five checks passed. The installed 0.205.0 Linux package reproduced the original failure. Check the same GTK field against 0.206.0.
