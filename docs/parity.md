@@ -292,8 +292,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.112.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.112.0) carries 0.193.0 via [#234](https://github.com/Helms-AI/ferro-marketplace/pull/234) and [#235](https://github.com/Helms-AI/ferro-marketplace/pull/235). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged in order after required checks. The newest runtime on main is 0.193.0.
-- **Verification in progress** — Installed 0.193.0 receipt checks and [0.194.0 progress notifications](https://github.com/Helms-AI/ferro-desktop/pull/176). The 0.194.0 JPEG capture exceeded five seconds.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged in order after required checks. The newest runtime on main is 0.194.0.
+- **Verification in progress** — [0.194.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52881687891) is running. The window JPEG case passed unchanged in isolation after exceeding five seconds in the full suite.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3813,3 +3813,5 @@ In two diagnostic runs of the original capture path, all 93 main-thread samples 
 ## 0.194.0 — Packed step notifications
 
 [Paired MCP tests](../tests/test_packed_apps.py) initially saw no progress events from Ferro. Both drivers now report the attempted step number, total, token and result before the final reply. The two-step test sets a private text field then presses a button. Notifications contain neither the value nor the button title. Timing under backpressure and interrupted calls remain open.
+
+[PR #176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged after all five checks passed. The local suite passed 246 of 247 checks. The JPEG retest passed in isolation. All 28 installed 0.193.0 checks passed.
