@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Windows shell exclusions** — [PR #192](https://github.com/Helms-AI/ferro-desktop/pull/192) tests PID searches and frame requests against disposable shell classes. [Current checks](#apps-and-windows)
+> **Working now · WebKit waits on macOS** — Investigate the nine failed waits for “Open edition” before token checks. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -44,6 +44,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · Focus validation — Delayed reads and short responses failed on the prior code. The new read passed both, including fallback. Secure and renamed targets were refused without a focus attempt.
 - [x] 0.201.0 · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
+- [ ] **Working now · WebKit waits on macOS** — Determine why the browser fixture’s “Open edition” link missed the ten-second wait in nine 0.207.0 token tests. Reproduce with a cold browser and the installed package. Keep the same deadlines.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
 - [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
@@ -91,7 +92,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify ambiguous titles, stalled native calls, overlays and window diagnostics.
 - [x] 0.209.0 · [Untitled Windows applications](https://github.com/trycua/cua/pull/9855) — PID searches include eligible blank and whitespace-only titles. Global and app-only searches omit them. Owned, tool, minimized and hidden windows were excluded.
 - [x] 0.209.0 · Exact handles — Frame requests succeeded for blank and whitespace-only titles and failed for untitled owned and tool windows.
-- [ ] **Working now · Windows shell exclusions** — Verify that `WorkerW`, `Shell_TrayWnd` and `Shell_SecondaryTrayWnd` are excluded case-insensitively by PID and exact handle. The initial class checks passed, but the foreground window changed. Verify that setup and frame calls both preserve focus.
+- [x] 0.209.0 · Windows shell exclusions — [72 Windows tests passed](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932807983/job/163879622584). PID listings and exact frame requests excluded mixed-case variants of `WorkerW`, `Shell_TrayWnd` and `Shell_SecondaryTrayWnd`. A similar app class remained accessible. Focus and pointer position were preserved.
 - [x] `focus-window` and `bring_to_front` — Exact focus and activation cases on macOS, managed X11 and Windows. 0.96.0–0.98.0, 0.118.0–0.121.0
 - [x] `move-window`, `resize-window` / `set_window_frame` — Exact macOS window and frame requests on X11 and Windows. 0.83.0–0.84.0
 - [x] `minimize`, `maximize`, `restore` — Exact macOS window IDs. 0.85.0
@@ -4163,3 +4164,5 @@ Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reporte
 [First shell test](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932014993/job/163877064052) passed the listing and frame assertions for all three excluded classes and the similar application class. The final foreground check failed. The rerun shows each fixture without activation and checks focus before calling the driver as well as at teardown.
 
 Marketplace 0.128.0 installed from its verified tag. The 0.209.0 runtime reported 65 MCP tools. Windows and Linux binaries matched the tested artifacts. The installed Linux GTK formatting test passed in 0.977 seconds.
+
+[Windows rerun](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932807983/job/163879622584) passed 72 tests in 185.689 seconds. Showing the fixture without activation preserved the foreground window. Both the setup check and the final focus and pointer checks passed.
