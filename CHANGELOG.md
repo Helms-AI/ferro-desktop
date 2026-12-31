@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.221.0
+
+- Reuse the macOS property deadline for window validation and control identity.
+  Stop before starting another accessibility read when a window or identity
+  response arrives late. Reset temporary timeouts on retained elements.
+
 ## 0.220.0
 
 - Recheck one empty, unnamed top-level accessibility group on macOS

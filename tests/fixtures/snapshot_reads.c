@@ -83,6 +83,11 @@ AXError fixtureAttributed(AXUIElementRef node, CFStringRef key, CFTypeRef param,
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     const char *disclosure = getenv("FIXTURE_READS");
+    if (disclosure && !strcmp(disclosure,"url-window-late") && CFEqual(key,kAXWindowAttribute)) {
+        AXError status = AXUIElementCopyAttributeValue(node,key,result);
+        finishLate();
+        return status;
+    }
     if (disclosure && !strcmp(disclosure,"disclosure-enabled") &&
         CFEqual(key,kAXEnabledAttribute) && enabledReads++ == 0) {
         fputs("slow enablement\n", stderr);
@@ -251,6 +256,7 @@ AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
 
 AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttributeOptions options,
                      CFArrayRef *result) {
+    if (waitExpired) fputs("read after expiry\n", stderr);
     fputs("batch\n", stderr);
     for (CFIndex i = 0; i < CFArrayGetCount(keys); ++i) {
         if (CFEqual(CFArrayGetValueAtIndex(keys, i), kAXValueAttribute)) {
@@ -258,6 +264,12 @@ AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttribu
         }
     }
     const char *mode = getenv("FIXTURE_READS");
+    if (mode && !strcmp(mode,"url-identity-late") && CFArrayGetCount(keys) == 4 &&
+        CFEqual(CFArrayGetValueAtIndex(keys,0),kAXRoleAttribute) &&
+        CFEqual(CFArrayGetValueAtIndex(keys,1),kAXSubroleAttribute)) {
+        finishLate();
+        return kAXErrorCannotComplete;
+    }
     if (CFArrayGetCount(keys) == 3 && CFEqual(CFArrayGetValueAtIndex(keys,0),CFSTR("AXIdentifier"))
         && CFEqual(CFArrayGetValueAtIndex(keys,1),CFSTR("AXDOMIdentifier"))
         && CFEqual(CFArrayGetValueAtIndex(keys,2),kAXSubroleAttribute)) {

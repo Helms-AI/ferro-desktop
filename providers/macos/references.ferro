@@ -80,20 +80,25 @@ pub fn reference_error(command: str, code: str, message: str) -> str {
 
 pub fn same_window(refs: References, element: Ptr) -> bool {
     let status: i32 = 0i32
-    check_window_binding(refs,element,mut status)
+    check_window_binding(refs,element,0u64,mut status)
 }
 
 pub fn confirm_target_window(refs: References, element: Ptr) -> bool {
+    timed_target_window(refs,element,0u64)
+}
+
+pub fn timed_target_window(refs: References, element: Ptr, deadline: u64) -> bool {
     let status: i32 = 0i32
-    let matched: bool = check_window_binding(refs,element,mut status)
+    let matched: bool = check_window_binding(refs,element,deadline,mut status)
     // kAXErrorCannotComplete can reflect a temporary transport failure.
     // Repeat only the read, including all owner and root checks.
     if status != -25204i32 { return matched }
-    check_window_binding(refs,element,mut status)
+    check_window_binding(refs,element,deadline,mut status)
 }
 
-pub fn check_window_binding(refs: References, element: Ptr, mut status: i32) -> bool {
+pub fn check_window_binding(refs: References, element: Ptr, deadline: u64, mut status: i32) -> bool {
     status = 0i32
+    if inventory_expired(deadline) { return false }
     let owner: WindowSelection = refs.owner
     if application_menu(refs.surface) {
         if process_instance(owner.pid) != owner.instance { return false }
@@ -103,13 +108,14 @@ pub fn check_window_binding(refs: References, element: Ptr, mut status: i32) -> 
     }
     let current: WindowSelection = owned_window(owner.pid,owner.app,owner.window)
     if current.matches != 1u64 || current.pid != owner.pid || current.instance != owner.instance || current.title != owner.title { return false }
-    let windows: Ptr = window_elements(owner.pid)
+    let windows: Ptr = timed_elements(owner.pid,deadline)
     if windows.is_null() { return false }
     let root: Ptr = unique_window(windows, owner.window)
     let same: bool = !root.is_null() && CFEqual(root, refs.root) != 0u8
     CFRelease(windows)
-    if !same { return false }
+    if !same || !limit_ax_read(element,deadline) { return false }
     let parent: Ptr = copy_attribute(element,"AXWindow",AXUIElementGetTypeID(),mut status)
+    if deadline != 0u64 { let _ = fd_ax_timeout(element,0.0) }
     if parent.is_null() { return false }
     let bound: bool = CFEqual(parent, refs.root) != 0u8
     CFRelease(parent)
@@ -159,7 +165,12 @@ pub fn control_attributes(element: Ptr) -> Ptr {
     values
 }
 
-pub fn control_identity(element: Ptr) -> NodeIdentity {
+pub fn identity_text(element: Ptr, key: str, deadline: u64) -> str {
+    if !limit_ax_read(element,deadline) { return "" }
+    ax_text(element,key)
+}
+
+pub fn control_identity(element: Ptr, deadline: u64) -> NodeIdentity {
     let values: Ptr = control_attributes(element)
     if !values.is_null() {
         let identity: NodeIdentity = NodeIdentity {
@@ -173,16 +184,28 @@ pub fn control_identity(element: Ptr) -> NodeIdentity {
     }
     // A short or unsupported batch cannot establish that a field is safe.
     let status: i32 = 0i32
+    if !limit_ax_read(element,deadline) {
+        return NodeIdentity { role:"",subrole:"",title:"",description:"" }
+    }
     let kind: Ptr = copy_attribute(element,"AXSubrole",CFStringGetTypeID(),mut status)
     if kind.is_null() && !optional_ax_absence(status) {
         return NodeIdentity { role:"",subrole:"",title:"",description:"" }
     }
     let raw: str = optional_text(kind)
     if !kind.is_null() { CFRelease(kind) }
-    NodeIdentity { role:ax_text(element,"AXRole"),subrole:raw,title:ax_text(element,"AXTitle"),description:ax_text(element,"AXDescription") }
+    NodeIdentity {
+        role:identity_text(element,"AXRole",deadline),
+        subrole:raw,
+        title:identity_text(element,"AXTitle",deadline),
+        description:identity_text(element,"AXDescription",deadline),
+    }
 }
 
 pub fn resolve_target(refs: References, command: str, token: str, mut target: Target) -> str {
+    timed_target(refs,command,token,0u64,mut target)
+}
+
+pub fn timed_target(refs: References, command: str, token: str, deadline: u64, mut target: Target) -> str {
     let id: str = refs.id
     let prefix: str = "@${id}:e"
     if refs.entries.is_null() || fragment(token, 0u64, prefix.len()) != prefix {
@@ -202,10 +225,12 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
     let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 2i64))
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
-    if !confirm_target_window(refs, element) { return reference_error(command, "STALE_REF", "The target or window changed") }
+    if !timed_target_window(refs,element,deadline) { return reference_error(command, "STALE_REF", "The target or window changed") }
     let label: str = ""
     if command == "get" || command == "focus" || command == "set-value" || command == "clear" {
-        let identity: NodeIdentity = control_identity(element)
+        if !limit_ax_read(element,deadline) { return reference_error(command,"TIMEOUT","Cannot budget target identity") }
+        let identity: NodeIdentity = control_identity(element,deadline)
+        if deadline != 0u64 { let _ = fd_ax_timeout(element,0.0) }
         if identity.role == "" || identity.role == "AXSecureTextField" || identity.subrole == "AXSecureTextField" || normalized_role(identity.role,identity.subrole) != role {
             return reference_error(command, "STALE_REF", "The target or window changed")
         }
@@ -308,7 +333,7 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
 pub fn live_property(refs: References, args: ControlArgs, deadline: u64) -> str {
     let pool: Ptr = objc_autoreleasePoolPush()
     let target: Target = empty_target()
-    let result: str = resolve_target(refs,"get",args.token,mut target)
+    let result: str = timed_target(refs,"get",args.token,deadline,mut target)
     if result == "" && !inventory_expired(deadline) {
         if limit_ax_read(target.element,deadline) {
             result = if args.value == "text-styles" { read_styles(target.element,args,deadline) }
