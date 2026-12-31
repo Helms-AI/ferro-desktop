@@ -40,9 +40,37 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
     return AXUIElementSetAttributeValue(node, key, value);
 }
 
+AXError fixtureAttributed(AXUIElementRef node, CFStringRef key, CFTypeRef param, CFTypeRef *result) {
+    const char *mode = getenv("FIXTURE_READS");
+    if (!mode || strncmp(mode,"style-",6) || !CFEqual(key,CFSTR("AXAttributedStringForRange"))) {
+        return AXUIElementCopyParameterizedAttributeValue(node,key,param,result);
+    }
+    CFRange range = CFRangeMake(0,0);
+    if (!AXValueGetValue((AXValueRef)param,kAXValueCFRangeType,&range)) return kAXErrorIllegalArgument;
+    fprintf(stderr,"range %ld %ld\n",range.location,range.length);
+    if (!strcmp(mode,"style-unsupported")) return kAXErrorParameterizedAttributeUnsupported;
+    if (!strcmp(mode,"style-denied")) return kAXErrorAPIDisabled;
+    if (!strcmp(mode,"style-stale")) return kAXErrorInvalidUIElement;
+    if (!strcmp(mode,"style-timeout")) return kAXErrorCannotComplete;
+    if (!strcmp(mode,"style-wrong")) {
+        *result = CFRetain(CFSTR("fixture-only-sentinel"));
+        return kAXErrorSuccess;
+    }
+    CFStringRef value = !strcmp(mode,"style-long") ? CFSTR("fixture-only-sentinel") : CFSTR("abc");
+    *result = CFAttributedStringCreate(NULL,value,NULL);
+    return kAXErrorSuccess;
+}
+
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     const char *mode = getenv("FIXTURE_READS");
+    if (mode && !strncmp(mode,"style-",6) && CFEqual(key,CFSTR("AXNumberOfCharacters"))) {
+        if (!strcmp(mode,"style-count-denied")) return kAXErrorAPIDisabled;
+        if (!strcmp(mode,"style-count-missing")) return kAXErrorNoValue;
+        int count = !strcmp(mode,"style-empty") ? 0 : 7;
+        *result = CFNumberCreate(NULL,kCFNumberIntType,&count);
+        return kAXErrorSuccess;
+    }
     if (CFEqual(key,CFSTR("AXURL"))) fputs("read destination\n",stderr);
     if (mode && !strncmp(mode,"url-",4) && CFEqual(key,CFSTR("AXURL"))) {
         if (!strcmp(mode,"url-late") || !strcmp(mode,"url-denied-late")) {

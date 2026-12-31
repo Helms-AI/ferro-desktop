@@ -364,6 +364,14 @@ An absent or empty URL returns null. A malformed URL attribute or a
 value larger than 65,536 UTF-8 bytes fails with `ACTION_FAILED`.
 Windows and Linux return `PLATFORM_NOT_SUPPORTED` for this property.
 
+On macOS, use `get REF --property text-styles --offset 0 --limit 4096`
+to read formatted text from an accessible control. Each run has a start,
+an exclusive end, its text and the formatting the app reports. Offsets count
+UTF-16 code units. If `truncated` is true, pass the last run’s end as the
+next offset. The CLI accepts 1 to 16,384 units per page and returns at most
+256 runs. In MCP, `desktop_get` with `property="text-styles"` reads the
+first page. Controls without formatting return `ACTION_NOT_SUPPORTED`.
+
 On macOS, `get REF` returns readable text. A blank text field falls
 back to its accessible name, or null if it has no name. Use
 `get REF --property value` to verify the exact contents after editing,

@@ -97,7 +97,7 @@ pub fn decode_destination(raw: Ptr, mut address: str) -> i64 {
     status
 }
 
-pub fn destination_failure(status: i64) -> str {
+pub fn attribute_failure(attribute: str, status: i64) -> str {
     let code: str = "ACTION_FAILED"
     let suggestion: str = "Take a new snapshot and retry"
     if status == -25211i64 {
@@ -114,22 +114,35 @@ pub fn destination_failure(status: i64) -> str {
     // Native status codes are signed 32-bit values. Interpolation uses unsigned digits.
     let magnitude: u64 = if status < 0i64 { (0i64-status).to_u64() } else { status.to_u64() }
     let number: str = if status < 0i64 { "-${magnitude}" } else { "${magnitude}" }
-    let details: str = "{\"attribute\":\"AXURL\",\"kind\":\"surface_read\",\"complete\":false,\"ax_error\":${number},\"retryable\":${retryable}}"
-    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"get\",\"error\":{\"code\":\"${code}\",\"message\":\"Accessibility surface read failed for AXURL\",\"suggestion\":\"${suggestion}\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
+    let details: str = "{\"attribute\":\"${attribute}\",\"kind\":\"surface_read\",\"complete\":false,\"ax_error\":${number},\"retryable\":${retryable}}"
+    "{\"version\":\"2.6\",\"ok\":false,\"command\":\"get\",\"error\":{\"code\":\"${code}\",\"message\":\"Accessibility surface read failed for ${attribute}\",\"suggestion\":\"${suggestion}\",\"details\":${details},\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
 pub fn destination_property(element: Ptr, mut value: str) -> str {
     let status: i32 = 0i32
     let raw: Ptr = copy_native_attribute(element, "AXURL", mut status)
     if optional_ax_absence(status) { return "" }
-    if status != 0i32 { return destination_failure(status.to_i64()) }
+    if status != 0i32 { return attribute_failure("AXURL",status.to_i64()) }
     if raw.is_null() { return "" }
     let address: str = ""
     let decoded: i64 = decode_destination(raw, mut address)
     CFRelease(raw)
-    if decoded != 0i64 { return destination_failure(decoded) }
+    if decoded != 0i64 { return attribute_failure("AXURL",decoded) }
     if address != "" { value = quoted(address) }
     ""
+}
+
+pub fn mac_property_error(command: str, args: ControlArgs) -> str {
+    if command == "get" && args.value == "text-styles" {
+        if args.limit != "" && (decimal_digits(args.limit) == 0u64 || decimal_digits(args.limit) > 16384u64) {
+            return reference_error(command,"INVALID_ARGS","--limit must be from 1 to 16384 characters")
+        }
+        return ""
+    }
+    if args.offset != "" || args.limit != "" {
+        return reference_error(command,"INVALID_ARGS","--offset and --limit apply only to --property text-styles")
+    }
+    property_error(command,args.value,false)
 }
 
 pub fn read_property(element: Ptr, role: str, label: str, token: str, property: str) -> str {

@@ -53,7 +53,7 @@ pub fn tool_catalog(legacy: bool) -> str {
     let find: str = find_schema()
     let capture: str = tool_schema("desktop_screenshot", "Capture a window or display as PNG. Omitting all selectors captures the primary display.", "{\"app\":{\"type\":\"string\"},\"window_id\":{\"type\":\"string\"},\"output_path\":{\"type\":\"string\"},\"screen\":{\"type\":\"integer\"}}", false)
     let snapshot: str = observation_schema("desktop_snapshot", "Read an application menu or window accessibility tree", "{\"app\":{\"type\":\"string\"},\"timeout_ms\":{\"type\":\"integer\",\"description\":\"Observation deadline in milliseconds (default 3000; raise for slow Chromium settles)\"},\"window_id\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"surface\":{\"type\":\"string\",\"enum\":[\"window\",\"focused\",\"menu\",\"menubar\",\"sheet\",\"popover\",\"alert\"]},\"interactive_only\":{\"type\":\"boolean\"},\"compact\":{\"type\":\"boolean\"},\"skeleton\":{\"type\":\"boolean\"},\"include_bounds\":{\"type\":\"boolean\"},\"max_depth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":50}}")
-    let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session. Use property url for a live link destination without navigation.")
+    let get: str = property_schema("desktop_get", "Read a control from the current snapshot or named session. Use property url for a live link destination without navigation or text-styles for the first 4096 UTF-16 units of formatted text.")
     let state: str = property_schema("desktop_is", "Read an accessibility state and its applicability")
     let clear: str = timed_ref_schema("desktop_clear", "Clear and verify a text field")
     let directional: str = directional_schema()

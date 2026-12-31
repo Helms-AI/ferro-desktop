@@ -1,0 +1,108 @@
+namespace desktop;
+
+pub struct StyleWindow {
+    pub cursor: u64,
+    pub stop: u64,
+    pub total: u64,
+    pub count: u64,
+    pub previous: str,
+}
+
+pub fn style_window(offset: u64, length: u64, total: u64) -> StyleWindow {
+    let start: u64 = if offset < total { offset } else { total }
+    let stop: u64 = if length < total-start { start+length } else { total }
+    StyleWindow { cursor:start, stop:stop, total:total, count:0u64, previous:"" }
+}
+
+pub fn accept_style(mut window: StyleWindow, style: str, end: u64) -> bool {
+    if end <= window.cursor || end > window.stop { return false }
+    if window.count == 0u64 || window.previous != style {
+        if window.count == 256u64 { return false }
+        window.count = window.count + 1u64
+        window.previous = style
+    }
+    window.cursor = end
+    true
+}
+
+test "offset beyond content is an empty final page" {
+    let page: StyleWindow = style_window(100u64,4096u64,12u64)
+    assert(page.cursor == 12u64 && page.stop == 12u64)
+}
+
+test "adjacent equal attributes form one run" {
+    let page: StyleWindow = style_window(2u64,6u64,10u64)
+    assert(accept_style(mut page,"",4u64))
+    assert(accept_style(mut page,"",6u64))
+    assert(page.count == 1u64 && page.cursor == 6u64)
+    assert(accept_style(mut page,"bold",8u64))
+    assert(page.count == 2u64 && page.cursor == page.stop && page.cursor < page.total)
+}
+
+test "a full page can extend its final run but cannot consume another style" {
+    let page: StyleWindow = style_window(0u64,300u64,300u64)
+    let i: u64 = 0u64
+    while i < 256u64 {
+        let style: str = if i % 2u64 == 0u64 { "bold" } else { "plain" }
+        assert(accept_style(mut page,style,i+1u64))
+        i = i+1u64
+    }
+    assert(accept_style(mut page,"plain",258u64))
+    assert(!accept_style(mut page,"bold",259u64))
+    assert(page.cursor == 258u64 && page.count == 256u64)
+}
+
+test "nonadvancing and oversized attributes cannot move the cursor" {
+    let page: StyleWindow = style_window(4u64,3u64,6u64)
+    assert(!accept_style(mut page,"bold",4u64))
+    assert(!accept_style(mut page,"bold",7u64))
+    assert(page.cursor == 4u64 && page.count == 0u64)
+}
+
+pub fn style_alignment(code: i64) -> str {
+    if code == 0i64 { return "left" }
+    if code == 1i64 { return "right" }
+    if code == 2i64 { return "center" }
+    if code == 3i64 { return "justified" }
+    if code == 4i64 { return "natural" }
+    ""
+}
+
+pub fn color_component(value: f64) -> str {
+    if value <= 0.0 { return "00" }
+    if value >= 1.0 { return "FF" }
+    let scaled: u64 = (value*255.0 + 0.5).to_u64()
+    let digits: str = "0123456789ABCDEF"
+    let result: str = ""
+    result.push_byte(digits.byte(scaled / 16u64))
+    result.push_byte(digits.byte(scaled % 16u64))
+    result
+}
+
+pub fn style_length(length: u64, last: u64) -> u64 {
+    if length > 1u64 && last >= 55296u64 && last < 56320u64 { return length - 1u64 }
+    length
+}
+
+test "alignment preserves natural text and unknown evidence" {
+    assert(style_alignment(0i64) == "left")
+    assert(style_alignment(1i64) == "right")
+    assert(style_alignment(2i64) == "center")
+    assert(style_alignment(3i64) == "justified")
+    assert(style_alignment(4i64) == "natural")
+    assert(style_alignment(5i64) == "")
+}
+
+test "color components clamp and round to uppercase hex" {
+    assert(color_component(-0.5) == "00")
+    assert(color_component(0.5) == "80")
+    assert(color_component(1.5) == "FF")
+    assert(color_component(0.04) == "0A")
+}
+
+test "a trailing high surrogate stays for the next page when a prefix fits" {
+    assert(style_length(4u64,55358u64) == 3u64)
+    assert(style_length(1u64,55358u64) == 1u64)
+    assert(style_length(2u64,56714u64) == 2u64)
+    assert(style_length(0u64,0u64) == 0u64)
+}

@@ -303,7 +303,7 @@ pub fn help_page(tool: str) -> HelpPage {
     if tool == "desktop_get" {
         return HelpPage {
             path: "get", usage: "ferro-desktop get REF [--property KEY]",
-            options: "--property accepts text (default), title, value, role, states, bounds or url (macOS). On macOS, --timeout-ms covers lookup and the live read (default 5000).",
+            options: "--property accepts text (default), title, value, role, states, bounds, url or text-styles. On macOS, --timeout-ms covers lookup and the live read (default 5000). For text-styles, --offset starts at 0 and --limit defaults to 4096 UTF-16 units (maximum 16384).",
             argv: "[\"ferro-desktop\",\"--session\",\"demo\",\"get\",\"\$REF\",\"--property\",\"role\"]",
             output: "Read data.value. Bounds use global points.",
             effects: "Reads a control through Accessibility. Avoid logging private text.",

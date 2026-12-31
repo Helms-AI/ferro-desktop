@@ -307,7 +307,8 @@ pub fn live_property(refs: References, args: ControlArgs, deadline: u64) -> str 
     let result: str = resolve_target(refs,"get",args.token,mut target)
     if result == "" && !inventory_expired(deadline) {
         if limit_ax_read(target.element,deadline) {
-            result = read_property(target.element,target.role,target.label,args.token,args.value)
+            result = if args.value == "text-styles" { read_styles(target.element,args,deadline) }
+                else { read_property(target.element,target.role,target.label,args.token,args.value) }
             let _ = fd_ax_timeout(target.element,0.0)
         } else { result = reference_error("get","TIMEOUT","Cannot budget the live read") }
     }
@@ -319,7 +320,7 @@ pub fn live_property(refs: References, args: ControlArgs, deadline: u64) -> str 
 }
 
 pub fn control_result(refs: References, command: str, args: ControlArgs) -> str {
-    let invalid: str = property_error(command,args.value,false)
+    let invalid: str = mac_property_error(command,args)
     if invalid != "" { return invalid }
     if command == "get" { return live_property(refs,args,monotonic_ms() + timed_ref_budget(args.timeout)) }
     let token: str = args.token

@@ -203,7 +203,7 @@ class Interop(unittest.TestCase):
             "data": {
                 "os": {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()],
                 "target": {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine()),
-                "version": "0.204.0",
+                "version": "0.205.0",
             },
         }
         self.assertEqual(decode(run_driver("version")), expected)
@@ -287,7 +287,7 @@ class Interop(unittest.TestCase):
             result = packet["result"]
             self.assertEqual(result.get("resultType"), "complete")
             self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"],
-                             {"name": "ferro-desktop", "version": "0.204.0"})
+                             {"name": "ferro-desktop", "version": "0.205.0"})
             if i == 2:
                 self.assertEqual(result["structuredContent"], decode(run_driver("version")))
 
@@ -309,6 +309,32 @@ class Interop(unittest.TestCase):
                                         text=True, timeout=3)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("INVALID_ARGS", result.stdout)
+
+    @unittest.skipUnless(platform.system() == "Darwin", "macOS text styles")
+    def test_style_discovery(self) -> None:
+        tools = json.loads(run_driver("mcp", stdin='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'))["result"]["tools"]
+        get = next(tool for tool in tools if tool["name"] == "desktop_get")
+        self.assertIn("text-styles", get["description"])
+        for option in ("text-styles", "--offset", "--limit", "4096", "16384"):
+            self.assertIn(option, run_driver("get", "--help"))
+
+    @unittest.skipUnless(platform.system() == "Darwin", "macOS text styles")
+    def test_text_style_options(self) -> None:
+        ref = "@sneverhere:e1"
+        for args in (["--property", "text-styles"], ["--limit=16384", "--property=text-styles", "--offset=0"],
+                     ["--offset", "4", "--limit", "1", "--property=text-styles"]):
+            with self.subTest(args=args):
+                reply = subprocess.run([BINARY, "get", ref, *args], capture_output=True, timeout=3)
+                self.assertIn(b"SNAPSHOT_NOT_FOUND", reply.stdout)
+        for args in (["--limit=0"], ["--limit=16385"], ["--offset=-1"], ["--offset=0", "--offset=2"],
+                     ["--limit=1", "--limit=2"], ["--offset=18446744073709551616"]):
+            with self.subTest(args=args):
+                reply = subprocess.run([BINARY, "get", ref, "--property=text-styles", *args],
+                                       capture_output=True, timeout=3)
+                self.assertIn(b"INVALID_ARGS", reply.stdout)
+        for option in ("--offset=0", "--limit=10"):
+            reply = subprocess.run([BINARY, "get", ref, "--property=url", option], capture_output=True, timeout=3)
+            self.assertIn(b"INVALID_ARGS", reply.stdout)
 
     @unittest.skipUnless(platform.system() == "Darwin", "macOS reference deadlines")
     def test_get_deadline_options(self) -> None:
