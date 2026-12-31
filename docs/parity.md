@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed accessibility actions** — Check installed observation and action recovery after all 238 macOS tests passed. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed accessibility actions** — Verify 0.190.0 delivery and recovery on a clean installation. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -244,7 +244,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.189.0 argument handling — Malformed fields, a supplied PID, duplicate stop flags and unsupported action input were rejected without delivery.
 - [x] 0.189.0 focused checks — Ten packed tests, seven launch tests and 53 interoperability and session checks passed. The packed catalog contains exactly `apps` and `computer`.
 - [x] 0.189.0 regression — All 236 macOS tests passed in 340 seconds. Linux and Windows passed in PR CI.
-- [ ] Packed observation — Verify installed capture, lost targets, cross-session defaults, recovery and compact tree output.
+- [x] Installed 0.189.0 observation — All 20 checks passed, including packed capture, application switching, image settings and launch behavior.
+- [ ] Packed observation — Verify lost targets, cross-session defaults, recovery and compact tree output.
 - [x] 0.190.0 packed row actions — Both drivers set a private macOS text field, sent a single click before a missing row and rejected two stale views. The test compared refreshed views and requested, attempted and completed counts.
 - [x] 0.190.0 batch validation — Ferro rejected duplicate keys, malformed later actions, injected PIDs and a 13-action batch.
 - [x] 0.190.0 lost window — A private button hid its window on press. Ferro retained one completed click, stopped the second and rejected replay. Image-only input and malformed batches delivered nothing.
@@ -267,7 +268,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.108.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.108.0) carries 0.189.0 via [#226](https://github.com/Helms-AI/ferro-marketplace/pull/226) and [#227](https://github.com/Helms-AI/ferro-marketplace/pull/227). A clean installation passed runtime and header comparisons.
+- **Marketplace** — [0.108.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.108.0) carries 0.189.0 via [#226](https://github.com/Helms-AI/ferro-marketplace/pull/226) and [#227](https://github.com/Helms-AI/ferro-marketplace/pull/227). A clean installation passed runtime and header comparisons and all 20 installed tests.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged in order after required checks. The newest runtime on main is 0.190.0.
 - **Verification in progress** — [0.190.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52872659062) is in progress. The repeat macOS run passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
