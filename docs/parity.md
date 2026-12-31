@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed view changes** — Compare explicit and implicit change waits, image settings and single-use views. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed view changes** — Verify repaint waits in the full suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -101,7 +101,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Controls and text
 
 - [x] 0.191.0 scroll delivery — Three AppKit and three WebKit runs passed with a test binary that exits on pointer posting. The binary imported neither the event post nor cursor warp function.
-- [ ] Scroll cursor stability — The first 0.191.0 suite detected movement in AppKit. One of three AppKit repeats and one WebKit repeat differed by one point. The cause remains unknown. The standard suite is running again.
+- [ ] Scroll cursor stability — The first 0.191.0 suite detected movement in AppKit. One of three AppKit repeats and one WebKit repeat differed by one point. The cause remains unknown. The second full run detected movement on WebKit. Both scroll tests passed separately afterwards.
 - [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns and the unchanged second full suite passed. The cause remains unknown.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
@@ -260,10 +260,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
 - [x] 0.191.0 focused tests — 14 packed, seven launch and 53 interoperability and session tests passed. The clean clone passed inventory and session checks.
 - [ ] Packed window waits — Three paired runs returned updated bounds. Pinned Cua took 3.33–3.36 seconds and Ferro took 0.68–0.73 seconds. Verify event timing and transient changes.
-- [ ] **Working now · Packed view changes** — Check `wait_for: change`, implicit change waits and stable frames across image settings.
+- [x] 0.192.0 change waits — Both drivers returned the delayed button title before a 3000 ms deadline after one click, with `wait_for: change` or `wait_ms` alone. Changing the requested image from JPEG to PNG on a stable fixture took at least 350 ms as requested.
+- [ ] **Working now · Packed view changes** — Verify explicit and implicit change waits in the full suite and installed package.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
+- [ ] JPEG capture timing — In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -340,6 +342,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.192.0 | Explicit and implicit waits for changes in a packed view. | Transient frames, replay and detailed receipts remain open. |
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
@@ -3764,3 +3767,10 @@ The failed-refresh test initially lost the receipt. The corrected response retai
 The first movement probe found that Ferro kept the old window list. The refreshed list now changes on both drivers. The early-return assertion applies only to Ferro because the pinned driver took the full wait in the first probe. The stable wait, movement and lost-window tests passed together.
 
 [PR #173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged after all five checks passed. In three follow-up runs, pinned Cua returned in 3339, 3363 and 3325 ms. Ferro returned in 726, 728 and 677 ms. Each driver reported the changed bounds. Cua waits on desktop structure events when connected. Ferro polls the inventory. Event timing and transient changes remain open.
+
+
+A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison differed and JPEG capture timed out. Both scroll tests and three JPEG checks then passed in isolation.
+
+## 0.192.0 — Wait for visible changes
+
+[Paired tests](../tests/test_packed_apps.py) delayed a private button title update by 250 ms. Before implementation Ferro waited the entire deadline for an explicit change and rejected a positive wait alone. Both forms now return the changed title before the deadline. Ferro retains one encoded image for the selected view, compares subsequent samples using the same dimensions and quality and releases it on view disposal. Sampling cannot verify every transient frame.
