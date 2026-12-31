@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed window waits** — Check early return when the selected window changes during a wait. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed window waits** — Verify wait regressions and investigate the timing difference on a moving window. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -255,7 +255,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify installed 0.190.0 delivery, stale views and lost-window recovery.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
-- [ ] **Working now · Packed window waits** — Verify early return on a changed window and refresh the correct window inventory.
+- [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
+- [ ] **Working now · Packed window waits** — Verify regression behavior and compare timing. Pinned Cua took 3.25 seconds in one moving-window trial.
 - [ ] Packed MCP `computer` — Compare `wait_for: change`, camera updates, replay and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -3751,3 +3752,5 @@ The failed-refresh test initially lost the receipt. The corrected response retai
 ## 0.191.0 — Packed window waits
 
 [The paired wait test](../tests/test_packed_apps.py) initially passed only with pinned Cua. Both drivers now wait on the previously observed window and refuse excessive waits before delivery. Timings cover the whole round trip. Window changes and camera changes require separate checks.
+
+The first movement probe found that Ferro kept the old window list. The refreshed list now changes on both drivers. The early-return assertion applies only to Ferro because the pinned driver took the full wait in the first probe. The stable wait, movement and lost-window tests passed together.
