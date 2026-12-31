@@ -655,6 +655,34 @@ class Windows(unittest.TestCase):
         for profile in ("--legacy-mcp","--text-only"):
             self.assertEqual(probe(self.binary,[profile]),reference)
 
+    def test_cua_untitled_shell_classes(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        self.fixture.stdin.write(b"shell-classes\n")
+        self.fixture.stdin.flush()
+        control, *shells = json.loads(self.fixture.stdout.readline())
+        self.assertEqual(len(set([control,*shells])),4)
+        self.assertTrue(all([control,*shells]))
+        pid = self.fixture.pid
+        rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps({"pid":pid})))["windows"]
+        listed = {row["window_id"]:row for row in rows if row["pid"] == pid}
+        self.assertIn(control,listed)
+        self.assertEqual(listed[control]["title"],"")
+        for handle in [control,*shells]:
+            owner = wintypes.DWORD()
+            self.user.GetWindowThreadProcessId(wintypes.HWND(handle),ctypes.byref(owner))
+            self.assertEqual(owner.value,pid)
+            self.assertTrue(self.user.IsWindowVisible(wintypes.HWND(handle)))
+            args = {"pid":pid,"window_id":handle,**listed[control]["bounds"]}
+            result = subprocess.run([self.binary,"call","set_window_frame",json.dumps(args)],
+                                    capture_output=True,timeout=8)
+            if handle == control:
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual(json.loads(result.stdout)["effect"],"confirmed")
+            else:
+                self.assertNotIn(handle,listed)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn(b"window_not_found",result.stderr+result.stdout)
+
     def test_cua_untitled_frame(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         pid = self.fixture.pid
@@ -2320,6 +2348,29 @@ if __name__ == "__main__":
                 ui.PostMessageW(wintypes.HWND(dialog),0x10,0,0)
             ui.PostMessageW(owner_hwnd,0x1F,0,0)
 
+        def shell_classes() -> None:
+            # Register process-local classes and show fixture windows without activation.
+            class WindowClass(ctypes.Structure):
+                _fields_ = [("style",wintypes.UINT),("proc",ctypes.c_void_p),
+                            ("class_extra",ctypes.c_int),("window_extra",ctypes.c_int),
+                            ("instance",wintypes.HINSTANCE),("icon",wintypes.HANDLE),
+                            ("cursor",wintypes.HANDLE),("brush",wintypes.HANDLE),
+                            ("menu",wintypes.LPCWSTR),("name",wintypes.LPCWSTR)]
+            module = ctypes.WinDLL("kernel32").GetModuleHandleW
+            module.restype = wintypes.HINSTANCE
+            instance = wintypes.HINSTANCE(module(None))
+            handles: list[int] = []
+            for name in ("WorkerWindow","wOrKeRw","shell_TRAYwnd","SHELL_secondaryTRAYwnd"):
+                spec = WindowClass(proc=ctypes.cast(ui.DefWindowProcW,ctypes.c_void_p),
+                                   instance=instance,name=name)
+                if not ui.RegisterClassW(ctypes.byref(spec)):
+                    break
+                handle = create(0x08000000,name,"",0x90000000,30,30,160,100,None,None,instance,None)
+                if not handle:
+                    break
+                handles.append(handle)
+            print(json.dumps(handles),flush=True)
+
         def change_label() -> None:
             for raw in sys.stdin.buffer:
                 request = raw.strip()
@@ -2327,6 +2378,8 @@ if __name__ == "__main__":
                     root.after(0,arm_clipboard,int(request[-1:]))
                 elif request==b"clipboard-status":
                     root.after(0,report_clipboard)
+                elif request==b"shell-classes":
+                    root.after(0,shell_classes)
                 elif request==b"menu":
                     root.after(0,popup)
                 elif request==b"sheet":
