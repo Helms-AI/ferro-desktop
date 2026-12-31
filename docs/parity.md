@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed accessibility actions** — Investigate the browser budget failure from the [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) regression run and verify installed actions. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed accessibility actions** — Repeat the full macOS suite after four isolated retests passed, then verify installed actions. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -249,7 +249,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.190.0 batch validation — Ferro rejected duplicate keys, malformed later actions, injected PIDs and a 13-action batch.
 - [x] 0.190.0 lost window — A private button hid its window on press. Ferro retained one completed click, stopped the second and rejected replay. Image-only input and malformed batches delivered nothing.
 - [x] 0.190.0 focused tests — All 12 packed, seven launch and 53 session and interoperability tests passed. Clean-clone inventory and session checks passed.
-- [ ] **Working now · Packed accessibility actions** — Investigate the macOS `test_cua_default_budget` failure, verify the complete suite and test installed recovery.
+- [x] 0.190.0 isolated retests — Browser snapshot, JPEG capture and both disclosure tests passed unchanged in 10.6 seconds. The first timeout occurred before the browser budget assertions.
+- [ ] **Working now · Packed accessibility actions** — Verify the full rerun and installed recovery after [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [ ] Packed MCP `computer` — Compare waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
