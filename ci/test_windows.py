@@ -96,6 +96,34 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.pointer,self.pointer_position())
         self.assertEqual(self.foreground,self.user.GetForegroundWindow())
 
+    def test_form_text_styles(self) -> None:
+        scope = ["--app",self.app,"--window-id",self.target()]
+        def ref(control: str) -> str:
+            result = json.loads(self.cli(self.binary,"find",*scope,"--native-id",control,"--first"))
+            token: str = result["data"]["match"]["ref_id"]
+            self.assertTrue(token)
+            return token
+        field = ref("105")
+        args = ["get",field,"--property","text-styles"]
+        page = json.loads(self.cli(self.binary,*args))["data"]["value"]
+        self.assertEqual(page["total_chars"],7)
+        self.assertFalse(page["truncated"])
+        self.assertEqual([(r["start"],r["end"],r["text"]) for r in page["runs"]],[(0,7,"Initial")])
+        part = json.loads(self.cli(self.binary,*args,"--offset=1","--limit","3"))["data"]["value"]
+        self.assertTrue(part["truncated"])
+        self.assertEqual([(r["start"],r["end"],r["text"]) for r in part["runs"]],[(1,4,"nit")])
+        self.assertEqual(json.loads(self.cli(self.binary,*args,"--offset","7"))["data"]["value"],
+                         {"runs":[],"total_chars":7,"truncated":False})
+        for flags,code in [(("--limit=0",),"INVALID_ARGS"),(("--limit","16385"),"INVALID_ARGS"),
+                           (("--timeout-ms=0",),"TIMEOUT"),(("--timeout-ms=86400001",),"INVALID_ARGS")]:
+            failure = subprocess.run([self.binary,*args,*flags],capture_output=True,timeout=10)
+            self.assertNotEqual(failure.returncode,0)
+            self.assertEqual(json.loads(failure.stdout)["error"]["code"],code)
+        unsupported = subprocess.run([self.binary,"get",ref("100"),"--property=text-styles"],
+                                     capture_output=True,timeout=10)
+        self.assertEqual(json.loads(unsupported.stdout)["error"]["code"],"ACTION_NOT_SUPPORTED")
+        self.assertEqual(self.native_text(),"Initial")
+
     def test_form_wait_element(self) -> None:
         scope = ["--app",self.app,"--window-id",self.target()]
         for binary in (self.binary,self.pin):
@@ -1621,6 +1649,10 @@ class Windows(unittest.TestCase):
                     self.assertEqual(data["value" if tool=="get" else "result"],expected)
                 query = json.dumps({"name":"desktop_find","arguments":{**scope,"native_id":"105","first":True}})
                 field = json.loads(call("tools/call",query))["result"]["structuredContent"]["data"]["match"]["ref_id"]
+                query = json.dumps({"name":"desktop_get","arguments":{"ref_id":field,"property":"text-styles"}})
+                style = json.loads(call("tools/call",query))["result"]["structuredContent"]
+                self.assertTrue(style["ok"],style)
+                self.assertEqual(style["data"]["value"]["runs"][0]["text"],"Initial")
                 for bad in ({"ref_id":field},{"ref_id":field,"value":"a\0b"},{"ref_id":field,"value":123}):
                     query = json.dumps({"name":"desktop_set_value","arguments":bad})
                     self.assertEqual(json.loads(call("tools/call",query))["error"]["code"],-32602)
