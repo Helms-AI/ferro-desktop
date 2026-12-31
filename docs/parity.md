@@ -242,7 +242,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.189.0 packed image defaults — Ferro used saved JPEG quality 37, accepted PNG and quality 90 overrides, then returned to the original encoding table. The JPEG header confirmed a 150-pixel width.
 - [x] 0.189.0 argument handling — Malformed fields, a supplied PID, duplicate stop flags and unsupported action input were rejected without delivery.
 - [x] 0.189.0 focused checks — Ten packed tests, seven launch tests and 53 interoperability and session checks passed. The packed catalog contains exactly `apps` and `computer`.
-- [ ] **Working now · Packed computer observation** — Verify full regression, CI, installed capture and recovery. Check lost targets, cross-session defaults and compact tree output.
+- [x] 0.189.0 regression — All 236 macOS tests passed in 340 seconds. Linux and Windows passed in PR CI.
+- [ ] **Working now · Packed computer observation** — Verify final CI, installed capture and recovery. Check lost targets, cross-session defaults and compact tree output.
 - [ ] Packed MCP `computer` — Compare actions, waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -258,7 +259,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.107.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.107.0) carries 0.188.0 via [#224](https://github.com/Helms-AI/ferro-marketplace/pull/224) and [#225](https://github.com/Helms-AI/ferro-marketplace/pull/225). All 17 installed tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged in order after required checks. The newest runtime on main is 0.188.0.
-- **Verification in progress** — [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) is running platform CI and full local regression for 0.189.0.
+- **Verification in progress** — [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) passed the local macOS suite, Linux and Windows. Final CI is running.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
