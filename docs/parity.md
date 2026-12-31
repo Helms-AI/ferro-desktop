@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed window waits** — Compare the wait deadline and oversized input refusal with pinned Cua. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed window waits** — Check early return when the selected window changes during a wait. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -254,7 +254,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.190.0 regression — All 238 macOS tests passed in 307 seconds on the unchanged [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) tree. The cause of the four initial timeouts remains unknown.
 - [ ] Verify installed 0.190.0 delivery, stale views and lost-window recovery.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
-- [ ] **Working now · Packed window waits** — Verify `wait_for: window`, the default wait and rejection above 3000 ms before delivery.
+- [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
+- [ ] **Working now · Packed window waits** — Verify early return on a changed window and refresh the correct window inventory.
 - [ ] Packed MCP `computer` — Compare `wait_for: change`, camera updates, replay and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -334,6 +335,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
@@ -3744,3 +3746,8 @@ Ferro-only checks read JPEG dimensions and compared quantization tables across s
 The failed-refresh test initially lost the receipt. The corrected response retained the count after the button hid its own window. A second click never reached another window. All three targeted action tests passed.
 
 [PR #172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged after all five checks passed. Four of 238 macOS cases timed out during browser snapshot, JPEG capture and CLI and MCP disclosure checks. All four passed unchanged in isolation. The complete rerun passed all 238 cases with unchanged deadlines.
+
+
+## 0.191.0 — Packed window waits
+
+[The paired wait test](../tests/test_packed_apps.py) initially passed only with pinned Cua. Both drivers now wait on the previously observed window and refuse excessive waits before delivery. Timings cover the whole round trip. Window changes and camera changes require separate checks.
