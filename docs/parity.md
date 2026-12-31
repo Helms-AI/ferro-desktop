@@ -11,7 +11,7 @@
 **Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
 > [!IMPORTANT]
-> **Working now · Link read timing** — Verify that macOS stops after a late window or identity response. The first WebKit snapshot is awaiting package verification.
+> **Working now · Link read timing** — Verify that macOS stops after a late window or identity response. [PR #204](https://github.com/Helms-AI/ferro-desktop/pull/204) is in CI. The first WebKit snapshot is awaiting package verification.
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -394,7 +394,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.200.0 · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
 - [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
 - [x] 0.201.0 · File, inline, JPEG and multi-client capture passed in the full run.
-- [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests. Installed 0.204.0 failed again on rerun. The installed 0.205.0 session and saved-image checks failed initially and passed unchanged on rerun.
+- [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests. Installed 0.204.0 failed again on rerun. The installed 0.205.0 session and saved-image checks failed initially and passed unchanged on rerun. Installed 0.219.0 passed ten independent connections with three private fixture captures each. Each batch took 408–532 ms including process startup. The earlier intermittent delay is still unexplained.
 - [x] Installed 0.201.0 · Packed shorthand parsing and delivery, image defaults, progress, session image limits and text-only file output passed.
 - [ ] Installed 0.201.0 window capture — Both CLI file destination and legacy MCP default tree capture refused the fixture window. Both passed three unchanged reruns each. Check ownership and capture timing. Concurrent window capture also failed on the installed 0.204.0 rerun.
 - [x] Installed 0.203.0 · 65 of 74 passed in the first run. All nine failures passed unchanged in the isolated rerun. Full-run timing remains open.
