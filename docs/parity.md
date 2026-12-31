@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed progress notifications** — Verify [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) in CI and a clean install. The local suite passed 246 of 247 checks. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed text expectations** — Compare fresh accessibility reads, delayed text, missing text and refusal before input. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -270,12 +270,13 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.193.0 lost view and modern MCP — Ferro retained completed steps when refresh failed. The modern stop response contains both server information and the receipt under one metadata key.
 - [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
 - [x] 0.193.0 receipt regression — The new receipt cases passed in the full suite. The separate JPEG case timed out.
-- [ ] Verify installed receipts for standard and modern MCP.
+- [x] Installed 0.193.0 receipts — All 28 packed and launch checks passed, including standard and modern MCP.
 - [x] 0.194.0 progress tokens — Both drivers echoed a quoted Unicode string and a negative integer. Failed first lookups emitted a failure event. No event was emitted for a skipped step, stale request, fractional token or absent token.
 - [x] 0.194.0 progress order — Both drivers sent steps 1 and 2 with integer token zero before the final two-action receipt. The fixture received exactly one click. Ferro rejected duplicate progress tokens.
 - [x] 0.194.0 focused checks — 21 packed tests, seven launch tests and 53 session and interoperability checks passed. A clean clone passed inventory and session checks.
 - [x] 0.194.0 regression — The packed progress cases passed in the full macOS run. Only the five-second window JPEG deadline failed (246 of 247 passed).
-- [ ] **Working now · Packed progress notifications** — Verify installed notifications and CI.
+- [ ] Verify installed 0.194.0 progress notifications.
+- [ ] **Working now · Packed text expectations** — Match a single tree row, wait for changes and stop later actions when text is missing.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
