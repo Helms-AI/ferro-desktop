@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed image defaults** — Verify [#180](https://github.com/Helms-AI/ferro-desktop/pull/180) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
+> **Working now · MCP window capture deadline** — Verify simultaneous clients, helper opt-out and JPEG delivery under the same five-second deadline. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -296,7 +296,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.197.0 full macOS regression — All 251 tests passed in 385 seconds, including the window JPEG deadline and the packed repaint case.
 - [x] Installed 0.197.0 from marketplace 0.116.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [x] Installed 0.197.0 concurrent CLI — The CLI read between MCP requests returned the right window and removed its temporary directory.
-- [ ] Window capture deadline — The installed suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. Retest opt-out after the wrapper finishes starting and repaint with the corrected sRGB fixture. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] **Working now · MCP window capture deadline** — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG succeeded, then the default MCP JPEG request timed out. Retest opt-out after the wrapper finishes starting and repaint with the corrected sRGB fixture. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
@@ -305,7 +305,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.198.0 packed image defaults — Paired macOS checks verified JPEG and PNG signatures, 150 and 175 pixel widths, distinct quality 37 and 91 quantization tables and one-call overrides.
 - [x] 0.198.0 settings isolation — Both drivers kept the original settings after another client changed them, including after stop and reselection. A fresh connection picked up the new format and quality.
 - [x] 0.198.0 focused checks — 24 packed, seven launch, 53 session and interoperability, two clean-clone checks and Windows object compilation passed.
-- [ ] **Working now · Packed image defaults** — Check CI, full regression and installation.
+- [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
+- [ ] Verify installed 0.198.0 packed image defaults and overrides.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
