@@ -14,3 +14,11 @@ pub fn style_page(token: str, page: StyleWindow, runs: str) -> str {
     let value: str = "{\"runs\":[${runs}],\"total_chars\":${total},\"truncated\":${truncated}}"
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"get\",\"data\":{\"property\":\"text-styles\",\"ref\":\"${token}\",\"value\":${value}}}"
 }
+
+// An empty page cannot establish progress after the deadline.
+pub fn style_has_progress(response: str) -> bool {
+    if member(response,"ok") != "true" { return false }
+    let value: str = member(member(response,"data"),"value")
+    let runs: str = member(value,"runs")
+    member(value,"truncated") == "true" && runs.len() > 2u64
+}

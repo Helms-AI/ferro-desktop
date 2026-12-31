@@ -373,6 +373,11 @@ next offset. The CLI accepts 1 to 16,384 units per page and returns at most
 256 runs. In MCP, `desktop_get` with `property="text-styles"` reads the
 first page. Controls without formatting return `ACTION_NOT_SUPPORTED`.
 
+On Linux and Windows, a timeout after at least one completed run returns
+the completed prefix with `truncated` set. Resume at its last end offset.
+A timeout before the first run fails. If the control disappears during
+the read, refresh the snapshot before retrying.
+
 On macOS, `get REF` returns readable text. A blank text field falls
 back to its accessible name, or null if it has no name. Use
 `get REF --property value` to verify the exact contents after editing,

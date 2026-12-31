@@ -193,6 +193,7 @@ pub fn win_resolve(session: str, command: str, args: ControlArgs, headed: bool, 
         let result: str = win_attempt_until(session,command,args,headed,start+duration,mut refs)
         let elapsed: u64 = monotonic_ms()-start
         if elapsed >= duration && member(member(result,"error"),"code") != quoted("SNAPSHOT_NOT_FOUND") {
+            if styles && style_has_progress(result) { return result }
             return inventory_deadline_error(command,duration,elapsed)
         }
         return result

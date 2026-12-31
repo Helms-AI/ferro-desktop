@@ -47,6 +47,7 @@ GHashTable *__wrap_atspi_text_get_attribute_run(AtspiText *text, int offset, int
             return NULL;
         }
         if (offset == 5 && strcmp(mode, "unavailable") == 0) return NULL;
+        if (offset == 5 && strcmp(mode, "late-success") == 0) expired = 1;
     }
     return __real_atspi_text_get_attribute_run(text, offset, defaults, start, end, error);
 }

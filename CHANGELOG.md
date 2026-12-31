@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.208.0
+
+- Preserve completed Windows and Linux text formatting runs when a later
+  read times out. Return the native failure if the element disappears or
+  its formatting becomes unavailable.
+
 ## 0.207.0
 
 - Read Windows UI Automation formatting through `get --property text-styles`

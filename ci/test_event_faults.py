@@ -51,14 +51,14 @@ class InterruptedEvents(unittest.TestCase):
                                         timeout=8)
         token = json.loads(found)["data"]["match"]["ref_id"]
         args = [self.driver,"get",token,"--property","text-styles","--timeout-ms","5000"]
-        for mode in ("early","late","unavailable"):
+        for mode in ("early","late","late-success","unavailable"):
             with self.subTest(mode=mode):
                 result = subprocess.run(args,capture_output=True,text=True,timeout=8,
                                         env={**os.environ,"FIXTURE_STYLE_ERROR":mode})
                 self.assertIn("style offset 0",result.stderr)
                 self.assertEqual("style offset 5" in result.stderr,mode!="early")
                 reply = json.loads(result.stdout)
-                if mode == "late":
+                if mode in ("late","late-success"):
                     self.assertEqual(result.returncode,0,reply)
                     page = reply["data"]["value"]
                     self.assertTrue(page["truncated"])
