@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed action receipts** — Verify [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
+> **Working now · Window capture deadline** — Compare native capture paths after reproducing a five-second timeout on a private window. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -264,17 +264,18 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed 0.191.0 — All 24 tests passed. They include stable window deadlines, changed bounds, click delivery, recovery and launch behavior.
 - [x] 0.192.0 focused checks — 16 packed tests, seven launch tests, 53 session and interoperability tests, clean-clone inventory and session checks and the Windows object build passed.
 - [x] 0.192.0 change regression — Both wait forms passed in the full suite. Four isolated scroll reruns passed. Cursor movement was also observed during both two-second intervals without a driver. The original cause remains unresolved.
-- [ ] Verify explicit and implicit change waits in the installed package.
+- [x] Installed 0.192.0 — All 26 tests passed, including explicit and implicit repaint waits.
 - [x] 0.193.0 action receipts — Paired macOS tests verified view and window identity, action names, per-step timing, success, unattempted counts, stop and stale requests. The fixture text and button title stayed out of the timeline.
 - [x] 0.193.0 wait receipts — Both drivers recorded movement timing and sampled repaint history. A refused 3001 ms wait invalidated the view. A replay sent no click.
 - [x] 0.193.0 lost view and modern MCP — Ferro retained completed steps when refresh failed. The modern stop response contains both server information and the receipt under one metadata key.
 - [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
-- [ ] **Working now · Packed action receipts** — Run full regression and installed checks for standard and modern MCP.
+- [x] 0.193.0 receipt regression — The new receipt cases passed in the full suite. The separate JPEG case timed out.
+- [ ] Verify installed receipts for standard and modern MCP.
 - [ ] Compare cancellation during dispatch, missing receipts, progress notifications and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
-- [ ] JPEG capture timing — In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] **Working now · Window capture deadline** — A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
