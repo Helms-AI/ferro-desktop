@@ -396,8 +396,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.127.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.127.0) carries 0.208.0 via [#266](https://github.com/Helms-AI/ferro-marketplace/pull/266) and [#267](https://github.com/Helms-AI/ferro-marketplace/pull/267). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#190](https://github.com/Helms-AI/ferro-desktop/pull/190) merged in order after required checks. The newest runtime on main is 0.208.0.
-- **Verification in progress** — [0.208.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52929559838) passed. [PR #191](https://github.com/Helms-AI/ferro-desktop/pull/191) and macOS regression checks are running.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#191](https://github.com/Helms-AI/ferro-desktop/pull/191) merged in order after required checks. The newest runtime on main is 0.209.0.
+- **Verification in progress** — [0.209.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52931795547) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4152,3 +4152,5 @@ Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reporte
 [Windows regression run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52929985675/job/163870290412) reproduced both failures. The same process returned a titled window but omitted its untitled peer. An exact frame request also failed. The fix checks visibility, ownership, class, styles and bounds. The Windows object built locally. [Hosted verification](https://github.com/Helms-AI/ferro-desktop/actions/runs/52930716618) passed on Windows and Linux.
 
 [Windows job](https://github.com/Helms-AI/ferro-desktop/actions/runs/52930716618/job/163872726775) passed 71 tests in 180.824 seconds. Both new tests passed against an isolated fixture. The shell class denylist still needs a direct fixture check.
+
+[PR #191](https://github.com/Helms-AI/ferro-desktop/pull/191) merged after all five checks passed. Both Windows regression tests passed.
