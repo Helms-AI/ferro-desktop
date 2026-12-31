@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit field edits under load** — Verify edits and focus together on the rebuilt CLI and MCP server. [Current checks](#window-accessibility)
+> **Working now · WebKit field edits under load** — Check the rebuilt CLI and MCP server in the full macOS regression suite. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -48,8 +48,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
 - [x] 0.202.0 candidate · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
 - [x] 0.202.0 candidate · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
+- [x] 0.202.0 candidate · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
 - [ ] **Working now · WebKit field edits under load** — The 0.201.0 standard-input write was delivered but unverified. All 16 isolated diagnostic edits verified on the first read. Check the full suite under load.
-- [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran.
+- [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. The focused 0.202.0 run passed.
 - [ ] WebKit tree budget — Investigate the error in the 0.201.0 default-budget test for `get_window_state`.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
@@ -418,7 +419,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
-| 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases passed. Broader verification pending. |
+| 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases, six WebKit tests and delegated focus passed. Full run pending. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
 | 0.199.0 | Concurrent macOS MCP window images. | Installed concurrent clients passed. One CLI saved-size capture failed. |
@@ -3982,3 +3983,5 @@ A 0.201.0 search trial failed before delivery because Ferro could not confirm th
 The candidate retries only a temporary enabled-state read after repeating window, role, subrole and label checks under the same lease. This does not resolve the separate failure to verify a delivered write.
 
 Four instrumented runs verified 12 standard-input edits and four literal arguments on the first read in 1–9 ms. The original failure did not recur. A separate fixture exposed an early stop when the value first appeared at 320 ms. The old loop exhausted its 25 reads within a 500 ms budget. Spacing later reads fixed that case. A 600,000 ms budget then exposed excessive waits between reads. Capping the delay at 50 ms fixed the second case. All nine edit cases and the unverified-write test passed. Five delegated focus subprocesses exceeded five seconds in the combined run.
+
+The rebuilt CLI and MCP tests passed all six WebKit cases in 20.29 seconds. Delegated focus passed unchanged in 20.32 seconds. The offline checks passed, including the embedded library, 53 interoperability and session tests, ABI checks and the Windows object build. At 23:41 EST on December 30 the upstream heads were unchanged at agent-desktop `8b256fa` and Cua `80ddf2c`.
