@@ -5,6 +5,7 @@ namespace desktop;
 pub struct PackedReceipt {
     pub start: u64,
     pub requested: u64,
+    pub progress: str,
     pub attempted: u64,
     pub completed: u64,
     pub note: str,
@@ -18,7 +19,7 @@ pub struct PackedReceipt {
 }
 
 pub fn new_receipt(count: u64) -> PackedReceipt {
-    PackedReceipt { start:monotonic_ms(),requested:count,attempted:0u64,completed:0u64,
+    PackedReceipt { start:monotonic_ms(),requested:count,progress:"",attempted:0u64,completed:0u64,
         note:"",steps:"",failed:false,change:"null",previous:0i64,samples:0u64,frame:"",ended:false }
 }
 
@@ -29,6 +30,18 @@ pub fn record_window_change(mut report: PackedReceipt) {
     }
 }
 
+// Only echo a validated JSON scalar. Keep the original quoted string so
+// embedded line breaks and quotes cannot split the notification stream.
+pub fn packed_progress_token(raw: str) -> str {
+    if raw == "" { return "" }
+    if raw.byte(0u64) == 34u8 || raw == "0" { return raw }
+    let negative: bool = raw.byte(0u64) == 45u8
+    let magnitude: str = if negative { fragment(raw,1u64,raw.len()) } else { raw }
+    let number: u64 = sdk_decimal(magnitude)
+    if number == 0u64 || (negative && number > 9223372036854775808u64) { return "" }
+    raw
+}
+
 pub fn record_packed_step(mut report: PackedReceipt, name: str, started: u64, success: bool) {
     let start: u64 = started-report.start
     let end: u64 = monotonic_ms()-report.start
@@ -37,6 +50,14 @@ pub fn record_packed_step(mut report: PackedReceipt, name: str, started: u64, su
     report.steps.push("{\"action\":\"${name}\",\"start_ms\":${start},\"end_ms\":${end},\"ok\":${ok}}")
     report.attempted = report.attempted+1u64
     if success { report.completed = report.completed+1u64 }
+    let token: str = report.progress
+    if token != "" {
+        let step: u64 = report.attempted
+        let total: u64 = report.requested
+        let message: str = if success { "Step returned OK" } else { "Step failed" }
+        let params: str = "{\"progressToken\":${token},\"progress\":${step},\"total\":${total},\"message\":\"${message}\"}"
+        std.sys.Stdio.write_out("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":${params}}\n")
+    }
 }
 
 pub fn packed_history(report: PackedReceipt) -> str {

@@ -24,6 +24,7 @@ PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 
 def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
              applications_home: Path | None = None,
+             tokens: Mapping[int,str | int | float] | None = None,
              elapsed: dict[int,float] | None = None,
              turns: Sequence[Turn] | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
@@ -57,19 +58,37 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
                 with selectors.DefaultSelector() as selector:
                     selector.register(proc.stdout, selectors.EVENT_READ)
                     for frame in frames:
+                        request = json.loads(frame)
+                        if tokens and request.get("id") in tokens:
+                            request["params"]["_meta"] = {"progressToken":tokens[request["id"]]}
+                            frame = json.dumps(request)
                         started = time.monotonic()
                         proc.stdin.write(frame+"\n")
                         proc.stdin.flush()
-                        if "id" not in json.loads(frame):
+                        if "id" not in request:
                             continue
-                        if not selector.select(12):
-                            raise AssertionError("packed MCP response timed out")
-                        line = proc.stdout.readline()
-                        if not line:
-                            raise AssertionError(f"{binary.name} rejected packed MCP")
-                        if elapsed is not None:
-                            elapsed[json.loads(frame)["id"]] = time.monotonic()-started
-                        responses.append(line)
+                        # A single read may contain both progress and the final reply.
+                        pending = bytearray()
+                        while True:
+                            if b"\n" not in pending:
+                                remaining = started+12-time.monotonic()
+                                if remaining<=0 or not selector.select(remaining):
+                                    raise AssertionError("packed MCP response timed out")
+                                chunk = os.read(proc.stdout.fileno(),65536)
+                                if not chunk:
+                                    raise AssertionError(f"{binary.name} rejected packed MCP")
+                                pending.extend(chunk)
+                                continue
+                            line,_,pending = pending.partition(b"\n")
+                            responses.append(line.decode()+"\n")
+                            reply = json.loads(line)
+                            if reply.get("method")=="notifications/progress":
+                                continue
+                            if reply.get("id")!=request["id"] or pending:
+                                raise AssertionError("Unexpected packed response order")
+                            if elapsed is not None:
+                                elapsed[request["id"]] = time.monotonic()-started
+                            break
                 proc.stdin.close()
                 proc.wait(timeout=6)
                 return responses
@@ -368,6 +387,70 @@ class PackedApps(unittest.TestCase):
             self.assertTrue(selector.select(3))
             self.assertIn("active=false",app.stdout.readline())
             self.assertFalse(selector.select(0.2))
+
+    def test_ambiguous_progress_token(self) -> None:
+        frame = ('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"computer",'
+                 '"_meta":{"progressToken":"one","progressToken":2},"arguments":{"stop":true}}}')
+        raw = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input=frame+"\n",text=True,timeout=6)
+        self.assertEqual(json.loads(raw)["error"]["code"],-32602)
+
+    def test_multiple_progress(self) -> None:
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(build_fixture("FerroSteps"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift"),"--textfield")
+                self.addCleanup(app.close)
+                with selectors.DefaultSelector() as selector:
+                    selector.register(app.stdout,selectors.EVENT_READ)
+                    self.assertTrue(selector.select(5))
+                    self.assertEqual(app.stdout.readline().strip(),"ready")
+                    steps: list[RowAction] = [{"set":{"row":2,"value":"Private fixture"}},{"click":{"row":1}}]
+                    turns: list[Turn] = [("apps",{"select":app.pid}),("computer",{}),
+                        ("computer",{"view":1,"actions":steps}),("computer",{"stop":True})]
+                    rows = [json.loads(line) for line in exchange(driver,app.pid,turns=turns,tokens={12:0})]
+                    reply = next(i for i,row in enumerate(rows) if row.get("id")==12)
+                    self.assertEqual(rows[reply]["result"]["_meta"]["ai.cua/live"]["completed"],2)
+                    for i in (1,2):
+                        event = rows[reply-3+i]
+                        self.assertEqual(event,{"jsonrpc":"2.0","method":"notifications/progress","params":{
+                            "progressToken":0,"progress":i,"total":2,"message":"Step returned OK"}})
+                    self.assertTrue(selector.select(3))
+                    self.assertIn("1 Select",app.stdout.readline())
+                    self.assertFalse(selector.select(0.2))
+
+    def test_action_progress(self) -> None:
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(build_fixture("FerroProgress"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift"))
+                self.addCleanup(app.close)
+                with selectors.DefaultSelector() as selector:
+                    selector.register(app.stdout,selectors.EVENT_READ)
+                    self.assertTrue(selector.select(5))
+                    self.assertEqual(app.stdout.readline().strip(),"ready")
+                    click: RowAction = {"click":{"row":1}}
+                    missing: RowAction = {"click":{"row":9999}}
+                    turns: list[Turn] = [
+                        ("apps",{"select":app.pid}),("computer",{}),
+                        ("computer",{"view":1,"actions":[click,missing]}),
+                        ("computer",{"view":1,"actions":[click]}),
+                        ("computer",{"view":3,"actions":[missing]}),
+                        ("computer",{"view":4,"actions":[missing]}),
+                        ("computer",{"view":5,"actions":[missing]}),
+                        ("computer",{"stop":True})]
+                    label = 'step "café"\n'
+                    tokens: dict[int,str | int | float] = {11:1,12:label,13:"stale",14:-12,15:1.5}
+                    rows = [json.loads(line) for line in exchange(driver,app.pid,turns=turns,tokens=tokens)]
+                    events = [(row["params"],rows[i+1]["id"]) for i,row in enumerate(rows)
+                              if row.get("method")=="notifications/progress"]
+                    self.assertEqual(events,[
+                        ({"progressToken":label,"progress":1,"total":2,"message":"Step returned OK"},12),
+                        ({"progressToken":-12,"progress":1,"total":1,"message":"Step failed"},14)])
+                    self.assertTrue(selector.select(2))
+                    self.assertIn("1 Select",app.stdout.readline())
+                    self.assertFalse(selector.select(0.2))
 
     def test_modern_receipt(self) -> None:
         meta = {"io.modelcontextprotocol/protocolVersion":"2026-07-28"}
