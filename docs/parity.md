@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Launch restrictions** — Check protected app and remote-debugging refusals before launch, then verify that selection survives. [Current checks](#interfaces-and-runtime)
+> **Working now · Launch restrictions** — Verify [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) in the final CI check and the installed runtime. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -229,7 +229,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.188.0 launch guard — Both [protected host IDs](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L36-L39) were refused by uppercase ID, resolved display name and absolute path in the private probe.
 - [x] 0.188.0 switch validation — Mixed-case remote-debugging pipe and port switches in a name or path were rejected before the launch recorder. An ordinary control reached the recorder.
 - [x] 0.188.0 selection recovery — Pinned Cua and Ferro refused both [debugging switches](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) and kept the original fixture selected on the same connection.
-- [ ] **Working now · Launch restrictions** — Verify the combined launch and packed app suites, platform CI and installed runtime.
+- [x] 0.188.0 focused checks — All seven launch and seven packed app tests passed. The isolated inventory and session checks passed.
+- [x] 0.188.0 regression — All 233 local macOS tests passed in 313 seconds, including WebKit scroll. Linux and Windows passed in PR CI.
+- [ ] **Working now · Launch restrictions** — Finish CI and compare installed refusal and selection behavior.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
 - [ ] Packed MCP `computer` — Compare window selection, actions, waits, stop and replay.
@@ -246,8 +248,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.105.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.105.0) carries 0.186.0 via [#220](https://github.com/Helms-AI/ferro-marketplace/pull/220) and [#221](https://github.com/Helms-AI/ferro-marketplace/pull/221). The installed headers and runtimes matched. Eight settings and session checks, six packed app tests and the delayed first-window comparison passed.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#169](https://github.com/Helms-AI/ferro-desktop/pull/169) merged in order after required checks. The newest runtime on main is 0.187.0.
-- **Verification in progress** — [0.187.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52865500368) is running. The unchanged second local run passed all 232 tests in 278 seconds.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged in order after required checks. The newest runtime on main is 0.188.0.
+- **Verification in progress** — [0.188.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52867108319) and 0.187.0 marketplace publication are in progress. All 233 local tests passed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3681,7 +3683,7 @@ Pinned Cua resolves an absolute app bundle path before looking up bundle IDs and
 
 The fixture name is outside the pinned installed-app search roots. Cua reported it as uninstalled and Ferro refused the ambiguous name. Neither changed selection. A different-path third instance was tested only with Ferro. The embedded API still rejects multiple matches.
 
-[PR #168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged after all five checks passed. The 232-test macOS regression passed. Installed duplicate-instance verification is pending.
+[PR #168](https://github.com/Helms-AI/ferro-desktop/pull/168) merged after all five checks passed. The 232-test macOS regression passed. Marketplace 0.105.0 subsequently passed duplicate-instance verification.
 
 ## 0.187.0 — Localized app launch
 
@@ -3698,3 +3700,5 @@ The fixture name is outside the pinned installed-app search roots. Cua reported 
 The second full 0.187.0 run passed all 232 tests unchanged in 278 seconds. The original WebKit cursor discrepancy remains under controls and text.
 
 [The selection test](../tests/test_packed_apps.py) compared both switch spellings on the same private app. Version 0.187.0 reported an ordinary name miss. Pinned Cua and 0.188.0 both reported a debugging refusal and still listed the original selected PID on the next request.
+
+[PR #170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged after all five checks passed. All 233 macOS tests passed. The packed computer observation contract is next.
