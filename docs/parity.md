@@ -11,7 +11,7 @@
 **Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
 > [!IMPORTANT]
-> **Working now · WebKit checkbox discovery** — Check [#203](https://github.com/Helms-AI/ferro-desktop/pull/203) in CI and verify the first snapshot in the 0.220.0 package.
+> **Working now · WebKit checkbox discovery** — [PR #203](https://github.com/Helms-AI/ferro-desktop/pull/203) passed five checks. Verify the first snapshot in the 0.220.0 package.
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -61,7 +61,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
 - [x] 0.202.0 · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
 - [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
-- [ ] **Working now · WebKit checkbox discovery** — On installed 0.218.0, ten cold launches all needed a second snapshot to find “Include archived” (209–257 ms total). The first tree reported a complete result with zero references. The [regression test](../tests/test_browser.py) now requires the checkbox in the first request. Ten fresh 0.220.0 candidate launches passed, including CLI and MCP state checks, selection and clearing. Verify the packaged runtime.
+- [ ] **Working now · WebKit checkbox discovery** — On installed 0.218.0, ten cold launches all needed a second snapshot to find “Include archived” (209–257 ms total). The first tree reported a complete result with zero references. The [regression test](../tests/test_browser.py) now requires the checkbox in the first request. Ten fresh 0.220.0 launches passed, including CLI and MCP state checks, selection and clearing. Verify the packaged runtime.
 - [x] 0.203.0 · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
 - [x] 0.203.0 · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
 - [x] 0.203.0 · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
@@ -453,7 +453,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.137.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.137.0) carries 0.218.0 via [#289](https://github.com/Helms-AI/ferro-marketplace/pull/289) and [#290](https://github.com/Helms-AI/ferro-marketplace/pull/290). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#202](https://github.com/Helms-AI/ferro-desktop/pull/202) merged in order after required checks. The newest runtime on main is 0.219.0.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#203](https://github.com/Helms-AI/ferro-desktop/pull/203) merged in order after required checks. The newest runtime on main is 0.220.0.
 - **Verification in progress** — [0.218.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52960713339) passed. A clean Codex install exposed 65 default tools and passed three preparation and two native Chrome checks. [Desktop #202](https://github.com/Helms-AI/ferro-desktop/pull/202) passed five checks and merged. [0.219.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52962545751) is underway.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
@@ -535,7 +535,7 @@ published archives separately from development results.
 | [0.217.0](https://github.com/Helms-AI/ferro-desktop/pull/200) | Limit visibility reads to plausible Chrome tabs. | 15 binding tests and three pairs of headless checks passed. |
 | [0.218.0](https://github.com/Helms-AI/ferro-desktop/pull/201) | Reject incomplete visibility evidence before returning snapshots. | Three reproductions failed before the fix. All 16 binding, seven snapshot and two headless Chrome checks passed afterward. Three preparation and two native macOS browser checks also passed. |
 | [0.219.0](https://github.com/Helms-AI/ferro-desktop/pull/202) | Join browser accessibility snapshots with main-document viewport bounds. | The simulated pipe and native Chrome cases failed before the fix. Both passed after it. All 31 targeted checks passed locally. |
-| [0.220.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/203) | Recheck one empty top-level macOS group within the snapshot deadline. | Ten cold first reads passed. Of 17 related checks, 16 passed together and the remaining field check passed in isolation. The final 12-case run passed including that check. |
+| [0.220.0](https://github.com/Helms-AI/ferro-desktop/pull/203) | Recheck one empty top-level macOS group within the snapshot deadline. | Ten cold first reads passed. Of 17 related checks, 16 passed together and the remaining field check passed in isolation. The final 12-case run passed including that check. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
