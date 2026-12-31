@@ -316,8 +316,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.116.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.116.0) carries 0.197.0 via [#243](https://github.com/Helms-AI/ferro-marketplace/pull/243) and [#244](https://github.com/Helms-AI/ferro-marketplace/pull/244). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#179](https://github.com/Helms-AI/ferro-desktop/pull/179) merged in order after required checks. The newest runtime on main is 0.197.0.
-- **Verification in progress** — Installed 0.197.0 window capture checks and [0.198.0 connection settings](https://github.com/Helms-AI/ferro-desktop/pull/180).
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged in order after required checks. The newest runtime on main is 0.198.0.
+- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) and the full macOS suite are running. The local JPEG case failed.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3883,3 +3883,5 @@ A second client changed the saved format from JPEG to PNG and quality from 37 to
 ### Repaint fixture evidence
 
 The initial installed comparison missed progress events on pinned Cua and reported an extra frame on Ferro. One repeat also changed JPEG scan data. A borderless test with a system-selected color space reproduced the extra frame four times. A sampled still interval changed 9,626 pixels by a single color level. The sRGB fixture changed only two output pixels in the 170-pixel-wide PNG sample. The JPEG scan and still-frame assertions were unchanged. Four paired 0.198.0 comparisons and three paired installed 0.196.0 comparisons passed. The installed progress case passed on repeat.
+
+[PR #180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged after all five checks passed. The new connection default case passed in the full macOS run.
