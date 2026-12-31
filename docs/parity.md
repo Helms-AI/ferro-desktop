@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Linux text styles** — Read mixed GTK formatting over AT-SPI and verify Unicode pagination. [Current checks](#controls-and-text)
+> **Working now · Linux text styles** — Verify [#188](https://github.com/Helms-AI/ferro-desktop/pull/188) on hosted Linux and check the installed package. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -130,7 +130,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.205.0 candidate · Native attribute tests covered empty text, plain text, missing counts, permission denial, stale references, timeouts, wrong types and oversized responses. The URL regression passed alongside these checks.
 - [x] Linux GTK · AT-SPI returned plain and bold runs for eight Unicode characters. A three-character page starting at the emoji crossed the style boundary. An offset past the end returned an empty final page.
 - [x] 0.206.0 candidate · Linux GTK reported 14 pt, `#1234AB`, italic, underline and strikethrough. MCP matched the full CLI page. A field changed to password mode returned `STALE_REF` without its contents. Zero and excessive limits, zero timeout and a timeout above 24 hours were checked.
-- [ ] **Working now · Linux text styles** — The 0.205.0 Linux runtime rejected `get --property text-styles` with `INVALID_ARGS` on a live GTK field. Check missing attributes and run the Linux regression suite. Windows reads remain open. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [x] Linux GTK · An empty field returned zero characters and no runs. A button without a text interface returned `ACTION_NOT_SUPPORTED`. The existing snapshot still read the field after that error.
+- [ ] **Working now · Linux text styles** — The 0.205.0 Linux runtime rejected `get --property text-styles` with `INVALID_ARGS` on a live GTK field. Verify [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) on hosted Linux and check the installed package. Windows reads remain open. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
@@ -445,7 +446,7 @@ published archives separately from development results.
 | 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Four of 258 macOS tests failed initially and passed unchanged on rerun. |
 | [0.204.0](https://github.com/Helms-AI/ferro-desktop/pull/186) | Read macOS link destinations and share a deadline across lookup and the live read. | Live macOS and delayed response tests passed. Windows and Linux passed. The full macOS run passed 242 of 261 tests. Sixteen of 19 passed on rerun. Late enablement, set-value feedback and AppKit scrolling still failed. |
 | [0.205.0](https://github.com/Helms-AI/ferro-desktop/pull/187) | Read macOS formatted text with CLI pagination and MCP first-page support. | Native fixture, error tests and all five PR checks passed. |
-| 0.206.0 candidate | Read Linux formatting in Unicode code points. | Four focused GTK tests passed. Full suite in progress. |
+| 0.206.0 candidate | Read Linux formatting in Unicode code points. | 92 Linux tests passed and 21 skipped. Three window checks and two fault tests passed. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4078,3 +4079,7 @@ The instrumented tests for text styles and link destinations passed together in 
 [PR #187](https://github.com/Helms-AI/ferro-desktop/pull/187) starts from the merge of #186. The local checks passed for all 57 protocol and session tests, inventory, help, ABI, notification, MCP and Windows object builds. The clean checkout also passed discovery and direct session verification.
 
 [PR #187](https://github.com/Helms-AI/ferro-desktop/pull/187) merged after all five checks passed. Native reads on Windows and Linux remain open.
+
+## 0.206.0 — Linux text styles
+
+[PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) adds AT-SPI formatting. The GTK fixture reproduced an unknown property, a missing color and an excessive timeout accepted by the CLI. All three checks passed after the fixes. The isolated suite passed 92 of 113 tests with 21 skips. Three window tests and two event fault checks also passed. An expanded focused run verified the empty field and unsupported button. Hosted checks are pending.
