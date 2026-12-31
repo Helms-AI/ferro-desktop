@@ -881,6 +881,14 @@ delivery and stops when a control becomes unavailable. Check the receipt
 and refreshed view before retrying. A sent click can have an effect even
 if the next image fails.
 
+Use `{"view":3,"actions":[{"expect":"Saved"}]}` to wait for text in one
+accessibility row of the selected window. This works after an image-only
+view. Each read uses a fresh tree and preserves the original row numbers.
+Matching ignores case and surrounding whitespace. A pipe is literal.
+Polling budgets up to 1.5 seconds per expectation within ten seconds from
+the start of the call. A native read can run longer. Missing text stops
+later actions. Blank expectations invalidate the batch before delivery.
+
 Supply `params._meta.progressToken` on a packed `computer` request to
 receive `notifications/progress` before the final response. Use a string
 or integer. Each completed attempt reports its step number, the requested

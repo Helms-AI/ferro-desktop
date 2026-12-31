@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.195.0
+
+- Add packed macOS `expect` steps that wait for text in the selected window
+  and stop subsequent actions if the text never appears.
+
 ## 0.194.0
 
 - Emit ordered MCP progress notifications for packed action attempts with
