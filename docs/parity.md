@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Browser snapshots** — Preserve distinct tooltips when filtering a browser accessibility tree. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · Browser snapshots** — Connect the tested accessibility renderer to a session-owned browser tab. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -105,8 +105,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 ### Screens and browsers
 
 - [ ] [Native browser tabs](https://github.com/trycua/cua/pull/11548) — Compare `browser_window_tabs` and `select_browser_tab` on macOS, Windows and Linux across CLI, MCP, SDKs and C ABI 1.3. Check private and excluded windows, session ownership, stale references and time limits.
-- [ ] **Working now · Browser snapshots** — [Cua #11521](https://github.com/trycua/cua/pull/11521) · Include distinct accessibility descriptions and HTML tooltips, even on unnamed containers. Keep the description when a direct child matches a query and the child text when its parent’s description matches. Verify through a session-owned browser tab.
-  - An isolated macOS Chrome fixture returned an unnamed `generic` node with the title “Edition 12” above “Yesterday”. The “Open” button carried “Preview edition”. The “Close” button repeated its name in its description, which Ferro should omit. The native WebKit tests do not exercise this CDP path.
+- [x] 0.212.0 candidate · The [macOS renderer](../src/browser_snapshot.ferro) kept “Edition 12” and “Yesterday” together when either matched in a captured private Chrome tree. “Open” kept “Preview edition” and “Close” omitted a duplicate description. [Seven tests](../ci/test_browser_snapshot.py) cover filtering, order, bounds, Unicode, malformed trees and output limits.
+- [ ] **Working now · Browser snapshots** — Bind `get_browser_state` to the exact tab owned by the caller. Verify [tooltip filtering](https://github.com/trycua/cua/pull/11521) through a live session, including stale targets, other clients and navigation during observation. Cross-platform checks remain open.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -485,6 +485,7 @@ published archives separately from development results.
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Marketplace 0.127.0 installed and verified. |
 | [0.209.0](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | All 71 Windows tests passed. Verified the install from marketplace 0.128.0. |
 | [0.210.0](https://github.com/Helms-AI/ferro-desktop/pull/193) | Bound macOS accessibility reads during text waits. | All 18 focused macOS tests passed, including recovery and WebKit waits. |
+| 0.212.0 candidate | Render descriptions and unique bounds in macOS Chrome accessibility trees. | Seven fixture tests passed. Captured Chrome output matched tooltip queries. Live session binding remains open. |
 | [0.211.0](https://github.com/Helms-AI/ferro-desktop/pull/194) | Keep macOS disclosure delivery and verification within the action deadline. | Slow reads, late acknowledgement, uncertain delivery and a busy lock tested in isolation. Live CLI, MCP and C checks passed. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
@@ -4222,3 +4223,5 @@ The live CLI, MCP and embedded WebKit cases passed. The first disabled-control r
 The revised candidate passed the delayed reply test, all eight disclosure tests and the embedded C WebKit comparison. A test module name collision required running the C check in a separate process. Four additional disabled-control runs passed without changing the 90 ms budget.
 
 [PR #194](https://github.com/Helms-AI/ferro-desktop/pull/194) merged after all five checks passed. CLI, MCP, native timeout and embedded disclosure tests passed. The separate full 0.210.0 regression run has disclosure and profile glow failures under investigation.
+
+The macOS 0.210.0 suite passed 261 of 264 tests. A CLI expand and an MCP setup snapshot exceeded five seconds. The profile feedback check missed a page glow or cursor. Installed checks and isolated retests are pending.

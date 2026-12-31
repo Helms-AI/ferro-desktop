@@ -1,0 +1,301 @@
+namespace desktop;
+
+// Chrome's node list may arrive in breadth-first order. Keep child order
+// separately and use IDs for links so malformed cycles retain no objects.
+@link_name("objc_msgSend")
+extern fn browser_json(obj: Ptr, op: Ptr, data: Ptr, options: u64, error: Ptr) -> Ptr
+extern fn CFDictionarySetValue(table: Ptr, key: Ptr, value: Ptr)
+
+pub struct BrowserTree { pub text: str, pub failed: bool }
+pub struct BrowserIndex { pub rows: Ptr, pub children: Ptr, pub linked: Ptr, pub roots: Ptr }
+pub struct BrowserLabel { pub role: str, pub name: str, pub detail: str, pub eligible: bool }
+
+pub fn browser_type(value: Ptr, kind: u64) -> bool {
+    !value.is_null() && CFGetTypeID(value) == kind
+}
+
+pub fn browser_field(row: Ptr, key: str, kind: u64) -> Ptr {
+    if !browser_type(row,CFDictionaryGetTypeID()) { return Ptr.null() }
+    let field: Ptr = dictionary_value(row,key)
+    if browser_type(field,kind) { return field }
+    Ptr.null()
+}
+
+pub fn browser_lookup(table: Ptr, key: Ptr) -> Ptr {
+    if !browser_type(key,CFStringGetTypeID()) { return Ptr.null() }
+    send_argument(table,selector("objectForKey:"),key)
+}
+
+pub fn browser_link(index: BrowserIndex, parent: Ptr, child: Ptr) -> bool {
+    let list: Ptr = browser_lookup(index.children,parent)
+    if list.is_null() || browser_lookup(index.rows,child).is_null() { return false }
+    if !browser_lookup(index.linked,child).is_null() || send_compare(parent,selector("compare:"),child) == 0i64 { return false }
+    CFArrayAppendValue(list,child)
+    CFDictionarySetValue(index.linked,child,parent)
+    true
+}
+
+pub fn browser_index(nodes: Ptr, index: BrowserIndex) -> bool {
+    let count: i64 = CFArrayGetCount(nodes)
+    let i: i64 = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(nodes,i)
+        let key: Ptr = browser_field(row,"nodeId",CFStringGetTypeID())
+        if key.is_null() || native_text(key) == "" || !browser_lookup(index.rows,key).is_null() { return false }
+        CFDictionarySetValue(index.rows,key,row)
+        CFDictionarySetValue(index.children,key,name_array())
+        i = i+1i64
+    }
+    // Explicit links take precedence over parent hints.
+    i = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(nodes,i)
+        let children: Ptr = browser_field(row,"childIds",CFArrayGetTypeID())
+        if !children.is_null() {
+            let j: i64 = 0i64
+            while j < CFArrayGetCount(children) {
+                browser_link(index,dictionary_value(row,"nodeId"),CFArrayGetValueAtIndex(children,j))
+                j = j+1i64
+            }
+        }
+        i = i+1i64
+    }
+    i = 0i64
+    while i < count {
+        let row: Ptr = CFArrayGetValueAtIndex(nodes,i)
+        let key: Ptr = dictionary_value(row,"nodeId")
+        if browser_lookup(index.linked,key).is_null() && !browser_link(index,dictionary_value(row,"parentId"),key) {
+            CFArrayAppendValue(index.roots,key)
+        }
+        i = i+1i64
+    }
+    true
+}
+
+pub fn browser_value(node: Ptr, key: str) -> str {
+    native_text(browser_field(dictionary_value(node,key),"value",CFStringGetTypeID()))
+}
+
+pub fn browser_label(node: Ptr) -> BrowserLabel {
+    let role: str = browser_value(node,"role")
+    let name: str = browser_value(node,"name")
+    let detail: str = exact_trim(browser_value(node,"description"))
+    if detail == exact_trim(name) { detail = "" }
+    let ignored: Ptr = browser_field(node,"ignored",CFBooleanGetTypeID())
+    let show: bool = ignored.is_null() || CFBooleanGetValue(ignored) == 0u8
+    if role == "" || role == "none" || role == "InlineTextBox" { show = false }
+    if role == "generic" && name == "" && detail == "" { show = false }
+    BrowserLabel { role:role, name:name, detail:detail, eligible:show }
+}
+
+pub fn browser_matches(text: str, query: str) -> bool {
+    let folded: str = packed_fold(text)
+    let start: u64 = 0u64
+    while start < query.len() {
+        let end: u64 = start
+        while end < query.len() && query.byte(end) != 124u8 { end = end+1u64 }
+        let term: str = exact_trim(fragment(query,start,end))
+        if term != "" && folded.contains(term) { return true }
+        start = end+1u64
+    }
+    false
+}
+
+pub fn browser_named(label: BrowserLabel, query: str) -> bool {
+    let role: str = label.role
+    let name: str = label.name
+    label.eligible && browser_matches("${role} ${name}",query)
+}
+
+pub fn browser_child_match(index: BrowserIndex, list: Ptr, query: str) -> bool {
+    let j: i64 = 0i64
+    while j < CFArrayGetCount(list) {
+        let row: Ptr = browser_lookup(index.rows,CFArrayGetValueAtIndex(list,j))
+        if browser_named(browser_label(row),query) { return true }
+        j = j+1i64
+    }
+    false
+}
+
+pub fn browser_quote(text: str) -> str {
+    let count: u64 = 0u64
+    let end: u64 = 0u64
+    while end < text.len() {
+        let b: u8 = text.byte(end)
+        if b < 128u8 || b >= 192u8 {
+            if count == 256u64 { break }
+            count = count+1u64
+        }
+        end = end+1u64
+    }
+    let result: str = "\""
+    let i: u64 = 0u64
+    while i < end {
+        let b: u8 = text.byte(i)
+        if b == 10u8 { result.push("\\n") }
+        else if b == 13u8 { result.push("\\r") }
+        else if b == 9u8 { result.push("\\t") }
+        else if b < 32u8 || b == 127u8 {
+            let hex: str = "0123456789abcdef"
+            result.push("\\u{")
+            if b >= 16u8 { result.push_byte(hex.byte(b.to_u64()/16u64)) }
+            result.push_byte(hex.byte(b.to_u64()%16u64))
+            result.push("}")
+        } else {
+            if b == 34u8 || b == 92u8 { result.push_byte(92u8) }
+            result.push_byte(b)
+        }
+        i = i+1u64
+    }
+    result.push("\"")
+    result
+}
+
+// Each group of siblings shares an indentation string. Its first byte
+// records whether their immediate parent matched by description.
+pub fn browser_queue(stack: Ptr, list: Ptr, depth: u64, context: bool) {
+    let i: i64 = CFArrayGetCount(list)
+    let pad: str = ""
+    if context { pad.push("+") } else { pad.push("-") }
+    while pad.len() < depth*2u64+1u64 { pad.push("  ") }
+    let marker: Ptr = ns_string(pad)
+    while i > 0i64 {
+        i = i-1i64
+        CFArrayAppendValue(stack,marker)
+        CFArrayAppendValue(stack,CFArrayGetValueAtIndex(list,i))
+    }
+}
+
+
+pub fn browser_key(role: str, name: str) -> Ptr {
+    let length: u64 = role.len()
+    ns_string("${length}:${role}${name}")
+}
+
+// A second match in either source invalidates the association, even
+// when a query would hide one of the controls.
+pub fn browser_bounds(view: Ptr, nodes: Ptr) -> Ptr {
+    let result: Ptr = class_call("NSMutableDictionary","dictionary")
+    let bounds: Ptr = browser_field(view,"bounds",CFArrayGetTypeID())
+    if bounds.is_null() { return result }
+    let ambiguous: Ptr = ns_string("")
+    let i: i64 = 0i64
+    while i < CFArrayGetCount(bounds) {
+        let item: Ptr = CFArrayGetValueAtIndex(bounds,i)
+        let role: Ptr = browser_field(item,"role",CFStringGetTypeID())
+        let name: Ptr = browser_field(item,"name",CFStringGetTypeID())
+        if !role.is_null() && !name.is_null() {
+            let key: Ptr = browser_key(native_text(role),native_text(name))
+            if !browser_lookup(result,key).is_null() { item = ambiguous }
+            CFDictionarySetValue(result,key,item)
+        }
+        i = i+1i64
+    }
+    let seen: Ptr = class_call("NSMutableDictionary","dictionary")
+    i = 0i64
+    while i < CFArrayGetCount(nodes) {
+        let row: Ptr = CFArrayGetValueAtIndex(nodes,i)
+        let label: BrowserLabel = browser_label(row)
+        if label.eligible {
+            let key: Ptr = browser_key(label.role,label.name)
+            if !browser_lookup(result,key).is_null() {
+                if !browser_lookup(seen,key).is_null() { CFDictionarySetValue(result,key,ambiguous) }
+                CFDictionarySetValue(seen,key,key)
+            }
+        }
+        i = i+1i64
+    }
+    result
+}
+
+pub fn browser_rectangle(bounds: Ptr, label: BrowserLabel) -> str {
+    let item: Ptr = browser_lookup(bounds,browser_key(label.role,label.name))
+    let rect: Ptr = browser_field(item,"rect",CFArrayGetTypeID())
+    let ref: Ptr = browser_field(item,"ref",CFStringGetTypeID())
+    if rect.is_null() || ref.is_null() || CFArrayGetCount(rect) != 4i64 { return "" }
+    let text: str = " bounds=["
+    let i: i64 = 0i64
+    while i < 4i64 {
+        let coordinate: Ptr = CFArrayGetValueAtIndex(rect,i)
+        if !browser_type(coordinate,CFNumberGetTypeID()) { return "" }
+        if i > 0i64 { text.push(",") }
+        text.push(native_text(send_object(coordinate,selector("stringValue"))))
+        i = i+1i64
+    }
+    text.push("] ref=")
+    text.push(quoted(native_text(ref)))
+    text
+}
+
+pub fn browser_render(index: BrowserIndex, bounds: Ptr, filter: str) -> BrowserTree {
+    let query: str = packed_fold(filter)
+    // Empty alternatives alone behave like an unfiltered request.
+    let terms: bool = browser_matches(query,query)
+    let stack: Ptr = name_array()
+    browser_queue(stack,index.roots,0u64,false)
+    let out: str = ""
+    let number: u64 = 0u64
+    let visited: i64 = 0i64
+    while CFArrayGetCount(stack) > 0i64 {
+        let key: Ptr = send_object(stack,selector("lastObject"))
+        perform_void(stack,selector("removeLastObject"))
+        let marker: str = native_text(send_object(stack,selector("lastObject")))
+        let pad: str = fragment(marker,1u64,marker.len())
+        let context: bool = marker.byte(0u64) == 43u8
+        perform_void(stack,selector("removeLastObject"))
+        let row: Ptr = browser_lookup(index.rows,key)
+        let list: Ptr = browser_lookup(index.children,key)
+        let label: BrowserLabel = browser_label(row)
+        let role: str = label.role
+        let detail: bool = label.eligible && terms && label.detail != "" && browser_matches(label.detail,query)
+        let visible: bool = label.eligible && (!terms || detail || browser_named(label,query) ||
+            (context && role == "StaticText" && exact_trim(label.name) != "") ||
+            (label.detail != "" && browser_child_match(index,list,query)))
+        let depth: u64 = pad.len()/2u64
+        if visible && depth < 12u64 { depth = depth+1u64 }
+        browser_queue(stack,list,depth,detail)
+        visited = visited+1i64
+        if !visible { continue }
+        if out.len() >= 32000u64 { out.push("\n… refine with query"); break }
+        if number > 0u64 { out.push("\n") }
+        let name: str = browser_quote(label.name)
+        out.push("${pad}[${number}] ${role} ${name}")
+        if label.detail != "" {
+            out.push(" description=")
+            out.push(browser_quote(label.detail))
+        }
+        let backend: Ptr = browser_field(row,"backendDOMNodeId",CFNumberGetTypeID())
+        if !backend.is_null() {
+            let id: str = native_text(send_object(backend,selector("stringValue")))
+            if id != "" && digits_end(id,0u64) == id.len() { out.push(" backendDOMNodeId=${id}") }
+        }
+        out.push(browser_rectangle(bounds,label))
+        number = number+1u64
+    }
+    if out.len() < 32000u64 && visited != send_integer(index.rows,selector("count")) {
+        return BrowserTree { text:"", failed:true }
+    }
+    BrowserTree { text:out, failed:false }
+}
+
+pub fn browser_parse(frame: str) -> Ptr {
+    if frame == "" { return Ptr.null() }
+    let data: Ptr = base64_data(ns_string(frame),selector("dataUsingEncoding:"),4u64)
+    if data.is_null() { return Ptr.null() }
+    browser_json(objc_getClass("NSJSONSerialization".as_cstr()),selector("JSONObjectWithData:options:error:"),data,0u64,Ptr.null())
+}
+
+// The caller owns the request's autorelease pool and validates the tab binding.
+pub fn browser_snapshot(frame: str, view: str, query: str) -> BrowserTree {
+    let failure: BrowserTree = BrowserTree { text:"", failed:true }
+    let root: Ptr = browser_parse(frame)
+    let nodes: Ptr = browser_field(root,"nodes",CFArrayGetTypeID())
+    if nodes.is_null() { return failure }
+    let index: BrowserIndex = BrowserIndex {
+        rows:class_call("NSMutableDictionary","dictionary"),
+        children:class_call("NSMutableDictionary","dictionary"),
+        linked:class_call("NSMutableDictionary","dictionary"), roots:name_array()
+    }
+    if !browser_index(nodes,index) { return failure }
+    browser_render(index,browser_bounds(browser_parse(view),nodes),query)
+}

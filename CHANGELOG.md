@@ -1,5 +1,12 @@
 # Ferro Desktop releases
 
+## 0.212.0
+
+- Add an internal macOS renderer for Chrome accessibility snapshots. It
+  preserves distinct tooltips, keeps matching text with its description
+  and omits ambiguous element bounds. Live tab binding and browser state
+  commands remain open.
+
 ## 0.211.0
 
 - Keep macOS disclosure actions within a single positive timeout. If time
