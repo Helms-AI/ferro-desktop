@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed text expectations** — Compare fresh accessibility reads, delayed text, missing text and refusal before input. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed text expectations** — Run the regression suite and verify the packaged build. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -276,7 +276,10 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.194.0 focused checks — 21 packed tests, seven launch tests and 53 session and interoperability checks passed. A clean clone passed inventory and session checks.
 - [x] 0.194.0 regression — The packed progress cases passed in the full macOS run. Only the five-second window JPEG deadline failed (246 of 247 passed).
 - [ ] Verify installed 0.194.0 progress notifications.
-- [ ] **Working now · Packed text expectations** — Match a single tree row, wait for changes and stop later actions when text is missing.
+- [x] 0.195.0 packed text expectations — On macOS both drivers matched trimmed mixed-case text, clicked the observed row once, then found delayed text. A literal pipe missed and prevented the next click.
+- [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
+- [ ] **Working now · Packed text expectations** — Verify regressions and installation.
+- [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -358,6 +361,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.195.0 | Packed text expectations on macOS. | Long reads, wakeups and batch deadlines need comparison. |
 | 0.194.0 | Ordered notifications for packed step receipts. | Mid-dispatch cancellation and backpressure remain open. |
 | 0.193.0 | Packed receipts and sampled repaint timing. | Cancellation, missing receipts and continuous preview history remain open. |
 | 0.192.0 | Explicit and implicit waits for changes in a packed view. | Transient frames, replay and detailed receipts remain open. |
@@ -3816,3 +3820,7 @@ In two diagnostic runs of the original capture path, all 93 main-thread samples 
 [Paired MCP tests](../tests/test_packed_apps.py) initially saw no progress events from Ferro. Both drivers now report the attempted step number, total, token and result before the final reply. The two-step test sets a private text field then presses a button. Notifications contain neither the value nor the button title. Timing under backpressure and interrupted calls remain open.
 
 [PR #176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged after all five checks passed. The local suite passed 246 of 247 checks. The JPEG retest passed in isolation. All 28 installed 0.193.0 checks passed.
+
+## 0.195.0 — Packed text expectations
+
+The paired fixture failed on Ferro with invalid parameters before implementation. Both drivers then completed three steps, stopped at a missing literal, refused a blank expectation before delivery, and performed one successful image-only lookup. The test checked the button against each driver's selected window. Ferro left the app in the background. The missing text stayed out of receipt metadata.
