@@ -655,6 +655,26 @@ class Windows(unittest.TestCase):
         for profile in ("--legacy-mcp","--text-only"):
             self.assertEqual(probe(self.binary,[profile]),reference)
 
+    def test_cua_untitled_frame(self) -> None:
+        assert self.fixture.stdin and self.fixture.stdout
+        pid = self.fixture.pid
+        rows = json.loads(self.cli(self.binary,"call","list_windows",json.dumps({"pid":pid})))["windows"]
+        row = next(r for r in rows if r["title"] == self.names[1])
+        args = {"pid":pid,"window_id":row["window_id"],**row["bounds"]}
+        for action in (b"blank",b"spaces",b"owned"):
+            self.fixture.stdin.write(action+b"\n")
+            self.fixture.stdin.flush()
+            handle, tool = json.loads(self.fixture.stdout.readline())
+            self.assertEqual(handle,row["window_id"])
+            for target in (handle,tool):
+                result = subprocess.run([self.binary,"call","set_window_frame",json.dumps({**args,"window_id":target})],
+                                        capture_output=True,timeout=8)
+                if action == b"owned" or target == tool:
+                    self.assertNotEqual(result.returncode,0)
+                else:
+                    self.assertEqual(result.returncode,0,result.stdout)
+                    self.assertEqual(json.loads(result.stdout)["effect"],"confirmed")
+
     def test_cua_untitled_windows(self) -> None:
         assert self.fixture.stdin and self.fixture.stdout
         pid = self.fixture.pid
