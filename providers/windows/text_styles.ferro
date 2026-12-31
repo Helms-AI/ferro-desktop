@@ -59,25 +59,44 @@ pub fn win_style_absent() -> str {
     win_error("get","ACTION_NOT_SUPPORTED","This element does not report text formatting")
 }
 
+// Preserve the original HRESULT until the collector decides whether it can return a prefix.
+pub fn win_style_timeout(status: i32) -> bool {
+    status == -2146233083i32 // UIA_E_TIMEOUT
+}
+
+pub fn win_style_failure(status: i32) -> str {
+    if win_style_timeout(status) { return win_error("get","TIMEOUT","Formatting read timed out") }
+    if status == -2147220991i32 { return win_error("get","STALE_REF","The text control is unavailable") }
+    if status == -2147024891i32 { return win_error("get","PERM_DENIED","Formatting access was denied") }
+    if status == -2147024809i32 { return win_error("get","INVALID_ARGS","Invalid text range") }
+    if status == -2147220988i32 { return win_style_absent() }
+    win_error("get","ACTION_FAILED","UI Automation could not read the range")
+}
+
 // Endpoint comparison gives ordering only. Count actual provider units moved.
-pub fn win_text_offset(measure: Ptr) -> i32 {
+pub fn win_text_offset(measure: Ptr, mut status: i32) -> i32 {
     let moved: i32 = 0i32
-    if fd_text_move(measure,1i32,0i32,-2147483647i32,mut moved) != 0i32 || moved > 0i32 || moved < -2147483647i32 { return -1i32 }
+    status = fd_text_move(measure,1i32,0i32,-2147483647i32,mut moved)
+    if status < 0i32 || moved > 0i32 || moved < -2147483647i32 { return -1i32 }
     0i32-moved
 }
 
-pub fn win_run_end(run: Ptr, window: Ptr, measure: Ptr, page: StyleWindow) -> u64 {
+pub fn win_run_end(run: Ptr, window: Ptr, measure: Ptr, page: StyleWindow, mut status: i32) -> u64 {
     let moved: i32 = 0i32
     let order: i32 = 0i32
-    if fd_text_align(run,1i32,run,0i32) != 0i32 || fd_text_move(run,1i32,1i32,1i32,mut moved) != 0i32
-        || fd_compare_ends(run,window,mut order) != 0i32 { return 0u64 }
+    status = fd_text_align(run,1i32,run,0i32)
+    if status >= 0i32 { status = fd_text_move(run,1i32,1i32,1i32,mut moved) }
+    if status >= 0i32 { status = fd_compare_ends(run,window,mut order) }
+    if status < 0i32 { return 0u64 }
     if order < 0i32 {
-        if fd_text_align(measure,1i32,run,1i32) != 0i32 { return 0u64 }
-        let offset: i32 = win_text_offset(measure)
+        status = fd_text_align(measure,1i32,run,1i32)
+        if status < 0i32 { return 0u64 }
+        let offset: i32 = win_text_offset(measure,mut status)
         if offset < 0i32 { return 0u64 }
         if offset.to_u64() > page.cursor && offset.to_u64() < page.stop { return offset.to_u64() }
     }
-    if fd_text_align(run,1i32,window,1i32) != 0i32 { return 0u64 }
+    status = fd_text_align(run,1i32,window,1i32)
+    if status < 0i32 { return 0u64 }
     page.stop
 }
 
@@ -88,25 +107,40 @@ pub fn win_emit_run(mut runs: str, start: u64, end: u64, text: str, fields: str)
 }
 
 pub fn win_style_page(read: WinRead, buffer: Ptr, deadline: u64, run: Ptr, window: Ptr, measure: Ptr) -> str {
-    let total: i32 = win_text_offset(measure)
-    if total < 0i32 { return win_style_absent() }
+    let status: i32 = 0i32
+    let total: i32 = win_text_offset(measure,mut status)
+    if total < 0i32 { return win_style_failure(status) }
     let page: StyleWindow = style_window(read.offset,read.limit,total.to_u64())
     if page.cursor == page.stop { return style_page(read.token,page,"") }
     let moved: i32 = 0i32
     let after: i32 = page.stop.to_i32()-total
-    if fd_text_move(window,1i32,0i32,after,mut moved) != 0i32 || moved != after ||
-        fd_text_move(run,0i32,0i32,page.cursor.to_i32(),mut moved) != 0i32 || moved != page.cursor.to_i32() { return win_style_absent() }
+    status = fd_text_move(window,1i32,0i32,after,mut moved)
+    if status < 0i32 || moved != after { return win_style_failure(status) }
+    status = fd_text_move(run,0i32,0i32,page.cursor.to_i32(),mut moved)
+    if status < 0i32 || moved != page.cursor.to_i32() { return win_style_failure(status) }
     let start: u64 = page.cursor
     let runs: str = ""
     let text: str = ""
     while page.cursor < page.stop && monotonic_ms() < deadline {
-        let end: u64 = win_run_end(run,window,measure,page)
-        if end <= page.cursor || monotonic_ms() >= deadline { break }
+        let end: u64 = win_run_end(run,window,measure,page,mut status)
+        if end <= page.cursor {
+            if page.count > 0u64 && win_style_timeout(status) { break }
+            return win_style_failure(status)
+        }
+        if monotonic_ms() >= deadline { break }
         let fields: str = win_style_fields(run,buffer)
+        if monotonic_ms() >= deadline { break }
         let raw: u64 = 0u64
-        let status: i32 = fd_run_text(run,mut raw)
+        status = fd_run_text(run,mut raw)
         let part: str = uia_string(raw,buffer)
-        if status != 0i32 || part == "" || fd_text_align(run,0i32,run,1i32) != 0i32 { break }
+        if status >= 0i32 && part != "" && monotonic_ms() < deadline {
+            status = fd_text_align(run,0i32,run,1i32)
+        }
+        if status < 0i32 || part == "" {
+            if page.count > 0u64 && win_style_timeout(status) { break }
+            return win_style_failure(status)
+        }
+        if monotonic_ms() >= deadline { break }
         let before: u64 = page.cursor
         let previous: str = page.previous
         if !accept_style(mut page,fields,end) { break }

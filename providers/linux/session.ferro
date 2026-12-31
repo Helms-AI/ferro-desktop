@@ -223,7 +223,10 @@ pub fn linux_dispatch(session: str, refs: References, command: str, args: Contro
         let response: str = linux_attempt_until(session,refs,command,headed,args,deadline)
         atspi_set_timeout(1000i32,2000i32)
         let elapsed: u64 = monotonic_ms()-started
-        if elapsed >= duration && member(member(response,"error"),"code") != quoted("SNAPSHOT_NOT_FOUND") { return inventory_deadline_error(command,duration,elapsed) }
+        if elapsed >= duration && member(member(response,"error"),"code") != quoted("SNAPSHOT_NOT_FOUND") {
+            if styles && style_has_progress(response) { return response }
+            return inventory_deadline_error(command,duration,elapsed)
+        }
         return response
     }
     if !disclosure_command(command) && !waits_for_enablement(command) { return linux_attempt(session,refs,command,token,input,headed) }

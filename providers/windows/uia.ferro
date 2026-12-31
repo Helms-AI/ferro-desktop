@@ -199,13 +199,10 @@ pub fn uia_node(mut walk: WinWalk, element: Ptr, depth: u64, path: str) -> str {
         if walk.read.command != "" {
             if walk.read.signature == signature {
                 if walk.reply != "" { walk.complete = false; return "" }
-                if win_mutation(walk.read.command) {
+                if win_mutation(walk.read.command) || (walk.read.command == "get" && walk.read.property == "text-styles") {
                     let _ = fd_retain(element)
                     walk.target = element.to_u64()
                     walk.reply = "pending"
-                } else if walk.read.command == "get" && walk.read.property == "text-styles" {
-                    let styles: str = win_styles(element,walk.read,walk.buffer,walk.deadline)
-                    walk.reply = if win_target_matches(element,walk,code) { styles } else { win_error("get","STALE_REF","The text control changed") }
                 } else { walk.reply = win_property(walk.read,element,walk.buffer,role,name,flags) }
             }
         } else { walk.keys.push(signature) }
@@ -287,6 +284,19 @@ pub fn uia_finish(walk: WinWalk, tree: str, command: str, row: str, window: Ptr,
     if read.command != "" {
         if walk.reply == "" || !walk.complete || win_session(read.session,"",mut refs) != read.record {
             return win_error(command,"STALE_REF","The element changed or the snapshot was replaced")
+        }
+        if walk.target != 0u64 && command == "get" && read.property == "text-styles" {
+            // Resolve uniqueness before a partial read can consume the remaining budget.
+            let element: Ptr = Ptr.from_u64(walk.target)
+            let code: i32 = 0i32
+            if fd_role(element,mut code) != 0i32 || !win_target_matches(element,walk,code) {
+                return win_error(command,"STALE_REF","The text control changed")
+            }
+            let styles: str = win_styles(element,read,walk.buffer,walk.deadline)
+            if !win_target_matches(element,walk,code) || win_session(read.session,"",mut refs) != read.record || win_owner(window) != pid {
+                return win_error(command,"STALE_REF","The text control or session changed")
+            }
+            return styles
         }
         if walk.target != 0u64 && (command == "focus" || command == "click") { return win_activate(walk,mut refs) }
         if walk.target != 0u64 && command == "scroll" { return win_directional(walk,window,mut refs) }

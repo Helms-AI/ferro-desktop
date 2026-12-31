@@ -82,7 +82,7 @@ class Windows(unittest.TestCase):
 
     def setUp(self) -> None:
         self.names = ['Ferro "Catalog" café 🚀','Ferro Δεύτερο']
-        extra = ["--styles"] if self._testMethodName == "test_rich_text_styles" else []
+        extra = ["--styles"] if self._testMethodName in ("test_rich_text_styles","test_style_interruption") else []
         if self._testMethodName == "test_form_text_styles":
             extra = ["--plain-range"]
         self.fixture = subprocess.Popen([sys.executable,__file__,"--fixture",*self.names,*extra],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
@@ -128,6 +128,30 @@ class Windows(unittest.TestCase):
         part = json.loads(self.cli(self.binary,"get",ref,"--property=text-styles","--offset=1","--limit=3"))
         wanted = json.loads(self.style_reference("--offset=1","--limit=3"))
         self.assertEqual(part["data"]["value"],wanted["data"]["value"])
+
+    def test_style_interruption(self) -> None:
+        probe = Path(".build/interrupted-styles.exe").resolve(strict=True)
+        scope = ["--app",self.app,"--window-id",self.target()]
+        found = json.loads(self.cli(probe,"find",*scope,"--native-id","105","--first"))
+        token = found["data"]["match"]["ref_id"]
+        args = ["get",token,"--property","text-styles","--limit","10"]
+        for mode in ("early","late","unavailable"):
+            with self.subTest(mode=mode):
+                response = subprocess.run([probe,*args],capture_output=True,timeout=12,
+                                          env={**os.environ,"FIXTURE_STYLE_ERROR":mode})
+                result = json.loads(response.stdout)
+                if mode == "late":
+                    self.assertEqual(response.returncode,0,result)
+                    page = result["data"]["value"]
+                    self.assertTrue(page["truncated"])
+                    self.assertEqual([(run["start"],run["end"],run["text"]) for run in page["runs"]],
+                                     [(0,6,"Alpha ")])
+                else:
+                    self.assertEqual(response.returncode,1,result)
+                    self.assertEqual(result["error"]["code"],"TIMEOUT" if mode=="early" else "STALE_REF")
+                    self.assertNotIn(b"Alpha",response.stdout)
+                recovered = json.loads(self.cli(probe,*args))["data"]["value"]
+                self.assertEqual([run["text"] for run in recovered["runs"]],["Alpha ","Beta"])
 
     def test_rich_text_styles(self) -> None:
         args = ["find","--app",self.app,"--window-id",self.target(),"--native-id","105","--first"]
@@ -1635,7 +1659,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.207.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.208.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

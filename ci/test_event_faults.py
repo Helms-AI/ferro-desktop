@@ -27,13 +27,15 @@ class InterruptedEvents(unittest.TestCase):
         flags: list[str] = json.loads(Path("plugger.lock").read_text())["targets"]["linux-aarch64"]["link_flags"]
         subprocess.run(["clang","-std=c11","-Wall","-Wextra","-Werror",obj,
                         "tests/fixtures/event_read_failure.c","-Wl,--wrap=atspi_accessible_get_role_name",
+                        "-Wl,--wrap=atspi_text_get_attribute_run","-Wl,--wrap=g_get_monotonic_time",
                         *flags,
                         "-o",cls.driver],check=True,timeout=20)
 
     def setUp(self) -> None:
         exe = self.driver.parent/"FerroFaultFixture"
         shutil.copy(sys.executable,exe)
-        self.app = subprocess.Popen([exe,"tests/fixtures/atspi_app.py","--surface"],
+        flags = ["--form","--styles"] if self._testMethodName.startswith("test_style") else ["--surface"]
+        self.app = subprocess.Popen([exe,"tests/fixtures/atspi_app.py",*flags],
                                     stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         self.addCleanup(self.app.communicate,timeout=5)
         self.addCleanup(self.app.terminate)
@@ -43,6 +45,32 @@ class InterruptedEvents(unittest.TestCase):
             self.assertTrue(selector.select(5))
         self.assertEqual(self.app.stdout.readline().strip(),"ready")
         self.scope = ["--event","surface-appeared","--app",exe.name]
+
+    def test_style_interruption(self) -> None:
+        found = subprocess.check_output([self.driver,"find","--app","FerroFaultFixture","--name","Query","--first"],
+                                        timeout=8)
+        token = json.loads(found)["data"]["match"]["ref_id"]
+        args = [self.driver,"get",token,"--property","text-styles","--timeout-ms","5000"]
+        for mode in ("early","late","late-success","unavailable"):
+            with self.subTest(mode=mode):
+                result = subprocess.run(args,capture_output=True,text=True,timeout=8,
+                                        env={**os.environ,"FIXTURE_STYLE_ERROR":mode})
+                self.assertIn("style offset 0",result.stderr)
+                self.assertEqual("style offset 5" in result.stderr,mode!="early")
+                reply = json.loads(result.stdout)
+                if mode in ("late","late-success"):
+                    self.assertEqual(result.returncode,0,reply)
+                    page = reply["data"]["value"]
+                    self.assertTrue(page["truncated"])
+                    self.assertEqual(page["total_chars"],8)
+                    self.assertEqual([(r["start"],r["end"],r["text"]) for r in page["runs"]],[(0,5,"Go 🦊 ")])
+                else:
+                    self.assertEqual(result.returncode,1,reply)
+                    self.assertEqual(reply["error"]["code"],"TIMEOUT" if mode=="early" else "ACTION_NOT_SUPPORTED")
+                    self.assertNotIn("Go",result.stdout)
+                recovered = json.loads(subprocess.check_output(args,timeout=8))["data"]["value"]
+                self.assertFalse(recovered["truncated"])
+                self.assertEqual([r["text"] for r in recovered["runs"]],["Go 🦊 ","now"])
 
     def test_recovers(self) -> None:
         for mode in ("initial","later"):

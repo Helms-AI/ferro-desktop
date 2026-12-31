@@ -77,7 +77,14 @@ pub fn linux_collect_styles(iface: Ptr, args: ControlArgs, deadline: u64) -> str
         let first: i32 = 0i32
         let last: i32 = 0i32
         let table: Ptr = atspi_text_get_attribute_run(iface,page.cursor.to_i32(),1i32,mut first,mut last,Ptr.null())
-        if table.is_null() { break }
+        if monotonic_ms() >= deadline {
+            if !table.is_null() { g_hash_table_unref(table) }
+            break
+        }
+        if table.is_null() {
+            g_free(text)
+            return linux_style_absent()
+        }
         let fields: str = linux_style_fields(table)
         g_hash_table_unref(table)
         let end: u64 = if last < 0i32 || last.to_u64() > page.stop { page.stop } else { last.to_u64() }
