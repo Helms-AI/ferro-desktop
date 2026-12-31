@@ -87,7 +87,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Recheck focus and foreground detection. The pinned focus and embedded minimize calls failed again, and the witness reported no focused row after a Ferro request. Timing and geometry under load remain open.
 
 - [x] `launch` and `close-app` — Embedded background launch and closing a disposable macOS app. 0.59.0–0.60.0
-- [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms.
+- [ ] Compare Cua launch and termination, CLI options, failure recovery and other platforms. [Cua #10666](https://github.com/trycua/cua/pull/10666) changes macOS behavior for quiet launches, cold Chromium starts and existing apps. Check foreground restoration and window readiness.
 - [x] `list-apps` / `list_apps` — macOS GUI inventory, X11 discovery and filters, Windows inventory and deadline checks. 0.4.0, 0.29.0, 0.66.0, 0.75.0, 0.89.0
 - [ ] Compare aliases, helper processes and partial inventories.
 - [x] `list-windows` / `list_windows` — Visible, minimized and hidden macOS windows, inventory deadlines on three platforms, unmanaged X11 and macOS Spaces. 0.86.0–0.88.0, 0.90.0, 0.114.0
@@ -107,7 +107,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
-- [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery.
+- [ ] [Filtered menu bar capture](https://github.com/trycua/cua/pull/11564) — Default `include_menu_bar` to false. Reject a simultaneous window allowlist. On filtered macOS displays, omit the bar when an excluded app could own it or a status item. Check session policy, window captures and other platforms.
+- [ ] Verify `parse_visual_regions`, non-primary display IDs, shared-display cropping, capture filters, denial and recovery. Compare [window resizing and alpha handling](https://github.com/trycua/cua/pull/11565) on translucent edges.
 - [x] WebKit form submission and link navigation by reference, plus Firefox ESR link and button cases on Linux. 0.8.0, 0.23.0
 - [x] 0.172.0 macOS snapshots — AppKit used 32 attribute calls versus 62 scalar calls. WebKit used 81 versus 163. Trees matched through rejected and short batches. Batches excluded field values.
 - [x] 0.172.0 text waits — The native wait found the label without requesting expanded state. The web fixture passed the four-second readiness check.
@@ -391,6 +392,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - [x] 0.198.0 settings and repaint regressions — Both passed in the macOS suite and all five CI checks passed on #180.
 - [x] Installed 0.198.0 from marketplace 0.117.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [x] Installed 0.198.0 packed image defaults and overrides — All 34 installed checks passed, including the paired connection test for format, quality, dimensions, overrides and isolation across clients.
+- [ ] [Python SDK transfers](https://github.com/trycua/cua/pull/11570) — Verify empty and large binary payloads, byte fidelity, ownership and failure recovery across the native boundary.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
 - [ ] Compare `sandbox`, `batch`, multi-step failure handling and isolation.
@@ -488,6 +490,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 03:57 EST on December 31, agent-desktop remained at `8b256fa`. [Six additional Cua commits](https://github.com/trycua/cua/compare/7ebc7e1f1f13e761700705572f65ea6b00014d76...70b01d273459ad3d16ea902dd462fae6fb06be03) include the 0.91.0 release and installer update. The combined checklist tracks changes to launch timing, menu bar privacy, image processing and Python transfers. The original comparison pins remain unchanged.
 
 At 02:45 EST on December 31 agent-desktop was still at `8b256fa`. [Three new Cua Driver changes](https://github.com/trycua/cua/compare/80ddf2ccb22cd25ebea3ba36ff3d24e1f668b7f0...7ebc7e1f1f13e761700705572f65ea6b00014d76) affect lock handling, untitled windows and macOS click confirmation. All three remain open. The baseline pins are unchanged.
 
