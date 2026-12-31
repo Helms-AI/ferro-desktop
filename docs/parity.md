@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Lossless repaint detection** — Run regressions and verify the installed build after the paired repaint test passed. [Current checks](#interfaces-and-runtime)
+> **Working now · Lossless repaint detection** — Verify [#178](https://github.com/Helms-AI/ferro-desktop/pull/178) in CI and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -281,15 +281,18 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
 - [x] 0.195.0 focused checks — 22 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.195.0 text regressions — The new case passed in the full suite. Only JPEG capture timed out (247 of 248 passed).
+- [x] Installed 0.195.0 from marketplace 0.114.0 — The runtime reported the expected version and 65 default tools. The tagged headers and binaries matched.
 - [ ] Verify installed 0.195.0 text expectations after all five checks passed on #177.
 - [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
-- [ ] Window capture deadline — The JPEG test failed again in the 0.195.0 suite. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] Window capture deadline — The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
-- [ ] **Working now · Lossless repaint detection** — Verify broader regression results and installed behavior.
+- [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
+- [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
+- [ ] **Working now · Lossless repaint detection** — Verify CI and installation.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -300,9 +303,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.113.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.113.0) carries 0.194.0 via [#236](https://github.com/Helms-AI/ferro-marketplace/pull/236) and [#237](https://github.com/Helms-AI/ferro-marketplace/pull/237). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged in order after required checks. The newest runtime on main is 0.195.0.
-- **Verification in progress** — [0.195.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52883151383) is running. The window JPEG timeout remains open.
+- **Marketplace** — [0.114.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.114.0) carries 0.195.0 via [#238](https://github.com/Helms-AI/ferro-marketplace/pull/238) and [#239](https://github.com/Helms-AI/ferro-marketplace/pull/239). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged in order after required checks. The newest runtime on main is 0.196.0.
+- **Verification in progress** — [0.196.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52884905852) is running. The local suite passed 248 of 249 tests. The window JPEG timeout remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -431,6 +434,8 @@ The local archive of the 0.192.0 plugin at marketplace tag `v0.111.0` (desktop s
 The local archive of the 0.193.0 plugin at marketplace tag `v0.112.0` (desktop source `83602ac`) had SHA-256 `8a59e654123d064de513f600f576b9e6122cf01de0a5ed308e3736cf9a3d3738`.
 
 The local archive of the 0.194.0 plugin at marketplace tag `v0.113.0` (desktop source `d020e12`) had SHA-256 `6ed0af0a343a1875c24eaf5986b06fee041827c2b7352411c496d15395886c28`.
+
+The local archive of the 0.195.0 plugin at marketplace tag `v0.114.0` (desktop source `faaba51`) had SHA-256 `36a72007cc3aaa133400f77c261a2477fd69321fcf9b29a1e8a94192db65cea1`.
 
 ## Parity inventory
 
@@ -3840,3 +3845,5 @@ The paired fixture failed on Ferro with invalid parameters before implementation
 ## 0.196.0 — Lossless repaint detection
 
 The private fixture changed a three-point square while the window stayed in place. A quality-one JPEG hid the difference. Pinned Cua detected the change and Ferro originally missed it. Ferro now keeps a lossless image at the observed resolution and encodes the preview from that same capture. Three paired runs detected the change, then reported zero changes in a still interval of 1450 ms. The existing delayed repaint test also passed.
+
+[PR #178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged after all five checks passed. The full macOS run detected the small change with matching JPEG scan data and a still interval. The separate CLI JPEG case exceeded five seconds.
