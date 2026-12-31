@@ -14,6 +14,27 @@ pub struct WindowSurvey {
     pub count: u64,
 }
 
+pub fn win_untitled_allowed(window: Ptr, wide: Ptr, utf8: Ptr) -> bool {
+    if !GetWindow(window,4u32).is_null() || (GetWindowLongW(window,-16i32) & 1073741824i32) != 0i32 ||
+       (GetWindowLongW(window,-20i32) & 128i32) != 0i32 || IsIconic(window) != 0i32 { return false }
+    let size: i32 = GetClassNameW(window,wide,256i32)
+    if size <= 0i32 { return false }
+    let name: str = win_fold(win_text(wide,utf8,size))
+    name != "workerw" && name != "shell_traywnd" && name != "shell_secondarytraywnd"
+}
+
+pub fn win_window_title(window: Ptr, wide: Ptr, utf8: Ptr) -> str {
+    let units: i32 = GetWindowTextW(window,wide,32768i32)
+    if units <= 0i32 { return "" }
+    // All Unicode whitespace characters fit in one UTF-16 code unit.
+    for i in 0..units.to_u64() {
+        let unit: u64 = 0u64
+        let _ = win_read(mut unit,Ptr.from_u64(wide.to_u64()+2u64*i),2u64)
+        if !unicode_space(unit) { return win_text(wide,utf8,units) }
+    }
+    ""
+}
+
 pub fn survey_window(window: Ptr, mut survey: WindowSurvey) -> bool {
     if IsWindowVisible(window) == 0i32 { return true }
     let pid: u32 = win_owner(window)
@@ -27,10 +48,9 @@ pub fn survey_window(window: Ptr, mut survey: WindowSurvey) -> bool {
     }
     if survey.query.app != "" && !win_fold(name).contains(win_fold(survey.query.app)) { return true }
     let length: i32 = GetWindowTextLengthW(window)
-    if length <= 0i32 || length >= 32768i32 { return true }
-    let units: i32 = GetWindowTextW(window,survey.wide,32768i32)
-    let title: str = win_text(survey.wide,survey.utf8,units)
-    if whitespace(title,0u64) == title.len() { return true }
+    if (length <= 0i32 && survey.query.pid == 0u64) || length >= 32768i32 { return true }
+    let title: str = win_window_title(window,survey.wide,survey.utf8)
+    if title == "" && (survey.query.pid == 0u64 || !win_untitled_allowed(window,survey.wide,survey.utf8)) { return true }
     let iconic: bool = IsIconic(window) != 0i32
     let cloak: u32 = 0u32
     let hidden: bool = DwmGetWindowAttribute(window,14u32,mut cloak,4u32) == 0i32 && cloak != 0u32
@@ -40,7 +60,7 @@ pub fn survey_window(window: Ptr, mut survey: WindowSurvey) -> bool {
     else { bounds = win_rect(window,frame) }
     if win_owner(window) != pid { return false }
     let visible: bool = !iconic && !hidden && bounds != ""
-    if survey.query.visible_only && !visible { return true }
+    if (survey.query.visible_only || title == "") && !visible { return true }
     if bounds == "" { bounds = pixel_bounds(0i64,0i64,0i64,0i64) }
     let shown: str = if visible { "true" } else { "false" }
     let minimized: str = if iconic { "true" } else { "false" }

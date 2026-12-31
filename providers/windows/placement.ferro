@@ -12,6 +12,7 @@ pub struct FrameTarget {
     pub process: Ptr,
     pub pid: u32,
     pub generation: str,
+    pub cua: bool,
 }
 
 pub fn win_frame_target(target: FrameTarget) -> bool {
@@ -20,7 +21,14 @@ pub fn win_frame_target(target: FrameTarget) -> bool {
     if GetAncestor(window,2u32).to_u64() != window.to_u64() || IsWindowVisible(window) == 0i32 { return false }
     let cloak: u32 = 0u32
     if DwmGetWindowAttribute(window,14u32,mut cloak,4u32) == 0i32 && cloak != 0u32 { return false }
-    GetWindowTextLengthW(window) > 0i32 && win_owner(window) == target.pid
+    if !target.cua { return GetWindowTextLengthW(window) > 0i32 && win_owner(window) == target.pid }
+    let wide: Ptr = LocalAlloc(0u32,196608u64)
+    if wide.is_null() { return false }
+    let utf8: Ptr = Ptr.from_u64(wide.to_u64()+65536u64)
+    let titled: bool = win_window_title(window,wide,utf8) != ""
+    let allowed: bool = titled || (win_untitled_allowed(window,wide,utf8) && !win_visible_rect(window,wide).is_null())
+    let _ = LocalFree(wide)
+    allowed && win_owner(window) == target.pid
 }
 
 pub fn win_visible_rect(window: Ptr, outer: Ptr) -> Ptr {
@@ -91,7 +99,7 @@ pub fn win_window_action(tool: str, raw: str) -> str {
     if pid == GetCurrentProcessId() || win_owner(window) != pid { return frame_error("window_not_found","No matching window") }
     let process: Ptr = OpenProcess(4096u32,0i32,pid)
     if process.is_null() { return frame_error("operation_failed","Cannot verify process identity") }
-    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:win_instance(process) }
+    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:win_instance(process),cua:true }
     if tool == "bring_to_front" {
         let receipt: str = win_bring_forward(target)
         let _ = win_close(process)
@@ -151,7 +159,7 @@ pub fn win_focus_request(args: str) -> str {
     let pid: u32 = decimal_digits(member(matches.row,"pid")).to_u32()
     let process: Ptr = OpenProcess(4096u32,0i32,pid)
     if process.is_null() { return win_error("focus-window","ACTION_FAILED","Cannot verify process identity") }
-    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:decode_target(member(matches.row,"process_instance")) }
+    let target: FrameTarget = FrameTarget { window:window,process:process,pid:pid,generation:decode_target(member(matches.row,"process_instance")),cua:false }
     let result: str = win_focus_target(target,wid,query)
     let _ = win_close(process)
     result

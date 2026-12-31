@@ -163,7 +163,9 @@ Use a logged-in Linux desktop with a session bus, AT-SPI 2, GLib, GObject, libX1
 
 On Windows, use `ferro-desktop call list_windows '{"pid":123}'` or MCP
 `list_windows` to inspect one process. Replace 123 with the target PID.
-The result includes visible tool palettes and minimized windows. Use
+A PID query also includes visible, unowned top-level app windows with
+empty or whitespace-only titles. Global and app-only queries omit them.
+Titled tool palettes and minimized windows remain in the result. Use
 `on_screen_only` to exclude minimized and cloaked windows. Without a
 filter this discloses desktop titles. Higher z_index means nearer the
 front. Use `list-windows` for the accessibility IDs used by snapshot.

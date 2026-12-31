@@ -1,5 +1,11 @@
 # Ferro Desktop releases
 
+## 0.209.0
+
+- Include visible untitled Windows app windows in Cua PID queries and
+  resolve their exact handles. Exclude blank tool windows, owned windows,
+  shell surfaces and minimized windows.
+
 ## 0.208.0
 
 - Preserve completed Windows and Linux text formatting runs when a later
