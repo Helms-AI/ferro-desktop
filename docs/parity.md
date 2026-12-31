@@ -406,8 +406,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.128.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.128.0) carries 0.209.0 via [#268](https://github.com/Helms-AI/ferro-marketplace/pull/268) and [#269](https://github.com/Helms-AI/ferro-marketplace/pull/269). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged in order after required checks. The newest runtime on main is 0.209.0.
-- **Verification in progress** — [0.209.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52931795547) passed. [Shell controls](https://github.com/Helms-AI/ferro-desktop/pull/192) merged. Investigating macOS WebKit waits and running 0.208.0 regression checks.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged in order after required checks. The newest runtime on main is 0.210.0.
+- **Verification in progress** — [0.210.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52935837253) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4193,3 +4193,5 @@ Ten 0.209.0 cold browser launches alternated between local and installed builds.
 A private traversal test used the same accessibility read functions as the command, with delayed replies from a test provider. A failed batch incurred five extra individual reads after the deadline. A stalled first individual read incurred four. Both paths stopped at the late reply after the fix. This result alone does not explain the seven installed status-1 exits. The token setup now records the wait error and elapsed time.
 
 [PR #193 verification](https://github.com/Helms-AI/ferro-desktop/actions/runs/52934846405) passed. Local protocol, session, help, embedded API and Windows object checks passed.
+
+[PR #193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged after all five checks passed. The targeted macOS suite passed 18 tests in 59.665 seconds, including the late batch, late scalar, recovery, previous reference and WebKit cases.
