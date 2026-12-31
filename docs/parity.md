@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed action receipts** — Run regression and installed checks for packed receipts. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed action receipts** — Verify [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -268,6 +268,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.193.0 action receipts — Paired macOS tests verified view and window identity, action names, per-step timing, success, unattempted counts, stop and stale requests. The fixture text and button title stayed out of the timeline.
 - [x] 0.193.0 wait receipts — Both drivers recorded movement timing and sampled repaint history. A refused 3001 ms wait invalidated the view. A replay sent no click.
 - [x] 0.193.0 lost view and modern MCP — Ferro retained completed steps when refresh failed. The modern stop response contains both server information and the receipt under one metadata key.
+- [x] 0.193.0 focused regression — All 18 packed tests, seven launch tests and 53 session and interoperability checks passed. Inventory and session checks passed in a clean clone.
 - [ ] **Working now · Packed action receipts** — Run full regression and installed checks for standard and modern MCP.
 - [ ] Compare cancellation during dispatch, missing receipts, progress notifications and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
@@ -284,9 +285,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.110.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.110.0) carries 0.191.0 via [#230](https://github.com/Helms-AI/ferro-marketplace/pull/230) and [#231](https://github.com/Helms-AI/ferro-marketplace/pull/231). All 24 installed tests passed. Runtime files and headers matched the tag and Windows and Linux artifacts matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#174](https://github.com/Helms-AI/ferro-desktop/pull/174) merged in order after required checks. The newest runtime on main is 0.192.0.
-- **Verification in progress** — [0.192.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52877684983) is running. The local suite passed 240 of 242 cases. Both scroll cursor checks remain open.
+- **Marketplace** — [0.111.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.111.0) carries 0.192.0 via [#232](https://github.com/Helms-AI/ferro-marketplace/pull/232) and [#233](https://github.com/Helms-AI/ferro-marketplace/pull/233). A clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged in order after required checks. The newest runtime on main is 0.193.0.
+- **Verification in progress** — [0.193.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52879679938) is running. The local suite passed 243 of 244 tests. The CLI JPEG timeout is under investigation.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -404,6 +405,8 @@ The local archive of the 0.189.0 plugin at marketplace tag `v0.108.0` (desktop s
 The local archive of the 0.190.0 plugin at marketplace tag `v0.109.0` (desktop source `feb47a1`) had SHA-256 `c293e66416bb7932bf1d2da21ca640024a4aa1a0902c90f8e11f339f4750589f`.
 
 The local archive of the 0.191.0 plugin at marketplace tag `v0.110.0` (desktop source `d584eea`) had SHA-256 `1df33306cdad443f937033489fdcab911c407308fa50b8d0f48b58fbf0026611`.
+
+The local archive of the 0.192.0 plugin at marketplace tag `v0.111.0` (desktop source `97d6947`) had SHA-256 `61c8030e72a64cabf1d9d96a245ce523f9eff9d4ad5ac666b1a8520bd267b331`.
 
 ## Parity inventory
 
@@ -3792,3 +3795,5 @@ A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison diffe
 ## 0.193.0 — Packed action receipts
 
 [The paired tests](../tests/test_packed_apps.py) exposed missing metadata on observation, stop, stale input, a lost view and partially delivered actions. Ferro now records step names, outcomes and monotonic offsets. The response distinguishes attempts from completions and clears the view identity when a refresh fails. The history describes actual samples during the wait. A running call cannot yet report an interrupted step with a missing receipt.
+
+[PR #175](https://github.com/Helms-AI/ferro-desktop/pull/175) merged after all five checks passed. Receipt, repaint and both scroll tests passed locally. A 160-pixel JPEG capture exceeded the five-second CLI deadline.
