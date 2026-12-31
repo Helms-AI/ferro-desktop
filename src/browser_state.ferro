@@ -2,7 +2,7 @@ namespace desktop;
 
 pub fn browser_state_schema() -> str {
     let fields: str = "\"pid\":{\"type\":\"integer\",\"minimum\":2},\"window_id\":{\"type\":\"integer\",\"minimum\":1},\"session\":{\"type\":\"string\"},\"refresh_target_id\":{\"type\":\"string\"},\"tab_id\":{\"type\":\"string\"},\"include_snapshot\":{\"type\":\"boolean\",\"default\":false},\"query\":{\"type\":\"string\",\"maxLength\":256}"
-    "{\"name\":\"get_browser_state\",\"description\":\"Inspect the single page in a session-owned temporary Chrome window. A query requests a filtered accessibility snapshot.\",\"capabilities\":[\"browser.state\"],\"risk\":{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"inputSchema\":{\"type\":\"object\",\"properties\":{${fields}},\"required\":[\"pid\",\"window_id\"],\"additionalProperties\":false}}"
+    "{\"name\":\"get_browser_state\",\"description\":\"Inspect the single page in a visible session-owned temporary Chrome window. A query requests a filtered accessibility snapshot.\",\"capabilities\":[\"browser.state\"],\"risk\":{\"class\":\"r2\",\"enforcement\":\"active\",\"operation_sensitive\":true,\"version\":\"1\"},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"inputSchema\":{\"type\":\"object\",\"properties\":{${fields}},\"required\":[\"pid\",\"window_id\"],\"additionalProperties\":false}}"
 }
 
 pub fn valid_browser_state(raw: str) -> bool {
@@ -37,9 +37,9 @@ pub fn valid_browser_state(raw: str) -> bool {
 }
 
 // Native window numbers and Chrome window IDs are different namespaces.
-// Only the one-window, one-page case can be proved without disambiguation.
+// Only the one-visible-window, one-page case can be proved without disambiguation.
 pub fn sole_browser_window(pid: i32, number: u64) -> Ptr {
-    let windows: Ptr = CGWindowListCopyWindowInfo(16u32,0u32)
+    let windows: Ptr = CGWindowListCopyWindowInfo(17u32,0u32)
     if windows.is_null() { return Ptr.null() }
     let found: Ptr = Ptr.null()
     let i: i64 = CFArrayGetCount(windows)

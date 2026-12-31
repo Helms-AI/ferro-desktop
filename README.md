@@ -1142,7 +1142,8 @@ separate process. Do not automatically retry a launch if its reply is lost.
 
 On that same connection, call `get_browser_state` with the session label,
 `pid` set to the returned `prepared_pid`, and `window_id` from `list_windows`.
-This works with one normal window and one page. Ambiguous windows or
+Use `on_screen_only` with `list_windows` and choose the visible layer-zero
+window. This works with one visible normal window and one page. Ambiguous windows or
 tabs are refused. The response contains an opaque `target_id` and a
 `tab_id` in `tabs`. Pass those values as `refresh_target_id` and `tab_id`
 to check the same binding on the next read.

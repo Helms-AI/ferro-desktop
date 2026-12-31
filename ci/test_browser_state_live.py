@@ -19,12 +19,19 @@ class BrowserState(unittest.TestCase):
             while True:
                 listing = client.call("list_windows",session="isolated",pid=pid)
                 assert isinstance(listing,dict)
-                ids = [w["window_id"] for w in listing["windows"] if w["pid"]==pid and w["layer"]==0]
+                ids = [w["window_id"] for w in listing["windows"] if w["pid"]==pid and w["layer"]==0 and w["is_on_screen"]]
                 if ids or time.monotonic()>=deadline:
                     break
                 time.sleep(0.2)
             window, = ids
             args = {"pid":pid,"window_id":window}
+            for helper in listing["windows"]:
+                if helper["pid"]==pid and helper["layer"]==0 and not helper["is_on_screen"]:
+                    refusal = client.call("get_browser_state",session="isolated",pid=pid,
+                                          window_id=helper["window_id"])
+                    assert isinstance(refusal,dict)
+                    self.assertEqual(refusal["code"],"browser_wrong_target_refused")
+                    break
             result = client.call("get_browser_state",session="isolated",**args)
             assert isinstance(result,dict)
             self.assertEqual(result.get("binding_quality"),"exact",result)
