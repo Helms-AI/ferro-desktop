@@ -289,10 +289,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [x] 0.196.0 timeout reproduction — A CLI control took 87 ms. After one, nine or 44 successful MCP captures, a separate CLI process timed out with MCP open. Closing MCP helped only in the one-capture case.
+- [x] Local macOS capture comparison — Eight serial CLI reads passed. A concurrent read failed after MCP captured the same fixture. Seven system-tool reads returned the correct window in 150–209 ms. The candidate passed 17 capture checks, including helper opt-out. An earlier run failed one JPEG read.
 - [ ] **Working now · Window capture deadline** — The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
+- [x] Installed 0.196.0 from marketplace 0.115.0 — Runtime and headers matched the tag. The handshake found 65 tools.
 - [ ] Verify installed 0.196.0 lossless repaint behavior after all five checks passed on #178.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
@@ -304,9 +306,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.114.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.114.0) carries 0.195.0 via [#238](https://github.com/Helms-AI/ferro-marketplace/pull/238) and [#239](https://github.com/Helms-AI/ferro-marketplace/pull/239). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.115.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.115.0) carries 0.196.0 via [#241](https://github.com/Helms-AI/ferro-marketplace/pull/241) and [#242](https://github.com/Helms-AI/ferro-marketplace/pull/242). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#178](https://github.com/Helms-AI/ferro-desktop/pull/178) merged in order after required checks. The newest runtime on main is 0.196.0.
-- **Verification in progress** — [0.196.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52884905852) is running. The local suite passed 248 of 249 tests. The window JPEG timeout remains open.
+- **Verification in progress** — Installed 0.196.0 repaint tests and macOS window capture deadlines with concurrent CLI and MCP clients.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -437,6 +439,8 @@ The local archive of the 0.193.0 plugin at marketplace tag `v0.112.0` (desktop s
 The local archive of the 0.194.0 plugin at marketplace tag `v0.113.0` (desktop source `d020e12`) had SHA-256 `6ed0af0a343a1875c24eaf5986b06fee041827c2b7352411c496d15395886c28`.
 
 The local archive of the 0.195.0 plugin at marketplace tag `v0.114.0` (desktop source `faaba51`) had SHA-256 `36a72007cc3aaa133400f77c261a2477fd69321fcf9b29a1e8a94192db65cea1`.
+
+The local archive of the 0.196.0 plugin at marketplace tag `v0.115.0` (desktop source `3bb59bd`) had SHA-256 `fedfb5d209711731aa85f4593732bbfbe7300241cdc1c3abc0b96a4fabb03e73`.
 
 ## Parity inventory
 
