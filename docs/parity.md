@@ -11,7 +11,7 @@
 **Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
 > [!IMPORTANT]
-> **Working now · WebKit checkbox discovery** — Measure how often the first snapshot finds “Include archived” across fresh launches of the installed runtime.
+> **Working now · WebKit checkbox discovery** — Check [#203](https://github.com/Helms-AI/ferro-desktop/pull/203) in CI and verify the first snapshot in the 0.220.0 package.
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -61,7 +61,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
 - [x] 0.202.0 · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
 - [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
-- [ ] **Working now · WebKit checkbox discovery** — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability. Ten installed 0.218.0 cold launches passed all CLI and MCP state checks. Measuring first-read timing separately.
+- [ ] **Working now · WebKit checkbox discovery** — On installed 0.218.0, ten cold launches all needed a second snapshot to find “Include archived” (209–257 ms total). The first tree reported a complete result with zero references. The [regression test](../tests/test_browser.py) now requires the checkbox in the first request. Ten fresh 0.220.0 candidate launches passed, including CLI and MCP state checks, selection and clearing. Verify the packaged runtime.
 - [x] 0.203.0 · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
 - [x] 0.203.0 · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
 - [x] 0.203.0 · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
@@ -182,7 +182,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed in isolation and the full run.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
-- [ ] WebKit field clearing · On installed 0.211.0 the second clear was delivered but unverified at 90 ms. The isolated repeat timed out before the initial snapshot. Verify both cold discovery and readback after delivery without replaying the write.
+- [ ] WebKit field clearing · On installed 0.211.0 the second clear was delivered but unverified at 90 ms. The isolated repeat timed out before the initial snapshot. Verify both cold discovery and readback after delivery without replaying the write. A related 0.220.0 run timed out acquiring the interaction lock before the second set-value call delivered anything. The isolated test passed on a fresh fixture.
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment. The 0.204.0 `set-value` feedback retest exceeded ten seconds. Check delayed enablement separately after the missing result on rerun.
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
@@ -535,6 +535,7 @@ published archives separately from development results.
 | [0.217.0](https://github.com/Helms-AI/ferro-desktop/pull/200) | Limit visibility reads to plausible Chrome tabs. | 15 binding tests and three pairs of headless checks passed. |
 | [0.218.0](https://github.com/Helms-AI/ferro-desktop/pull/201) | Reject incomplete visibility evidence before returning snapshots. | Three reproductions failed before the fix. All 16 binding, seven snapshot and two headless Chrome checks passed afterward. Three preparation and two native macOS browser checks also passed. |
 | [0.219.0](https://github.com/Helms-AI/ferro-desktop/pull/202) | Join browser accessibility snapshots with main-document viewport bounds. | The simulated pipe and native Chrome cases failed before the fix. Both passed after it. All 31 targeted checks passed locally. |
+| [0.220.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/203) | Recheck one empty top-level macOS group within the snapshot deadline. | Ten cold first reads passed. Of 17 related checks, 16 passed together and the remaining field check passed in isolation. The final 12-case run passed including that check. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
