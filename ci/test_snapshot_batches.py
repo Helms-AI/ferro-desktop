@@ -338,6 +338,27 @@ class SnapshotReads(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "TIMEOUT")
         self.assertEqual(result.stderr.count("batch\n"), 1)
 
+    def test_wait_stops_fallback_at_deadline(self) -> None:
+        name = "FerroWaitReadDeadline"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Outline.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready active=false")
+        env = {"HOME":str(self.stage),"PATH":"/usr/bin:/bin"}
+        command = [self.binary,"wait","--app",name,"--text","Sections","--timeout","2000"]
+        for mode in ("wait-batch","wait-scalar"):
+            with self.subTest(mode=mode):
+                result = subprocess.run(command, env={**env,"FIXTURE_READS":mode},
+                                        capture_output=True, text=True, timeout=6)
+                self.assertEqual(result.returncode,1)
+                self.assertEqual(json.loads(result.stdout)["error"]["code"],"TIMEOUT")
+                self.assertIn("batch\n",result.stderr)
+                self.assertEqual(result.stderr.count("late response\n"),1)
+                self.assertNotIn("read after expiry",result.stderr)
+        for mode in ("scalar","native"):
+            with self.subTest(recovery=mode):
+                recovered = subprocess.check_output(command,env={**env,"FIXTURE_READS":mode},stderr=subprocess.PIPE,timeout=6)
+                self.assertTrue(json.loads(recovered)["data"]["found"])
+
     def test_edit_enablement(self) -> None:
         name = "FerroEnableEditor"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))

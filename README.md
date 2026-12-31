@@ -1199,7 +1199,7 @@ MCP accepts `{"app":"FerroBrowserFixture","text":"Read guide","timeout":3000}` f
 
 Window titles use case-sensitive substring matching. Text search ignores case and normalizes whitespace and directional marks. It requires an unambiguous window. Use `--count N` for an exact node count, including zero. A link and its text child can both match. A missing app does not satisfy a zero count. An observed count describes the current accessibility tree and cannot guarantee that a page has finished loading.
 
-A successful text wait replaces the connection's active snapshot. A failed wait leaves it available. Timeout diagnostics omit the search text but may include scoped window titles.
+A successful text wait replaces the connection's active snapshot. A failed wait leaves it available. On macOS, a failed batch of accessibility attributes can fall back to individual reads within the original timeout. Timeout diagnostics omit the search text but may include scoped window titles.
 
 ## Reference lifetime
 

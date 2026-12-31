@@ -2,6 +2,7 @@
 import json
 import platform
 import subprocess
+import time
 import unittest
 from typing import TypedDict
 from fixture_app import Fixture, build_fixture
@@ -60,7 +61,12 @@ class Tokens(unittest.TestCase):
         self.browser = Fixture(self.bundle)
         self.addCleanup(self.browser.close)
         self.assertEqual(read_event(self.browser), "fixture://catalog/ active=false")
-        subprocess.run([BINARY, "wait", "--app", "FerroBrowserFixture", "--text", "Open edition", "--timeout", "10000"], check=True, capture_output=True, timeout=15)
+        started = time.monotonic()
+        ready = subprocess.run([BINARY, "wait", "--app", "FerroBrowserFixture", "--text", "Open edition",
+                                "--timeout", "10000"], capture_output=True, text=True, timeout=15)
+        if ready.returncode:
+            self.fail(f"Browser wait exited {ready.returncode} after {time.monotonic()-started:.3f}s "
+                      f"with {ready.stdout or ready.stderr}")
         window = json.loads(run_driver("list-windows", "--app", "FerroBrowserFixture"))["data"][0]
         self.assertEqual(window["pid"], self.browser.pid)
         self.args: dict[str, str | int] = {"pid": self.browser.pid, "window_id": int(window["id"][2:]),
