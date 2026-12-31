@@ -6,8 +6,7 @@ pub struct DelayQueue { pub slots: [PendingDelay; 8] }
 
 pub fn empty_delay() -> PendingDelay { PendingDelay { key:"",due:0u64,reply:"" } }
 pub fn new_delays() -> DelayQueue {
-    let empty: PendingDelay = empty_delay()
-    DelayQueue { slots:[empty; 8] }
+    DelayQueue { slots:[empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay()] }
 }
 
 pub fn delay_key(id: str) -> str {
