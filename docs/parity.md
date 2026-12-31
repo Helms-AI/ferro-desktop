@@ -6,12 +6,12 @@
 
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Record repeated failures under the affected behavior. Track new upstream scope separately from fixes. Merge each green PR before starting the next iteration.
 
-**Open work** — 65 checklist items. Installed 0.218.0 closed the cold WebKit wait check under load. Native background-tab verification closed one item in 0.216.0. The [earlier 64](https://github.com/Helms-AI/ferro-desktop/blob/a57cb66d4d98c9ddcf6c597d03d85c06ed9d9984/docs/parity.md) included two broad browser items now tracked as five. Three duplicate macOS reports were folded back into their existing item without claiming any fixes.
+**Open work** — 64 checklist items. Installed 0.220.0 closed first-snapshot WebKit checkbox discovery (65 → 64). Installed 0.218.0 closed the cold WebKit wait check under load. Native background-tab verification closed one item in 0.216.0. The [earlier 64](https://github.com/Helms-AI/ferro-desktop/blob/a57cb66d4d98c9ddcf6c597d03d85c06ed9d9984/docs/parity.md) included two broad browser items now tracked as five. Three duplicate macOS reports were folded back into their existing item without claiming any fixes.
 
 **Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
 > [!IMPORTANT]
-> **Working now · Link read timing** — Verify that macOS stops after a late window or identity response. [PR #204](https://github.com/Helms-AI/ferro-desktop/pull/204) is in CI. The first WebKit snapshot is awaiting package verification.
+> **Working now · Link read timing** — Verify that macOS stops after a late window or identity response. [PR #204](https://github.com/Helms-AI/ferro-desktop/pull/204) is in CI.
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -61,7 +61,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
 - [x] 0.202.0 · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
 - [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
-- [ ] WebKit checkbox discovery — On installed 0.218.0, ten cold launches all needed a second snapshot to find “Include archived” (209–257 ms total). The first tree reported a complete result with zero references. The [regression test](../tests/test_browser.py) now requires the checkbox in the first request. Ten fresh 0.220.0 launches passed, including CLI and MCP state checks, selection and clearing. Verify the packaged runtime.
+- [x] WebKit checkbox discovery — On installed 0.218.0, ten cold launches all needed a second snapshot to find “Include archived” (209–257 ms total). The first tree reported a complete result with zero references. The [regression test](../tests/test_browser.py) now requires the checkbox in the first request. Ten fresh 0.220.0 launches passed, including CLI and MCP state checks, selection and clearing. All ten fresh launches of installed 0.220.0 found the checkbox on the first request and passed the CLI and MCP checks without client polling.
 - [x] 0.203.0 · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
 - [x] 0.203.0 · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
 - [x] 0.203.0 · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
@@ -452,9 +452,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 31.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.138.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.138.0) carries 0.219.0 via [#291](https://github.com/Helms-AI/ferro-marketplace/pull/291) and [#292](https://github.com/Helms-AI/ferro-marketplace/pull/292). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Marketplace** — [0.139.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.139.0) carries 0.220.0 via [#293](https://github.com/Helms-AI/ferro-marketplace/pull/293) and [#294](https://github.com/Helms-AI/ferro-marketplace/pull/294). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#203](https://github.com/Helms-AI/ferro-desktop/pull/203) merged in order after required checks. The newest runtime on main is 0.220.0.
-- **Verification in progress** — [0.219.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52962545751) passed. A clean Codex install exposed 65 default tools and passed three preparation and two native Chrome checks. [Desktop #203](https://github.com/Helms-AI/ferro-desktop/pull/203) passed five checks and merged. [0.220.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52964336651) is underway.
+- **Verification in progress** — [0.220.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52964336651) passed. A clean Codex install exposed 65 default tools and passed three preparation checks, two native Chrome checks and ten cold WebKit checkbox runs. [Desktop #204](https://github.com/Helms-AI/ferro-desktop/pull/204) addresses late reads.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -632,6 +632,8 @@ The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop s
 The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
+
+The 0.220.0 plugin (desktop source `b9e3674`) archived with `git archive v0.139.0 plugins/ferro-desktop` had SHA-256 `e7a08797cece366c40987f5b473efb22d9599934bf9094d89b2a3f4e98d19e11`.
 
 The 0.219.0 plugin (desktop source `995f9fd`) archived with `git archive v0.138.0 plugins/ferro-desktop` had SHA-256 `87d71bcb708283b17f6548dffdaa2f6546b4aa861f2180d38e6b5139857798f9`.
 
