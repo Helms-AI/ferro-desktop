@@ -45,6 +45,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · WebKit focus — All four search trials passed the 120 ms focus step and reached editing. The delay fixture confirmed background focus precedes indicator geometry.
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
 - [x] 0.210.0 candidate · In an isolated traversal, a late failed batch triggered five extra reads and a late individual read triggered four. Both now stop without another attribute request.
+- [x] 0.209.0 · Ten cold fixture launches found “Open edition” in 0.439–1.447 seconds. Five used the local build and five used the installed runtime. All ten matched the fixture PID.
 - [ ] **Working now · WebKit waits on macOS** — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Check failure recovery against live fixtures and collect error codes and elapsed time on cold launches. Keep the ten-second wait.
 - [x] 0.208.0 · All 11 token tests passed in both the full macOS and installed suites before the wait deadline change. The 0.207.0 failures remain intermittent.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run. Profile feedback failed again in 0.208.0 during focus, value changes, scrolling and clicking.
@@ -370,6 +371,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
+- [x] Installed 0.208.0 · All 78 macOS checks passed in 282.180 seconds, including the eleven token cases.
 - [x] Installed 0.208.0 from [marketplace 0.127.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.127.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.209.0 from [marketplace 0.128.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.128.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.203.0 from [marketplace 0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
@@ -4163,6 +4165,8 @@ Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reporte
 
 The 0.208.0 macOS suite passed 261 of 264 tests in 612.294 seconds. Both disclosure methods and the profile feedback method generated six reports. The CLI failed to confirm expansion. The MCP case timed out. Profile feedback encountered a focus error, stale references and a scroll timeout. All 11 token tests passed in the full run and the installed run without the 0.210.0 change.
 
+The installed 0.208.0 package passed all 78 macOS checks in 282.180 seconds.
+
 ## 0.209.0 — Untitled Windows applications
 
 [Cua #9855](https://github.com/trycua/cua/pull/9855) allows visible untitled windows in process queries and exact handle lookups. The Windows fixture tests empty titles, ASCII and Unicode whitespace, owned windows, tool palettes, minimized windows and hidden windows. It also checks that global and app-only queries exclude blank titles.
@@ -4180,6 +4184,8 @@ Marketplace 0.128.0 installed from its verified tag. The 0.209.0 runtime reporte
 [Windows rerun](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932807983/job/163879622584) passed 72 tests in 185.689 seconds. Showing the fixture without activation preserved the foreground window. Both the setup check and the final focus and pointer checks passed.
 
 [PR #192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged after all five checks passed. This fixture and evidence update leaves the runtime at 0.209.0.
+
+Ten 0.209.0 cold browser launches alternated between local and installed builds. Each launch loaded the background fixture, found “Open edition” within the original ten-second budget and selected only the fixture process. Local waits took 0.439–0.676 seconds. Installed waits took 0.556–1.447 seconds.
 
 ## 0.210.0 — macOS text waits
 
