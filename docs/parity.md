@@ -299,7 +299,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
 - [x] Installed 0.196.0 from marketplace 0.115.0 — Runtime and headers matched the tag. The handshake found 65 tools.
-- [ ] Installed 0.196.0 repaint stability — 31 of 33 passed. Pinned Cua missed progress events and Ferro reported an extra still frame. The progress case passed on repeat. Two of three repaint repeats passed. One JPEG scan changed. Isolate the fixture from unrelated window changes.
+- [x] Installed 0.196.0 repaint and progress retests — After an initial 31 of 33, the progress case and three paired repaint runs passed with the same binary and an isolated sRGB window. See [fixture evidence](#01980--packed-image-defaults).
 - [x] 0.198.0 packed image defaults — Paired macOS checks verified JPEG and PNG signatures, 150 and 175 pixel widths, distinct quality 37 and 91 quantization tables and one-call overrides.
 - [x] 0.198.0 settings isolation — Both drivers kept the original settings after another client changed them, including after stop and reselection. A fresh connection picked up the new format and quality.
 - [ ] **Working now · Packed image defaults** — Run regressions and verify the installed package.
@@ -3874,3 +3874,7 @@ The CLI candidate uses a private temporary PNG with Apple's capture utility. It 
 ## 0.198.0 — Packed image defaults
 
 A second client changed the saved format from JPEG to PNG and quality from 37 to 91. Pinned Cua retained the first connection’s JPEG defaults. Ferro returned PNG on the next read before the fix. Both now retain the initial settings across a stop and reselection. PNG and quality overrides lasted for one observation. A new connection returned PNG, used the new quality when asked for JPEG, then returned PNG again.
+
+### Repaint fixture evidence
+
+The initial installed comparison missed progress events on pinned Cua and reported an extra frame on Ferro. One repeat also changed JPEG scan data. A borderless test with a system-selected color space reproduced the extra frame four times. A sampled still interval changed 9,626 pixels by a single color level. The sRGB fixture changed only two output pixels in the 170-pixel-wide PNG sample. The JPEG scan and still-frame assertions were unchanged. Four paired 0.198.0 comparisons and three paired installed 0.196.0 comparisons passed. The installed progress case passed on repeat.
