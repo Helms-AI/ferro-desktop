@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit field edits under load** — Check the rebuilt CLI and MCP server in the full macOS regression suite. [Current checks](#window-accessibility)
+> **Working now · WebKit tree budget** — Measure and reduce the per-element reads in large window trees. Keep the original deadlines and output. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -49,9 +49,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.202.0 candidate · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
 - [x] 0.202.0 candidate · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
 - [x] 0.202.0 candidate · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
-- [ ] **Working now · WebKit field edits under load** — The 0.201.0 standard-input write was delivered but unverified. All 16 isolated diagnostic edits verified on the first read. Check the full suite under load.
-- [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. The focused 0.202.0 run passed.
-- [ ] WebKit tree budget — Investigate the error in the 0.201.0 default-budget test for `get_window_state`.
+- [x] 0.202.0 candidate · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
+- [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability.
+- [ ] **Working now · WebKit tree budget** — The default-budget test for `get_window_state` timed out at five seconds in 0.201.0 and reported another error in 0.202.0. Check the four separate state and geometry reads per element.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -354,8 +354,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) carries 0.201.0 via [#252](https://github.com/Helms-AI/ferro-marketplace/pull/252) and [#253](https://github.com/Helms-AI/ferro-marketplace/pull/253). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#183](https://github.com/Helms-AI/ferro-desktop/pull/183) merged in order after required checks. The newest runtime on main is 0.201.0.
-- **Verification in progress** — 0.202.0 field edits and delegated focus on macOS.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged in order after required checks. The newest runtime on main is 0.202.0.
+- **Verification in progress** — [0.202.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52904267007) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3985,3 +3985,5 @@ The candidate retries only a temporary enabled-state read after repeating window
 Four instrumented runs verified 12 standard-input edits and four literal arguments on the first read in 1–9 ms. The original failure did not recur. A separate fixture exposed an early stop when the value first appeared at 320 ms. The old loop exhausted its 25 reads within a 500 ms budget. Spacing later reads fixed that case. A 600,000 ms budget then exposed excessive waits between reads. Capping the delay at 50 ms fixed the second case. All nine edit cases and the unverified-write test passed. Five delegated focus subprocesses exceeded five seconds in the combined run.
 
 The rebuilt CLI and MCP tests passed all six WebKit cases in 20.29 seconds. Delegated focus passed unchanged in 20.32 seconds. The offline checks passed, including the embedded library, 53 interoperability and session tests, ABI checks and the Windows object build. At 23:41 EST on December 30 the upstream heads were unchanged at agent-desktop `8b256fa` and Cua `80ddf2c`.
+
+[PR #184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged after all five required checks passed. The full macOS run passed the six WebKit cases, standard highlighting and both previously failing installed capture cases. Tree budget, session image limits and profile highlighting reported errors.
