@@ -398,8 +398,8 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.128.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.128.0) carries 0.209.0 via [#268](https://github.com/Helms-AI/ferro-marketplace/pull/268) and [#269](https://github.com/Helms-AI/ferro-marketplace/pull/269). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#191](https://github.com/Helms-AI/ferro-desktop/pull/191) merged in order after required checks. The newest runtime on main is 0.209.0.
-- **Verification in progress** — [0.209.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52931795547) passed. [Shell controls](https://github.com/Helms-AI/ferro-desktop/pull/192) and macOS regression checks are in progress.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged in order after required checks. The newest runtime on main is 0.209.0.
+- **Verification in progress** — [0.209.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52931795547) passed. [Shell controls](https://github.com/Helms-AI/ferro-desktop/pull/192) merged. Investigating macOS WebKit waits and running 0.208.0 regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4168,3 +4168,5 @@ Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reporte
 Marketplace 0.128.0 installed from its verified tag. The 0.209.0 runtime reported 65 MCP tools. Windows and Linux binaries matched the tested artifacts. The installed Linux GTK formatting test passed in 0.977 seconds.
 
 [Windows rerun](https://github.com/Helms-AI/ferro-desktop/actions/runs/52932807983/job/163879622584) passed 72 tests in 185.689 seconds. Showing the fixture without activation preserved the foreground window. Both the setup check and the final focus and pointer checks passed.
+
+[PR #192](https://github.com/Helms-AI/ferro-desktop/pull/192) merged after all five checks passed. This fixture and evidence update leaves the runtime at 0.209.0.
