@@ -851,7 +851,9 @@ macOS `.app` directory path instead of a PID. Packed lookup reads installed
 bundle names and translations, including `InfoPlist.strings` and
 `InfoPlist.loctable`. Exact names rank above prefixes. Preferred languages
 break ties within each rank. A substring alone produces suggestions.
-Use an ID or absolute path to disambiguate a name.
+Use an ID or absolute path to disambiguate a name. Packed launch rejects
+remote-debugging port and pipe switches. It also refuses the permission
+host by identifier or through a resolved bundle name or path.
 
 The driver reuses a matching
 process or requests a background launch. In either case, it waits up to

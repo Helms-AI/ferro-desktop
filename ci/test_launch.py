@@ -172,16 +172,58 @@ class Launch(unittest.TestCase):
             finally:
                 lease.unlink(missing_ok=True)
 
+    def build_probe(self, stage: Path) -> Path:
+        module = stage/"packed.ll"
+        subprocess.run([BUILD/"release/ferro","build","--plugger","plugger.lock","src",
+                        "--emit-llvm",module,"-o",stage/"unused"],cwd=ROOT,check=True)
+        flags: list[str] = json.loads((ROOT/"plugger.lock").read_text())["targets"]["macos-arm64"]["link_flags"]
+        probe = stage/"packed"
+        subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-fobjc-arc","-Wall","-Werror",
+                        "-O2",module,ROOT/"tests/fixtures/PackedLaunch.m",*flags,"-o",probe],cwd=ROOT,check=True)
+        return probe
+
+    def test_launch_guards(self) -> None:
+        with tempfile.TemporaryDirectory(dir=BUILD) as directory:
+            stage = Path(directory)
+            probe = self.build_probe(stage)
+            marker = stage/"attempt"
+            token = "FerroGuard"+uuid.uuid4().hex[:12]
+            regular = "dev.ferro.tests."+token.lower()
+            cases = [(regular," control",""),(regular," --REMOTE-DEBUGGING-PIPE","remote-debugging"),
+                     (regular," --remote-debugging-port=0","remote-debugging"),
+                     ("com.trycua.driver"," host","protected host"),
+                     ("com.trycua.driver.local"," local","protected host")]
+            for identifier, suffix, expected in cases:
+                with self.subTest(case=suffix):
+                    bundle = stage/"Applications"/(token+suffix+".app")
+                    binary = bundle/"Contents/MacOS/Inert"
+                    binary.parent.mkdir(parents=True)
+                    binary.touch(mode=0o700)
+                    (bundle/"Contents/Info.plist").write_bytes(plistlib.dumps({
+                        "CFBundleExecutable":binary.name,"CFBundlePackageType":"APPL",
+                        "CFBundleIdentifier":identifier,"CFBundleDisplayName":bundle.stem}))
+                    marker.unlink(missing_ok=True)
+                    targets = [str(bundle),bundle.stem]
+                    if expected == "protected host":
+                        targets.append(identifier.upper())
+                    frames = [json.dumps({"jsonrpc":"2.0","id":i,"method":"tools/call",
+                              "params":{"name":"apps","arguments":{"launch":target}}})
+                              for i,target in enumerate(targets)]
+                    env = {"HOME":directory,"FIXTURE_ATTEMPT":str(marker)}
+                    output = subprocess.check_output([probe,"mcp","--packed-mcp"],env=env,text=True,
+                                                     input="\n".join(frames)+"\n",timeout=15)
+                    results = [json.loads(line)["result"] for line in output.splitlines()]
+                    self.assertEqual(len(results),len(targets))
+                    self.assertEqual(marker.exists(),not expected)
+                    for result in results:
+                        self.assertTrue(result["isError"])
+                        if expected:
+                            self.assertIn(expected,result["content"][0]["text"])
+
     def test_packed_launch(self) -> None:
         with tempfile.TemporaryDirectory(dir=BUILD) as directory:
             stage = Path(directory)
-            module = stage/"packed.ll"
-            subprocess.run([BUILD/"release/ferro","build","--plugger","plugger.lock","src",
-                            "--emit-llvm",module,"-o",stage/"unused"],cwd=ROOT,check=True)
-            flags: list[str] = json.loads((ROOT/"plugger.lock").read_text())["targets"]["macos-arm64"]["link_flags"]
-            probe = stage/"packed"
-            subprocess.run(["clang","-target","arm64-apple-macosx15.0.0","-fobjc-arc","-Wall","-Werror",
-                            "-O2",module,ROOT/"tests/fixtures/PackedLaunch.m",*flags,"-o",probe],cwd=ROOT,check=True)
+            probe = self.build_probe(stage)
             self.check_preferred_language(probe,stage)
             for windowless in (False,True):
                 with self.subTest(windowless=windowless), tempfile.TemporaryDirectory(dir=stage) as home:
