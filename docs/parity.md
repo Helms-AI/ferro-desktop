@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed view changes** — Verify repaint waits in the full suite and a clean install. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed view changes** — Verify [#174](https://github.com/Helms-AI/ferro-desktop/pull/174) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -261,6 +261,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.191.0 focused tests — 14 packed, seven launch and 53 interoperability and session tests passed. The clean clone passed inventory and session checks.
 - [ ] Packed window waits — Three paired runs returned updated bounds. Pinned Cua took 3.33–3.36 seconds and Ferro took 0.68–0.73 seconds. Verify event timing and transient changes.
 - [x] 0.192.0 change waits — Both drivers returned the delayed button title before a 3000 ms deadline after one click, with `wait_for: change` or `wait_ms` alone. Changing the requested image from JPEG to PNG on a stable fixture took at least 350 ms as requested.
+- [x] Installed 0.191.0 — All 24 tests passed. They include stable window deadlines, changed bounds, click delivery, recovery and launch behavior.
+- [x] 0.192.0 focused checks — 16 packed tests, seven launch tests, 53 session and interoperability tests, clean-clone inventory and session checks and the Windows object build passed.
 - [ ] **Working now · Packed view changes** — Verify explicit and implicit change waits in the full suite and installed package.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -276,9 +278,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.109.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.109.0) carries 0.190.0 via [#228](https://github.com/Helms-AI/ferro-marketplace/pull/228) and [#229](https://github.com/Helms-AI/ferro-marketplace/pull/229). All 22 clean-install tests passed. Headers and runtimes matched the tagged package. Linux and Windows binaries matched CI.
+- **Marketplace** — [0.110.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.110.0) carries 0.191.0 via [#230](https://github.com/Helms-AI/ferro-marketplace/pull/230) and [#231](https://github.com/Helms-AI/ferro-marketplace/pull/231). All 24 installed tests passed. Runtime files and headers matched the tag and Windows and Linux artifacts matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged in order after required checks. The newest runtime on main is 0.191.0.
-- **Verification in progress** — [0.191.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52874973071) is running. The first local suite passed 239 of 240 cases. Scroll verification is in progress.
+- **Verification in progress** — [0.192.0 repaint waits](https://github.com/Helms-AI/ferro-desktop/pull/174) are in CI and macOS regression testing. Earlier cursor changes and intermittent JPEG timeouts remain open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -393,6 +395,8 @@ fixtures. macOS live checks used disposable applications.
 The local archive of the 0.189.0 plugin at marketplace tag `v0.108.0` (desktop source `6c52029`) had SHA-256 `59e23521a529cdc5ff1c73e2917931c27cb76fad349718455a9c3d9436b4a46c`.
 
 The local archive of the 0.190.0 plugin at marketplace tag `v0.109.0` (desktop source `feb47a1`) had SHA-256 `c293e66416bb7932bf1d2da21ca640024a4aa1a0902c90f8e11f339f4750589f`.
+
+The local archive of the 0.191.0 plugin at marketplace tag `v0.110.0` (desktop source `d584eea`) had SHA-256 `1df33306cdad443f937033489fdcab911c407308fa50b8d0f48b58fbf0026611`.
 
 ## Parity inventory
 
