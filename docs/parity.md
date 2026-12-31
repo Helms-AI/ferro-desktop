@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Untitled Windows applications** — [PR #191](https://github.com/Helms-AI/ferro-desktop/pull/191) tests PID-filtered window listings against [Cua #9855](https://github.com/trycua/cua/pull/9855). [Current checks](#apps-and-windows)
+> **Working now · Untitled Windows applications** — [PR #191](https://github.com/Helms-AI/ferro-desktop/pull/191) is verifying PID-filtered listings and exact window handles against [Cua #9855](https://github.com/trycua/cua/pull/9855). [Current checks](#apps-and-windows)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -464,7 +464,7 @@ published archives separately from development results.
 | [0.206.0](https://github.com/Helms-AI/ferro-desktop/pull/188) | Read Linux formatting in Unicode code points. | 92 Linux tests passed and 21 skipped. Three window checks and two fault tests passed. Installed Linux styles passed on marketplace 0.125.0. |
 | [0.207.0](https://github.com/Helms-AI/ferro-desktop/pull/189) | Read Windows UI Automation character ranges. | All 68 Windows tests passed, including the scroll regression. Marketplace 0.126.0 installed and verified. |
 | [0.208.0](https://github.com/Helms-AI/ferro-desktop/pull/190) | Preserve completed runs on timeout. | Windows and Linux interruption checks passed. Packaging is running. |
-| [0.209.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | Testing inventory and exact handle lookup. |
+| [0.209.0 candidate](https://github.com/Helms-AI/ferro-desktop/pull/191) | Find eligible untitled windows by PID on Windows. | Both failures reproduced. Windows build passed. Hosted checks are running. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -4141,3 +4141,5 @@ The local menu dismissal check failed twice. The separate event timeout check sa
 ## 0.209.0 — Untitled Windows applications
 
 [Cua #9855](https://github.com/trycua/cua/pull/9855) allows visible untitled windows in process queries and exact handle lookups. The Windows fixture tests empty titles, ASCII and Unicode whitespace, owned windows, tool palettes, minimized windows and hidden windows. It also checks that global and app-only queries exclude blank titles.
+
+[Windows regression run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52929985675/job/163870290412) reproduced both failures. The same process returned a titled window but omitted its untitled peer. An exact frame request also failed. The fix checks visibility, ownership, class, styles and bounds. The Windows object built locally. [Hosted verification](https://github.com/Helms-AI/ferro-desktop/actions/runs/52930716618) is running.
