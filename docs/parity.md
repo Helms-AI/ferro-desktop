@@ -51,7 +51,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.202.0 · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
 - [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
 - [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability.
-- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Verify grouped state and geometry reads against individual responses.
+- [x] 0.203.0 candidate · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
+- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Check full, combined and Markdown-only formats and the expanded tree.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -162,7 +163,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
 - [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
 - [x] 0.172.0 token checks — All 11 passed in the full run, including all seven prior errors across filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
-- [ ] 0.202.0 token tests — Seven cases encountered fixture setup or MCP response timeouts. Four also timed out during cleanup. Recheck cross-session isolation, label retirement and token actions.
+- [ ] 0.202.0 token tests — Seven cases encountered fixture setup or MCP response timeouts. Four also timed out during cleanup. Three still timed out in a separate run. Recheck cross-session isolation, label retirement and token actions.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
 ### Configuration and permissions
@@ -421,6 +422,7 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
+| 0.203.0 | Group macOS window tree state and geometry reads. | Elements matched fallback results. Other formats pending. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
@@ -3995,3 +3997,9 @@ The rebuilt CLI and MCP tests passed all six WebKit cases in 20.29 seconds. Dele
 [Packaging passed](https://github.com/Helms-AI/ferro-desktop/actions/runs/52904267007). Marketplace PRs #254 and #255 shipped the verified 0.202.0 installation. The image-defaults comparison failed on the pinned Cua side. The scoped-window wait and several session-token cases need follow-up.
 
 The macOS suite completed 258 tests in 1,070.63 seconds. Thirteen distinct tests failed or errored. Four had a second error during cleanup. The expanded WebKit tree, legacy session images, scroll snapshot and pinned Cua image-defaults comparison timed out. The profile snapshot lacked data, the window wait returned a timeout instead of ambiguity and seven token tests failed during readiness or response handling.
+
+The unchanged rerun passed 13 of 17 tests. Three token tests timed out and the cursor moved during WebKit scrolling. The default tree budget, session image limits, profile highlight, scoped-window diagnostics and pinned image-defaults comparison passed.
+
+## 0.203.0 — Window tree metadata
+
+The old WebKit fixture recorded no grouped metadata reads for ten elements. After an initial timeout, the candidate completed the same fixture with ten grouped calls and two individual metadata reads. The fallback used 42 individual metadata reads. The output matched for all five paths, including a malformed position with misleading flags.
