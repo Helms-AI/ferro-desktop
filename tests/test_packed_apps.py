@@ -200,11 +200,66 @@ class PackedApps(unittest.TestCase):
         invalid.extend('{"view":1,"actions":['+click+','+step+']}' for step in [
             '{"set":{"row":2}}','{"click":{"row":1,"row":1}}','{"click":{"row":1,"pid":1}}',
             '{"set":{"row":1,"value":false}}','{"click":{"row":1},"click":{"row":2}}'])
+        invalid.extend(['{"wait_for":"paint"}','{"wait_for":true}','{"wait_ms":-1}',
+                        '{"wait_for":"change","wait_for":"window"}','{"wait_ms":1.5}'])
         invalid.append('{"view":1,"actions":['+','.join([click]*13)+']}')
         frames = ['{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"computer","arguments":%s}}' %
                   (index,args) for index,args in enumerate(invalid)]
         result = subprocess.check_output([BINARY,"mcp","--packed-mcp"],input="\n".join(frames)+"\n",text=True,timeout=6)
         self.assertEqual([json.loads(line)["error"]["code"] for line in result.splitlines()],[-32602]*len(frames))
+
+    def test_change_contract(self) -> None:
+        frames = [
+            {"jsonrpc":"2.0","id":1,"method":"tools/list"},
+            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+                "name":"computer","arguments":{"wait_for":"change","wait_ms":300}}}]
+        raw = subprocess.check_output([BINARY,"mcp","--packed-mcp"],
+            input="".join(json.dumps(frame)+"\n" for frame in frames),text=True,timeout=6)
+        catalog,reply = map(json.loads,raw.splitlines())
+        tool, = [t for t in catalog["result"]["tools"] if t["name"]=="computer"]
+        self.assertCountEqual(tool["inputSchema"]["properties"]["wait_for"]["enum"],["change","window"])
+        self.assertIn("No app selected",reply["result"]["content"][0]["text"])
+
+    def test_change_wait(self) -> None:
+        bundle = build_fixture("FerroPaint"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            for implicit in (False,True):
+                with self.subTest(driver=driver.name,implicit=implicit):
+                    app = Fixture(bundle,"--paint-on-press")
+                    try:
+                        with selectors.DefaultSelector() as selector:
+                            selector.register(app.stdout,selectors.EVENT_READ)
+                            self.assertTrue(selector.select(5))
+                            self.assertEqual(app.stdout.readline().strip(),"ready")
+                            click: RowAction = {"click":{"row":1}}
+                            action: dict[str,str | int | bool | list[RowAction]] = {
+                                "view":2,"actions":[click],"wait_ms":3000}
+                            if not implicit:
+                                action["wait_for"] = "change"
+                            turns: list[Turn] = [
+                                ("apps",{"select":app.pid}),
+                                ("computer",{"image_only":True,"format":"jpeg","max_width":170,"quality":41}),
+                                ("computer",{"wait_for":"change","wait_ms":350,"format":"png"}),
+                                ("computer",action),("computer",{"stop":True})]
+                            elapsed: dict[int,float] = {}
+                            rows = {json.loads(line)["id"]:json.loads(line) for line in
+                                    exchange(driver,app.pid,turns=turns,elapsed=elapsed) if "id" in json.loads(line)}
+                            self.assertIn("result",rows[12])
+                            self.assertGreaterEqual(elapsed[12],0.35)
+                            self.assertEqual(rows[12]["result"]["content"][-1]["mimeType"],"image/png")
+                            result = rows[13]["result"]
+                            self.assertFalse(result["isError"])
+                            self.assertIn("Painted"," ".join(p["text"] for p in result["content"] if p["type"]=="text"))
+                            self.assertLess(elapsed[13],3)
+                            self.assertEqual(result["_meta"]["ai.cua/live"]["completed"],1)
+                            self.assertTrue(selector.select(2))
+                            self.assertIn("1 Select",app.stdout.readline())
+                            self.assertFalse(selector.select(0.2))
+                    finally:
+                        app.close()
 
     def test_window_move_wait(self) -> None:
         for driver in (PIN,BINARY):

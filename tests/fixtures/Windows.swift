@@ -7,7 +7,13 @@ final class Counter: NSObject {
     @objc func selectButton(_ sender: NSButton) {
         count += 1
         let event = "\(count) \(sender.title) active=\(NSApp.isActive)\n"
-        sender.title = "Selected"
+        if CommandLine.arguments.contains("--paint-on-press") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                sender.title = "Painted"
+            }
+        } else {
+            sender.title = "Selected"
+        }
         if CommandLine.arguments.contains("--move-on-press"), let window = sender.window {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 var origin = window.frame.origin
