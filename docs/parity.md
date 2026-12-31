@@ -46,7 +46,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
 - [x] 0.210.0 candidate · In an isolated traversal, a late failed batch triggered five extra reads and a late individual read triggered four. Both now stop without another attribute request.
 - [ ] **Working now · WebKit waits on macOS** — The 0.207.0 suite and the installed package each failed nine waits for “Open edition”. Seven installed calls exited with status 1 and two exceeded the 15-second process limit. Check failure recovery against live fixtures and collect error codes and elapsed time on cold launches. Keep the ten-second wait.
-- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
+- [x] 0.208.0 · All 11 token tests passed in both the full macOS and installed suites before the wait deadline change. The 0.207.0 failures remain intermittent.
+- [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run. Profile feedback failed again in 0.208.0 during focus, value changes, scrolling and clicking.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
 - [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
 - [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
@@ -156,6 +157,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Compare `type` / `type_text`, protected fields, composition and multi-step value assignment. The 0.204.0 `set-value` feedback retest exceeded ten seconds. Check delayed enablement separately after the missing result on rerun.
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
+- [ ] macOS disclosure stability — In 0.208.0 CLI expansion failed confirmation and the MCP response timed out. Verify both in the same run.
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
 - [x] 0.173.0 disclosure retries — CLI, MCP, rejection, native triangle and timeout checks passed together. Full-run stability remains open.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
@@ -4154,6 +4156,8 @@ The local menu dismissal check failed twice. The separate event timeout check sa
 [PR #190](https://github.com/Helms-AI/ferro-desktop/pull/190) merged after all five checks passed. Early and late timeouts, native failures and follow-up reads passed on Linux and Windows.
 
 Marketplace 0.127.0 installed from the verified tag. The 0.208.0 runtime reported 65 MCP tools. The installed Linux GTK formatting check passed in 1.063 seconds.
+
+The 0.208.0 macOS suite passed 261 of 264 tests in 612.294 seconds. Both disclosure methods and the profile feedback method generated six reports. The CLI failed to confirm expansion. The MCP case timed out. Profile feedback encountered a focus error, stale references and a scroll timeout. All 11 token tests passed in the full run and the installed run without the 0.210.0 change.
 
 ## 0.209.0 — Untitled Windows applications
 
