@@ -171,6 +171,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.169.0 local macOS launcher — Five persistence and storage checks plus one paired MCP suite passed. The broader interoperability and lifecycle run passed 51 tests.
 - [x] Installed 0.170.0 — Seven macOS checks passed through marketplace 0.89.0, including badge defaults, mixed updates, storage safety and paired MCP.
 - [x] 0.170.0 macOS cursor badge settings — Saved modes, validation and resets passed across sessions and connections in both MCP profiles. Rendering is still open.
+- [x] Installed 0.187.0 — Marketplace 0.106.0 passed header and runtime comparison, 65-tool discovery and 16 tests including localized name selection. Both platform binaries matched CI.
 - [x] Installed 0.186.0 — Marketplace 0.105.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks, six packed app tests and the delayed first-window comparison. Linux and Windows binaries matched CI.
 - [x] Installed 0.185.0 — Marketplace 0.104.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks, five packed app tests and the delayed first-window comparison. Linux and Windows binaries matched CI.
 - [x] Installed 0.184.0 — Marketplace 0.103.0 passed clean installation, 65-tool discovery, two clipboard header checks, eight settings and session checks and five packed app tests. Linux and Windows binaries matched CI.
@@ -225,7 +226,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.187.0 ambiguous matches — Exact ties, prefix ties and substring-only matches suggested both fixtures without opening either. Dropping the accent failed on both drivers.
 - [x] 0.187.0 language preference — In an isolated Ferro process, French won over Base when the preferred language was `fr-FR`.
 - [x] 0.187.0 focused checks — Six launch tests, six packed app tests and 53 interoperability and session checks passed.
-- [ ] Localized app names — Verify the installed package. Compare preferred languages on both drivers and verify suggestion order, duplicate installations and malformed metadata against [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
+- [ ] Localized app names — Compare preferred languages on both drivers and verify suggestion order, duplicate installations and malformed metadata against [pinned Cua](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/app_names.rs).
 - [x] 0.188.0 launch guard — Both [protected host IDs](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/engine/launch.rs#L36-L39) were refused by uppercase ID, resolved display name and absolute path in the private probe.
 - [x] 0.188.0 switch validation — Mixed-case remote-debugging pipe and port switches in a name or path were rejected before the launch recorder. An ordinary control reached the recorder.
 - [x] 0.188.0 selection recovery — Pinned Cua and Ferro refused both [debugging switches](https://github.com/trycua/cua/blob/52924366/libs/cua-driver/rust/crates/cua-driver-core/src/launch_guard.rs) and kept the original fixture selected on the same connection.
@@ -234,6 +235,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Verify installed 0.188.0 launch restrictions and selection recovery.
 - [ ] Packed MCP `apps` — Verify live Space changes, browser hints and other operating systems.
 - [ ] Packed MCP `browser` — Compare tab and profile selection, queries, browser steps and image output.
+- [x] 0.189.0 packed observation — In a paired test with two private macOS processes, `computer` observed the selected front window, switched to another owned window and refused an ID from the second process. Stop cleared the selection.
+- [x] 0.189.0 packed images — Both drivers returned PNG controls, image-only JPEG and a 180-pixel-wide PNG with query results. Invalid quality and image-only queries produced no image.
 - [ ] **Working now · Packed computer observation** — Compare `computer` selection, window ownership, views, images, query and stop.
 - [ ] Packed MCP `computer` — Compare actions, waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
@@ -248,9 +251,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.105.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.105.0) carries 0.186.0 via [#220](https://github.com/Helms-AI/ferro-marketplace/pull/220) and [#221](https://github.com/Helms-AI/ferro-marketplace/pull/221). The installed headers and runtimes matched. Eight settings and session checks, six packed app tests and the delayed first-window comparison passed.
+- **Marketplace** — [0.106.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.106.0) carries 0.187.0 via [#222](https://github.com/Helms-AI/ferro-marketplace/pull/222) and [#223](https://github.com/Helms-AI/ferro-marketplace/pull/223). All 16 installed tests passed.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#170](https://github.com/Helms-AI/ferro-desktop/pull/170) merged in order after required checks. The newest runtime on main is 0.188.0.
-- **Verification in progress** — [0.188.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52867108319) and 0.187.0 marketplace publication are in progress. All 233 local tests passed.
+- **Verification in progress** — [0.188.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52867108319) and 0.189.0 packed observation checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
