@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Windows text styles** — Compare classic Edit and RichEdit with the Windows build of agent-desktop at `8b256fa`. [Current checks](#controls-and-text)
+> **Working now · Windows text styles** — Verify the bounded UI Automation client on classic Edit in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -88,7 +88,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `list-apps` / `list_apps` — macOS GUI inventory, X11 discovery and filters, Windows inventory and deadline checks. 0.4.0, 0.29.0, 0.66.0, 0.75.0, 0.89.0
 - [ ] Compare aliases, helper processes and partial inventories.
 - [x] `list-windows` / `list_windows` — Visible, minimized and hidden macOS windows, inventory deadlines on three platforms, unmanaged X11 and macOS Spaces. 0.86.0–0.88.0, 0.90.0, 0.114.0
-- [ ] Verify ambiguous titles, stalled native calls, overlays and window diagnostics.
+- [ ] Verify ambiguous titles, stalled native calls, overlays and window diagnostics. [Cua #9855](https://github.com/trycua/cua/pull/9855) adds listing and resolution of eligible untitled top-level windows on Windows.
 - [x] `focus-window` and `bring_to_front` — Exact focus and activation cases on macOS, managed X11 and Windows. 0.96.0–0.98.0, 0.118.0–0.121.0
 - [x] `move-window`, `resize-window` / `set_window_frame` — Exact macOS window and frame requests on X11 and Windows. 0.83.0–0.84.0
 - [x] `minimize`, `maximize`, `restore` — Exact macOS window IDs. 0.85.0
@@ -137,10 +137,11 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Installed Linux styles · The same [GTK test](../ci/test_linux.py) that failed with `INVALID_ARGS` on 0.205.0 passed on 0.206.0 via [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0). CLI and MCP returned the same page, including the emoji, both weights and color. Password masking invalidated the reference.
 - [x] [Windows RichEdit](https://github.com/Helms-AI/ferro-desktop/actions/runs/52923242330/job/163848282603) · The first implementation separated Alpha and Beta into two runs. Beta reported bold, italic, 14 points and `#1234AB`. The native field remained unchanged.
 - [ ] [Interrupted formatting reads](https://github.com/vercel-labs/agent-desktop/blob/8b256fa03b012b605d99cb41831a88fcafebfe5f/crates/core/src/tree/text_style.rs) · Keep completed runs on a timeout after progress and return an error for other native failures. Verify the behavior separately on Windows and Linux.
-- [ ] **Working now · Windows text styles** — [CLI and MCP rejected the property](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795). The classic Edit field now returns `ACTION_NOT_SUPPORTED`. Compare it with the source build at `8b256fa` in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [x] [Windows source comparison](https://github.com/Helms-AI/ferro-desktop/actions/runs/52925012175/job/163854030335) · Unformatted and mixed RichEdit data matched agent-desktop at `8b256fa`. CLI paging, MCP, unsupported buttons and argument limits passed.
+- [ ] **Working now · Windows text styles** The reference returned seven characters for classic Edit. Ferro returned `ACTION_NOT_SUPPORTED`. Check the bounded UI Automation client through CLI and MCP in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
-- [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
+- [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery. [Cua #11563](https://github.com/trycua/cua/pull/11563) confirms macOS presses from the target’s label or state. Test unrelated clock and slider changes as negative cases.
 - [x] 0.174.0 unfocused write — A 500 ms request now starts at most three 220 ms verification reads, down from 25. One write was attempted. Input stayed private and retry was unsafe. The production unfocused test passed in isolation and the full run.
 - [x] `set-value` / `set_value` and `clear` — Windows field replacement, timed editing and unfocused WebKit writes. 0.32.0, 0.105.0, 0.112.0
 - [x] `set-value` — Piped field input. 0.106.0
@@ -232,7 +233,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Check recovery and badge persistence on Windows and Linux.
 - [ ] Verify cursor rendering, session labels and visibility on each platform.
 - [x] `permissions` / `check_permissions` — Read-only macOS probes. 0.107.0, 0.109.0
-- [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction.
+- [ ] Verify permission requests, guidance, manifests, lock contention, `screen_lock` cancellation and `active_context` redaction. Check [explicit window requirements](https://github.com/trycua/cua/pull/11522) for `locked_input`, unknown lock state and lock changes between batch steps using simulated states.
 - [ ] Verify concurrent Open and Save dialog detection, responsible process scope, connection cache expiry and process ID reuse against [11488](https://github.com/trycua/cua/pull/11488).
 
 ### Interfaces and runtime
@@ -470,6 +471,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 02:45 EST on December 31 agent-desktop was still at `8b256fa`. [Three new Cua Driver changes](https://github.com/trycua/cua/compare/80ddf2ccb22cd25ebea3ba36ff3d24e1f668b7f0...7ebc7e1f1f13e761700705572f65ea6b00014d76) affect lock handling, untitled windows and macOS click confirmation. All three remain open. The baseline pins are unchanged.
 
 At 21:35 EST the agent-desktop and Cua heads were unchanged from the previous comparison.
 
