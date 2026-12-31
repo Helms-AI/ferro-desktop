@@ -6,8 +6,12 @@
 
 static AXUIElementRef focusTarget;
 static unsigned parentReads;
+// Only the synthetic child chain represents delegated focus. The indicator
+// also walks real AX parents after verification to find the visible area.
+static int resolvingDelegate;
 static int wrote = 0;
 static int choiceReady = 0;
+static int bound = 0;
 
 AXError fixtureAction(AXUIElementRef node, CFStringRef action) {
     if (CFEqual(action,kAXPressAction)) fputs("press attempt\n",stderr);
@@ -33,6 +37,23 @@ AXError fixtureSet(AXUIElementRef node, CFStringRef key, CFTypeRef value) {
 // Count provider calls without recording UI contents.
 AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
     const char *mode = getenv("FIXTURE_READS");
+    if (mode && !strncmp(mode,"focus-",6) && !focusTarget) {
+        if (CFEqual(key,kAXWindowAttribute)) bound = 1;
+        if (bound && CFEqual(key,kAXSubroleAttribute)) {
+            fputs("scalar identity\n",stderr);
+            if (!strcmp(mode,"focus-delayed")) {
+                struct timespec delay = {0, 200000000};
+                nanosleep(&delay,NULL);
+            }
+        }
+    }
+    if (bound && mode && !strcmp(mode,"focus-feedback") && CFEqual(key,kAXPositionAttribute)) {
+        fputs("feedback geometry\n",stderr);
+        if (!focusTarget) {
+            struct timespec delay = {0, 600000000};
+            nanosleep(&delay,NULL);
+        }
+    }
     if (focusTarget && mode) {
         if (CFEqual(key,kAXFocusedAttribute)) {
             *result = CFRetain(kCFBooleanFalse);
@@ -45,14 +66,16 @@ AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
                 nanosleep(&delay,NULL);
             }
             parentReads = 0;
+            resolvingDelegate = 1;
             *result = !strcmp(mode,"focus-invalid") ? CFRetain(focusTarget) : AXUIElementCreateSystemWide();
             return kAXErrorSuccess;
         }
-        if (CFEqual(key,kAXParentAttribute)) {
+        if (resolvingDelegate && CFEqual(key,kAXParentAttribute)) {
             fputs("focus parent\n",stderr);
             ++parentReads;
             if (!strcmp(mode,"focus-missing")) return kAXErrorNoValue;
             unsigned depth = !strcmp(mode,"focus-grandchild") ? 2 : !strcmp(mode,"focus-deep") ? 3 : 1;
+            if (parentReads == depth) resolvingDelegate = 0;
             *result = parentReads == depth ? CFRetain(focusTarget) : AXUIElementCreateSystemWide();
             return kAXErrorSuccess;
         }
@@ -98,6 +121,21 @@ AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttribu
         }
     }
     const char *mode = getenv("FIXTURE_READS");
+    if (bound && !focusTarget && mode && !strncmp(mode,"focus-",6)) {
+        fputs("bound identity\n",stderr);
+        if (!strcmp(mode,"focus-secure") || !strcmp(mode,"focus-renamed")) {
+            int secure = !strcmp(mode,"focus-secure");
+            const void *identity[] = { kAXTextFieldRole,
+                secure ? (CFTypeRef)kAXSecureTextFieldSubrole : (CFTypeRef)kCFNull,
+                secure ? CFSTR("Search catalog") : CFSTR("Different field"), kCFNull };
+            *result = CFArrayCreate(NULL,identity,4,&kCFTypeArrayCallBacks);
+            return kAXErrorSuccess;
+        }
+        if (!strcmp(mode,"focus-short")) {
+            *result = CFArrayCreate(NULL,NULL,0,&kCFTypeArrayCallBacks);
+            return kAXErrorSuccess;
+        }
+    }
     static int delayed = 0;
     if (mode && strcmp(mode, "slow") == 0 && !delayed) {
         delayed = 1;

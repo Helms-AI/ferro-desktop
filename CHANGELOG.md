@@ -1,5 +1,14 @@
 # Ferro Desktop releases
 
+## 0.201.0
+
+- Accept Cua shorthand clicks and two-item edits in packed macOS MCP.
+  Reject ambiguous quoted row numbers before sending any action.
+- Read the role, subrole and label of a macOS focus target together.
+  Recheck its window and enabled state within the existing focus deadline.
+  Show the background focus indicator after verification so drawing
+  cannot consume the input budget. Headed input keeps its preview.
+
 ## 0.200.0
 
 - Select macOS packed MCP controls by name for background clicks and

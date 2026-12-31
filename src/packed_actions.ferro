@@ -16,6 +16,66 @@ pub fn packed_arity(raw: str) -> u64 {
     count
 }
 
+// The wire accepts shorthand in addition to the object forms in tools/list.
+// Preserve whether a name was explicit so "2" never silently targets row 2.
+pub struct PackedControl {
+    pub row: str,
+    pub label: str,
+    pub value: str,
+    pub shorthand: bool,
+}
+
+pub fn packed_target(step: str) -> PackedControl {
+    let invalid: PackedControl = PackedControl { row:"",label:"",value:"",shorthand:false }
+    let edit: str = member(step,"set")
+    let target: str = if edit == "" { member(step,"click") } else { edit }
+    if target == "" { return invalid }
+    let value: str = ""
+    let fields: u64 = 1u64
+    if edit != "" {
+        if edit.byte(0u64) == 91u8 {
+            let first: u64 = whitespace(edit,1u64)
+            let last: u64 = value_end(edit,first,0u64)
+            let comma: u64 = whitespace(edit,last)
+            if comma >= edit.len() || edit.byte(comma) != 44u8 { return invalid }
+            let start: u64 = whitespace(edit,comma+1u64)
+            let end: u64 = value_end(edit,start,0u64)
+            if whitespace(edit,end)+1u64 != edit.len() { return invalid }
+            target = fragment(edit,first,last)
+            value = fragment(edit,start,end)
+        } else {
+            fields = 2u64
+            value = member(edit,"value")
+        }
+        if value == "" || value.byte(0u64) != 34u8 { return invalid }
+    }
+    let row: str = ""
+    let label: str = ""
+    let shorthand: bool = target.byte(0u64) == 34u8
+    if shorthand { label = target }
+    else if digit(target.byte(0u64)) { row = target }
+    else {
+        if packed_arity(target) != fields { return invalid }
+        row = member(target,"row")
+        label = member(target,"name")
+    }
+    if label != "" {
+        if label.byte(0u64) != 34u8 || row != "" { return invalid }
+    } else if row != "0" {
+        let number: u64 = sdk_decimal(row)
+        if number == 0u64 || number > 4294967295u64 { return invalid }
+    }
+    PackedControl { row:row,label:label,value:value,shorthand:shorthand }
+}
+
+pub fn ambiguous_packed_number(text: str) -> bool {
+    let index: str = text
+    if text.len() >= 2u64 && text.byte(0u64) == 91u8 && text.byte(text.len()-1u64) == 93u8 {
+        index = fragment(text,1u64,text.len()-1u64)
+    }
+    digits_end(index,0u64) == index.len()
+}
+
 pub fn packed_count(actions: str) -> u64 {
     if actions == "" || actions.byte(0u64) != 91u8 { return 0u64 }
     let n: u64 = 0u64
@@ -28,19 +88,8 @@ pub fn packed_count(actions: str) -> u64 {
         if expect != "" {
             if expect.byte(0u64) != 34u8 { return 0u64 }
         } else {
-            let edit: str = member(step,"set")
-            let control: str = if edit == "" { member(step,"click") } else { edit }
-            if edit == "" {
-                if packed_arity(control) != 1u64 { return 0u64 }
-            } else {
-                let value: str = member(edit,"value")
-                if packed_arity(edit) != 2u64 || value == "" || value.byte(0u64) != 34u8 { return 0u64 }
-            }
-            let row: str = member(control,"row")
-            let label: str = member(control,"name")
-            if label != "" {
-                if label.byte(0u64) != 34u8 || row != "" { return 0u64 }
-            } else if row != "0" && sdk_decimal(row) == 0u64 { return 0u64 }
+            let control: PackedControl = packed_target(step)
+            if control.row == "" && control.label == "" { return 0u64 }
         }
         n = n + 1u64
         i = whitespace(actions,end)
@@ -69,10 +118,14 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
         let end: u64 = value_end(actions,scan,0u64)
         let pending: str = fragment(actions,scan,end)
         let wanted: str = member(pending,"expect")
-        let edit: str = member(pending,"set")
-        let target: str = if edit == "" { member(pending,"click") } else { edit }
-        let label: str = member(target,"name")
-        if label != "" && exact_trim(decode_target(label)) == "" { reason = "empty control name" }
+        let target: PackedControl = packed_target(pending)
+        if target.label != "" {
+            let label: str = exact_trim(decode_target(target.label))
+            if label == "" { reason = "empty control name" }
+            else if target.shorthand && ambiguous_packed_number(label) {
+                reason = "ambiguous numeric control, use an explicit row or name"
+            }
+        }
         if wanted != "" {
             has_expect = true
             if exact_trim(decode_target(wanted)) == "" { reason = "empty expectation" }
@@ -84,8 +137,8 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
         let end: u64 = value_end(actions,i,0u64)
         let step: str = fragment(actions,i,end)
         let edit: str = member(step,"set")
-        let control: str = if edit == "" { member(step,"click") } else { edit }
-        let row: str = member(control,"row")
+        let control: PackedControl = packed_target(step)
+        let row: str = control.row
         let tool: str = if edit == "" { "click" } else { "set_value" }
         if process_instance(pid) != refs.packed.instance { reason = "process ended"; break }
         if report.completed > 0u64 {
@@ -102,9 +155,9 @@ pub fn deliver_packed(args: str, window: PackedWindow, refs: References, mut rep
             if report.completed < count { i = whitespace(actions,whitespace(actions,end)+1u64) }
             continue
         }
-        let value: str = member(control,"value")
+        let value: str = control.value
         let extra: str = if edit == "" { "" } else { ",\"value\":${value}" }
-        let label: str = member(control,"name")
+        let label: str = control.label
         if label != "" {
             reason = packed_lookup(refs.packed,decode_target(label),report.start,tool,extra)
             if reason == "window set changed" { record_window_change(mut report) }

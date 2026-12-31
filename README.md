@@ -903,6 +903,12 @@ take priority. An unresolved tie stops the batch. A missing control can
 take up to three seconds to resolve within the shared ten-second budget.
 A native call can outlast that budget. Use one selector per action.
 
+Packed clients may also send `{"click":1}`, `{"click":"Save"}` or
+`{"set":["Title","Draft"]}`. A two-item edit accepts an integer row,
+a name or an explicit selector followed by a string value. A quoted
+number such as `"2"` or `"[2]"` stops the whole batch before delivery.
+Use `{"name":"2"}` for a numeric label and `{"row":2}` for a row.
+
 Use `{"view":3,"actions":[{"expect":"Saved"}]}` to wait for text in one
 accessibility row of the selected window. This works after an image-only
 view. Each read uses a fresh tree and preserves the original row numbers.

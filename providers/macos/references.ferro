@@ -125,6 +125,61 @@ pub fn empty_target() -> Target {
     Target { element: Ptr.null(), role: "", label: "", path: "" }
 }
 
+// Revalidate a live reference after checking its owning window. Fetch only
+// identity attributes, never child lists or field values. Keep the enabled
+// check separate immediately before delivery.
+pub fn focus_attributes(element: Ptr) -> Ptr {
+    let role: Ptr = ns_string("AXRole")
+    let subrole: Ptr = ns_string("AXSubrole")
+    let title: Ptr = ns_string("AXTitle")
+    let description: Ptr = ns_string("AXDescription")
+    if role.is_null() || subrole.is_null() || title.is_null() || description.is_null() { return Ptr.null() }
+    let keys: Ptr = CFArrayCreateMutable(Ptr.null(),4i64,Ptr.null())
+    if keys.is_null() { return Ptr.null() }
+    CFArrayAppendValue(keys,role)
+    CFArrayAppendValue(keys,subrole)
+    CFArrayAppendValue(keys,title)
+    CFArrayAppendValue(keys,description)
+    let slot: str = buffer_of(8u64)
+    let status: i32 = AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr())
+    CFRelease(keys)
+    if status != 0i32 { return Ptr.null() }
+    let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
+    if values.is_null() { return Ptr.null() }
+    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != 4i64 ||
+        optional_text(CFArrayGetValueAtIndex(values,0i64)) == "" ||
+        !optional_attribute(CFArrayGetValueAtIndex(values,1i64),CFStringGetTypeID()) ||
+        !optional_attribute(CFArrayGetValueAtIndex(values,2i64),CFStringGetTypeID()) ||
+        !optional_attribute(CFArrayGetValueAtIndex(values,3i64),CFStringGetTypeID()) {
+        CFRelease(values)
+        return Ptr.null()
+    }
+    values
+}
+
+pub fn focus_identity(element: Ptr) -> NodeIdentity {
+    let values: Ptr = focus_attributes(element)
+    if !values.is_null() {
+        let identity: NodeIdentity = NodeIdentity {
+            role:optional_text(CFArrayGetValueAtIndex(values,0i64)),
+            subrole:optional_text(CFArrayGetValueAtIndex(values,1i64)),
+            title:optional_text(CFArrayGetValueAtIndex(values,2i64)),
+            description:optional_text(CFArrayGetValueAtIndex(values,3i64)),
+        }
+        CFRelease(values)
+        return identity
+    }
+    // A short or unsupported batch cannot establish that a field is safe.
+    let status: i32 = 0i32
+    let kind: Ptr = copy_attribute(element,"AXSubrole",CFStringGetTypeID(),mut status)
+    if kind.is_null() && !optional_ax_absence(status) {
+        return NodeIdentity { role:"",subrole:"",title:"",description:"" }
+    }
+    let raw: str = optional_text(kind)
+    if !kind.is_null() { CFRelease(kind) }
+    NodeIdentity { role:ax_text(element,"AXRole"),subrole:raw,title:ax_text(element,"AXTitle"),description:ax_text(element,"AXDescription") }
+}
+
 pub fn resolve_target(refs: References, command: str, token: str, mut target: Target) -> str {
     let id: str = refs.id
     let prefix: str = "@${id}:e"
@@ -145,10 +200,20 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     let original: Ptr = CFArrayGetValueAtIndex(refs.entries, end - 3i64)
     let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, end - 2i64))
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
-    if !confirm_target_window(refs, element) || accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
-        return reference_error(command, "STALE_REF", "The target or window changed")
+    if !confirm_target_window(refs, element) { return reference_error(command, "STALE_REF", "The target or window changed") }
+    let label: str = ""
+    if command == "focus" {
+        let identity: NodeIdentity = focus_identity(element)
+        if identity.role == "" || identity.subrole == "AXSecureTextField" || normalized_role(identity.role,identity.subrole) != role {
+            return reference_error(command, "STALE_REF", "The target or window changed")
+        }
+        label = accessible_name(identity.subrole,identity.title,identity.description)
+    } else {
+        if accessible_role(element, ax_text(element, "AXSubrole")) != role || ax_text(element, "AXSubrole") == "AXSecureTextField" {
+            return reference_error(command, "STALE_REF", "The target or window changed")
+        }
+        label = node_name(element, ax_text(element, "AXSubrole"))
     }
-    let label: str = node_name(element, ax_text(element, "AXSubrole"))
     if label == "" && role == "statictext" { label = ax_text(element, "AXValue") }
     if label != native_text(original) { return reference_error(command, "STALE_REF", "The control label changed") }
     target.element = element
@@ -192,12 +257,18 @@ pub fn resolve_control(refs: References, command: str, token: str, input: str, p
     if !ready && command == "focus" { return reference_error(command,"ACTION_NOT_SUPPORTED","The disabled control does not support focus") }
     if !ready { return reference_error(command, "ELEMENT_DISABLED", "The control is disabled") }
     if policy.bounded && command != "focus" && !predicate_visible(element, refs) { return reference_error(command, "ACTION_FAILED", "Target is not visible") }
-    let panel: Ptr = control_feedback(refs.owner, element)
+    // A background focus has no pointer glide. Drawing its confirmation
+    // before delivery can spend the entire deadline creating the first panel.
+    let after_focus: bool = command == "focus" && policy.bounded && dictionary_value(headed_settings(),"ferro.desktop.headed").is_null()
+    let panel: Ptr = if after_focus { Ptr.null() } else { control_feedback(refs.owner,element) }
     let result: str = if command == "focus" && policy.bounded {
         focus_until(element,false,focus_end)
     } else if editing && policy.bounded {
         write_field(element,input,command,policy.remaining)
     } else { deliver_control(element,role,command,input,editing) }
+    if after_focus && member(result,"ok") == "true" && confirm_target_window(refs,element) {
+        panel = control_feedback(refs.owner,element)
+    }
     finish_feedback(panel)
     result
 }
