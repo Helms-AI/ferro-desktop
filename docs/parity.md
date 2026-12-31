@@ -279,8 +279,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.110.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.110.0) carries 0.191.0 via [#230](https://github.com/Helms-AI/ferro-marketplace/pull/230) and [#231](https://github.com/Helms-AI/ferro-marketplace/pull/231). All 24 installed tests passed. Runtime files and headers matched the tag and Windows and Linux artifacts matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged in order after required checks. The newest runtime on main is 0.191.0.
-- **Verification in progress** — [0.192.0 repaint waits](https://github.com/Helms-AI/ferro-desktop/pull/174) are in CI and macOS regression testing. Earlier cursor changes and intermittent JPEG timeouts remain open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#174](https://github.com/Helms-AI/ferro-desktop/pull/174) merged in order after required checks. The newest runtime on main is 0.192.0.
+- **Verification in progress** — [0.192.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52877684983) is running. The local suite passed 240 of 242 cases. Both scroll cursor checks remain open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3778,3 +3778,5 @@ A second 0.191.0 run passed 238 of 240 tests. The WebKit cursor comparison diffe
 ## 0.192.0 — Wait for visible changes
 
 [Paired tests](../tests/test_packed_apps.py) delayed a private button title update by 250 ms. Before implementation Ferro waited the entire deadline for an explicit change and rejected a positive wait alone. Both forms now return the changed title before the deadline. Ferro retains one encoded image for the selected view, compares subsequent samples using the same dimensions and quality and releases it on view disposal. Sampling cannot verify every transient frame.
+
+[PR #174](https://github.com/Helms-AI/ferro-desktop/pull/174) merged after all five CI checks passed. Both packed change forms and JPEG capture passed locally. AppKit and WebKit scroll delivery succeeded but the global cursor position differed across each test.
