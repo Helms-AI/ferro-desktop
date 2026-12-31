@@ -322,6 +322,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
 - [x] 0.201.0 · File, inline, JPEG and multi-client capture passed in the full run.
 - [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests.
+- [x] Installed 0.201.0 · Packed shorthand parsing and delivery, image defaults, progress, session image limits and text-only file output passed.
+- [ ] Installed 0.201.0 window capture — Both CLI file destination and legacy MCP default tree capture refused the fixture window. Check ownership and capture timing.
 - [x] Installed 0.201.0 from [marketplace 0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) — Runtime and headers matched the tag. Linux and Windows matched the tested binaries. MCP listed 65 tools.
 - [x] Installed 0.200.0 from marketplace 0.119.0 — Runtime, headers and CI artifacts matched. MCP listed 65 tools.
 - [x] Saved image size — 0.200.0 passed the saved-size case in both the full run and the clean marketplace install. The earlier 0.199.0 failure remains unexplained.
@@ -351,7 +353,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) carries 0.201.0 via [#252](https://github.com/Helms-AI/ferro-marketplace/pull/252) and [#253](https://github.com/Helms-AI/ferro-marketplace/pull/253). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#183](https://github.com/Helms-AI/ferro-desktop/pull/183) merged in order after required checks. The newest runtime on main is 0.201.0.
-- **Verification in progress** — 0.201.0 installed regression checks and field enablement recovery on macOS.
+- **Verification in progress** — Installed window capture rechecks and 0.202.0 field edits on macOS.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -416,7 +418,7 @@ published archives separately from development results.
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
 | 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Seven fixture cases passed. Broader verification pending. |
-| 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 macOS tests passed. Clean install verified. |
+| 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
 | 0.199.0 | Concurrent macOS MCP window images. | Installed concurrent clients passed. One CLI saved-size capture failed. |
 | 0.198.0 | Keep image defaults per packed macOS MCP connection. | Cross-platform comparisons remain open. |
@@ -3969,6 +3971,8 @@ A second fixture delayed the indicator geometry read by 600 ms. The old code mis
 [PR #183](https://github.com/Helms-AI/ferro-desktop/pull/183) merged after all five checks passed. The local macOS suite also reported errors or failures for session image limits and both page highlights. At 23:09 EST agent-desktop remained at `8b256fa`. [Cua #11556](https://github.com/trycua/cua/pull/11556) updated only Cua Spaces release files.
 
 [Packaging passed](https://github.com/Helms-AI/ferro-desktop/actions/runs/52899529686). The separate macOS run passed 249 of 258 tests in 940.65 seconds. The checkbox fixture never exposed the expected label. The standard-input edit returned delivered but unverified. The tree budget, legacy image limits, profile snapshot and standard highlight timed out. The depth response lacked data, an ambiguous-window wait reported a timeout and the cursor moved during WebKit scrolling. Keep these cases open pending investigation.
+
+The clean install passed 54 of 56 tests. The CLI file destination and legacy MCP default tree cases both reported that the window could not be captured for this process.
 
 ## 0.202.0 — Field enablement recovery
 
