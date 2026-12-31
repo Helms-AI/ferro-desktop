@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed window waits** — Verify [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) in CI and the full macOS suite. Moving-window timing remains open. [Current checks](#interfaces-and-runtime)
+> **Working now · Scroll cursor stability** — Investigate cursor movement during AppKit and WebKit scrolling in the [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) macOS tests. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -100,6 +100,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Controls and text
 
+- [ ] **Working now · Scroll cursor stability** — The first 0.191.0 suite detected movement in AppKit. One of three AppKit repeats and one WebKit repeat differed by one point. Check the input path separately from global cursor measurements.
 - [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns and the unchanged second full suite passed. The cause remains unknown.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
@@ -257,7 +258,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
 - [x] 0.191.0 focused tests — 14 packed, seven launch and 53 interoperability and session tests passed. The clean clone passed inventory and session checks.
-- [ ] **Working now · Packed window waits** — Verify regression behavior and compare timing. Pinned Cua took 3.25 seconds in one moving-window trial.
+- [ ] Packed window waits — Three paired runs returned updated bounds. Pinned Cua took 3.33–3.36 seconds and Ferro took 0.68–0.73 seconds. Verify event timing and transient changes.
 - [ ] Packed MCP `computer` — Compare `wait_for: change`, camera updates, replay and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
