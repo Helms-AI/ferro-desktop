@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed computer observation** — Verify [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) in full regression and CI. Actions remain disabled. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed accessibility actions** — Check single-use views, row clicks, stale requests and batch validation on disposable controls. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -243,8 +243,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.189.0 argument handling — Malformed fields, a supplied PID, duplicate stop flags and unsupported action input were rejected without delivery.
 - [x] 0.189.0 focused checks — Ten packed tests, seven launch tests and 53 interoperability and session checks passed. The packed catalog contains exactly `apps` and `computer`.
 - [x] 0.189.0 regression — All 236 macOS tests passed in 340 seconds. Linux and Windows passed in PR CI.
-- [ ] **Working now · Packed computer observation** — Verify final CI, installed capture and recovery. Check lost targets, cross-session defaults and compact tree output.
-- [ ] Packed MCP `computer` — Compare actions, waits, replay, camera updates and receipts.
+- [ ] Packed observation — Verify installed capture, lost targets, cross-session defaults, recovery and compact tree output.
+- [ ] **Working now · Packed accessibility actions** — Verify `computer` actions against current views, invalid batches and stale targets.
+- [ ] Packed MCP `computer` — Compare waits, replay, camera updates and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
