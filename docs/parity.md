@@ -55,7 +55,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.203.0 candidate · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
 - [x] 0.203.0 candidate · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
 - [x] 0.203.0 candidate · Reference identity — Saving and restoring used grouped identifier and subrole reads. Short, unsupported and malformed replies fell back safely. A changed identifier invalidated the reference.
-- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Verify filtered queries and partial references after grouping the reads used to save and restore references.
+- [x] 0.203.0 candidate · Expanded and filtered WebKit trees, full formats, partial reference restoration and all 11 session-token tests passed together after the identity change.
+- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Check these cases under full-suite load and confirm the installed build.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -362,7 +363,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) carries 0.202.0 via [#254](https://github.com/Helms-AI/ferro-marketplace/pull/254) and [#255](https://github.com/Helms-AI/ferro-marketplace/pull/255). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged in order after required checks. The newest runtime on main is 0.202.0.
-- **Verification in progress** — 0.203.0 WebKit tree reads and 0.202.0 installed reruns.
+- **Verification in progress** — 0.203.0 macOS regression suite and package verification.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4017,3 +4018,5 @@ The combined fixture first observed zero combined requests for 15 visited nodes.
 The combined build passed all 14 tree and token tests in 39.35 seconds at lower load after 13 failed under heavy load. In an isolated comparison using the fixture navigation event and window owner as setup, the first pair matched and the next six reads timed out. A second run passed all eight reads at limits of 250 and 2,000 nodes. End-to-end times were 468–542 ms on 0.202.0 and 348–430 ms on the candidate. Traversal alone took 214–275 ms and 97–136 ms respectively. These figures predate the reference change.
 
 The old reference test recorded no grouped reads. Grouping the three identity attributes reduced the fixture’s normal attribute calls from 37 to 31 and passed the stale-identity and fallback checks. The subsequent combined, Markdown and full format subtests timed out in that run.
+
+The final candidate passed both instrumented fixtures in 25.12 seconds and all 14 live tree and session-token tests in 50.57 seconds. The package build checks, CLI and embedded API checks and Windows object build passed. The original deadlines were unchanged.
