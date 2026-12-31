@@ -124,7 +124,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.204.0 · macOS tests verified stale identity rejection before the URL read, 65,536 UTF-8 bytes, embedded NUL, five native error records, a delayed permission denial and no further identity reads after expiry.
 - [x] 0.204.0 · [Windows](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821822370) and [Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52915136629/job/163821697480) returned `PLATFORM_NOT_SUPPORTED` for a URL read on a valid field. Both logs confirmed `test_form_wait_element` passed.
 - [x] Installed 0.204.0 · CLI and MCP link destinations passed on an unchanged rerun. Same-name links returned distinct URLs without navigation.
-- [ ] Link read timing · The initial installed CLI read for the second link exceeded the five-second client deadline. The 0.205.0 install also failed the link check. Verify the shared deadline under load and isolate native calls that can outlast it.
+- [ ] Link read timing · The initial installed CLI read for the second link exceeded the five-second client deadline. The 0.205.0 install failed the link check on both attempts. Verify the shared deadline under load and isolate native calls that can outlast it.
 - [x] Text style range tests · Valid offset and limit flags reach reference lookup. Invalid limits and options on unrelated properties fail. Seven unit tests passed for range bounds, neighboring styles, the 256-run cap, character boundaries, alignment and color conversion.
 - [x] macOS AppKit · The CLI matched agent-desktop on two mixed runs, the page ending inside an emoji, the next page, the empty final page and an unsupported button. MCP returned the CLI formatting in the same session and refused the other session.
 - [x] 0.205.0 · Native attribute tests covered empty text, plain text, missing counts, permission denial, stale references, timeouts, wrong types and oversized responses. The URL regression passed alongside these checks.
@@ -134,7 +134,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Linux GTK · An empty field returned zero characters and no runs. A button without a text interface returned `ACTION_NOT_SUPPORTED`. The existing snapshot still read the field after that error.
 - [x] [Hosted Linux](https://github.com/Helms-AI/ferro-desktop/actions/runs/52921386646/job/163842083772) · `test_form_text_styles` passed on the packaged runner. The GTK suite passed 92 tests and skipped 21. Three window checks and two event fault tests passed separately.
 - [ ] Installed Linux styles · Verify the marketplace runtime against the same GTK field that failed with `INVALID_ARGS` on 0.205.0.
-- [ ] **Working now · Windows text styles** — Verify `get --property text-styles` on Windows, including provider character units, unsupported controls and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
+- [ ] **Working now · Windows text styles** — [CLI and MCP rejected the property](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795). Verify provider character units, unsupported controls and mixed runs in [#189](https://github.com/Helms-AI/ferro-desktop/pull/189). [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
 - [x] `click` — macOS background token actions, stale token refusal and reference budgets. 0.8.0, 0.104.0
 - [ ] Verify `double-click`, `triple-click`, `right-click`, target selection, repeated delivery and recovery.
@@ -346,7 +346,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.200.0 · Stalled first capture — An isolated delayed helper reproduced the saved-size failure. The fix recovered within the original budget. The old installed case passed three unchanged reruns.
 - [ ] Investigate intermittent text-only MCP output. One of 31 focused 0.200.0 checks lacked the explicit screenshot path. All eight immediate repeats passed with an added error assertion.
 - [x] 0.201.0 · File, inline, JPEG and multi-client capture passed in the full run.
-- [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests. Installed 0.204.0 failed again on rerun. Both session and saved-image checks failed in the initial 0.205.0 install run.
+- [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests. Installed 0.204.0 failed again on rerun. The installed 0.205.0 session and saved-image checks failed initially and passed unchanged on rerun.
 - [x] Installed 0.201.0 · Packed shorthand parsing and delivery, image defaults, progress, session image limits and text-only file output passed.
 - [ ] Installed 0.201.0 window capture — Both CLI file destination and legacy MCP default tree capture refused the fixture window. Both passed three unchanged reruns each. Check ownership and capture timing. Concurrent window capture also failed on the installed 0.204.0 rerun.
 - [x] Installed 0.203.0 · 65 of 74 passed in the first run. All nine failures passed unchanged in the isolated rerun. Full-run timing remains open.
@@ -4088,8 +4088,14 @@ The instrumented tests for text styles and link destinations passed together in 
 
 The 0.205.0 macOS suite ran 264 tests in 965.877 seconds. The mixed formatting test passed. Nineteen tests failed, including four pinned Cua timeouts. WebKit, capture, feedback, scoped windows and scroll pointer checks remain open. Marketplace #260 and #261 merged. The installed 0.205.0 runtime reported 65 MCP tools. Its feature run passed 73 of 78 checks in 495.4 seconds, including mixed text styles. Standard input, saved and session image limits, link destinations and pinned Cua progress need retesting.
 
+Seventeen of 19 full-suite failures passed unchanged on rerun. Window JPEG capture and the AppKit pointer check still failed. The installed rerun recovered both image limits and the pinned Cua progress case. Standard input and link destinations still failed.
+
 ## 0.206.0 — Linux text styles
 
 [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) adds AT-SPI formatting. The GTK fixture reproduced an unknown property, a missing color and an excessive timeout accepted by the CLI. All three checks passed after the fixes. The isolated suite passed 92 of 113 tests with 21 skips. Three window tests and two event fault checks also passed. An expanded focused run verified the empty field and unsupported button. Hosted Linux confirmed the expanded test.
 
 [PR #188](https://github.com/Helms-AI/ferro-desktop/pull/188) merged after all five checks passed. The installed 0.205.0 Linux package reproduced the original failure. Check the same GTK field against 0.206.0.
+
+## 0.207.0 — Windows text styles
+
+The initial [Windows regression run](https://github.com/Helms-AI/ferro-desktop/actions/runs/52922343123/job/163845359795) returned `INVALID_ARGS` from the CLI and MCP on an ordinary edit field. The candidate uses UI Automation text ranges. Hosted validation remains open.
