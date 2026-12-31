@@ -25,6 +25,7 @@ PIN = Path(".build/cua-pin/libs/cua-driver/rust/target/debug/cua-driver")
 def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str = "", preselect: bool = False,
              applications_home: Path | None = None,
              tokens: Mapping[int,str | int | float] | None = None,
+             repaint: Path | None = None,
              elapsed: dict[int,float] | None = None,
              turns: Sequence[Turn] | None = None) -> list[str]:
     flags = ["--direct", "--no-overlay"] if binary.resolve() == PIN.resolve() else ["--packed-mcp"]
@@ -86,6 +87,8 @@ def exchange(binary: Path, pid: int, *, allow_focus: bool = False, launch: str =
                                 continue
                             if reply.get("id")!=request["id"] or pending:
                                 raise AssertionError("Unexpected packed response order")
+                            if repaint is not None and request["id"] == 11:
+                                repaint.touch()
                             if elapsed is not None:
                                 elapsed[request["id"]] = time.monotonic()-started
                             break
@@ -277,6 +280,42 @@ class PackedApps(unittest.TestCase):
                         if driver == BINARY:
                             self.assertTrue(event.endswith("active=false"))
                         self.assertFalse(selector.select(0.2))
+                finally:
+                    app.close()
+
+    def test_subtle_repaint(self) -> None:
+        bundle = build_fixture("FerroSubtle"+uuid.uuid4().hex[:12],"tests/fixtures/Windows.swift")
+        self.addCleanup(shutil.rmtree,bundle)
+        for driver in (PIN,BINARY):
+            if driver == PIN and not PIN.exists():
+                continue
+            with self.subTest(driver=driver.name):
+                app = Fixture(bundle,"--subtle")
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(app.stdout,selectors.EVENT_READ)
+                        self.assertTrue(selector.select(5))
+                        self.assertEqual(app.stdout.readline().strip(),"ready")
+                    turns: list[Turn] = [
+                        ("apps",{"select":app.pid}),
+                        ("computer",{"image_only":True,"format":"jpeg","quality":1,"max_width":170}),
+                        ("computer",{"wait_for":"change","wait_ms":2000,"image_only":True,
+                                     "format":"jpeg","quality":1,"max_width":170}),
+                        ("computer",{"wait_for":"change","wait_ms":1450,"image_only":True,
+                                     "format":"jpeg","quality":1,"max_width":170})]
+                    rows = {r["id"]:r["result"] for r in map(json.loads,exchange(
+                        driver,app.pid,turns=turns,repaint=app.lease.with_suffix(".paint"))) if "id" in r}
+                    first = rows[11]["content"][-1]
+                    last = rows[12]["content"][-1]
+                    self.assertEqual(first["mimeType"],"image/jpeg")
+                    def scan(encoded: str) -> bytes:
+                        jpeg = base64.b64decode(encoded,validate=True)
+                        return jpeg[jpeg.index(b"\xff\xda"):]
+                    self.assertTrue(scan(first["data"]) == scan(last["data"]),"JPEG pixel data changed")
+                    history = rows[12]["_meta"]["ai.cua/live"]["timeline"]["history"]
+                    self.assertGreater(history["new_frames"],0)
+                    stable = rows[13]["_meta"]["ai.cua/live"]["timeline"]["history"]
+                    self.assertEqual(stable["new_frames"],0)
                 finally:
                     app.close()
 

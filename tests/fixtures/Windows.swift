@@ -74,8 +74,27 @@ struct Windows {
                 secure.stringValue = "fixture"
                 window.contentView?.addSubview(secure)
             }
+            if CommandLine.arguments.contains("--subtle") {
+                let patch = NSView(frame: NSRect(x: 256, y: 80, width: 3, height: 3))
+                patch.wantsLayer = true
+                patch.layer?.backgroundColor = NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1).cgColor
+                window.contentView?.addSubview(patch)
+            }
             window.orderBack(nil)
             return window
+        }
+        if CommandLine.arguments.contains("--subtle") {
+            let trigger = CommandLine.arguments[2] + ".paint"
+            Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+                guard FileManager.default.fileExists(atPath: trigger) else { return }
+                timer.invalidate()
+                MainActor.assumeIsolated {
+                    for window in windows {
+                        window.contentView?.subviews.last?.layer?.backgroundColor = NSColor(srgbRed: 0.512, green: 0.512, blue: 0.512, alpha: 1).cgColor
+                        window.display()
+                    }
+                }
+            }
         }
         let replacement = CommandLine.arguments[2] + ".replace"
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in

@@ -907,9 +907,9 @@ Use `{"wait_for":"window","wait_ms":350}` after observing a window to
 wait for a window change before refreshing. The default is 1500 ms.
 The maximum is 3000 ms. Use `{"wait_for":"change","wait_ms":900}` or
 `{"wait_ms":900}` to refresh after a visible change. Ferro samples the
-selected window using the preceding view’s image settings. It keeps one
-encoded image in memory until the next view, a selection reset, stop or
-disconnect. A repaint alone cannot confirm an action. Sampling may miss
+selected window at the preceding view’s resolution. It compares lossless
+frames even when returning a JPEG. One lossless image stays in memory
+until the next view, a selection reset, stop or disconnect. A repaint alone cannot confirm an action. Sampling may miss
 brief changes between frames. Other action types, replay,
 browser hints and `browser` remain open on the parity checklist.
 
