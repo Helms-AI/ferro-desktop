@@ -323,8 +323,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.117.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.117.0) carries 0.198.0 via [#245](https://github.com/Helms-AI/ferro-marketplace/pull/245) and [#246](https://github.com/Helms-AI/ferro-marketplace/pull/246). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#180](https://github.com/Helms-AI/ferro-desktop/pull/180) merged in order after required checks. The newest runtime on main is 0.198.0.
-- **Verification in progress** — [0.198.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52890161174) passed. All 34 installed checks passed. The 0.199.0 macOS regression suite and [0.199.0 CI](https://github.com/Helms-AI/ferro-desktop/pull/181) are in progress.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#181](https://github.com/Helms-AI/ferro-desktop/pull/181) merged in order after required checks. The newest runtime on main is 0.199.0.
+- **Verification in progress** — [0.199.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52892028426) and macOS regression checks.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3901,3 +3901,5 @@ The initial installed comparison missed progress events on pinned Cua and report
 With one client using native capture, a second default or legacy MCP client exceeded the five-second JPEG deadline. Both passed after standalone macOS servers began using the system capture utility for window images. The test checks which window appears and whether temporary files are removed. The utility may prompt for permission and abrupt termination can leave a private PNG behind.
 
 Packed previews and embedded callers still capture in process. With `CUA_DRIVER_DISABLE_SCREENCAPTURE=1`, the fork monitor starts after the package launcher enters the native executable. This excludes setup commands that also ran with empty input.
+
+[PR #181](https://github.com/Helms-AI/ferro-desktop/pull/181) merged after all five checks passed. All 18 capture checks passed again in the full suite.
