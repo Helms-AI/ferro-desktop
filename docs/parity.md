@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed text expectations** — Run the regression suite and verify the packaged build. [Current checks](#interfaces-and-runtime)
+> **Working now · Packed text expectations** — Verify [#177](https://github.com/Helms-AI/ferro-desktop/pull/177) in CI, the full macOS suite and a clean install. [Current checks](#interfaces-and-runtime)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -275,16 +275,20 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.194.0 progress order — Both drivers sent steps 1 and 2 with integer token zero before the final two-action receipt. The fixture received exactly one click. Ferro rejected duplicate progress tokens.
 - [x] 0.194.0 focused checks — 21 packed tests, seven launch tests and 53 session and interoperability checks passed. A clean clone passed inventory and session checks.
 - [x] 0.194.0 regression — The packed progress cases passed in the full macOS run. Only the five-second window JPEG deadline failed (246 of 247 passed).
+- [x] Installed 0.194.0 from marketplace 0.113.0 — The runtime reported the expected version and 65 default tools. The tagged headers and binaries matched.
 - [ ] Verify installed 0.194.0 progress notifications.
 - [x] 0.195.0 packed text expectations — On macOS both drivers matched trimmed mixed-case text, clicked the observed row once, then found delayed text. A literal pipe missed and prevented the next click.
 - [x] 0.195.0 expectation safeguards — A blank final expectation prevented the first click. Both drivers found text after an image-only view and rejected stale replay.
-- [ ] **Working now · Packed text expectations** — Verify regressions and installation.
+- [x] 0.195.0 focused checks — 22 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
+- [x] 0.195.0 text regressions — The new case passed in the full suite. Only JPEG capture timed out (247 of 248 passed).
+- [ ] **Working now · Packed text expectations** — Verify CI and installation.
 - [ ] Compare long native reads, Unicode boundaries, event wakeups and the shared batch deadline.
 - [ ] Compare cancellation during dispatch, missing receipts and continuous preview history.
 - [ ] Packed MCP `computer` — Compare transient camera updates, replay and detailed receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
-- [ ] Window capture deadline — A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] Window capture deadline — The JPEG test failed again in the 0.195.0 suite. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [ ] Lossless repaint detection — Compare subtle changes after low-quality JPEG previews. Pinned Cua keeps a lossless frame. Ferro currently compares compressed previews.
 - [ ] Packed images — Verify PNG and JPEG bytes, quality, width and per-request overrides in new and existing sessions.
 - [ ] Verify global flags, cross-platform identity, legacy MCP behavior, embedded host lifecycle and remaining [native methods](native-methods.md).
 - [ ] Compare `skills`, stale skill detection, upgrades and CLI reporting [11483](https://github.com/trycua/cua/pull/11483).
@@ -295,9 +299,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.112.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.112.0) carries 0.193.0 via [#234](https://github.com/Helms-AI/ferro-marketplace/pull/234) and [#235](https://github.com/Helms-AI/ferro-marketplace/pull/235). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#176](https://github.com/Helms-AI/ferro-desktop/pull/176) merged in order after required checks. The newest runtime on main is 0.194.0.
-- **Verification in progress** — [0.194.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52881687891) is running. The window JPEG case passed unchanged in isolation after exceeding five seconds in the full suite.
+- **Marketplace** — [0.113.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.113.0) carries 0.194.0 via [#236](https://github.com/Helms-AI/ferro-marketplace/pull/236) and [#237](https://github.com/Helms-AI/ferro-marketplace/pull/237). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged in order after required checks. The newest runtime on main is 0.195.0.
+- **Verification in progress** — [0.195.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52883151383) is running. The window JPEG timeout remains open.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -369,6 +373,8 @@ published archives separately from development results.
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
+At 20:56 EST on December 30, agent-desktop remained at `8b256fa`. [Five additional Cua commits](https://github.com/trycua/cua/compare/6ab87df05a455956b552b1e90f8b1ae8f3fe2f32...e05aaa93215210241875eedfdf1489e7f14d8234) left `libs/cua-driver` unchanged.
+
 The December 30 check at 19:55 EST compared [eight further Cua commits](https://github.com/trycua/cua/compare/9cde840c579a489cfa9eb1702b6681d8518cff0c...6ab87df05a455956b552b1e90f8b1ae8f3fe2f32). Only the Rust lockfile and Electron fixture lockfile changed under `libs/cua-driver`. The separate Cua SDK release introduced no changes to the pinned driver source. Agent-desktop remained at `8b256fa`. Both comparison pins remain unchanged.
 
 The earlier December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
@@ -421,6 +427,8 @@ The local archive of the 0.191.0 plugin at marketplace tag `v0.110.0` (desktop s
 The local archive of the 0.192.0 plugin at marketplace tag `v0.111.0` (desktop source `97d6947`) had SHA-256 `61c8030e72a64cabf1d9d96a245ce523f9eff9d4ad5ac666b1a8520bd267b331`.
 
 The local archive of the 0.193.0 plugin at marketplace tag `v0.112.0` (desktop source `83602ac`) had SHA-256 `8a59e654123d064de513f600f576b9e6122cf01de0a5ed308e3736cf9a3d3738`.
+
+The local archive of the 0.194.0 plugin at marketplace tag `v0.113.0` (desktop source `d020e12`) had SHA-256 `6ed0af0a343a1875c24eaf5986b06fee041827c2b7352411c496d15395886c28`.
 
 ## Parity inventory
 
@@ -3824,3 +3832,5 @@ In two diagnostic runs of the original capture path, all 93 main-thread samples 
 ## 0.195.0 — Packed text expectations
 
 The paired fixture failed on Ferro with invalid parameters before implementation. Both drivers then completed three steps, stopped at a missing literal, refused a blank expectation before delivery, and performed one successful image-only lookup. The test checked the button against each driver's selected window. Ferro left the app in the background. The missing text stayed out of receipt metadata.
+
+[PR #177](https://github.com/Helms-AI/ferro-desktop/pull/177) merged after all five checks passed. The full local suite passed 247 of 248 tests including the new paired expectations. The JPEG case timed out.
