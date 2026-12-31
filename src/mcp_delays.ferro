@@ -2,11 +2,17 @@ namespace desktop;
 
 // A timer owns only its correlation ID and response, never desktop references.
 pub struct PendingDelay { pub key: str, pub due: u64, pub reply: str }
+impl PendingDelay {
+    pub fn clone(self) -> PendingDelay {
+        PendingDelay { key: self.key, due: self.due, reply: self.reply }
+    }
+}
 pub struct DelayQueue { pub slots: [PendingDelay; 8] }
 
 pub fn empty_delay() -> PendingDelay { PendingDelay { key:"",due:0u64,reply:"" } }
 pub fn new_delays() -> DelayQueue {
-    DelayQueue { slots:[empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay(), empty_delay()] }
+    let empty: PendingDelay = empty_delay()
+    DelayQueue { slots:[empty; 8] }
 }
 
 pub fn delay_key(id: str) -> str {
