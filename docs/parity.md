@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · `get_browser_state`** — Resolve two same-title pages in a single browser window. PR #198 merged. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
+> **Working now · `get_browser_state`** — Verify active and background tabs in one visible macOS Chrome window. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -116,7 +116,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.215.0 · Two simulated reads retained the same opaque IDs and attachment. URL changes during a snapshot discarded the result. Discovery matched the pinned `browser.state` capability, annotations and operation-sensitive `r2` risk.
 - [x] 0.215.0 · A live headless Chrome process with a simulated native window kept the same target and tab IDs across three calls. Filtered and unfiltered snapshots preserved “Edition 43” with “Yesterday”. Selecting only the tab returned its ID without a snapshot.
 - [x] 0.215.0 · [Live macOS test](../ci/test_browser_state_live.py) passed twice in legacy and text-only MCP. One visible Chrome window returned stable IDs and an accessibility snapshot on refresh. Hidden helper windows, foreign clients, other labels, unknown IDs and a restarted session could not read the page.
-- [ ] **Working now · `get_browser_state`** — Two same-title Chrome pages in one window reproduced `browser_wrong_target_refused` with zero tabs. Resolve both and identify the active tab. Keep tab IDs stable on refresh and reject closed or moved tabs even when titles match.
+- [x] 0.216.0 candidate · [Live headless Chrome](../ci/test_browser_pipe_live.py) returned distinct IDs for same-title tabs. The visible tab retained its ID and “Edition Beta” tooltip. The native window was simulated.
+- [x] 0.216.0 candidate · Eleven binding tests passed. A simulated reorder and closure preserved the surviving ID, a missing tab was refused and a visibility change during a read discarded the snapshot. Ambiguous titles with no visible page produced unknown activity.
+- [ ] **Working now · `get_browser_state`** — Verify active and background tabs with identical titles in a visible macOS window. Check the explicit selection leaves the visible tab unchanged.
 - [ ] Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
@@ -4322,3 +4324,7 @@ The headless test used a disposable profile and simulated only the native window
 The next failing case used two real headless Chrome tabs titled “Duplicate” in the same window, with separate “Edition Alpha” and “Edition Beta” tooltips. A simulated native window let the test exercise the private pipe. The 0.215.0 refused the pair. Active-tab resolution and per-tab refresh remain open.
 
 [PR #198](https://github.com/Helms-AI/ferro-desktop/pull/198) merged after all five checks passed. Two same-title tabs remain the next failing case.
+
+## 0.216.0 — Multiple tabs in a single window
+
+A private two-page Chrome fixture reproduced the empty result. The candidate groups pages by Chrome window, keeps stable IDs by page and checks the full inventory before and after each observation. Headless Chrome passed both tests. A simulated window was used for the new duplicate-title inspection.
