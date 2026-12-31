@@ -7,7 +7,7 @@
 **Goal** — Close every unchecked item below to reach verified functional parity with agent-desktop and Cua Driver. Work from this list across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · Packed window waits** — Verify wait regressions and investigate the timing difference on a moving window. [Current checks](#interfaces-and-runtime)
+> **Working now · Scroll cursor stability** — Investigate cursor movement during AppKit and WebKit scrolling in the [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) macOS tests. [Current checks](#controls-and-text)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -100,6 +100,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 ### Controls and text
 
+- [ ] **Working now · Scroll cursor stability** — The first 0.191.0 suite detected movement in AppKit. One of three AppKit repeats and one WebKit repeat differed by one point. Check the input path separately from global cursor measurements.
 - [ ] WebKit scroll cursor stability — In 0.187.0 the cursor differed across a semantic scroll. Three isolated reruns and the unchanged second full suite passed. The cause remains unknown.
 - [ ] Compare `get --property text-styles` on macOS, Windows and Linux, including absent styles and mixed runs. [Upstream changes](https://github.com/vercel-labs/agent-desktop/compare/433a9ca3624e44ebdd56827e9b5017fb19803a32...8b256fa03b012b605d99cb41831a88fcafebfe5f)
 
@@ -252,11 +253,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.190.0 focused tests — All 12 packed, seven launch and 53 session and interoperability tests passed. Clean-clone inventory and session checks passed.
 - [x] 0.190.0 isolated retests — Browser snapshot, JPEG capture and both disclosure tests passed unchanged in 10.6 seconds. The first timeout occurred before the browser budget assertions.
 - [x] 0.190.0 regression — All 238 macOS tests passed in 307 seconds on the unchanged [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) tree. The cause of the four initial timeouts remains unknown.
-- [ ] Verify installed 0.190.0 delivery, stale views and lost-window recovery.
+- [x] Installed 0.190.0 — All 22 tests passed, including packed edits, single-click delivery, stale views and lost-window receipts.
 - [ ] Compare activation, additional action types, full receipts and replay behavior with Cua.
 - [x] 0.191.0 packed window waits — On a stable private macOS window both drivers waited at least 350 ms when requested and 1500 ms by default. Both rejected 3001 ms before clicking.
 - [x] 0.191.0 updated bounds — A private button moved the window by 24 points. Both drivers returned changed window listings and a fresh view. Ferro returned before its 3000 ms limit.
-- [ ] **Working now · Packed window waits** — Verify regression behavior and compare timing. Pinned Cua took 3.25 seconds in one moving-window trial.
+- [x] 0.191.0 focused tests — 14 packed, seven launch and 53 interoperability and session tests passed. The clean clone passed inventory and session checks.
+- [ ] Packed window waits — Three paired runs returned updated bounds. Pinned Cua took 3.33–3.36 seconds and Ferro took 0.68–0.73 seconds. Verify event timing and transient changes.
 - [ ] Packed MCP `computer` — Compare `wait_for: change`, camera updates, replay and receipts.
 - [x] 0.175.0 macOS `get_window_state` — CLI and MCP JPEG output matched the pinned decoder’s dimensions and MIME type. Quality defaults to 85. JPEG omits the capture ID. PNG remains the default.
 - [x] 0.175.0 capture regressions — All 15 capture cases, both embedded headers and text-only delivery passed. Three more paired Cua runs passed after one incomplete response.
@@ -270,9 +272,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.108.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.108.0) carries 0.189.0 via [#226](https://github.com/Helms-AI/ferro-marketplace/pull/226) and [#227](https://github.com/Helms-AI/ferro-marketplace/pull/227). A clean installation passed runtime and header comparisons and all 20 installed tests.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged in order after required checks. The newest runtime on main is 0.190.0.
-- **Verification in progress** — [0.190.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52872659062) is in progress. The repeat macOS run passed.
+- **Marketplace** — [0.109.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.109.0) carries 0.190.0 via [#228](https://github.com/Helms-AI/ferro-marketplace/pull/228) and [#229](https://github.com/Helms-AI/ferro-marketplace/pull/229). All 22 clean-install tests passed. Headers and runtimes matched the tagged package. Linux and Windows binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged in order after required checks. The newest runtime on main is 0.191.0.
+- **Verification in progress** — [0.191.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52874973071) is running. The first local suite passed 239 of 240 cases. Scroll verification is in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -340,7 +342,9 @@ published archives separately from development results.
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
-The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
+The December 30 check at 19:55 EST compared [eight further Cua commits](https://github.com/trycua/cua/compare/9cde840c579a489cfa9eb1702b6681d8518cff0c...6ab87df05a455956b552b1e90f8b1ae8f3fe2f32). Only the Rust lockfile and Electron fixture lockfile changed under `libs/cua-driver`. The separate Cua SDK release introduced no changes to the pinned driver source. Agent-desktop remained at `8b256fa`. Both comparison pins remain unchanged.
+
+The earlier December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
 
 The prior December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
@@ -382,6 +386,8 @@ fixtures. macOS live checks used disposable applications.
 | 0.137.0 | `5fd3c1c` | `718e6cb14c3ddd684f000bfd4b5931ca12c54c3c6c6a21fd0c0f1ce7c52e7c96` |
 
 The local archive of the 0.189.0 plugin at marketplace tag `v0.108.0` (desktop source `6c52029`) had SHA-256 `59e23521a529cdc5ff1c73e2917931c27cb76fad349718455a9c3d9436b4a46c`.
+
+The local archive of the 0.190.0 plugin at marketplace tag `v0.109.0` (desktop source `feb47a1`) had SHA-256 `c293e66416bb7932bf1d2da21ca640024a4aa1a0902c90f8e11f339f4750589f`.
 
 ## Parity inventory
 
@@ -3754,3 +3760,5 @@ The failed-refresh test initially lost the receipt. The corrected response retai
 [The paired wait test](../tests/test_packed_apps.py) initially passed only with pinned Cua. Both drivers now wait on the previously observed window and refuse excessive waits before delivery. Timings cover the whole round trip. Window changes and camera changes require separate checks.
 
 The first movement probe found that Ferro kept the old window list. The refreshed list now changes on both drivers. The early-return assertion applies only to Ferro because the pinned driver took the full wait in the first probe. The stable wait, movement and lost-window tests passed together.
+
+[PR #173](https://github.com/Helms-AI/ferro-desktop/pull/173) merged after all five checks passed. In three follow-up runs, pinned Cua returned in 3339, 3363 and 3325 ms. Ferro returned in 726, 728 and 677 ms. Each driver reported the changed bounds. Cua waits on desktop structure events when connected. Ferro polls the inventory. Event timing and transient changes remain open.
