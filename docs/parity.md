@@ -341,7 +341,9 @@ published archives separately from development results.
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
 
-The December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
+The December 30 check at 19:55 EST compared [eight further Cua commits](https://github.com/trycua/cua/compare/9cde840c579a489cfa9eb1702b6681d8518cff0c...6ab87df05a455956b552b1e90f8b1ae8f3fe2f32). Only the Rust lockfile and Electron fixture lockfile changed under `libs/cua-driver`. The separate Cua SDK release introduced no changes to the pinned driver source. Agent-desktop remained at `8b256fa`. Both comparison pins remain unchanged.
+
+The earlier December 30 recheck found [20 more Cua commits](https://github.com/trycua/cua/compare/9cd018cdfa5ded4d08bbed37b67cf568b77a46fc...9cde840c579a489cfa9eb1702b6681d8518cff0c) through 9cde840c. Agent-desktop stayed at 8b256fa. The new checklist rows track upstream changes separately from the pinned comparison binaries.
 
 The prior December 30 check found 32 more agent-desktop commits
 through 8b256fa, including new test cases and text styles on all three
