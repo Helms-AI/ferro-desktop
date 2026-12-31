@@ -873,7 +873,13 @@ the current view and clear the selection.
 For an image without controls, use `{"image_only":true,"format":"jpeg","quality":75,"max_width":800}`.
 For a filtered tree, use `{"query":"Save"}`. The default size cap is 1024 pixels.
 Per-request format and quality overrides leave saved settings intact.
-This packed profile supports observation only. Actions, waits, replay,
+Use the latest numbered view once for up to 12 background accessibility
+actions on macOS. For example, send `{"view":1,"actions":[{"click":{"row":1}}]}`
+or `{"view":2,"actions":[{"set":{"row":2,"value":"Hello"}}]}` with the
+actual view and control numbers. Ferro checks the whole batch syntax before
+delivery and stops when a control becomes unavailable. Check the receipt
+and refreshed view before retrying. A sent click can have an effect even
+if the next image fails. Other action types, waits, replay,
 browser hints and `browser` remain open on the parity checklist.
 
 ## Private Cua sessions on Linux

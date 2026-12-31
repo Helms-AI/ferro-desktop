@@ -8,6 +8,9 @@ final class Counter: NSObject {
         count += 1
         let event = "\(count) \(sender.title) active=\(NSApp.isActive)\n"
         sender.title = "Selected"
+        if CommandLine.arguments.contains("--hide-on-press") {
+            sender.window?.orderOut(nil)
+        }
         FileHandle.standardOutput.write(Data(event.utf8))
     }
 }
