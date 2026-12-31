@@ -113,7 +113,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.214.0 · macOS legacy MCP advertised `browser_prepare`. Missing consent, invalid profile requests and conflicting attach options failed before launch. A live isolated Chrome process survived a different client ending the same label. Ending the owner’s session removed its profile and process. Reopening created a distinct profile and stdin closure cleaned it up.
 - [x] 0.214.0 · With no client traffic, the browser exited and the temporary profile disappeared after 300.72 seconds. The next `get_session` reported `session_not_started`. [Live lifecycle check](../ci/test_browser_lifecycle_live.py)
 - [x] 0.215.0 candidate · macOS MCP rejected malformed browser inputs and an unowned process. A simulated private pipe returned a filtered single-page snapshot and withheld results for multiple pages, tab changes, developer tools and extension pages.
-- [ ] **Working now · `get_browser_state`** — Resolve the owned PID and native window to opaque target and tab IDs. Verify refresh, viewport bounds, dialog handling, navigation and [tooltip filtering](https://github.com/trycua/cua/pull/11521). Keep named profiles, existing-profile authorization, cross-platform checks and intermittent cold two-second reads open.
+- [x] 0.215.0 candidate · Two simulated reads retained the same opaque IDs and attachment. URL changes during a snapshot discarded the result. Discovery matched the pinned `browser.state` capability, annotations and operation-sensitive `r2` risk.
+- [ ] **Working now · `get_browser_state`** — Resolve the owned PID and native window to opaque target and tab IDs. Verify refresh, viewport bounds, dialog handling, navigation and [tooltip filtering](https://github.com/trycua/cua/pull/11521). Check intermittent cold two-second reads.
 - [x] `list-displays` — Single-display macOS CLI, MCP and C comparisons plus X11 and Windows inventory. 0.5.0, 0.41.0–0.42.0
 - [x] `get_desktop_state` — Display and pointer metadata on macOS, X11 and Windows. 0.76.0–0.79.0
 - [x] `screenshot` — macOS PNG capture and single-display X11 capture. 0.6.0, 0.78.0
@@ -128,7 +129,9 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.172.0 text wait deadlines — The delayed native read now returns `TIMEOUT` after one batch. It previously reported success after expiry.
 - [x] 0.172.0 WebKit scrolling and standard page feedback passed. Profile focus, value editing and scroll-to also passed.
 - [x] 0.173.0 profile feedback — The targeted run passed focus, value editing, scrolling, CLI and MCP highlights and click feedback. Recheck stability in the full run.
-- [ ] Compare browser preparation, browser state, tab-bound CDP, Chrome and Safari.
+- [ ] `browser_prepare` — Verify named profiles, existing-profile consent and revocation, reconnect, delivery modes and cleanup on Windows and Linux.
+- [ ] `get_browser_state` — Verify multi-window and multi-tab selection, screenshot regions, coordinate spaces, embedded pages and cross-platform behavior.
+- [ ] `browser_cdp` — Check tab ownership, permission boundaries and recovery across supported browsers. Compare Chrome and Safari routes.
 
 ### Controls and text
 
@@ -520,6 +523,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 05:23 EST on December 31, agent-desktop remained at `8b256fa`. [Three new Cua commits](https://github.com/trycua/cua/compare/76a950fc5e1e630af8f3624bd53353cd9b8cdef3...64146cf16b87abedd6b295a96a20c1577411e121) included [macOS window dictionary key caching](https://github.com/trycua/cua/pull/11577) and two package releases. Continue testing window inventory deadlines. No new browser tool surfaced. The comparison pins are unchanged.
 
 At 04:53 EST on December 31, [Cua 76a950f](https://github.com/trycua/cua/commit/76a950fc5e1e630af8f3624bd53353cd9b8cdef3) changed Python writes to native buffers. This extends the existing Python transfer row. Agent-desktop remained at `8b256fa`.
 
@@ -4297,4 +4302,4 @@ Installed 0.212.0 finished with five failures and two errors in capture. On 0.21
 
 ## 0.215.0 — Browser window inspection
 
-Three macOS MCP tests and six browser binding tests passed. The first implementation returned a snapshot for a developer-tools page and accepted a null character in a filter. Regression tests now cover both refusals. Live window ownership and refresh checks remain open.
+Three macOS MCP tests, seven browser binding tests and seven snapshot tests passed. The first implementation returned a snapshot for a developer-tools page and accepted a null character in a filter. Regression tests now cover both refusals. Live window ownership and refresh checks remain open.
