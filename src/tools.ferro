@@ -33,7 +33,8 @@ pub fn tool_catalog(legacy: bool) -> str {
     if legacy {
         let update: str = config_update_schema()
         let lifecycle: str = mcp_session_catalog()
-        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config},${update}]}" }
+        let browser: str = browser_prepare_schema()
+        return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config},${update},${browser}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
     let health: str = tool_schema("desktop_status", "Inspect session metadata and permissions without prompting or reading the UI tree", "{}", false)
@@ -83,7 +84,11 @@ pub fn tool_catalog(legacy: bool) -> str {
 }
 
 pub fn call_tool(request: RequestContext, params: str, mut refs: References) -> str {
-    if request.legacy { return legacy_request(request,params,mut refs) }
+    if request.legacy {
+        let result: str = legacy_request(request,params,mut refs)
+        let _ = sweep_browsers(refs,false)
+        return result
+    }
     let tool: str = decode_target(member(params,"name"))
     if lifecycle_tool(tool) { return agent_lifecycle_call(request,tool,member(params,"arguments")) }
     if request.session.len() >= 9u64 && fragment(request.session,0u64,5u64) == "run-s" {
@@ -238,7 +243,7 @@ pub fn connection_label() -> str {
 }
 
 pub fn legacy_tool(tool: str) -> bool {
-    tool == "set_config" || tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
+    tool == "browser_prepare" || tool == "set_config" || tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
         tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
 }
 
@@ -246,6 +251,12 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     let sessions: StdioSessions = refs.sessions
     let config: DriverConfig = driver_config()
     if binding.dimension != "" { config.maximum = decimal_digits(binding.dimension) }
+    if tool == "browser_prepare" {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let result: str = launch_private_browser(raw,binding.generation,mut refs)
+        objc_autoreleasePoolPop(pool)
+        return rpc_result(request,result)
+    }
     if tool == "set_config" { return update_driver_config(request,raw,binding,sessions.db,config) }
     if tool == "get_config" { return rpc_result(request,inventory_wire(config_report(raw,config,false,"Driver configuration"))) }
     if tool == "get_window_state" && binding.generation == "" {

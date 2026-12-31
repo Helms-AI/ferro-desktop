@@ -65,7 +65,7 @@ pub fn serve(session: str, legacy: bool, headed: bool) -> u8 {
 
 pub fn serve_connection(session: str, legacy: bool, headed: bool, mut refs: References) -> u8 {
     if !legacy {
-        let result: u8 = receive_messages(session,headed,mut refs)
+        let result: u8 = receive_messages(session,false,headed,mut refs)
         close_connection(mut refs)
         return result
     }
@@ -92,7 +92,7 @@ pub struct MessageInput {
     pub storage: Ptr, pub size: u64, pub oversized: bool,
 }
 
-pub fn message_response(input: MessageInput, session: str, headed: bool, mut refs: References, mut delays: DelayQueue) -> str {
+pub fn message_response(input: MessageInput, session: str, legacy: bool, headed: bool, mut refs: References, mut delays: DelayQueue) -> str {
     if input.oversized {
         return rpc_error("null",32600u32,"Invalid Request: message exceeds 4194304 bytes")
     }
@@ -104,10 +104,10 @@ pub fn message_response(input: MessageInput, session: str, headed: bool, mut ref
     let _ = message_copy(Ptr.from_u64(bytes.to_u64()+input.size),"".as_cstr(),1u64)
     let line: str = Ptr.to_str(bytes)
     if whitespace(line,0u64) == line.len() { return "" }
-    handle_frame(line,session,false,headed,mut refs,mut delays)
+    handle_frame(line,session,legacy,headed,mut refs,mut delays)
 }
 
-pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 {
+pub fn receive_messages(session: str, legacy: bool, headed: bool, mut refs: References) -> u8 {
     // One capped frame, its NUL terminator and a separate read window.
     let limit: u64 = 4194304u64
     let capacity: u64 = 65536u64
@@ -118,7 +118,7 @@ pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 
     let status: u8 = 0u8
     let delays: DelayQueue = new_delays()
     while true {
-        let next: u64 = flush_delays(mut delays)
+        let next: u64 = if legacy { session_maintenance(refs) } else { flush_delays(mut delays) }
         if next > 0u64 && !message_ready(next) { continue }
         let count: i64 = field_read(chunk,capacity)
         if count < 0i64 {
@@ -138,7 +138,7 @@ pub fn receive_messages(session: str, headed: bool, mut refs: References) -> u8 
                 input.size = input.size+length
             }
             if newline.is_null() && count > 0i64 { break }
-            let reply: str = message_response(input,session,headed,mut refs,mut delays)
+            let reply: str = message_response(input,session,legacy,headed,mut refs,mut delays)
             if reply.len() > 0u64 { std.sys.Stdio.write_out("${reply}\n") }
             input.size = 0u64
             input.oversized = false

@@ -61,6 +61,12 @@ pub fn serve_desktop(session: str, legacy: bool, headed: bool, text_only: bool) 
     let refs: References = empty_refs()
     refs.text_only = text_only
     refs.use_capture_tool = allow_capture_tool()
+    if legacy {
+        refs.browser_host = true
+        let result: u8 = receive_messages(session,true,headed,mut refs)
+        close_connection(mut refs)
+        return result
+    }
     serve_connection(session,legacy,headed,mut refs)
 }
 
