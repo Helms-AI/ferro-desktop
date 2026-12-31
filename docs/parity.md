@@ -163,6 +163,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
 - [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
 - [x] 0.172.0 token checks — All 11 passed in the full run, including all seven prior errors across filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
+- [ ] Installed 0.202.0 — 57 of 74 checks passed. Recheck six browser, seven token and four capture cases under the original deadlines. Search timed out on the initial snapshot before editing.
 - [ ] 0.202.0 token tests — Seven cases encountered fixture setup or MCP response timeouts. Four also timed out during cleanup. Three still timed out in a separate run. Recheck cross-session isolation, label retirement and token actions.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
@@ -358,7 +359,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) carries 0.202.0 via [#254](https://github.com/Helms-AI/ferro-marketplace/pull/254) and [#255](https://github.com/Helms-AI/ferro-marketplace/pull/255). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged in order after required checks. The newest runtime on main is 0.202.0.
-- **Verification in progress** — 0.202.0 macOS regression checks and installed comparisons.
+- **Verification in progress** — 0.203.0 WebKit tree reads and 0.202.0 installed reruns.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4003,3 +4004,5 @@ The unchanged rerun passed 13 of 17 tests. Three token tests timed out and the c
 ## 0.203.0 — Window tree metadata
 
 The old WebKit fixture recorded no grouped metadata reads for ten elements. After an initial timeout, the candidate completed the same fixture with ten grouped calls and two individual metadata reads. The fallback used 42 individual metadata reads. The output matched for all five paths, including a malformed position with misleading flags.
+
+The 0.202.0 install run took 501.32 seconds. Four of the 17 failed tests also reported cleanup errors. The capture failures involved a saved image limit, session image limits, JPEG and the legacy MCP client. Both upstream heads remained unchanged at 00:09 EST on December 31.
