@@ -55,7 +55,7 @@ pub fn main() -> u8 {
         objc_autoreleasePoolPop(pool)
         return 0u8
     }
-    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short"
+    let group: bool = mode == "twins" || mode == "unknown" || mode == "split" || mode == "switch" || mode == "title" || mode == "list" || mode == "clipped" || mode == "short" || mode == "partial" || mode == "many" || mode == "crowded"
     if group || mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
         let entry: Ptr = new_map()
         put(entry,"owner",ns_string("one"))
@@ -146,7 +146,7 @@ pub fn main() -> u8 {
                         if mode == "timeout":
                             continue
                         attached = method not in ("Browser.getWindowForTarget","Target.getTargets","Target.attachToTarget")
-                        grouped = mode in ("twins","unknown","split","switch","title","list","clipped","short")
+                        grouped = mode in ("twins","unknown","split","switch","title","list","clipped","short","partial","many","crowded")
                         session = request.get("sessionId")
                         if grouped and attached:
                             self.assertIn(session,("private","second"))
@@ -169,6 +169,9 @@ pub fn main() -> u8 {
                                 pages[1]["title"]="Edition Preview"
                             if mode in ("clipped","short"):
                                 pages[1]["title"]="A long quarterly report"
+                            if mode in ("partial","many","crowded"):
+                                count = 1 if mode=="partial" else 33
+                                pages.extend(page|{"targetId":f"extra{n}","title":"Edition" if mode=="crowded" else "Settings"} for n in range(count))
                             if grouped and turn>2:
                                 pages.reverse()
                             result = {"targetInfos":pages}
@@ -193,7 +196,10 @@ pub fn main() -> u8 {
                             result = {"targetInfo":{"type":"page","targetId":"other" if session=="second" else "page"}}
                         elif method == "Browser.getWindowForTarget":
                             target = request["params"]["targetId"]
-                            self.assertIn(target,("page","other") if grouped or mode=="changed" else ("page",))
+                            if mode in ("partial","many","crowded") and target.startswith("extra"):
+                                self.assertTrue(target[5:].isdigit())
+                            else:
+                                self.assertIn(target,("page","other") if grouped or mode=="changed" else ("page",))
                             result = {"windowId":43 if (mode=="split" and target=="other") or (mode=="moved" and calls.count(method)>1) else 42}
                         elif method == "Page.enable":
                             result = {}
@@ -272,14 +278,18 @@ pub fn main() -> u8 {
         self.assertNotIn("tab_id",binding)
         self.assertNotIn("Accessibility.getFullAXTree",calls)
 
-    def test_unique_longest_title_when_both_visible(self) -> None:
-        text,_ = self.observe("title")
+    def test_unique_longest_title_skips_visibility_probes(self) -> None:
+        text,calls = self.observe("title")
+        self.assertNotIn("Runtime.evaluate",calls)
+        self.assertEqual(calls.count("Target.attachToTarget"),1)
         binding = json.loads(text)["structuredContent"]
         self.assertEqual([t["active"] for t in binding["tabs"]],[False,True])
         self.assertIn("Edition 23",binding["snapshot"])
 
     def test_shortened_titles_need_two_distinctive_ends(self) -> None:
-        text,_ = self.observe("clipped")
+        text,calls = self.observe("clipped")
+        self.assertNotIn("Runtime.evaluate",calls)
+        self.assertEqual(calls.count("Target.attachToTarget"),1)
         result = json.loads(text)["structuredContent"]
         self.assertIn("Edition 23",result.get("snapshot",""),result)
         text,calls = self.observe("short")
@@ -301,6 +311,22 @@ pub fn main() -> u8 {
         result = json.loads(text)["structuredContent"]
         self.assertEqual(result.get("code"),"browser_binding_stale",result)
         self.assertNotIn("tabs",result)
+
+    def test_visibility_reads_only_matching_titles(self) -> None:
+        for mode,count in (("partial",3),("many",35)):
+            with self.subTest(mode=mode):
+                text,calls = self.observe(mode)
+                result = json.loads(text)["structuredContent"]
+                self.assertEqual(len(result.get("tabs",[])),count,result)
+                self.assertEqual(calls.count("Target.attachToTarget"),2)
+                self.assertEqual(calls.count("Runtime.evaluate"),4)
+                self.assertIn("Edition 23",result["snapshot"])
+
+    def test_visibility_limit_for_indistinguishable_pages(self) -> None:
+        text,calls = self.observe("crowded")
+        self.assertEqual(json.loads(text)["structuredContent"]["code"],"browser_tab_not_found")
+        self.assertNotIn("Runtime.evaluate",calls)
+        self.assertNotIn("Target.attachToTarget",calls)
 
     def test_bound_pipe(self) -> None:
         for mode in ("normal","other_event"):

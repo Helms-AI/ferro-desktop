@@ -68,9 +68,10 @@ class BrowserState(unittest.TestCase):
                 listing = client.call("list_windows",session="isolated",pid=pid)
                 assert isinstance(listing,dict)
                 ids = [w["window_id"] for w in listing["windows"] if w["pid"]==pid and w["layer"]==0 and w["is_on_screen"]]
-                if ids or time.monotonic()>=deadline:
+                if len(ids)==1 or time.monotonic()>=deadline:
                     break
                 time.sleep(0.2)
+            self.assertEqual(len(ids),1,'Expected exactly one visible Chrome window after startup')
             window, = ids
             args = {"pid":pid,"window_id":window}
             for helper in listing["windows"]:

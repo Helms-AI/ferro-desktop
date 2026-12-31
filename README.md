@@ -1147,8 +1147,11 @@ window. Use one visible normal window per temporary browser. Ferro refuses
 to combine pages from different Chrome windows.
 
 The response contains an opaque `target_id` for the window. Each entry in
-`tabs` has a `tab_id`, URL, title and `active` state. Ferro checks page
-visibility for up to 32 tabs. If it cannot identify the active page,
+`tabs` has a `tab_id`, URL, title and `active` state. Ferro uses a unique longest
+title match when available. If several titles match, it checks visibility
+only for those candidates. If none match, it considers all pages.
+Ferro skips visibility probes when more than 32 pages need them.
+If it cannot identify the active page,
 `active` is null. Choose a specific `tab_id` for the next snapshot.
 
 Pass `refresh_target_id` and `tab_id` to check the same window and tab
