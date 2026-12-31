@@ -146,6 +146,10 @@ pub fn frame_metadata(shot: Captured, path: str, extra: str, tree: str, elapsed:
 }
 
 pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, mut refs: References, mut image: Ptr) -> DiscoveryResult {
+    read_window_frame(raw,output,session,persist,config,false,mut refs,mut image)
+}
+
+pub fn read_window_frame(raw: str, output: str, session: str, persist: bool, config: DriverConfig, retain_data: bool, mut refs: References, mut image: Ptr) -> DiscoveryResult {
     let start: u64 = monotonic_ms()
     let query: FrameQuery = FrameQuery { capture: new_capture(), tree: "", format: "", full: "", verbose: "", filter: "", limits: no_limits(), screenshot: "", encoding: "", quality: "", limit_set: false, label: "" }
     query.capture.frame_only = true
@@ -212,7 +216,7 @@ pub fn discover_frame(raw: str, output: str, session: str, persist: bool, config
     }
     let delivery: Ptr = objc_autoreleasePoolPush()
     if pixels && path == "" {
-        image = encoded_bytes(shot.data)
+        image = if retain_data { CFRetain(shot.data) } else { encoded_bytes(shot.data) }
         if image.is_null() { status = -12i32 }
     } else if pixels && !save_capture(shot.data, path) { status = -10i32 }
     if pixels { CFRelease(shot.data) }

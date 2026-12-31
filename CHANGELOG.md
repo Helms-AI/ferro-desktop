@@ -1,5 +1,10 @@
 # Ferro Desktop releases
 
+## 0.196.0
+
+- Detect subtle window repaints after packed macOS JPEG previews. The
+  comparison uses the lossless frame captured for the same view.
+
 ## 0.195.0
 
 - Add packed macOS `expect` steps that wait for text in the selected window
