@@ -635,6 +635,13 @@ For example, after verifying the process and window IDs, send this argument obje
 {"pid":123,"window_id":456,"include_screenshot":false,"tree_format":"both","query":"Search | Open edition","timeout_ms":2000}
 ~~~
 
+On macOS, Ferro requests each element’s enabled state, selection, position
+and size alongside its role, label and children. If the application rejects
+the combined request, Ferro asks for the four attributes separately as a
+group, then individually if needed. Markdown-only requests skip these
+attributes. At the depth limit, Ferro avoids requesting children for
+indexed elements.
+
 `tree_format` accepts `markdown`, `elements` or `both`. A query matches rendered text without regard to case and retains ancestors. Inspect `url` on web links to distinguish repeated labels. Use an actionable row’s `ref_id` for `desktop_get`, `desktop_focus`, `desktop_set_value` or `desktop_click`. CLI clients can reuse references with the same `--session`. For Cua-style actions, pass the row’s `element_token` and the enclosing `ui_tree_revision` to `click` or `set_value`. Fetch a fresh tree after navigation. A token can also identify the process and window on its own.
 
 For example, given a verified link in a named CLI session, pass its live token and revision in the following form. The IDs below are illustrative.

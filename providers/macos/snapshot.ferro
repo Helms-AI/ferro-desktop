@@ -52,7 +52,7 @@ pub fn tree_values(element: Ptr, keys: Ptr, states: bool) -> Ptr {
     if status != 0i32 { return Ptr.null() }
     let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
     if values.is_null() { return Ptr.null() }
-    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != 5i64 {
+    if CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != CFArrayGetCount(keys) {
         CFRelease(values)
         return Ptr.null()
     }
@@ -79,6 +79,8 @@ pub fn tree_values(element: Ptr, keys: Ptr, states: bool) -> Ptr {
 
 pub struct WalkState {
     pub structural_keys: Ptr,
+    pub combined_keys: Ptr,
+    pub metadata_keys: Ptr,
     pub state_keys: Ptr,
     pub plan: TreeReadPlan,
     pub view: TreeView,
@@ -271,7 +273,13 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     // The structural batch includes children. Keep scalar reads at the
     // projected depth limit until we know whether this node is indexed.
     let at_limit: bool = walk.projection.format != "" && branch.indexed_depth >= walk.projection.limits.depth
-    let values: Ptr = if at_limit { Ptr.null() } else { tree_values(element,walk.structural_keys,false) }
+    // A depth boundary must not fetch children. When the provider refuses
+    // the larger group, preserve the original structure and row fallbacks.
+    let values: Ptr = Ptr.null()
+    if !at_limit {
+        if !walk.combined_keys.is_null() { values = tree_values(element,walk.combined_keys,false) }
+        if values.is_null() { values = tree_values(element,walk.structural_keys,false) }
+    }
     let subrole: str = if values.is_null() { ax_text(element,"AXSubrole") } else { optional_text(CFArrayGetValueAtIndex(values,1i64)) }
     let native: str = if values.is_null() { ax_text(element,"AXRole") } else { native_text(CFArrayGetValueAtIndex(values,0i64)) }
     let role: str = normalized_role(native, subrole)
@@ -294,7 +302,6 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     if !values.is_null() {
         let slot: Ptr = CFArrayGetValueAtIndex(values,4i64)
         if !slot.is_null() && CFGetTypeID(slot) == CFArrayGetTypeID() { children = CFRetain(slot) }
-        CFRelease(values)
     } else if walk.plan.structural { children = ax_copy(element, "AXChildren", CFArrayGetTypeID()) }
     let truncated: bool = stop && !children.is_null() && CFArrayGetCount(children) > 0i64
     let passive: bool = (walk.view.skeleton == "true" || walk.view.surface != "") && role == "group" && !(walk.view.skeleton == "true" && truncated) && !supports_disclosure(element, role, subrole)
@@ -312,8 +319,9 @@ pub fn walk_node(element: Ptr, depth: u64, mut walk: WalkState, mut matches: Mat
     }
     if projecting {
         let identity: NodeIdentity = NodeIdentity { role: native, subrole: subrole, title: title, description: description }
-        next = project_element(mut walk.projection, branch, element, walk.id, fields, identity, name, value)
+        next = project_element(mut walk.projection, branch, element, walk.id, fields, identity, name, value, walk.metadata_keys, values)
     }
+    if !values.is_null() { CFRelease(values) }
     let indexed: bool = walk.projection.count > prefix.count
     if filtering && tree_match(walk.projection.markdown, walk.projection.query) {
         walk.projection.hits = walk.projection.hits + 1u64
@@ -547,7 +555,13 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     }
     let keys: Ptr = tree_attributes(false)
     let state_keys: Ptr = if plan.serialize { tree_attributes(true) } else { Ptr.null() }
+    let metadata_keys: Ptr = if projection.format != "" && projection.format != "markdown" {
+        window_row_attributes()
+    } else { Ptr.null() }
+    let combined_keys: Ptr = combined_row_attributes(keys,metadata_keys)
     let walk: WalkState = WalkState {
+        combined_keys: combined_keys,
+        metadata_keys: metadata_keys,
         state_keys: state_keys,
         structural_keys: keys, plan: plan, focused: focus, frame: frame,
         view: query.view, projection: projection, bounds: query.bounds == "true", entries: refs.entries,
@@ -557,6 +571,8 @@ pub fn capture_tree(owner: WindowSelection, query: SnapshotQuery, scope: str, ex
     let elapsed: u64 = monotonic_ms() - started
     if !keys.is_null() { CFRelease(keys) }
     if !state_keys.is_null() { CFRelease(state_keys) }
+    if !metadata_keys.is_null() { CFRelease(metadata_keys) }
+    if !combined_keys.is_null() { CFRelease(combined_keys) }
     CFRelease(selected)
     if !focus.is_null() { CFRelease(focus) }
     let current: WindowSelection = no_selection()

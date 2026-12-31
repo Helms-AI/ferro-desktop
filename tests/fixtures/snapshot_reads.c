@@ -135,6 +135,10 @@ AXError fixtureScalar(AXUIElementRef node, CFStringRef key, CFTypeRef *result) {
         *result = CFRetain(CFSTR(""));
         return kAXErrorSuccess;
     }
+    if (CFEqual(key,CFSTR("AXDOMIdentifier"))) fputs("individual identifier\n",stderr);
+    if (CFEqual(key,kAXEnabledAttribute) || CFEqual(key,kAXSelectedAttribute) ||
+        CFEqual(key,kAXPositionAttribute) || CFEqual(key,kAXSizeAttribute))
+        fputs("individual metadata\n",stderr);
     fputs("scalar\n", stderr);
     if (CFEqual(key, kAXFocusedAttribute)) fputs("focused\n", stderr);
     if (CFEqual(key, kAXExpandedAttribute)) fputs("expanded\n", stderr);
@@ -150,6 +154,43 @@ AXError fixtureBatch(AXUIElementRef node, CFArrayRef keys, AXCopyMultipleAttribu
         }
     }
     const char *mode = getenv("FIXTURE_READS");
+    if (CFArrayGetCount(keys) == 3 && CFEqual(CFArrayGetValueAtIndex(keys,0),CFSTR("AXIdentifier"))
+        && CFEqual(CFArrayGetValueAtIndex(keys,1),CFSTR("AXDOMIdentifier"))
+        && CFEqual(CFArrayGetValueAtIndex(keys,2),kAXSubroleAttribute)) {
+        fputs("reference attributes\n",stderr);
+        if (mode && !strcmp(mode,"reference-unsupported")) return kAXErrorNotImplemented;
+        if (mode && !strcmp(mode,"reference-short")) {
+            *result = CFArrayCreate(NULL,NULL,0,&kCFTypeArrayCallBacks);
+            return kAXErrorSuccess;
+        }
+        if (mode && (!strcmp(mode,"reference-changed") || !strcmp(mode,"reference-malformed"))) {
+            const void *data[] = { CFSTR("fixture-only-sentinel"), kCFNull,
+                !strcmp(mode,"reference-malformed") ? (CFTypeRef)kCFBooleanTrue : (CFTypeRef)kCFNull };
+            *result = CFArrayCreate(NULL,data,3,&kCFTypeArrayCallBacks);
+            return kAXErrorSuccess;
+        }
+    }
+    if (CFArrayGetCount(keys) == 9 && CFEqual(CFArrayGetValueAtIndex(keys,0),kAXRoleAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,4),kAXChildrenAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,5),kAXEnabledAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,6),kAXSelectedAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,7),kAXPositionAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,8),kAXSizeAttribute)) {
+        fputs("combined row\n",stderr);
+        if (mode && !strncmp(mode,"metadata-",9)) return kAXErrorNotImplemented;
+    }
+    if (CFArrayGetCount(keys) == 4 && CFEqual(CFArrayGetValueAtIndex(keys,0),kAXEnabledAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,1),kAXSelectedAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,2),kAXPositionAttribute)
+        && CFEqual(CFArrayGetValueAtIndex(keys,3),kAXSizeAttribute)) {
+        fputs("grouped metadata\n",stderr);
+        if (mode && !strcmp(mode,"metadata-unsupported")) return kAXErrorNotImplemented;
+        if (mode && !strcmp(mode,"metadata-malformed")) {
+            const void *invalid[] = { kCFBooleanFalse, kCFBooleanTrue, CFSTR("invalid point"), kCFNull };
+            *result = CFArrayCreate(NULL,invalid,4,&kCFTypeArrayCallBacks);
+            return kAXErrorSuccess;
+        }
+    }
     if (bound && enabledReads && mode && !strcmp(mode,"edit-secure")) {
         fputs("changed identity\n",stderr);
         const void *identity[] = { kAXTextFieldRole, kAXSecureTextFieldSubrole, CFSTR("Search catalog"), kCFNull };
