@@ -39,8 +39,8 @@ class Client:
 
 
 @contextmanager
-def connection() -> Iterator[Client]:
-    with subprocess.Popen([BINARY,"mcp","--legacy-mcp"],stdin=subprocess.PIPE,
+def connection(*, text_only: bool = False) -> Iterator[Client]:
+    with subprocess.Popen([BINARY,"mcp","--text-only" if text_only else "--legacy-mcp"],stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE,text=True) as process:
         try:
             yield Client(process)
@@ -56,10 +56,37 @@ def connection() -> Iterator[Client]:
 
 
 class BrowserPreparation(unittest.TestCase):
+    def test_browser_state_requires_owned_window(self) -> None:
+        with connection() as client:
+            for fields in ({}, {"pid":-1,"window_id":42}, {"pid":True,"window_id":42},
+                           {"pid":2,"window_id":0}, {"pid":2,"window_id":42,"endpoint":"foreign"},
+                           {"pid":2,"window_id":42,"query":"\x00"},
+                           {"pid":2,"window_id":42,"query":"a"*257},
+                           {"pid":2,"window_id":42,"tab_id":"  "},
+                           {"pid":2,"window_id":42,"refresh_target_id":"\t"},
+                           {"pid":2,"window_id":42,"include_snapshot":1}):
+                with self.subTest(fields=fields):
+                    error = client.call("get_browser_state",session="private",**fields)
+                    assert isinstance(error,dict)
+                    self.assertEqual(error["code"],"invalid_arguments")
+            blank = client.call("get_browser_state",session="private",pid=os.getpid(),window_id=42,query="")
+            assert isinstance(blank,dict)
+            self.assertEqual(blank["code"],"browser_wrong_target_refused")
+            refused = client.call("get_browser_state",session="private",pid=os.getpid(),window_id=42)
+            assert isinstance(refused,dict)
+            self.assertEqual(refused["code"],"browser_wrong_target_refused")
+            self.assertNotIn("tabs",refused)
+
     def test_discovery(self) -> None:
         with connection() as client:
             listing = client.request("tools/list")
             assert isinstance(listing,dict)
+            state, = [item for item in listing["tools"] if item["name"]=="get_browser_state"]
+            self.assertEqual(state["capabilities"],["browser.state"])
+            self.assertEqual(state["risk"],{"class":"r2","enforcement":"active",
+                                           "operation_sensitive":True,"version":"1"})
+            self.assertEqual(state["annotations"],{"destructiveHint":False,"readOnlyHint":True,
+                                                  "openWorldHint":False,"idempotentHint":True})
             tool, = [item for item in listing["tools"] if item["name"]=="browser_prepare"]
             self.assertEqual(tool["capabilities"],["browser.prepare"])
             self.assertEqual(tool["risk"]["class"],"r2")

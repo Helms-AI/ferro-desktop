@@ -20,8 +20,15 @@ class BrowserBinding(unittest.TestCase):
         stage = Path(scratch.name)
         cls.driver = stage / "observe"
         source = shutil.copytree(ROOT / "src", stage / "src")
+        state = source / "browser_state.ferro"
+        state.write_text(state.read_text().replace("pub fn sole_browser_window(","pub fn real_browser_window("))
         entry = source / "main.ferro"
         entry.write_text(entry.read_text().replace("pub fn main()", "pub fn desktop_main()") + """
+pub fn sole_browser_window(pid: i32, number: u64) -> Ptr {
+    if pid != getpid() || number != 19u64 { return Ptr.null() }
+    return CFRetain(new_map())
+}
+
 pub fn main() -> u8 {
     let pool: Ptr = objc_autoreleasePoolPush()
     let sessions: StdioSessions = open_stdio_sessions()
@@ -30,6 +37,27 @@ pub fn main() -> u8 {
     let writer: i32 = decimal_digits(std.sys.Env.raw_arg(3u64)).to_i32()
     let now: u64 = monotonic_ms()
     if !write_binding(sessions.db,"one",now,"first",true,"") { return 2u8 }
+    if mode == "repeat" || mode == "navigated" || mode == "inspect" || mode == "multiple" || mode == "extension" || mode == "devtools" || mode == "changed" {
+        let entry: Ptr = new_map()
+        put(entry,"owner",ns_string("one"))
+        put(entry,"generation",ns_string("first"))
+        put(entry,"instance",ns_string(process_instance(getpid())))
+        put(entry,"fd",pid_number(fd))
+        let result: str = inspect_browser_entry(entry,sessions,getpid(),19u64,"{\\\"query\\\":\\\"Edition\\\"}")
+        std.sys.Stdio.write_out(result)
+        if mode == "repeat" {
+            std.sys.Stdio.write_out("\\n")
+            let next: str = inspect_browser_entry(entry,sessions,getpid(),19u64,"{\\\"include_snapshot\\\":true}")
+            std.sys.Stdio.write_out(next)
+            std.sys.Stdio.write_out("\\n")
+            let id: str = quoted(browser_string(entry,"tab"))
+            let selection: str = "{\\\"tab_id\\\":${id}}"
+            std.sys.Stdio.write_out(inspect_browser_entry(entry,sessions,getpid(),19u64,selection))
+        }
+        let _ = sqlite3_close(sessions.db)
+        objc_autoreleasePoolPop(pool)
+        return 0u8
+    }
     let channel: BrowserPipe = browser_pipe(fd,writer)
     let tab: BrowserTab = new_browser_tab(channel,sessions,"one","first",std.sys.Env.raw_arg(4u64),
         std.sys.Env.raw_arg(5u64),std.sys.Env.raw_arg(6u64))
@@ -79,12 +107,27 @@ pub fn main() -> u8 {
                         request = json.loads(packet)
                         method = request["method"]
                         calls.append(method)
+                        if mode == "repeat":
+                            self.assertEqual(request["id"],len(calls)+1)
                         if mode == "timeout":
                             continue
-                        attached = method != "Browser.getWindowForTarget"
+                        attached = method not in ("Browser.getWindowForTarget","Target.getTargets","Target.attachToTarget")
                         self.assertEqual(request.get("sessionId"),"private" if attached else None)
                         result: object
-                        if method == "Target.getTargetInfo":
+                        if method == "Target.getTargets":
+                            page = {"type":"page","targetId":"page","title":"Edition",
+                                    "url":"chrome-extension://private" if mode=="extension" else
+                                          "devtools://inspect" if mode=="devtools" else "about:blank"}
+                            if mode=="navigated" and calls.count(method)>1:
+                                page["url"]="https://example.invalid/changed"
+                            pages = [page]
+                            if mode=="multiple" or (mode=="changed" and calls.count(method)>1):
+                                pages.append(page|{"targetId":"other"})
+                            result = {"targetInfos":pages}
+                        elif method == "Target.attachToTarget":
+                            self.assertEqual(request["params"],{"targetId":"page","flatten":True})
+                            result = {"sessionId":"private"}
+                        elif method == "Target.getTargetInfo":
                             result = {"targetInfo":{"type":"page","targetId":"page"}}
                         elif method == "Browser.getWindowForTarget":
                             self.assertEqual(request["params"]["targetId"],"page")
@@ -117,6 +160,31 @@ pub fn main() -> u8 {
                 output,_ = client.communicate(timeout=5)
                 self.assertEqual(client.returncode,0)
                 return output.decode(),calls
+
+    def test_window_inspection(self) -> None:
+        text,calls = self.observe("inspect")
+        binding = json.loads(text)["structuredContent"]
+        self.assertIn("Edition 12",binding["snapshot"])
+        self.assertEqual(binding["tabs"][0]["tab_id"],binding["tab_id"])
+        self.assertEqual(calls.count("Target.getTargets"),2)
+        for mode in ("multiple","changed","extension","devtools","navigated"):
+            with self.subTest(mode=mode):
+                text,calls = self.observe(mode)
+                denied = json.loads(text)["structuredContent"]
+                self.assertNotIn("snapshot",denied)
+                self.assertNotIn("tabs",denied)
+                if mode not in ("changed","navigated"):
+                    self.assertEqual(calls,["Target.getTargets"])
+
+    def test_repeat_inspection(self) -> None:
+        text,calls = self.observe("repeat")
+        first,second,selection = [json.loads(line)["structuredContent"] for line in text.splitlines()]
+        self.assertNotIn("snapshot",selection)
+        self.assertEqual(selection["tab_id"],first["tab_id"])
+        self.assertEqual(first["target_id"],second["target_id"])
+        self.assertEqual(first["tab_id"],second["tab_id"])
+        self.assertEqual(calls.count("Target.attachToTarget"),1)
+        self.assertEqual(calls.count("Accessibility.getFullAXTree"),2)
 
     def test_bound_pipe(self) -> None:
         for mode in ("normal","other_event"):

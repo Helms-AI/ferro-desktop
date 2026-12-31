@@ -88,10 +88,12 @@ pub fn browser_event(packet: Ptr, attachment: str) -> str {
     ""
 }
 
-pub enum BrowserRead { Events, Target, Window, Frame, Tree }
+pub enum BrowserRead { Pages, Attach, Events, Target, Window, Frame, Tree }
 
 pub fn browser_call(mut pipe: BrowserPipe, tab: BrowserTab, read: BrowserRead, deadline: u64) -> Ptr {
     let method: str = match read {
+        .Pages => "Target.getTargets",
+        .Attach => "Target.attachToTarget",
         .Events => "Page.enable",
         .Target => "Target.getTargetInfo",
         .Window => "Browser.getWindowForTarget",
@@ -106,7 +108,10 @@ pub fn browser_call(mut pipe: BrowserPipe, tab: BrowserTab, read: BrowserRead, d
     let session: str = quoted(tab.attachment)
     let page: str = quoted(tab.page)
     let window: bool = method == "Browser.getWindowForTarget"
-    let scope: str = if window { "\"params\":{\"targetId\":${page}}" } else { "\"sessionId\":${session},\"params\":{}" }
+    let root: bool = window || method == "Target.getTargets" || method == "Target.attachToTarget"
+    let scope: str = if method == "Target.getTargets" { "\"params\":{}" }
+        else if method == "Target.attachToTarget" { "\"params\":{\"targetId\":${page},\"flatten\":true}" }
+        else if window { "\"params\":{\"targetId\":${page}}" } else { "\"sessionId\":${session},\"params\":{}" }
     let packet: str = "{\"id\":${serial},\"method\":\"${method}\",${scope}}"
     pipe.aligned = false
     let invalidated: bool = false
@@ -123,7 +128,7 @@ pub fn browser_call(mut pipe: BrowserPipe, tab: BrowserTab, read: BrowserRead, d
             continue
         }
         let id: Ptr = browser_field(reply,"id",CFNumberGetTypeID())
-        let expected: str = if window { "" } else { tab.attachment }
+        let expected: str = if root { "" } else { tab.attachment }
         if native_text(send_object(id,selector("stringValue"))) != "${serial}" || browser_string(reply,"sessionId") != expected {
             pipe.error = "browser_binding_stale"
             break

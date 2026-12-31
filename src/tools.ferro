@@ -33,7 +33,9 @@ pub fn tool_catalog(legacy: bool) -> str {
     if legacy {
         let update: str = config_update_schema()
         let lifecycle: str = mcp_session_catalog()
-        let browser: str = browser_prepare_schema()
+        let prepare: str = browser_prepare_schema()
+        let state: str = browser_state_schema()
+        let browser: str = "${prepare},${state}"
         return "{\"schema_version\":\"1\",\"capability_version\":\"1\",\"tools\":[${cua},${lifecycle},${permissions_tool},${config},${update},${browser}]}" }
     let clipboard: str = clipboard_schemas()
     let version: str = tool_schema("desktop_version", "Show version, target architecture and OS", "{}", false)
@@ -243,7 +245,7 @@ pub fn connection_label() -> str {
 }
 
 pub fn legacy_tool(tool: str) -> bool {
-    tool == "browser_prepare" || tool == "set_config" || tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
+    tool == "get_browser_state" || tool == "browser_prepare" || tool == "set_config" || tool == "get_config" || tool == "check_permissions" || is_inventory(tool) || tool == "bring_to_front" || tool == "set_window_frame" ||
         tool == "click" || tool == "set_value" || tool == "clipboard_read" || tool == "clipboard_write"
 }
 
@@ -251,6 +253,12 @@ pub fn bound_request(request: RequestContext, params: str, tool: str, raw: str, 
     let sessions: StdioSessions = refs.sessions
     let config: DriverConfig = driver_config()
     if binding.dimension != "" { config.maximum = decimal_digits(binding.dimension) }
+    if tool == "get_browser_state" {
+        let pool: Ptr = objc_autoreleasePoolPush()
+        let result: str = private_browser_state(raw,binding.generation,refs)
+        objc_autoreleasePoolPop(pool)
+        return rpc_result(request,result)
+    }
     if tool == "browser_prepare" {
         let pool: Ptr = objc_autoreleasePoolPush()
         let result: str = launch_private_browser(raw,binding.generation,mut refs)
