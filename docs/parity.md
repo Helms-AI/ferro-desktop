@@ -161,7 +161,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `focus` — Element focus budgets. 0.99.0
 - [x] `toggle`, `check`, `uncheck` — Native choice states, redundant presses and checkbox timeouts. [Control tests](#checked-controls-and-distribution) · 0.24.0, 0.33.0, 0.103.0
 - [x] 0.211.0 candidate · A 650 ms enablement read with a 500 ms limit previously sent a press. The isolated provider now observes zero presses. Late acknowledgement and uncertain delivery each triggered one press with no replay. A busy private lock timed out in 509 ms without input.
-- [ ] **Working now · macOS disclosure stability** — In 0.208.0 CLI expansion failed confirmation and the MCP response timed out. Verify both in the same run.
+- [x] 0.209.0 · Both WebKit disclosure methods, native triangle, timeout, rejection and three protocol tests passed together before the deadline fix.
+- [ ] **Working now · macOS disclosure stability** — In 0.208.0 CLI expansion failed confirmation and the MCP response timed out. Both recovered together in 0.209.0. Confirm the deadline fix with slow native replies, normal CLI and MCP actions and the embedded C interface.
 - [x] `expand` and `collapse` — Disclosure cases on macOS, Windows and Linux, including disabled controls. 0.11.0, 0.35.0, 0.117.0
 - [x] 0.173.0 disclosure retries — CLI, MCP, rejection, native triangle and timeout checks passed together. Full-run stability remains open.
 - [ ] Verify `select`, toolkit-specific focus and choice handling, and state changes after replacement.
@@ -408,7 +409,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.128.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.128.0) carries 0.209.0 via [#268](https://github.com/Helms-AI/ferro-marketplace/pull/268) and [#269](https://github.com/Helms-AI/ferro-marketplace/pull/269). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged in order after required checks. The newest runtime on main is 0.210.0.
-- **Verification in progress** — [0.210.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52935837253) and macOS regression checks.
+- **Verification in progress** — [0.210.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52935837253) is retrying the Windows job after a fixture startup timeout. macOS disclosure tests are queued.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4197,6 +4198,8 @@ A private traversal test used the same accessibility read functions as the comma
 [PR #193 verification](https://github.com/Helms-AI/ferro-desktop/actions/runs/52934846405) passed. Local protocol, session, help, embedded API and Windows object checks passed.
 
 [PR #193](https://github.com/Helms-AI/ferro-desktop/pull/193) merged after all five checks passed. The targeted macOS suite passed 18 tests in 59.665 seconds, including the late batch, late scalar, recovery, previous reference and WebKit cases.
+
+The first [Windows job on main](https://github.com/Helms-AI/ferro-desktop/actions/runs/52935837253/job/163889817256) failed before directional scrolling. The PowerShell fixture did not render in 45 seconds. The retry uses the same commit and deadlines.
 
 ## 0.211.0 — Disclosure deadlines
 
