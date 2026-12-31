@@ -4,7 +4,11 @@
 
 ## Combined functionality checklist
 
-**Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
+**Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Record repeated failures under the affected behavior. Track new upstream scope separately from fixes. Merge each green PR before starting the next iteration.
+
+**Open work** — 67 checklist items. [The earlier 64](https://github.com/Helms-AI/ferro-desktop/blob/a57cb66d4d98c9ddcf6c597d03d85c06ed9d9984/docs/parity.md) included two browser items now tracked as five. Three repeated macOS regression reports were grouped under their existing item. No gap closed in this recount.
+
+**Counting progress** — Check an existing item when its stated behavior passes. Keep partial results and repeat failures beneath the same item. Report newly discovered functionality, reopened failures and checklist splits separately. Historical checks also cover individual tests and packages, so dividing them by total rows would overstate parity.
 
 > [!IMPORTANT]
 > **Working now · `get_browser_state`** — Verify active and background tabs in one visible macOS Chrome window. See [Cua #11521](https://github.com/trycua/cua/pull/11521). [Current checks](#screens-and-browsers)
@@ -116,7 +120,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.215.0 · Two simulated reads retained the same opaque IDs and attachment. URL changes during a snapshot discarded the result. Discovery matched the pinned `browser.state` capability, annotations and operation-sensitive `r2` risk.
 - [x] 0.215.0 · A live headless Chrome process with a simulated native window kept the same target and tab IDs across three calls. Filtered and unfiltered snapshots preserved “Edition 43” with “Yesterday”. Selecting only the tab returned its ID without a snapshot.
 - [x] 0.215.0 · [Live macOS test](../ci/test_browser_state_live.py) passed twice in legacy and text-only MCP. One visible Chrome window returned stable IDs and an accessibility snapshot on refresh. Hidden helper windows, foreign clients, other labels, unknown IDs and a restarted session could not read the page.
-- [x] 0.216.0 candidate · [Live headless Chrome](../ci/test_browser_pipe_live.py) returned distinct IDs for same-title tabs. The visible tab retained its ID and “Edition Beta” tooltip. The native window was simulated.
+- [x] 0.216.0 candidate · [Live headless Chrome](../ci/test_browser_pipe_live.py) returned distinct IDs for same-title tabs. The visible tab retained its ID and “Edition Beta” tooltip. The native window was simulated. Repeated runs sometimes refused the read. See the timing evidence below.
 - [x] 0.216.0 candidate · Twelve binding tests passed. A shortened title needed two matching fragments of at least eight characters each. A simulated reorder and closure preserved the surviving ID, a missing tab was refused and a visibility change during a read discarded the snapshot. Ambiguous titles with no visible page produced unknown activity.
 - [ ] **Working now · `get_browser_state`** — Verify active and background tabs with identical titles in a visible macOS window. Check the explicit selection leaves the visible tab unchanged.
 - [ ] Verify browser viewport bounds, dialogs, navigation, [tooltip filtering](https://github.com/trycua/cua/pull/11521) and cold two-second reads on each supported platform.
@@ -395,11 +399,12 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.210.0 isolated reruns · The two disclosure calls and profile glow passed. Installed field clearing, unfocused editing and JPEG capture also recovered. The full runs still had three failures each.
 - [x] 0.211.0 isolated source reruns · WebKit search, explicit file capture and both token tests passed together in 19.736 seconds. Profile feedback and both disclosure tests passed in the full run.
 - [x] 0.212.0 isolated reruns · All nine WebKit cases and the MCP disclosure test recovered. Four capture methods and both scroll methods still failed. The two client modes failed separately in the same capture test.
-- [ ] Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
 - [x] 0.213.0 isolated reruns · Session image limits, token editing and the installed unfocused field case passed unchanged.
-- [ ] 0.213.0 macOS · 261 of 264 source tests and 75 of 78 installed tests passed on the first run. WebKit scrolling still timed out in isolation. Installed stdin delivery and clearing the field also timed out on retry.
-- [ ] 0.214.0 macOS · 12 distinct test methods reported failures or errors. Recheck six WebKit methods, three image methods, CLI and MCP disclosure, and profile feedback. The runner counted three reports for the feedback method.
-- [ ] macOS regression checks — Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
+- [ ] macOS regression checks — Resolve recurring failures in the full suite and installed runtime without extending deadlines.
+  - 0.214.0 macOS · 12 distinct test methods reported failures or errors. Recheck six WebKit methods, three image methods, CLI and MCP disclosure, and profile feedback. The runner counted three reports for the feedback method.
+  - 0.213.0 macOS · 261 of 264 source tests and 75 of 78 installed tests passed on the first run. WebKit scrolling still timed out in isolation. Installed stdin delivery and clearing the field also timed out on retry.
+  - Installed 0.212.0 · 71 of 78 macOS checks passed. Reproduce five failures in window capture, default tree images, explicit text-only paths, JPEG and MCP clients, plus errors in both saved and session image limits.
+  - Earlier runs · Resolve the 31 full-suite failures and eight installed failures still present after the 0.206.0 reruns. The installed failures include two window refusals, a missing JPEG path, a saved image limit, three browser timeouts and a cross-label token error. The 0.207.0 full run still had 15 distinct failures. Nine token tests failed during browser setup. Recheck against newer builds without extending deadlines.
 - [x] Installed 0.206.0 from [marketplace 0.125.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.125.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.207.0 from [marketplace 0.126.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.126.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.208.0 · All 78 macOS checks passed in 282.180 seconds, including the eleven token cases.
@@ -4332,3 +4337,5 @@ The next failing case used two real headless Chrome tabs titled “Duplicate” 
 A private two-page Chrome fixture reproduced the empty result. The candidate groups pages by Chrome window, keeps stable IDs by page and checks the full inventory before and after each observation. Headless Chrome passed both tests. A simulated window was used for the new duplicate-title inspection.
 
 When visibility was ambiguous, title matching failed for a shortened report name. The regression now checks both a distinctive pair of fragments and a one-letter pair. Only the distinctive pair can select a page.
+
+Headless timing · A diagnostic run spent 1,828 ms reading visibility and then exceeded the three-second read deadline during the next visibility check. A separate accessibility call took 1,906 ms within a two-second budget. Repeated reads remain open.
