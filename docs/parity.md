@@ -336,6 +336,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests.
 - [x] Installed 0.201.0 · Packed shorthand parsing and delivery, image defaults, progress, session image limits and text-only file output passed.
 - [ ] Installed 0.201.0 window capture — Both CLI file destination and legacy MCP default tree capture refused the fixture window. Both passed three unchanged reruns each. Check ownership and capture timing.
+- [x] Installed 0.203.0 · 65 of 74 passed in the first run. All nine failures passed unchanged in the isolated rerun. Full-run timing remains open.
 - [x] Installed 0.203.0 from [marketplace 0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.202.0 from [marketplace 0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.201.0 from [marketplace 0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) — Runtime and headers matched the tag. Linux and Windows matched the tested binaries. MCP listed 65 tools.
@@ -367,7 +368,7 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.122.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.122.0) carries 0.203.0 via [#256](https://github.com/Helms-AI/ferro-marketplace/pull/256) and [#257](https://github.com/Helms-AI/ferro-marketplace/pull/257). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
 - **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#185](https://github.com/Helms-AI/ferro-desktop/pull/185) merged in order after required checks. The newest runtime on main is 0.203.0.
-- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) passed. The 74 installed checks are running.
+- **Verification in progress** — [0.203.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52911592067) passed. The 0.204.0 candidate is under test.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -4014,6 +4015,8 @@ The unchanged rerun passed 13 of 17 tests. Three token tests timed out and the c
 
 ## 0.203.0 — Window tree metadata
 
+The installed suite ran in 552.45 seconds. Field input, search, form choice, the WebKit budget, four token cases and a saved-image limit failed. Two token cases also reported cleanup errors. All nine passed unchanged in 57.34 seconds. The full-run timing gaps remain open.
+
 The full macOS run passed 254 of 258 tests in 852.37 seconds. The saved image limit, window event, default WebKit budget and page highlighting cases all passed unchanged on rerun in 64.83 seconds. Full-suite reliability remains open.
 
 The old WebKit fixture recorded no grouped metadata reads for ten elements. After an initial timeout, the candidate completed the same fixture with ten grouped calls and two individual metadata reads. The fallback used 42 individual metadata reads. The output matched for all five paths, including a malformed position with misleading flags.
@@ -4035,3 +4038,5 @@ The final candidate passed both instrumented fixtures in 25.12 seconds and all 1
 ## 0.204.0 — Link destinations
 
 On December 31, the reference heads were [agent-desktop 8b256fa](https://github.com/vercel-labs/agent-desktop/commit/8b256fa03b012b605d99cb41831a88fcafebfe5f) and [Cua 80ddf2c](https://github.com/trycua/cua/commit/80ddf2ccb22cd25ebea3ba36ff3d24e1f668b7f0). The project pins remain unchanged. The supplemental agent-desktop binary returned two distinct URLs and null for the button in both trials. Ferro timed out on a live read in one trial and during the snapshot in the other. Its separate CLI and MCP fixture passed.
+
+The new deadline fixture observed two identity reads despite expiry after the first. A late permission denial returned `TIMEOUT`. The initial native reader also mishandled null, embedded NUL and error details. The pinned inventory flagged a changed input description. After moving URL guidance into the tool description, the live `desktop_get` input schema matched `860aa36c6f85` again.
