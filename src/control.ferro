@@ -13,18 +13,31 @@ pub fn property_schema(name: str, description: str) -> str {
 pub fn property_error(command: str, key: str, editable: bool) -> str {
     if key == "" || (command != "get" && command != "is") { return "" }
     if command == "get" {
-        if key == "text" || key == "value" || key == "title" || key == "bounds" || key == "role" || key == "states" { return "" }
+        if key == "text" || key == "value" || key == "title" || key == "bounds" || key == "role" || key == "states" || key == "url" { return "" }
     } else if key == "visible" || key == "enabled" || key == "checked" || key == "focused" || key == "expanded" || key == "selected" || (editable && key == "editable") { return "" }
-    let keys: str = if command == "get" { "text, value, title, bounds, role, states" } else { "visible, enabled, checked, focused, expanded, selected" }
+    let keys: str = if command == "get" { "text, value, title, bounds, role, states, url (macOS)" } else { "visible, enabled, checked, focused, expanded, selected" }
     "{\"version\":\"2.6\",\"ok\":false,\"command\":\"${command}\",\"error\":{\"code\":\"INVALID_ARGS\",\"message\":\"Unknown property. Valid: ${keys}\",\"disposition\":{\"delivery\":\"not_delivered\",\"retry\":\"safe\"}}}"
 }
 
 pub fn property_args(start: u64, limit: u64, mut args: ControlArgs) -> bool {
+    read_args(start,limit,false,mut args)
+}
+
+pub fn read_args(start: u64, limit: u64, timed: bool, mut args: ControlArgs) -> bool {
     let i: u64 = start
     while i < limit {
         let arg: str = std.sys.Env.raw_arg(i)
         i = i + 1u64
-        if arg == "--property" || fragment(arg,0u64,11u64) == "--property=" {
+        if timed && (arg == "--timeout-ms" || fragment(arg,0u64,13u64) == "--timeout-ms=") {
+            if args.timeout != "" { return false }
+            if arg == "--timeout-ms" {
+                if i == limit { return false }
+                args.timeout = std.sys.Env.raw_arg(i)
+                i = i + 1u64
+            } else { args.timeout = fragment(arg,13u64,arg.len()) }
+            let duration: u64 = 0u64
+            if !parse_read_timeout(args.timeout,mut duration) { return false }
+        } else if arg == "--property" || fragment(arg,0u64,11u64) == "--property=" {
             if args.has_value { return false }
             if arg == "--property" {
                 if i == limit { return false }

@@ -141,6 +141,11 @@ class Windows(unittest.TestCase):
                 self.assertEqual(json.loads(run("get","--property=value",ref))["data"]["value"],"Initial")
                 self.assertTrue(json.loads(run("is","--property","enabled",ref))["data"]["result"])
                 self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
+                if binary == self.binary:
+                    destination = subprocess.run([binary,"get",ref,"--property","url"],
+                                                 capture_output=True,timeout=10)
+                    self.assertNotEqual(destination.returncode,0)
+                    self.assertEqual(json.loads(destination.stdout)["error"]["code"],"PLATFORM_NOT_SUPPORTED")
 
     def check_window_event(self,binary: Path,rename: bool=False) -> None:
         windows = self.inventory(binary)["windows"]
@@ -1535,7 +1540,7 @@ class Windows(unittest.TestCase):
 
     def test_mcp(self) -> None:
         version = json.loads(self.cli(self.binary,"version"))["data"]
-        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.203.0"})
+        self.assertEqual(version,{"os":"windows","target":"x86_64","version":"0.204.0"})
         manual = json.loads(self.cli(self.binary,"help","--json"))
         self.assertEqual(manual["platform"],"windows-x86_64")
         self.assertIn("--app",self.cli(self.binary,"list-windows","--help"))

@@ -202,9 +202,9 @@ pub fn resolve_target(refs: References, command: str, token: str, mut target: Ta
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
     if !confirm_target_window(refs, element) { return reference_error(command, "STALE_REF", "The target or window changed") }
     let label: str = ""
-    if command == "focus" || command == "set-value" || command == "clear" {
+    if command == "get" || command == "focus" || command == "set-value" || command == "clear" {
         let identity: NodeIdentity = control_identity(element)
-        if identity.role == "" || identity.subrole == "AXSecureTextField" || normalized_role(identity.role,identity.subrole) != role {
+        if identity.role == "" || identity.role == "AXSecureTextField" || identity.subrole == "AXSecureTextField" || normalized_role(identity.role,identity.subrole) != role {
             return reference_error(command, "STALE_REF", "The target or window changed")
         }
         label = accessible_name(identity.subrole,identity.title,identity.description)
@@ -300,9 +300,28 @@ pub fn deliver_control(element: Ptr, role: str, command: str, input: str, editin
     "{\"version\":\"2.6\",\"ok\":true,\"command\":\"click\",\"data\":{\"action\":\"click\",\"disposition\":{\"delivery\":\"delivered_unverified\",\"retry\":\"unsafe\"},\"steps\":[{\"label\":\"AXPress\",\"mechanism\":\"semantic_api\",\"outcome\":\"succeeded\",\"verified\":false}]}}"
 }
 
+// Both connection-local and restored references spend one operation budget.
+pub fn live_property(refs: References, args: ControlArgs, deadline: u64) -> str {
+    let pool: Ptr = objc_autoreleasePoolPush()
+    let target: Target = empty_target()
+    let result: str = resolve_target(refs,"get",args.token,mut target)
+    if result == "" && !inventory_expired(deadline) {
+        if limit_ax_read(target.element,deadline) {
+            result = read_property(target.element,target.role,target.label,args.token,args.value)
+            let _ = fd_ax_timeout(target.element,0.0)
+        } else { result = reference_error("get","TIMEOUT","Cannot budget the live read") }
+    }
+    objc_autoreleasePoolPop(pool)
+    if inventory_expired(deadline) && member(member(result,"error"),"code") != "\"PERM_DENIED\"" {
+        return reference_error("get","TIMEOUT","Property read timed out")
+    }
+    result
+}
+
 pub fn control_result(refs: References, command: str, args: ControlArgs) -> str {
     let invalid: str = property_error(command,args.value,false)
     if invalid != "" { return invalid }
+    if command == "get" { return live_property(refs,args,monotonic_ms() + timed_ref_budget(args.timeout)) }
     let token: str = args.token
     let input: str = args.value
     if command == "scroll" {

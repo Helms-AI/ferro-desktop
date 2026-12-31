@@ -146,7 +146,7 @@ pub fn identity_material(element: Ptr, label: str, role: str, keys: Ptr) -> str 
     "[${hash},${native},${dom},${subrole},${name},${role}]"
 }
 
-pub fn tree_fingerprint(refs: References, lookup: str) -> str {
+pub fn tree_fingerprint(refs: References, lookup: str, deadline: u64) -> str {
     let owner: WindowSelection = refs.owner
     let pid: i32 = owner.pid
     let instance: str = owner.instance
@@ -157,7 +157,7 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
     let count: i64 = CFArrayGetCount(refs.entries)
     let keys: Ptr = reference_attributes()
     let i: i64 = 0i64
-    while i < count {
+    while i < count && !inventory_expired(deadline) {
         let element: Ptr = CFArrayGetValueAtIndex(refs.entries, i)
         let label: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 1i64))
         let role: str = native_text(CFArrayGetValueAtIndex(refs.entries, i + 2i64))
@@ -165,6 +165,7 @@ pub fn tree_fingerprint(refs: References, lookup: str) -> str {
         i = i + 4i64
     }
     if !keys.is_null() { CFRelease(keys) }
+    if i < count { return "" }
     hexhash(material)
 }
 
@@ -232,7 +233,7 @@ pub fn remember_in(refs: References, session: str, depth: u64, history: Ptr) -> 
     if refs.entries.is_null() { return true }
     let lookup: str = lookup_for(session, refs.id)
     let pool: Ptr = objc_autoreleasePoolPush()
-    let digest: str = tree_fingerprint(refs, lookup)
+    let digest: str = tree_fingerprint(refs, lookup, 0u64)
     objc_autoreleasePoolPop(pool)
     let db: Ptr = if history.is_null() { open_cache(true) } else { history }
     if db.is_null() { return false }
@@ -254,10 +255,11 @@ pub fn live_application(pid: i32) -> Ptr {
     app
 }
 
-pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: References) -> bool {
+pub fn restore(record: SnapshotRecord, lookup: str, id: str, deadline: u64, mut refs: References) -> bool {
     let app: Ptr = live_application(record.pid)
     if app.is_null() { return false }
     let query: SnapshotQuery = default_query()
+    query.deadline = deadline
     query.app = native_text(send_object(app, selector("localizedName")))
     let window: str = record.window
     let split: u64 = digits_end(window, 2u64)
@@ -300,33 +302,41 @@ pub fn restore(record: SnapshotRecord, lookup: str, id: str, mut refs: Reference
     }
     if refs.entries.is_null() || refs.owner.pid != record.pid { return false }
     refs.revision = revision
-    if tree_fingerprint(refs, lookup) != record.fingerprint { return false }
+    if tree_fingerprint(refs, lookup, deadline) != record.fingerprint { return false }
     refs.id = id
     true
 }
 
 pub fn load_refs(command: str, token: str, session: str, mut refs: References) -> str {
-    load_run_refs(command,token,session,mut refs,new_agent_trace("",command))
+    load_run_refs(command,token,session,mut refs,new_agent_trace("",command),0u64)
 }
 
-pub fn load_run_refs(command: str, token: str, session: str, mut refs: References, trace: AgentTrace) -> str {
+pub fn load_run_refs(command: str, token: str, session: str, mut refs: References, trace: AgentTrace, deadline: u64) -> str {
     let pos: u64 = 2u64
     while pos < token.len() && pos < 15u64 && token.byte(pos) != 58u8 { pos = pos + 1u64 }
     if pos < 6u64 || pos + 2u64 >= token.len() || fragment(token, 0u64, 2u64) != "@s" || fragment(token, pos, pos + 2u64) != ":e" || digits_end(token, pos + 2u64) != token.len() {
         return reference_error(command, "INVALID_ARGS", "Use a qualified snapshot reference")
     }
     let id: str = fragment(token, 1u64, pos)
-    traced_snapshot(trace,command,id,session,mut refs)
+    traced_snapshot_until(trace,command,id,session,deadline,mut refs)
 }
 
 pub fn load_snapshot(command: str, id: str, session: str, history: Ptr, mut refs: References) -> str {
+    load_snapshot_until(command,id,session,history,0u64,mut refs)
+}
+
+pub fn load_snapshot_until(command: str, id: str, session: str, history: Ptr, deadline: u64, mut refs: References) -> str {
     let lookup: str = lookup_for(session, id)
     let record: SnapshotRecord = saved_record(lookup, history)
     if record.pid <= 0i32 { return reference_error(command, "SNAPSHOT_NOT_FOUND", "Take a fresh snapshot in this session") }
     if AXIsProcessTrusted() == 0u8 { return reference_error(command, "PERM_DENIED", "Accessibility permission required") }
     let pool: Ptr = objc_autoreleasePoolPush()
-    let ok: bool = restore(record, lookup, id, mut refs)
+    let ok: bool = !inventory_expired(deadline) && restore(record, lookup, id, deadline, mut refs)
     objc_autoreleasePoolPop(pool)
+    if inventory_expired(deadline) {
+        discard(mut refs)
+        return reference_error(command,"TIMEOUT","Reference lookup timed out")
+    }
     if !ok {
         discard(mut refs)
         return reference_error(command, "STALE_REF", "The window or control tree changed")
@@ -342,9 +352,10 @@ pub fn cached_action_in_run(command: str, args: ControlArgs, session: str, trace
     let invalid: str = property_error(command,args.value,false)
     if invalid != "" { return invalid }
     let refs: References = empty_refs()
-    let error: str = load_run_refs(command,args.token,session,mut refs,trace)
+    let deadline: u64 = if command == "get" { monotonic_ms() + timed_ref_budget(args.timeout) } else { 0u64 }
+    let error: str = load_run_refs(command,args.token,session,mut refs,trace,deadline)
     if error != "" { return error }
-    let result: str = control_result(refs, command, args)
+    let result: str = if command == "get" { live_property(refs,args,deadline) } else { control_result(refs,command,args) }
     discard(mut refs)
     result
 }

@@ -205,8 +205,12 @@ pub fn new_agent_trace(id: str, command: str) -> AgentTrace {
 // Keep identifiers from caller-provided tokens and live element names
 // out of the ledger. Record only a phase and a structured error code.
 pub fn traced_snapshot(trace: AgentTrace, command: str, id: str, session: str, mut refs: References) -> str {
+    traced_snapshot_until(trace,command,id,session,0u64,mut refs)
+}
+
+pub fn traced_snapshot_until(trace: AgentTrace, command: str, id: str, session: str, deadline: u64, mut refs: References) -> str {
     record_agent_event(trace,"ref.resolve.start","\"phase\":\"snapshot\"")
-    let error: str = load_snapshot(command,id,session,Ptr.null(),mut refs)
+    let error: str = load_snapshot_until(command,id,session,Ptr.null(),deadline,mut refs)
     if trace.segment != "" && error != "" {
         let code: str = member(member(error,"error"),"code")
         record_agent_event(trace,"ref.resolve.error","\"code\":${code}")

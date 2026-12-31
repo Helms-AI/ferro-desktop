@@ -22,6 +22,7 @@ pub fn win_property(read: WinRead, element: Ptr, buffer: Ptr, role: str, name: s
     let token: str = read.token
     let command: str = read.command
     let key: str = read.property
+    if command == "get" && key == "url" { return win_error(command,"PLATFORM_NOT_SUPPORTED","URL reads require macOS") }
     if command == "wait" { return win_probe(element,buffer,role,key) }
     let flags: str = states
     let toggle: i32 = -1i32

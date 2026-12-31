@@ -475,6 +475,11 @@ class LinuxDesktop(unittest.TestCase):
                 self.assertEqual(error["code"],"TIMEOUT")
                 self.assertEqual(error["details"]["last_observed"]["expected_chars"],8)
                 self.assertEqual(json.loads(run("get",ref,"--property","value"))["data"]["value"],"Initial")
+                if binary == str(self.bin):
+                    destination = subprocess.run([binary,"get",ref,"--property","url"],
+                                                 capture_output=True,timeout=10,env=env)
+                    self.assertNotEqual(destination.returncode,0)
+                    self.assertEqual(json.loads(destination.stdout)["error"]["code"],"PLATFORM_NOT_SUPPORTED")
 
     def test_form_wait_mcp(self) -> None:
         client = self.rpc()
