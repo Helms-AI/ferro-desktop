@@ -292,7 +292,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] Local macOS capture comparison — Eight serial CLI reads passed. A concurrent read failed after MCP captured the same fixture. Seven system-tool reads returned the correct window in 150–209 ms. The candidate passed 17 capture checks, including helper opt-out. An earlier run failed one JPEG read.
 - [x] 0.197.0 local concurrent capture — A CLI JPEG read between two MCP reads of the same fixture returned the correct window. The private directory was removed. With `CUA_DRIVER_DISABLE_SCREENCAPTURE=1`, the CLI launched no helper.
 - [x] 0.197.0 focused checks — 17 capture, 23 packed, seven launch, 53 session and interoperability, two clean-clone checks and Windows object compilation passed.
-- [ ] **Working now · Window capture deadline** — Verify full regression, CI and installation. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
+- [x] 0.197.0 capture regression — All 17 capture cases passed within the full run, including JPEG, file delivery, the concurrent CLI read and the opt-out.
+- [ ] **Working now · Window capture deadline** — Finish the full run, CI and installation. One intervening run failed file output during a rebuild. The five-second JPEG test failed in both the 0.195.0 and 0.196.0 suites. The same test passed alone on 0.194.0 after timing out in the full suite. A 0.193.0 capture stalled before encoding. All 93 main-thread samples were waiting for ScreenCaptureKit. Four immediate repeats took 91–113 ms. In the 0.191.0 repeat suite a CLI window capture exceeded five seconds. All three isolated JPEG runs passed. The same timeout occurred in 0.190.0.
 - [x] 0.196.0 lossless repaint detection — Three paired macOS runs detected a tiny color change with identical JPEG scan data. The next still interval reported zero new frames.
 - [x] 0.196.0 focused checks — 23 packed tests, seven launch tests, 53 interoperability and session checks, the Windows object build and two clean-clone checks passed.
 - [x] 0.196.0 repaint regression — The subtle change and still interval passed in the full suite. Only the separate JPEG capture timed out (248 of 249 passed).
@@ -383,6 +384,8 @@ published archives separately from development results.
 | 0.191.0 | Packed window wait deadlines and preflight refusal. | Early return and camera change detection remain open. |
 | 0.190.0 | Packed accessibility click and set on macOS, stale views and partial delivery. | Activation, additional actions, recovery and detailed receipts remain open. |
 | 0.189.0 | Packed computer observations, queries, images, window switches and stop. | Action turns, waits, previews, replay and detailed receipts remain open. |
+
+At 21:35 EST the agent-desktop and Cua heads were unchanged from the previous comparison.
 
 At 20:56 EST on December 30, agent-desktop remained at `8b256fa`. [Five additional Cua commits](https://github.com/trycua/cua/compare/6ab87df05a455956b552b1e90f8b1ae8f3fe2f32...e05aaa93215210241875eedfdf1489e7f14d8234) left `libs/cua-driver` unchanged.
 
