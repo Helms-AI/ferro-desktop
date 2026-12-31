@@ -265,8 +265,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
 - **Marketplace** — [0.108.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.108.0) carries 0.189.0 via [#226](https://github.com/Helms-AI/ferro-marketplace/pull/226) and [#227](https://github.com/Helms-AI/ferro-marketplace/pull/227). A clean installation passed runtime and header comparisons.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#171](https://github.com/Helms-AI/ferro-desktop/pull/171) merged in order after required checks. The newest runtime on main is 0.189.0.
-- **Verification in progress** — [0.189.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52869444602) passed. Installed behavior checks remain open.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged in order after required checks. The newest runtime on main is 0.190.0.
+- **Verification in progress** — [0.190.0 packaging](https://github.com/Helms-AI/ferro-desktop/actions/runs/52872659062) and the second macOS regression run are in progress.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -3738,3 +3738,5 @@ Ferro-only checks read JPEG dimensions and compared quantization tables across s
 [Paired tests](../tests/test_packed_apps.py) used a disposable app. Ferro initially returned an invalid-arguments error. Both drivers now show the edited text, stop after the first click when the second control is missing and report zero completed actions when the first control is missing. A stale view delivers nothing. Ferro used background accessibility. The pinned driver activated the fixture in one probe, so activation remains open.
 
 The failed-refresh test initially lost the receipt. The corrected response retained the count after the button hid its own window. A second click never reached another window. All three targeted action tests passed.
+
+[PR #172](https://github.com/Helms-AI/ferro-desktop/pull/172) merged after all five checks passed. Four of 238 macOS cases timed out during browser snapshot, JPEG capture and CLI and MCP disclosure checks. All four passed unchanged in isolation. A repeat suite and installation are in progress.
