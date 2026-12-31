@@ -69,6 +69,10 @@ pub fn tree_flag(key: str, flag: i32) -> str {
 pub fn tree_frame(element: Ptr) -> str {
     let origin: str = ax_pair(element, "AXPosition", 1u32)
     let size: str = ax_pair(element, "AXSize", 2u32)
+    frame_fields(origin,size)
+}
+
+pub fn frame_fields(origin: str, size: str) -> str {
     if origin == "" || size == "" { return "" }
     let x: str = scalar_json(origin, 0u64)
     let y: str = scalar_json(origin, 8u64)
@@ -77,7 +81,78 @@ pub fn tree_frame(element: Ptr) -> str {
     ",\"frame\":{\"x\":${x},\"y\":${y},\"w\":${w},\"h\":${h}}"
 }
 
-pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: str, ref: str, identity: NodeIdentity, name: str, value: str) -> Branch {
+// Borrow these names for one traversal. Neither field values nor children
+// are needed to report a projected row's state and geometry.
+pub fn window_row_attributes() -> Ptr {
+    let enabled: Ptr = ns_string("AXEnabled")
+    let selected: Ptr = ns_string("AXSelected")
+    let position: Ptr = ns_string("AXPosition")
+    let size: Ptr = ns_string("AXSize")
+    if enabled.is_null() || selected.is_null() || position.is_null() || size.is_null() { return Ptr.null() }
+    let keys: Ptr = CFArrayCreateMutable(Ptr.null(),4i64,Ptr.null())
+    if keys.is_null() { return Ptr.null() }
+    CFArrayAppendValue(keys,enabled)
+    CFArrayAppendValue(keys,selected)
+    CFArrayAppendValue(keys,position)
+    CFArrayAppendValue(keys,size)
+    keys
+}
+
+pub fn combined_row_attributes(structure: Ptr, metadata: Ptr) -> Ptr {
+    if structure.is_null() || metadata.is_null() { return Ptr.null() }
+    let keys: Ptr = CFArrayCreateMutable(Ptr.null(),9i64,Ptr.null())
+    if keys.is_null() { return Ptr.null() }
+    let index: i64 = 0i64
+    while index < 5i64 {
+        CFArrayAppendValue(keys,CFArrayGetValueAtIndex(structure,index))
+        index = index + 1i64
+    }
+    index = 0i64
+    while index < 4i64 {
+        CFArrayAppendValue(keys,CFArrayGetValueAtIndex(metadata,index))
+        index = index + 1i64
+    }
+    keys
+}
+
+pub fn row_geometry(value: Ptr, kind: u32, mut pair: str) -> bool {
+    if optional_attribute(value,CFNullGetTypeID()) { return true }
+    if value.is_null() || CFGetTypeID(value) != AXValueGetTypeID() { return false }
+    pair = buffer_of(16u64)
+    AXValueGetValue(value,kind,pair.as_cstr()) != 0u8
+}
+
+pub fn append_row_attributes(mut rows: str, values: Ptr, start: i64) -> bool {
+    if values.is_null() || CFGetTypeID(values) != CFArrayGetTypeID() || CFArrayGetCount(values) != start + 4i64 { return false }
+    let position: str = ""
+    let size: str = ""
+    if !optional_attribute(CFArrayGetValueAtIndex(values,start),CFBooleanGetTypeID())
+        || !optional_attribute(CFArrayGetValueAtIndex(values,start+1i64),CFBooleanGetTypeID())
+        || !row_geometry(CFArrayGetValueAtIndex(values,start+2i64),1u32,mut position)
+        || !row_geometry(CFArrayGetValueAtIndex(values,start+3i64),2u32,mut size) { return false }
+    rows.push(tree_flag("enabled",state_flag(values,start)))
+    rows.push(tree_flag("selected",state_flag(values,start+1i64)))
+    rows.push(frame_fields(position,size))
+    true
+}
+
+pub fn window_row_fields(mut rows: str, element: Ptr, keys: Ptr, combined: Ptr) {
+    if append_row_attributes(mut rows,combined,5i64) { return }
+    if !keys.is_null() {
+        let slot: str = buffer_of(8u64)
+        if AXUIElementCopyMultipleAttributeValues(element,keys,0u32,slot.as_cstr()) == 0i32 {
+            let values: Ptr = Ptr.from_u64(little_word(slot,0u64))
+            let valid: bool = append_row_attributes(mut rows,values,0i64)
+            if !values.is_null() { CFRelease(values) }
+            if valid { return }
+        }
+    }
+    rows.push(tree_flag("enabled",ax_flag(element,"AXEnabled")))
+    rows.push(tree_flag("selected",ax_flag(element,"AXSelected")))
+    rows.push(tree_frame(element))
+}
+
+pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: str, ref: str, identity: NodeIdentity, name: str, value: str, metadata_keys: Ptr, values: Ptr) -> Branch {
     let role: str = identity.role
     let subrole: str = identity.subrole
     let web: bool = branch.web || role == "AXWebArea"
@@ -132,9 +207,7 @@ pub fn project_element(mut tree: TreeOutput, branch: Branch, element: Ptr, id: s
             tree.rows.push(tree_field("value", value))
             if role == "AXLink" || role == "AXWebArea" { tree.rows.push(tree_field("url", tree_url(element))) }
             tree.rows.push(tree_field("ref_id", ref))
-            tree.rows.push(tree_flag("enabled", ax_flag(element, "AXEnabled")))
-            tree.rows.push(tree_flag("selected", ax_flag(element, "AXSelected")))
-            tree.rows.push(tree_frame(element))
+            window_row_fields(mut tree.rows,element,metadata_keys,values)
             tree.rows.push("}")
         }
         if ref != "" {

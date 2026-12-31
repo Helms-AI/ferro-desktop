@@ -122,6 +122,35 @@ class SnapshotReads(unittest.TestCase):
                     self.assertEqual(reply["error"]["code"], "STALE_REF")
                 self.assertEqual(result.stderr.count("parent read\n"), count)
 
+    def test_reference_attributes(self) -> None:
+        name = "FerroReferenceAttributes"
+        fixture = Fixture(build_fixture(name, "tests/fixtures/Disclosure.swift"))
+        self.addCleanup(fixture.close)
+        self.assertEqual(read_event(fixture), "ready")
+        env = {"HOME": str(self.stage), "PATH": "/usr/bin:/bin"}
+        snap = subprocess.run([self.binary, "snapshot", "--app", name], env=env, capture_output=True,
+                              text=True, check=True, timeout=5)
+        token = reference(json.loads(snap.stdout)["data"]["tree"], "disclosure", "Details")
+        self.assertTrue(token)
+        self.assertGreater(snap.stderr.count("reference attributes\n"), 0)
+        for mode in ("native", "unsupported", "short", "malformed", "changed"):
+            with self.subTest(mode=mode):
+                result = subprocess.run([self.binary, "get", token, "--property", "role"],
+                                        env={**env, "FIXTURE_READS": "reference-" + mode},
+                                        capture_output=True, text=True, timeout=5)
+                self.assertNotIn("fixture-only-sentinel", result.stdout + result.stderr)
+                self.assertNotIn("unguarded value", result.stderr)
+                self.assertIn("reference attributes", result.stderr)
+                reply = json.loads(result.stdout)
+                if mode == "changed":
+                    self.assertEqual(reply["error"]["code"], "STALE_REF")
+                else:
+                    self.assertEqual(reply["data"]["value"], "disclosure")
+                if mode in ("unsupported", "short", "malformed"):
+                    self.assertIn("individual identifier", result.stderr)
+                elif mode == "native":
+                    self.assertNotIn("individual identifier", result.stderr)
+
     def test_partial_tree(self) -> None:
         name = "FerroBatchPartial"
         fixture = Fixture(build_fixture(name, "tests/fixtures/Browser.swift"))
@@ -135,24 +164,52 @@ class SnapshotReads(unittest.TestCase):
         window, = json.loads(listing.stdout)["data"]
         self.assertEqual(window["pid"], fixture.pid)
         args = {"pid": fixture.pid, "window_id": int(window["id"][2:]), "include_screenshot": False,
-                "max_elements": 22, "tree_format": "elements"}
+                "max_elements": 22, "tree_format": "elements", "verbose": True}
         counts: list[int] = []
         roles: list[list[str]] = []
-        for mode in ("native", "scalar", "short"):
+        metadata: list[str] = []
+        requests: list[int] = []
+        for mode in ("native", "scalar", "short", "metadata-unsupported", "metadata-malformed", "metadata-separate"):
             result = subprocess.run([self.binary, "call", "get_window_state", json.dumps(args)], timeout=5,
                                     env={**env, "FIXTURE_READS": mode}, capture_output=True, text=True, check=True)
             data = json.loads(result.stdout)
             self.assertNotIn("fixture-only-sentinel", result.stdout)
             self.assertNotIn("unguarded value", result.stderr)
             self.assertIn("batch\n", result.stderr)
-            self.assertEqual(data["truncation_reason"], "node_budget")
+            self.assertEqual(data["truncation_reason"], "node_budget", (mode, data["nodes_visited"], data["walk_elapsed_ms"]))
+            rows = data["elements"]
+            self.assertTrue(any("frame" in row for row in rows))
+            metadata.append(json.dumps([[row.get(key) for key in ("role", "enabled", "selected", "frame")]
+                                        for row in rows], sort_keys=True))
+            requests.append(result.stderr.count("individual metadata\n"))
+            if mode == "native":
+                self.assertEqual(result.stderr.count("combined row\n"), data["nodes_visited"])
+                self.assertNotIn("grouped metadata", result.stderr)
+            if mode == "metadata-separate":
+                self.assertEqual(result.stderr.count("grouped metadata\n"), len(rows))
             roles.append([row["role"] for row in data["elements"]])
             self.assertIn("AXTextField", roles[-1])
             counts.append(result.stderr.count("scalar\n") + (result.stderr.count("batch\n") if mode == "native" else 0))
         self.assertEqual(roles[0], roles[1])
         self.assertEqual(roles[0], roles[2])
         self.assertLess(counts[0], counts[1])
-        print(name, counts)
+        for mode_index in range(1, len(metadata)):
+            self.assertEqual(metadata[0], metadata[mode_index])
+        self.assertLess(requests[0], requests[3])
+        self.assertEqual(requests[3], requests[4])
+        self.assertEqual(requests[0], requests[5])
+        print(name, counts, "individual metadata calls", requests)
+        for output in ("both", "markdown", "full"):
+            with self.subTest(output=output):
+                options = {**args, "full_output": True} if output == "full" else {**args, "tree_format": output}
+                result = subprocess.run([self.binary, "call", "get_window_state", json.dumps(options)],
+                                        timeout=5, env=env, capture_output=True, text=True, check=True)
+                reply = json.loads(result.stdout)
+                self.assertEqual(reply["truncation_reason"], "node_budget")
+                self.assertIn("tree_markdown", reply)
+                expected = 0 if output == "markdown" else reply["nodes_visited"]
+                self.assertEqual(result.stderr.count("combined row\n"), expected)
+                self.assertNotIn("grouped metadata", result.stderr)
 
     def test_wait(self) -> None:
         name = "FerroBatchWait"

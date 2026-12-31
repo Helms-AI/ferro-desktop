@@ -7,7 +7,7 @@
 **Goal** — Use the unchecked rows below as the work queue until every gap with agent-desktop and Cua Driver is fixed and verified. Start each iteration with an open row. Reproduce the gap, fix it and verify the result against the pinned reference. If a row is blocked, record why and move to another open row. Continue across releases. Highlight the current fix, record evidence as each case passes and keep unresolved cases open. Add newly discovered gaps here. Merge each green PR before starting the next iteration.
 
 > [!IMPORTANT]
-> **Working now · WebKit field edits under load** — Check the rebuilt CLI and MCP server in the full macOS regression suite. [Current checks](#window-accessibility)
+> **Working now · WebKit tree budget** — Measure and reduce the per-element reads in large window trees. Keep the original deadlines and output. [Current checks](#window-accessibility)
 
 [Apps and windows](#apps-and-windows) · [Trees](#window-accessibility) · [Displays](#screens-and-browsers) · [Controls](#controls-and-text) · [Input](#keyboard-and-pointer) · [Notifications](#notifications-and-waits) · [Clipboard](#clipboard) · [Sessions](#sessions-and-traces) · [Settings](#configuration-and-permissions) · [Integrations](#interfaces-and-runtime) · [Release history](#current-evidence) · [Checksums](#package-verification)
 
@@ -46,12 +46,17 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] 0.201.0 · The delayed link wait passed across processes in the macOS suite.
 - [ ] 0.200.0 WebKit regressions — Delayed link wait, profile highlighting and scrolling failed in the full run and passed unchanged on rerun. Both standard and profile highlight checks failed in the 0.201.0 run.
 - [x] 0.201.0 · WebKit regression run — Search and navigation, CLI search, field clearing and unfocused delivery passed in the full run.
-- [x] 0.202.0 candidate · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
-- [x] 0.202.0 candidate · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
-- [x] 0.202.0 candidate · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
-- [ ] **Working now · WebKit field edits under load** — The 0.201.0 standard-input write was delivered but unverified. All 16 isolated diagnostic edits verified on the first read. Check the full suite under load.
-- [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. The focused 0.202.0 run passed.
-- [ ] WebKit tree budget — Investigate the error in the 0.201.0 default-budget test for `get_window_state`.
+- [x] 0.202.0 · WebKit field enablement — One transient error recovered for both set and clear, each with one verified write. A busy or invalid target, changed window, secure field and zero budget all stopped before delivery.
+- [x] 0.202.0 · Delayed field verification — A value visible after 320 ms verified with both a 500 ms and a 600,000 ms budget. One write and at most 25 reads in each case.
+- [x] 0.202.0 · Rebuilt WebKit tests — Standard input, unfocused delivery, navigation, clear, secure-field refusal and checkbox selection passed together. Delegated focus passed separately with unchanged limits.
+- [x] 0.202.0 · WebKit field edits under load — Standard-input editing, clear, unfocused delivery, secure-field refusal and search passed in the full macOS run after the delayed-read fix. The original 0.201.0 timing remains unknown.
+- [ ] WebKit checkbox discovery — The initial tree did not expose the checkbox label in time. Selection never ran in 0.201.0. Both focused and full 0.202.0 runs passed. Verify cold-start reliability.
+- [x] 0.203.0 candidate · Element metadata — Ten grouped reads replaced 40 individual calls. Roles, flags and frames matched individual, short, unsupported and malformed response paths.
+- [x] 0.203.0 candidate · Combined reads — Element, full and combined output requested structure and metadata together. Markdown skipped metadata. All six native and fallback paths returned matching role, state and geometry.
+- [x] 0.203.0 candidate · Same-window comparison — At lower load, all eight reads with 250 and 2,000 node limits returned matching trees after removing per-request identifiers. Both builds timed out under greater load.
+- [x] 0.203.0 candidate · Reference identity — Saving and restoring used grouped identifier and subrole reads. Short, unsupported and malformed replies fell back safely. A changed identifier invalidated the reference.
+- [x] 0.203.0 candidate · Expanded and filtered WebKit trees, full formats, partial reference restoration and all 11 session-token tests passed together after the identity change.
+- [ ] **Working now · WebKit tree budget** — The five-second client deadline expired on the default read in 0.201.0 and the 2,000-element request in 0.202.0. Check these cases under full-suite load and confirm the installed build.
 - [ ] Verify first-read node counts on cold macOS windows, incremental reads, stale references, background input metadata, capture filters, timeouts under load and other platforms.
 - [x] `snapshot` — macOS AppKit and WebKit filtering, Linux accessibility options and Windows UI Automation reads. [Comparison](#snapshot-comparison-on-macos-arm64) · 0.27.0, 0.30.0
 - [x] `find` — State predicates, traversal deadlines and scoped macOS searches. 0.91.0–0.94.0
@@ -162,6 +167,8 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [x] `trace` — Recording, embedded reads, HTML export and cached reference errors on macOS. 0.125.0–0.127.0, 0.131.0
 - [x] `status` — macOS session metadata over CLI, MCP and C. 0.15.0, 0.95.0
 - [x] 0.172.0 token checks — All 11 passed in the full run, including all seven prior errors across filtered clicks, editing, session isolation, CLI handoff and text-only delivery.
+- [ ] Installed 0.202.0 — 57 of 74 checks passed. Of those 17, eleven passed unchanged on rerun. Checkbox discovery, tree budget, initial field snapshot, token label, cross-client retirement and saved image limits remain open. Search timed out on the initial snapshot before editing.
+- [ ] 0.202.0 token tests — Seven cases encountered fixture setup or MCP response timeouts. Four also timed out during cleanup. Three still timed out in a separate run. Recheck cross-session isolation, label retirement and token actions.
 - [ ] Verify daemon lifecycle, recovery, trace and artifact state, reference ownership and platform-specific isolation.
 
 ### Configuration and permissions
@@ -326,6 +333,7 @@ A check covers the named behavior on the listed platforms. Open rows show what r
 - [ ] Session image limits — The 0.201.0 suite reported another error. Three reads in one legacy MCP connection exceeded five seconds in the full suite. The unchanged rerun passed. In ten diagnostic reruns all 30 images passed, with a maximum helper time of 588 ms. The installed check passed. Investigate latency across repeated requests.
 - [x] Installed 0.201.0 · Packed shorthand parsing and delivery, image defaults, progress, session image limits and text-only file output passed.
 - [ ] Installed 0.201.0 window capture — Both CLI file destination and legacy MCP default tree capture refused the fixture window. Both passed three unchanged reruns each. Check ownership and capture timing.
+- [x] Installed 0.202.0 from [marketplace 0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) — Verified runtime, headers, tested binaries and discovery of 65 MCP tools.
 - [x] Installed 0.201.0 from [marketplace 0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) — Runtime and headers matched the tag. Linux and Windows matched the tested binaries. MCP listed 65 tools.
 - [x] Installed 0.200.0 from marketplace 0.119.0 — Runtime, headers and CI artifacts matched. MCP listed 65 tools.
 - [x] Saved image size — 0.200.0 passed the saved-size case in both the full run and the clean marketplace install. The earlier 0.199.0 failure remains unexplained.
@@ -353,9 +361,9 @@ Capture history — The installed 0.197.0 suite passed 47 of 50. The CLI JPEG su
 **Functional parity remains open for both products.** Last checked December 30.
 
 - **Published and verified** — [0.137.0](https://github.com/Helms-AI/ferro-desktop/releases/tag/v0.137.0) is the latest downloaded archive with a verified checksum.
-- **Marketplace** — [0.120.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.120.0) carries 0.201.0 via [#252](https://github.com/Helms-AI/ferro-marketplace/pull/252) and [#253](https://github.com/Helms-AI/ferro-marketplace/pull/253). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
-- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#183](https://github.com/Helms-AI/ferro-desktop/pull/183) merged in order after required checks. The newest runtime on main is 0.201.0.
-- **Verification in progress** — 0.202.0 field edits and delegated focus on macOS.
+- **Marketplace** — [0.121.0](https://github.com/Helms-AI/ferro-marketplace/tree/v0.121.0) carries 0.202.0 via [#254](https://github.com/Helms-AI/ferro-marketplace/pull/254) and [#255](https://github.com/Helms-AI/ferro-marketplace/pull/255). The clean installation matched the tagged runtime and headers. Windows and Linux binaries matched CI.
+- **Merged on main** — [#119](https://github.com/Helms-AI/ferro-desktop/pull/119) through [#184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged in order after required checks. The newest runtime on main is 0.202.0.
+- **Verification in progress** — 0.203.0 macOS regression suite and package verification.
 - **Still to verify** — [agent-desktop CLI](#agent-desktop-cli), [Cua Driver SDK](#cua-driver-portable-sdk), [additional Cua behavior](#additional-cua-surfaces-to-qualify) and [platform-specific methods](native-methods.md). Each unchecked row needs evidence for all applicable environments and failure paths.
 
 Version headings identify when a behavior was introduced. Several changes
@@ -419,7 +427,8 @@ published archives separately from development results.
 | 0.186.0 | Packed macOS launch by shared bundle ID at one path. | Installed name ranking and localized names remain open. |
 | 0.187.0 | Localized names, prefix selection, tie suggestions and preferred language ranking. | Cross-driver language preference, suggestion order and malformed metadata remain open. |
 | 0.188.0 | Packed launch refusal for protected bundles and debugging switches. | The installed runtime preserved selection after both refused switches. |
-| 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases, six WebKit tests and delegated focus passed. Full run pending. |
+| 0.203.0 | Group macOS window tree state and geometry reads. | All four formats and metadata fallbacks passed. Large-window verification pending. |
+| 0.202.0 | Recheck macOS fields when the enabled-state read fails temporarily. | Nine edit cases and the six WebKit cases passed. 245 of 258 full-suite tests passed. |
 | 0.201.0 | Packed shorthand and background focus on macOS. | 249 of 258 source and 54 of 56 installed tests passed. |
 | 0.200.0 | Named macOS packed clicks and edits, capture retry budget and fixture readiness. | WebKit focus timed out twice. Two installed comparisons passed on rerun. |
 | 0.199.0 | Concurrent macOS MCP window images. | Installed concurrent clients passed. One CLI saved-size capture failed. |
@@ -502,6 +511,8 @@ The local archive of the 0.197.0 plugin at marketplace tag `v0.116.0` (desktop s
 The local archive of the 0.198.0 plugin at marketplace tag `v0.117.0` (desktop source `1cf4cc4`) had SHA-256 `18d53c2062fcf483db45ece90661ca0ed94771216107ea61b28171773a334f58`.
 
 The local archive of the 0.199.0 plugin at marketplace tag `v0.118.0` (desktop source `b57eb98`) had SHA-256 `eb8e85763fd496d1621fc62f2ad5f0a19ddee66afd6687e1157454213c903a21`.
+
+The local archive of the 0.202.0 plugin at marketplace tag `v0.121.0` (desktop source `9ae86c5`) had SHA-256 `33ec011f25a526d33df08b36c4fe378559b416d661bc29f55cfe2843e5dbd2b5`.
 
 The local archive of the 0.201.0 plugin at marketplace tag `v0.120.0` (desktop source `16524a7`) had SHA-256 `6b82286a2b3fa1921f666c311bc2f2b9ebae8999d70501cdde2e1215a2789053`.
 
@@ -3985,3 +3996,27 @@ The candidate retries only a temporary enabled-state read after repeating window
 Four instrumented runs verified 12 standard-input edits and four literal arguments on the first read in 1–9 ms. The original failure did not recur. A separate fixture exposed an early stop when the value first appeared at 320 ms. The old loop exhausted its 25 reads within a 500 ms budget. Spacing later reads fixed that case. A 600,000 ms budget then exposed excessive waits between reads. Capping the delay at 50 ms fixed the second case. All nine edit cases and the unverified-write test passed. Five delegated focus subprocesses exceeded five seconds in the combined run.
 
 The rebuilt CLI and MCP tests passed all six WebKit cases in 20.29 seconds. Delegated focus passed unchanged in 20.32 seconds. The offline checks passed, including the embedded library, 53 interoperability and session tests, ABI checks and the Windows object build. At 23:41 EST on December 30 the upstream heads were unchanged at agent-desktop `8b256fa` and Cua `80ddf2c`.
+
+[PR #184](https://github.com/Helms-AI/ferro-desktop/pull/184) merged after all five required checks passed. The full macOS run passed the six WebKit cases, standard highlighting and both previously failing installed capture cases. Tree budget, session image limits and profile highlighting reported errors.
+
+[Packaging passed](https://github.com/Helms-AI/ferro-desktop/actions/runs/52904267007). Marketplace PRs #254 and #255 shipped the verified 0.202.0 installation. The image-defaults comparison failed on the pinned Cua side. The scoped-window wait and several session-token cases need follow-up.
+
+The macOS suite completed 258 tests in 1,070.63 seconds. Thirteen distinct tests failed or errored. Four had a second error during cleanup. The expanded WebKit tree, legacy session images, scroll snapshot and pinned Cua image-defaults comparison timed out. The profile snapshot lacked data, the window wait returned a timeout instead of ambiguity and seven token tests failed during readiness or response handling.
+
+The unchanged rerun passed 13 of 17 tests. Three token tests timed out and the cursor moved during WebKit scrolling. The default tree budget, session image limits, profile highlight, scoped-window diagnostics and pinned image-defaults comparison passed.
+
+## 0.203.0 — Window tree metadata
+
+The old WebKit fixture recorded no grouped metadata reads for ten elements. After an initial timeout, the candidate completed the same fixture with ten grouped calls and two individual metadata reads. The fallback used 42 individual metadata reads. The output matched for all five paths, including a malformed position with misleading flags.
+
+The 0.202.0 install run took 501.32 seconds. Four of the 17 failed tests also reported cleanup errors. The capture failures involved a saved image limit, session image limits, JPEG and the legacy MCP client. Both upstream heads remained unchanged at 00:09 EST on December 31.
+
+All eight initial large-window comparisons exceeded the five-second client deadline. A diagnostic run measured 236 ms for 236 nodes and 1,208 ms for 282 nodes, with one 25-node section taking 631 ms. All eleven token tests passed with the separate metadata groups, but a filtered query timed out and a partial reference was stale.
+
+The combined fixture first observed zero combined requests for 15 visited nodes. After an initial timeout, the new traversal passed all formats and six response paths with unchanged deadlines in 23.21 seconds. The normal path used 37 native attribute calls compared with 47 when metadata was a separate group. Neither request includes field values. At a depth boundary the driver still avoids fetching children.
+
+The combined build passed all 14 tree and token tests in 39.35 seconds at lower load after 13 failed under heavy load. In an isolated comparison using the fixture navigation event and window owner as setup, the first pair matched and the next six reads timed out. A second run passed all eight reads at limits of 250 and 2,000 nodes. End-to-end times were 468–542 ms on 0.202.0 and 348–430 ms on the candidate. Traversal alone took 214–275 ms and 97–136 ms respectively. These figures predate the reference change.
+
+The old reference test recorded no grouped reads. Grouping the three identity attributes reduced the fixture’s normal attribute calls from 37 to 31 and passed the stale-identity and fallback checks. The subsequent combined, Markdown and full format subtests timed out in that run.
+
+The final candidate passed both instrumented fixtures in 25.12 seconds and all 14 live tree and session-token tests in 50.57 seconds. The package build checks, CLI and embedded API checks and Windows object build passed. The original deadlines were unchanged.

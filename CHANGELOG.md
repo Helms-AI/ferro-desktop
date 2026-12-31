@@ -1,5 +1,13 @@
 # Ferro Desktop releases
 
+## 0.203.0
+
+- Read macOS window element state and geometry together. Discard malformed
+  groups and fall back to individual reads. Markdown-only trees skip the
+  grouped request.
+- Group the three identity reads used when saving and restoring macOS
+  references. A changed identifier still invalidates the reference.
+
 ## 0.202.0
 
 - Recover from a transient macOS enabled-state read before `set-value` and
