@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="application-name" content="FerroDesktop" />
+    <title>FerroDesktop: your apps, worked by name</title>
+    <meta name="description" content="FerroDesktop lets an agent read and work desktop apps through their accessible names, in the background, while your pointer and keyboard stay yours." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body data-theme="light">
+    <a class="skip" href="#main">Skip to content</a>
+        <header class="bar" data-theme="dark">
+          <a class="name" href="#main"><svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M6 8H58V56H42L37 45H47V19H17V45H21V56H6Z"/><path fill="var(--color-accent)" d="M24 26L44 36L35.5 39.5L41 52L33.5 55L28 42.5L24 48Z"/></svg>FerroDesktop</a>
+          <nav aria-label="Site"><a href="#chess">By name</a><a href="#refuses">Refusals</a><a href="docs/">Docs</a><a href="https://github.com/Helms-AI/ferro-desktop">Source</a></nav>
+        </header>
+    <main id="main">
+      <section class="hero" id="top" data-theme="dark" aria-labelledby="title">
+        <div class="opening">
+          <h1 id="title">The pointer never moves</h1>
+          <p class="lead">Agents press the buttons in your apps by name, in the background.</p>
+          <p><a class="button" href="#install">Install</a></p>
+        </div>
+        <div class="set">
+          <img src="/images/glass.avif" alt="A small steel operator touches a pane of glass at night. A large mouse pointer lies asleep on a cushion behind it." width="2560" height="1440" fetchpriority="high" />
+          <div class="glass" role="group" aria-label="Calculator">
+            <div class="readout"><p id="sum">7×6</p><output id="total" aria-live="polite">42</output></div>
+            <div class="keys" id="keys" role="group" aria-label="Keypad"></div>
+            <button id="again" type="button">Replay the run</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="run">
+        <div class="words">
+          <h2>That was Calculator, on a Mac</h2>
+          <p>We recorded this run while another app was in front. FerroDesktop found each key by name and pressed it. That other app stayed in front, and the pointer sat at the same point from start to finish.</p>
+          <p>Each press took about 0.6 seconds, and each search about 0.1.</p>
+          <p><a href="docs/first-press/">Do it yourself in four commands</a></p>
+        </div>
+        <figure><img src="/images/calculator.avif" alt="The macOS Calculator showing 7×6 and the answer 42." width="552" height="908" loading="lazy" /></figure>
+        <ol class="steps" aria-label="The recorded steps and how long each took"><li>Find the button “7”<span>121 ms</span></li><li>Press it<span>623 ms</span></li><li>Find “Multiply”<span>119 ms</span></li><li>Press it<span>589 ms</span></li><li>Find “6”<span>112 ms</span></li><li>Press it<span>616 ms</span></li><li>Find “Equals”<span>124 ms</span></li><li>Press it<span>660 ms</span></li></ol>
+      </section>
+
+      <section class="chess" id="chess" data-theme="dark">
+        <div class="board" id="board">
+          <img src="/images/chess-before.avif" alt="The macOS Chess app at the start of a game." width="1570" height="1236" loading="lazy" />
+          <img class="after" src="/images/chess-after.avif" alt="The same game after one move each. The white pawn stands on e4 and the black pawn on e5." width="1570" height="1236" loading="lazy" />
+        </div>
+        <div class="words">
+          <h2>It reads names, not pixels</h2>
+          <p>Apps already describe themselves for people who use screen readers. To FerroDesktop, this board is 64 buttons with names such as “white pawn, e2”.</p>
+          <div class="moves" role="group" aria-label="Play the recorded move">
+            <button type="button" data-step="1"><code>click "white pawn, e2"</code></button>
+            <button type="button" data-step="2"><code>click "e4"</code></button>
+          </div>
+          <p id="board-says" aria-live="polite">White to move.</p>
+          <p><a href="docs/find/">How finding works</a></p>
+        </div>
+      </section>
+
+      <section class="refuses" id="refuses">
+        <div class="scene"><img src="/images/stop.avif" width="1440" height="960" loading="lazy" alt="The operator holds up one palm. Behind it, a mouse pointer is locked under a glass dome." /></div>
+        <div class="words"><h2>When it isn’t sure, it stops</h2><p>These are real replies. Every refusal says whether anything reached the app, so an agent knows if it is safe to try again.</p></div>
+        <dl id="refusals">
+          <div><dt>The window changed since it was read</dt><dd><code>STALE_REF</code><span>Nothing was pressed. Read the window again.</span></dd></div>
+          <div><dt>The control can’t do that</dt><dd><code>ACTION_NOT_SUPPORTED</code><span>A plain button has no checked state to toggle.</span></dd></div>
+          <div><dt>You didn’t allow the real pointer</dt><dd><code>POLICY_DENIED</code><span>Physical input needs <code>--headed</code>, which only you can set.</span></dd></div>
+          <div><dt>Another session owns that reference</dt><dd><code>SNAPSHOT_NOT_FOUND</code><span>Each session can use only what it has read.</span></dd></div>
+          <div><dt>The text never appeared</dt><dd><code>TIMEOUT</code><span>It waited as long as you asked, then said so.</span></dd></div>
+        </dl>
+        <p><a href="docs/errors/">Every error code</a></p>
+      </section>
+
+      <section class="sunk" data-theme="dark">
+        <div class="scene"><img src="/images/check.avif" width="1440" height="960" loading="lazy" alt="The operator holds a magnifying lens over a pressed key that glows red round its edge." /></div>
+        <div class="words">
+          <h2>Pressed is not the same as done</h2>
+          <p>An app can accept a press and still do nothing. So a press reports <code>delivered_unverified</code> until the agent looks again. A change FerroDesktop can check itself, such as a ticked box, comes back verified.</p>
+          <p><a href="docs/delivery/">What each answer means</a></p>
+        </div>
+      </section>
+
+      <section class="can">
+        <h2>What an agent can do with it</h2>
+        <div class="table" tabindex="0" role="region" aria-label="What FerroDesktop can do"><table>
+          <thead><tr><th scope="col">To</th><th scope="col">Commands</th><th scope="col">Guide</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">See what is open</th><td><code>list-apps</code> <code>list-windows</code> <code>list-surfaces</code></td><td><a href="docs/windows/">Windows</a></td></tr>
+            <tr><th scope="row">Read a window</th><td><code>snapshot</code> <code>find</code> <code>get</code> <code>is</code></td><td><a href="docs/snapshot/">Reading</a></td></tr>
+            <tr><th scope="row">Work a control</th><td><code>click</code> <code>check</code> <code>expand</code> <code>scroll-to</code></td><td><a href="docs/act/">Controls</a></td></tr>
+            <tr><th scope="row">Fill in a field</th><td><code>set-value</code> <code>clear</code></td><td><a href="docs/text/">Text</a></td></tr>
+            <tr><th scope="row">Wait for a result</th><td><code>wait</code></td><td><a href="docs/wait/">Waiting</a></td></tr>
+            <tr><th scope="row">Take a picture</th><td><code>screenshot</code></td><td><a href="docs/screenshots/">Screenshots</a></td></tr>
+            <tr><th scope="row">Keep a record</th><td><code>session</code> <code>trace</code></td><td><a href="docs/trace/">Records</a></td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="install" id="install" data-theme="dark">
+        <div class="words"><h2>Give your agent hands</h2><p>The download is one program of under 1 MB. It needs no compiler and no other runtime.</p><div class="scene"><img src="/images/ask.avif" width="1440" height="960" loading="lazy" alt="A blue cloud and an orange starburst float at a counter and talk to the operator." /></div></div>
+        <div class="get" data-install>
+          <div class="views" role="radiogroup" aria-label="Where to install">
+            <label><input type="radio" name="for" value="claude" /><span>Claude Code</span></label>
+            <label><input type="radio" name="for" value="codex" /><span>Codex</span></label>
+            <label><input type="radio" name="for" value="mac" /><span>Mac command</span></label>
+            <label><input type="radio" name="for" value="windows" /><span>Windows command</span></label>
+          </div>
+          <div class="line" data-system="claude"><pre tabindex="0"><code>claude plugin marketplace add Helms-AI/ferro-marketplace &amp;&amp; claude plugin install ferro-desktop@ferro</code></pre><button type="button" data-copy>Copy</button></div>
+          <div class="line" data-system="codex"><pre tabindex="0"><code>codex plugin marketplace add Helms-AI/ferro-marketplace &amp;&amp; codex plugin add ferro-desktop@ferro</code></pre><button type="button" data-copy>Copy</button></div>
+          <div class="line" data-system="mac"><pre tabindex="0"><code>curl -fsSLo ferro-desktop https://raw.githubusercontent.com/Helms-AI/ferro-marketplace/main/plugins/ferro-desktop/runtime/ferro-desktop-macos-arm64 &amp;&amp; chmod +x ferro-desktop &amp;&amp; ./ferro-desktop --version</code></pre><button type="button" data-copy>Copy</button></div>
+          <div class="line" data-system="windows"><pre tabindex="0"><code>iwr https://raw.githubusercontent.com/Helms-AI/ferro-marketplace/main/plugins/ferro-desktop/runtime/ferro-desktop-windows-x86_64.exe -OutFile ferro-desktop.exe; .\ferro-desktop.exe --version</code></pre><button type="button" data-copy>Copy</button></div>
+          <p>Macs need Apple silicon and your permission under Accessibility. Linux on ARM64 and Windows on x64 are experimental.</p>
+          <p><a href="docs/install/">All the steps</a></p>
+        </div>
+      </section>
+    </main>
+    <footer data-theme="dark">
+      <p>FerroDesktop is written in Ferro. Other names and logos belong to their owners.</p>
+      <nav aria-label="More"><a href="docs/">Docs</a><a href="docs/commands/">Commands</a><a href="https://github.com/Helms-AI/ferro-desktop">Source</a><a href="https://github.com/Helms-AI/ferro">Ferro</a></nav>
+    </footer>
+  </body>
+</html>
