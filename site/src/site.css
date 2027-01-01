@@ -107,6 +107,12 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12
 footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
 footer p { display: flex; align-items: center; min-height: 44px; }
 
+/* A nearly square window would crop the pointer and the last keys, so the hero keeps the picture's own shape. */
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  .opening { margin-top: 0; gap: 12px; }
+  .hero { --w: max(100vw, 580px * 1664 / 936); min-height: max(56.25vw, 580px); }
+  .readout { bottom: max(3.4vw, 28px); }
+}
 @media (max-aspect-ratio: 1/1) {
   .set { aspect-ratio: 1024 / 1536; top: auto; bottom: 0; transform: translateX(-50%); }
   .keys { left: 20.6%; top: 48.3%; width: 59%; height: 39.85%; column-gap: 3.6%; row-gap: 2.6%; }
