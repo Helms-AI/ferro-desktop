@@ -11,22 +11,25 @@
   </head>
   <body data-theme="light">
     <a class="skip" href="#main">Skip to content</a>
-    <main id="main">
-      <section class="hero" id="top">
-        <div class="set">
-          <picture><source media="(max-aspect-ratio: 1/1)" srcset="/images/keypad-tall.avif" type="image/avif" /><img src="/images/keypad.avif" alt="A dark steel keypad and a steel mouse pointer lying still beside it." width="1664" height="936" /></picture>
-          <div class="keys" id="keys" role="group" aria-label="Keypad"></div>
-        </div>
-        <header class="bar">
+        <header class="bar" data-theme="dark">
           <a class="name" href="#main"><svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M6 8H58V56H42L37 45H47V19H17V45H21V56H6Z"/><path fill="var(--color-accent)" d="M24 26L44 36L35.5 39.5L41 52L33.5 55L28 42.5L24 48Z"/></svg>FerroDesktop</a>
           <nav aria-label="Site"><a href="#chess">By name</a><a href="#refuses">Refusals</a><a href="docs/">Docs</a><a href="https://github.com/Helms-AI/ferro-desktop">Source</a></nav>
         </header>
+    <main id="main">
+      <section class="hero" id="top" data-theme="dark" aria-labelledby="title">
         <div class="opening">
-          <h1>The pointer never moves</h1>
+          <h1 id="title">The pointer never moves</h1>
           <p class="lead">Agents press the buttons in your apps by name, in the background.</p>
           <p><a class="button" href="#install">Install</a></p>
         </div>
-        <div class="readout"><p id="sum">7×6</p><output id="total" aria-live="polite">42</output><button id="again" type="button">Replay the run</button></div>
+        <div class="set">
+          <img src="/images/glass.avif" alt="A small steel operator touches a pane of glass at night. A large mouse pointer lies asleep on a cushion behind it." width="2560" height="1440" fetchpriority="high" />
+          <div class="glass" role="group" aria-label="Calculator">
+            <div class="readout"><p id="sum">7×6</p><output id="total" aria-live="polite">42</output></div>
+            <div class="keys" id="keys" role="group" aria-label="Keypad"></div>
+            <button id="again" type="button">Replay the run</button>
+          </div>
+        </div>
       </section>
 
       <section class="run">
@@ -58,6 +61,7 @@
       </section>
 
       <section class="refuses" id="refuses">
+        <div class="scene"><img src="/images/stop.avif" width="1440" height="960" loading="lazy" alt="The operator holds up one palm. Behind it, a mouse pointer is locked under a glass dome." /></div>
         <div class="words"><h2>When it isn’t sure, it stops</h2><p>These are real replies. Every refusal says whether anything reached the app, so an agent knows if it is safe to try again.</p></div>
         <dl id="refusals">
           <div><dt>The window changed since it was read</dt><dd><code>STALE_REF</code><span>Nothing was pressed. Read the window again.</span></dd></div>
@@ -69,8 +73,8 @@
         <p><a href="docs/errors/">Every error code</a></p>
       </section>
 
-      <section class="sunk" data-theme="dark" data-scene>
-        <picture><source media="(max-aspect-ratio: 1/1)" srcset="/images/sunk-tall.avif" type="image/avif" /><img src="/images/sunk.avif" alt="Rows of dark steel keys. One has sunk by itself and glows red around its edge." width="1664" height="936" loading="lazy" /></picture>
+      <section class="sunk" data-theme="dark">
+        <div class="scene"><img src="/images/check.avif" width="1440" height="960" loading="lazy" alt="The operator holds a magnifying lens over a pressed key that glows red round its edge." /></div>
         <div class="words">
           <h2>Pressed is not the same as done</h2>
           <p>An app can accept a press and still do nothing. So a press reports <code>delivered_unverified</code> until the agent looks again. A change FerroDesktop can check itself, such as a ticked box, comes back verified.</p>
@@ -94,8 +98,8 @@
         </table></div>
       </section>
 
-      <section class="install" id="install">
-        <div class="words"><h2>Install</h2><p>The download is one program of under 1 MB. It needs no compiler and no other runtime.</p></div>
+      <section class="install" id="install" data-theme="dark">
+        <div class="words"><h2>Give your agent hands</h2><p>The download is one program of under 1 MB. It needs no compiler and no other runtime.</p><div class="scene"><img src="/images/ask.avif" width="1440" height="960" loading="lazy" alt="A blue cloud and an orange starburst float at a counter and talk to the operator." /></div></div>
         <div class="get" data-install>
           <div class="views" role="radiogroup" aria-label="Where to install">
             <label><input type="radio" name="for" value="claude" /><span>Claude Code</span></label>
@@ -113,7 +117,7 @@
       </section>
     </main>
     <footer data-theme="dark">
-      <p>FerroDesktop is written in Ferro.</p>
+      <p>FerroDesktop is written in Ferro. Other names and logos belong to their owners.</p>
       <nav aria-label="More"><a href="docs/">Docs</a><a href="docs/commands/">Commands</a><a href="https://github.com/Helms-AI/ferro-desktop">Source</a><a href="https://github.com/Helms-AI/ferro">Ferro</a></nav>
     </footer>
   </body>
