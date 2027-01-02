@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.220.1] - 2027-01-02
+
 - Ferro Desktop builds and releases with `ferro-kit`, like every other Ferro product. One Mac builds the programs for macOS, Linux and Windows.
 - A preview keeps its own settings and sessions, apart from the normal program.
 
