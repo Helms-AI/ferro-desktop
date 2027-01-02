@@ -13,7 +13,7 @@ codex plugin marketplace add Helms-AI/ferro-marketplace
 codex plugin add ferro-desktop@ferro
 ~~~
 
-For Claude Code, use `/plugin marketplace add Helms-AI/ferro-marketplace` followed by `/plugin install ferro-desktop@ferro`. To assemble all three runtimes on Apple Silicon with Docker running, first download the tested Windows artifact from the matching commit with `gh run download RUN_ID -n windows-x86_64 -D .build/windows-artifact`. Then run `sh ci/build-plugin.sh` and `python3 -B ci/test_plugin.py`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
+For Claude Code, use `/plugin marketplace add Helms-AI/ferro-marketplace` followed by `/plugin install ferro-desktop@ferro`. To build the plugin for macOS, Linux and Windows on Apple Silicon, install [ferro-kit](https://github.com/Helms-AI/ferro-kit) and Zig, then run `ferro-kit build --platform all`. A local build without the Windows artifact still produces macOS and Linux binaries. Universal packaging requires the artifact. The build verifies the released compiler archive before extraction.
 
 Pushes to main verify a clean package and call the marketplace vendor workflow with the approved publisher credential. The workflow opens a marketplace PR for a new plugin version. Keep the version in the five manifests and the CLI synchronized and bump it for every payload change. Desktop interaction tests require a logged-in authorized test machine and run separately from the hosted packaging checks.
 
@@ -481,7 +481,7 @@ includes it. Session labels do not create private clipboard selections.
 
 The Linux embedded API remains open. The commands below describe macOS unless stated otherwise.
 
-For a native build put Ferro 0.2.0 and Clang on PATH, install the libatspi2.0 and GLib development packages and run `sh ci/build-linux.sh`. For isolated verification use `sh ci/linux-package.sh` with an ARM64 Docker engine. This downloads a checksum-pinned compiler and starts a temporary GTK desktop with no host display or network access during tests. Run `sh ci/test-firefox.sh` next for an isolated Firefox ESR profile with a local test page.
+Build the Linux program on any computer with Ferro and Zig: `sh ci/cross-build.sh linux-aarch64 .build/ferro-desktop-linux-aarch64`. To test it, build a preview with `ferro-kit build --preview --platform linux-aarch64`, set `FERRO_BUILT` to its output folder and run `sh ci/test-linux.sh` with an ARM64 Docker engine. The tests start a temporary GTK desktop with no host display or network access. It also runs `ci/test-firefox.sh`, an isolated Firefox ESR profile with a local test page.
 
 ## Clipboard on macOS
 
@@ -559,7 +559,7 @@ Keep references read-only. Implement behavior independently in Ferro. Do not lin
 
 ## Build and test the prototype
 
-Use the [Ferro v0.2.0 release](https://github.com/Helms-AI/ferro/releases/tag/v0.2.0) for macOS arm64. Tests use Python 3.11+ and Swift to launch isolated AppKit and WebKit fixtures in a logged-in desktop session. The full native checks require Accessibility and Screen Recording permissions for the launching application. Tests never request them. The version response currently identifies this target statically.
+Use [Ferro 0.5.2](https://github.com/Helms-AI/ferro/releases/tag/v0.5.2) for macOS arm64. Tests use Python 3.11+ and Swift to launch isolated AppKit and WebKit fixtures in a logged-in desktop session. The full native checks require Accessibility and Screen Recording permissions for the launching application. Tests never request them.
 
 ```sh
 mkdir -p .build
@@ -686,7 +686,7 @@ Use `max_elements` for the native node budget, `max_depth` for hierarchy depth a
 
 ## Embedded C interface
 
-Run `sh ci/build-plugin.sh` to build the CLI, the macOS arm64 library and the public headers. Run `python3 -B ci/test_embedded.py` after building the CLI at `.build/ferro-desktop`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
+Run `sh ci/test-macos.sh` to build and test the CLI, the macOS arm64 library and the public headers. Then run `python3 -B ci/test_embedded.py`. The [C client](tests/fixtures/displays.c) shows the supported subset. Link against `plugin/runtime/libferro_desktop.dylib` and include `plugin/include/agent_desktop.h`. The library uses an `@rpath` install name. Add the runtime directory to the host's runpath.
 
 Create an adapter, call `ad_list_displays`, iterate borrowed records by count and index, then release the list and destroy the adapter. Release `ad_version` output with `ad_free_string`. On failure, read the thread-local error code and message. The library exports 70 of the 89 pinned agent-desktop functions. Check `ad_init(AD_ABI_VERSION_MAJOR)` for the supported major and consult the [symbol inventory](docs/embedded-surfaces.md) for availability. For screenshots use `ad_screenshot` or `ad_screenshot_window_exact`. Copy borrowed PNG bytes before calling `ad_image_buffer_free`. See the [capture client](tests/fixtures/capture.c). The complete agent-desktop ABI and the Cua SDK remain open.
 

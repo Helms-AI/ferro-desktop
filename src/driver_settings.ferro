@@ -5,7 +5,7 @@ namespace desktop;
 pub fn settings_database(create: bool) -> Ptr {
     let home: str = std.sys.Env.var("HOME")
     if home.len() < 2u64 || home.byte(0u64) != 47u8 { return Ptr.null() }
-    let root: str = "${home}/.ferro-desktop"
+    let root: str = "${home}/.${build_data_folder()}"
     if create && !private_trace_directory(root) { return Ptr.null() }
     let db: Ptr = checked_database(root,"settings.sqlite3",create)
     if db.is_null() { return db }

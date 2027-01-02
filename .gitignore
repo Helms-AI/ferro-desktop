@@ -8,6 +8,7 @@ traces/
 profiles/
 
 __pycache__/
-/plugin/runtime/
-/plugin/include/agent_desktop.h
-/plugin/include/cua_driver_abi.h
+/plugin/runtime/*
+!/plugin/runtime/ferro-desktop
+/plugin/include/
+/dist/

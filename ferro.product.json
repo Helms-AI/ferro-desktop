@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "profile": "desktop",
+  "name": "Ferro Desktop",
+  "slug": "ferro-desktop",
+  "data_folder": "ferro-desktop",
+  "plugin": "plugin",
+  "platforms": {
+    "macos-arm64": "ready",
+    "linux-aarch64": "ready",
+    "windows-x86_64": "ready"
+  },
+  "programs": [
+    {
+      "name": "ferro-desktop",
+      "kind": "command",
+      "build": [
+        "sh",
+        "-c",
+        "\"${FERRO_BIN:-ferro}\" build --plugger plugger.lock src -o \"$1\"",
+        "build",
+        "{out}"
+      ],
+      "in_plugin": true,
+      "platforms": [
+        "macos-arm64"
+      ]
+    },
+    {
+      "name": "ferro-desktop",
+      "kind": "command",
+      "build": [
+        "sh",
+        "ci/cross-build.sh",
+        "linux-aarch64",
+        "{out}"
+      ],
+      "in_plugin": true,
+      "platforms": [
+        "linux-aarch64"
+      ]
+    },
+    {
+      "name": "ferro-desktop",
+      "kind": "command",
+      "build": [
+        "sh",
+        "ci/cross-build.sh",
+        "windows-x86_64",
+        "{out}"
+      ],
+      "in_plugin": true,
+      "platforms": [
+        "windows-x86_64"
+      ]
+    },
+    {
+      "name": "ferro-desktop-library",
+      "kind": "library",
+      "file": "libferro_desktop.dylib",
+      "build": [
+        "python3",
+        "-B",
+        "ci/build_library.py",
+        "{out}"
+      ],
+      "in_plugin": true,
+      "platforms": [
+        "macos-arm64"
+      ]
+    },
+    {
+      "name": "ferro-desktop-event-faults",
+      "kind": "command",
+      "build": [
+        "sh",
+        "ci/cross-build.sh",
+        "linux-aarch64",
+        "{out}",
+        "event-faults"
+      ],
+      "for_tests": true,
+      "platforms": [
+        "linux-aarch64"
+      ]
+    },
+    {
+      "name": "ferro-desktop-negative-cursor",
+      "kind": "command",
+      "build": [
+        "sh",
+        "ci/cross-build.sh",
+        "windows-x86_64",
+        "{out}",
+        "negative-cursor"
+      ],
+      "for_tests": true,
+      "platforms": [
+        "windows-x86_64"
+      ]
+    },
+    {
+      "name": "ferro-desktop-unavailable-state",
+      "kind": "command",
+      "build": [
+        "sh",
+        "ci/cross-build.sh",
+        "windows-x86_64",
+        "{out}",
+        "unavailable-state"
+      ],
+      "for_tests": true,
+      "platforms": [
+        "windows-x86_64"
+      ]
+    },
+    {
+      "name": "ferro-desktop-interrupted-styles",
+      "kind": "command",
+      "build": [
+        "sh",
+        "ci/cross-build.sh",
+        "windows-x86_64",
+        "{out}",
+        "interrupted-styles"
+      ],
+      "for_tests": true,
+      "platforms": [
+        "windows-x86_64"
+      ]
+    }
+  ],
+  "plugin_files": [
+    {
+      "from": "embedded/agent_desktop.h",
+      "to": "include/agent_desktop.h"
+    },
+    {
+      "from": "embedded/cua_driver_abi.h",
+      "to": "include/cua_driver_abi.h"
+    }
+  ],
+  "identity_files": [
+    {
+      "path": "src/build_identity.ferro",
+      "language": "ferro",
+      "namespace": "desktop"
+    }
+  ],
+  "version_files": [
+    "plugin/.antigravity-plugin/plugin.json",
+    "plugin/.claude-plugin/plugin.json",
+    "plugin/.codex-plugin/plugin.json",
+    "plugin/.cursor-plugin/plugin.json",
+    "plugin/plugin.json"
+  ],
+  "tests": [
+    [
+      "sh",
+      "ci/test-macos.sh"
+    ]
+  ],
+  "platform_tests": {
+    "linux-aarch64": [
+      [
+        "sh",
+        "ci/test-linux.sh"
+      ]
+    ],
+    "windows-x86_64": [
+      [
+        "pwsh",
+        "-NoProfile",
+        "-File",
+        "ci/test-windows.ps1"
+      ]
+    ]
+  }
+}

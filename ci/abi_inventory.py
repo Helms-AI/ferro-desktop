@@ -58,7 +58,7 @@ def report() -> str:
     if exports != public:
         raise ValueError(f"Header and library disagree on {sorted(exports ^ public)}")
     lines = ["# Embedded interfaces on macOS arm64", "",
-             "Run `sh ci/build-plugin.sh` followed by `python3 -B ci/abi_inventory.py` with both pins checked out.",
+             "Run `sh ci/test-macos.sh` followed by `python3 -B ci/abi_inventory.py` with both pins checked out.",
              "Clang supplies C function types. The export column checks the packaged library with nm.",
              "Matching type spellings do not verify structure layout, enum values, lifetimes or runtime behavior.", ""]
     remaining = set(exports)
