@@ -198,6 +198,15 @@ class SnapshotReads(unittest.TestCase):
                                     env={**env, "FIXTURE_READS": "url-denied-late"},
                                     capture_output=True, text=True, timeout=5)
             self.assertEqual(json.loads(denied.stdout)["error"]["code"], "PERM_DENIED")
+        for stage in ("window", "identity"):
+            with self.subTest(deadline=stage):
+                delayed = subprocess.run([self.binary, "get", token, "--property=url", "--timeout-ms=1000"],
+                                         env={**env, "FIXTURE_READS": f"url-{stage}-late"},
+                                         capture_output=True, text=True, timeout=5)
+                self.assertIn("late response", delayed.stderr)
+                self.assertEqual(json.loads(delayed.stdout)["error"]["code"], "TIMEOUT")
+                self.assertNotIn("read after expiry", delayed.stderr)
+                self.assertNotIn("read destination", delayed.stderr)
         with self.subTest(deadline="lookup"):
             lookup = subprocess.run([self.binary, "get", token, "--property=url", "--timeout-ms=1000"],
                                     env={**env, "FIXTURE_READS": "url-lookup-late"},
