@@ -1,6 +1,8 @@
 $ErrorActionPreference = "Stop"
 # FERRO_BUILT is a folder that ferro-kit build made with --preview, so it also holds the test programs.
 if (!$env:FERRO_BUILT) { throw "Set FERRO_BUILT to a preview build" }
+# Git for Windows has its own tar, which cannot read a path that starts with a drive letter.
+$tar = Join-Path $env:SystemRoot "System32/tar.exe"
 New-Item -ItemType Directory -Force plugin/runtime, .build | Out-Null
 Copy-Item "$env:FERRO_BUILT/plugin/runtime/ferro-desktop-windows-x86_64.exe" plugin/runtime/
 foreach ($name in "negative-cursor", "unavailable-state", "interrupted-styles") {
@@ -15,7 +17,7 @@ Invoke-WebRequest "https://github.com/vercel-labs/agent-desktop/releases/downloa
 if ((Get-FileHash ".build/$archive").Hash -ne "6ee4b1e078f4e78792e79f16e32e4a78b9919464aa3c55629b7e27ed53a08c13") {
     throw "Unexpected agent-desktop binary"
 }
-tar -xzf ".build/$archive" -C .build/pin
+& $tar -xzf ".build/$archive" -C .build/pin
 if ($LASTEXITCODE) { throw "Could not unpack pin" }
 if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
     $cua = "cua-driver-rs-0.87.0-windows-x86_64-binary.zip"
@@ -33,7 +35,7 @@ Invoke-WebRequest "https://codeload.github.com/vercel-labs/agent-desktop/tar.gz/
 if ((Get-FileHash ".build/styles-src.tar.gz").Hash -ne "d7f652059f060656b4c47e513fe2656f05bf1d4e7dbafb826d0d3c4ef017ec00") {
     throw "Unexpected text formatting reference source"
 }
-tar -xzf ".build/styles-src.tar.gz" -C $source --strip-components=1
+& $tar -xzf ".build/styles-src.tar.gz" -C $source --strip-components=1
 if ($LASTEXITCODE) { throw "Could not unpack the formatting reference" }
 Push-Location $source
 try {
