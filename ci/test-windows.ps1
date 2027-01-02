@@ -1,4 +1,12 @@
 $ErrorActionPreference = "Stop"
+# FERRO_BUILT is a folder that ferro-kit build made with --preview, so it also holds the test programs.
+if (!$env:FERRO_BUILT) { throw "Set FERRO_BUILT to a preview build" }
+New-Item -ItemType Directory -Force plugin/runtime, .build | Out-Null
+Copy-Item "$env:FERRO_BUILT/plugin/runtime/ferro-desktop-windows-x86_64.exe" plugin/runtime/
+foreach ($name in "negative-cursor", "unavailable-state", "interrupted-styles") {
+    Copy-Item "$env:FERRO_BUILT/tests/ferro-desktop-$name.exe" ".build/$name.exe"
+}
+$env:FERRO_VERSION = (Get-Content "$env:FERRO_BUILT/build.json" -Raw | ConvertFrom-Json).version
 $env:DO_NOT_TRACK = "1"
 $env:AGENT_DESKTOP_HOME = Join-Path $PWD ".build/agent-home"
 New-Item -ItemType Directory -Force .build/pin | Out-Null

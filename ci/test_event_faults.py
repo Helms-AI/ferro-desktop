@@ -19,17 +19,8 @@ class InterruptedEvents(unittest.TestCase):
     def setUpClass(cls) -> None:
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
-        root = Path(temp.name)
-        cls.driver = root/"probe"
-        obj = root/"probe.o"
-        subprocess.run(["ferro","build","--target","linux-aarch64","--emit","obj","--plugger","plugger.lock",
-                        "providers/linux","-o",obj],check=True,timeout=45)
-        flags: list[str] = json.loads(Path("plugger.lock").read_text())["targets"]["linux-aarch64"]["link_flags"]
-        subprocess.run(["clang","-std=c11","-Wall","-Wextra","-Werror",obj,
-                        "tests/fixtures/event_read_failure.c","-Wl,--wrap=atspi_accessible_get_role_name",
-                        "-Wl,--wrap=atspi_text_get_attribute_run","-Wl,--wrap=g_get_monotonic_time",
-                        *flags,
-                        "-o",cls.driver],check=True,timeout=20)
+        cls.driver = Path(temp.name)/"probe"
+        shutil.copy(os.environ["FERRO_FAULT_PROBE"],cls.driver)
 
     def setUp(self) -> None:
         exe = self.driver.parent/"FerroFaultFixture"

@@ -838,7 +838,7 @@ python3 -B ci/test_inventory_live.py
 PYTHONPATH=tests python3 -B ci/test_cua_live.py
 PYTHONPATH=tests python3 -B ci/test_agent_live.py
 python3 -B ci/test_geometry_live.py
-sh ci/build-plugin.sh
+ferro-kit build --preview --platform all
 python3 -B ci/test_embedded.py
 python3 -B ci/test_display_capture.py
 PYTHONPATH=tests python3 -B ci/test_capture_live.py
@@ -991,7 +991,7 @@ a positive timestamp at least 15 minutes old.
 
 The [Firefox comparison](../ci/test_firefox.py) runs an offline [local page](../tests/fixtures/firefox.html) in a fresh profile per case. A separate X11 window holds focus. A CLI snapshot locates the page by its webarea and the target by name. The CLI reads the role, invokes a link or passes the button reference to MCP. The page updates the native window title with its event count. The tests check that result, active X11 window and pointer location, rejection of a disabled button and absence of a password marker in Ferro snapshots. The optional pinned CLI cases independently check the link and button, role and page outcomes.
 
-Run `sh ci/linux-package.sh`, then `sh ci/test-firefox.sh`. For a comparison run `sh ci/test-linux-pin.sh .build/linux-artifact` with the launcher installed next to the ELF and pass `.build/linux-artifact .build/linux-pin/agent-desktop` to the Firefox script. The reference CLI is only used for tests.
+Build a preview with `ferro-kit build --preview --platform linux-aarch64`, set `FERRO_BUILT` to its output folder and run `sh ci/test-linux.sh`, which includes the Firefox test. For a comparison run `sh ci/test-linux-pin.sh "$FERRO_BUILT/plugin/runtime"` with the launcher installed next to the ELF and pass `.build/linux-artifact .build/linux-pin/agent-desktop` to the Firefox script. The reference CLI is only used for tests.
 
 Firefox can initially report zero link actions. The first link gets one extra read after 25 ms if needed. No action is replayed. A changing toolbar, tab or page can invalidate the complete snapshot. Tests use an offline profile with welcome pages and new-tab preloading disabled. This verifies AT-SPI activation on Firefox ESR under X11. Chromium, Cua browser sessions and CDP, browser overlays, Wayland and multi-window routing remain unverified here.
 
@@ -1856,7 +1856,7 @@ with the host display disconnected. Tests cover quoted Unicode text,
 trailing newline, empty content, absent owner, invalid arguments, CLI
 and MCP, missing display and Wayland refusal. A paused fixture owner
 must return TIMEOUT while the same MCP connection still answers a
-catalog query. Run `sh ci/linux-package.sh` to reproduce.
+catalog query. Run `sh ci/test-linux.sh` to reproduce.
 
 Each read opens a private X connection and uses an unmapped requestor
 window. Replies are matched to the selection, target and property.

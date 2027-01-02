@@ -1,8 +1,11 @@
 """Publish checked C entry points from the Ferro 0.2 LLVM module on macOS arm64."""
 from pathlib import Path
+import os
 import platform
 import re
+import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,13 +164,14 @@ def link_exports(module: str) -> str:
     return scope_strings(module) + "\n" + "\n".join(wrappers) + "\n"
 
 
-def build() -> None:
+def build(target: Path) -> None:
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         raise RuntimeError("The embedded ABI requires macOS arm64")
+    BUILD.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=BUILD) as directory:
         stage = Path(directory)
         module = stage / "desktop.ll"
-        subprocess.run([BUILD / "release/ferro", "build", "--plugger", "plugger.lock", "src",
+        subprocess.run([os.environ.get("FERRO_BIN", "ferro"), "build", "--plugger", "plugger.lock", "src",
                         "--emit-llvm", module, "-o", stage / "desktop"], cwd=ROOT, check=True)
         module.write_text(link_exports(module.read_text()))
         exports = stage / "exports"
@@ -179,8 +183,8 @@ def build() -> None:
                         ROOT / "providers/macos/window_server.ll", "-framework", "CoreGraphics",
                         "-framework", "CoreFoundation", "-framework", "AppKit", "-framework",
                         "ApplicationServices", "-framework", "Carbon", "-framework", "ImageIO", "-framework", "CoreText", "-lsqlite3", "-lz", "-o", stage / name], check=True)
-        (stage / name).replace(BUILD / name)
+        shutil.copy(stage / name, target)
 
 
 if __name__ == "__main__":
-    build()
+    build(Path(sys.argv[1]) if len(sys.argv) > 1 else BUILD / "libferro_desktop.dylib")
