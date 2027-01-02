@@ -1,0 +1,7 @@
+[
+  { "title": "Start", "pages": ["install", "first-press", "how-it-works", "limits"] },
+  { "title": "Work an app", "pages": ["windows", "snapshot", "find", "act", "text", "wait", "screenshots", "clipboard", "pointer"] },
+  { "title": "Trust the result", "pages": ["delivery", "errors", "sessions", "trace"] },
+  { "title": "Connect", "pages": ["mcp", "platforms", "c-library"] },
+  { "title": "Look up", "pages": ["commands"] }
+]

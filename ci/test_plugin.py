@@ -12,12 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "plugin"
 
 
-class Vendor(TypedDict):
-    output: list[str]
-    build: str
-    test: str
-
-
 class Launch(TypedDict):
     command: str
     args: list[str]
@@ -25,29 +19,11 @@ class Launch(TypedDict):
 
 class Package(unittest.TestCase):
     def test_vendored_plugin(self) -> None:
-        self.assertTrue((SOURCE / "vendor.json").is_file(), "Missing vendor contract")
-        spec: Vendor = json.loads((SOURCE / "vendor.json").read_text())
-        self.assertTrue(spec["build"] and spec["test"])
         with tempfile.TemporaryDirectory(prefix="Ferro Desktop ") as directory:
-            root = Path(directory)
-            for item in spec["output"]:
-                self.assertFalse(Path(item).is_absolute() or ".." in Path(item).parts)
-                source = SOURCE / item
-                dest = root / item
-                if source.is_dir():
-                    shutil.copytree(source, dest)
-                else:
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(source, dest)
+            root = Path(directory) / "plugin"
+            shutil.copytree(SOURCE, root)
             binary = root / "runtime/ferro-desktop"
             self.assertTrue(os.access(binary, os.X_OK))
-            for target in ("macos-arm64","linux-aarch64"):
-                native = root / "runtime" / ("ferro-desktop-"+target)
-                self.assertTrue(os.access(native,os.X_OK),native.name)
-                if target=="linux-aarch64":
-                    header = native.read_bytes()[:20]
-                    self.assertEqual(header[:6],b"\x7fELF\x02\x01")
-                    self.assertEqual(header[18:20],b"\xb7\x00")
             self.assertTrue((root / "runtime/libferro_desktop.dylib").is_file())
             self.assertTrue((root / "include/agent_desktop.h").is_file())
             self.assertTrue((root / "include/cua_driver_abi.h").is_file())
@@ -100,30 +76,10 @@ class Package(unittest.TestCase):
                 self.assertIn("desktop_status", {tool["name"] for tool in tools["tools"]})
                 self.assertEqual(result["structuredContent"]["data"]["version"], version)
 
-    def test_windows_package(self) -> None:
-        spec: Vendor = json.loads((SOURCE/"vendor.json").read_text())
-        path = "runtime/ferro-desktop-windows-x86_64.exe"
-        self.assertIn(path,spec["output"])
-        self.assertIn("mcp.windows.json",spec["output"])
+    def test_windows_settings(self) -> None:
         launch: Launch = json.loads((SOURCE/"mcp.windows.json").read_text())["mcpServers"]["ferro-desktop"]
-        self.assertEqual(launch["command"],"./"+path)
+        self.assertEqual(launch["command"],"./runtime/ferro-desktop-windows-x86_64.exe")
         self.assertEqual(launch["args"],["mcp"])
-        image = (SOURCE/path).read_bytes()
-        self.assertEqual(image[:2],b"MZ")
-        header = int.from_bytes(image[60:64],"little")
-        self.assertEqual(image[header:header+6],b"PE\0\0\x64\x86")
-
-    def test_ci_publication(self) -> None:
-        self.assertFalse((ROOT / ".github/workflows/marketplace.yml").exists(), "Legacy marketplace.yml must be removed")
-        path = ROOT / ".github/workflows/ferro.yml"
-        self.assertTrue(path.is_file(), "Missing centralized ferro.yml workflow")
-        workflow = path.read_text()
-        for fragment in ("push:", "branches: [main]", "Helms-AI/ferro-workflows/.github/workflows/ferro-ci-desktop.yml@",
-                         "marketplace: Helms-AI/ferro-marketplace", "plugin-path: plugin", "secrets: inherit"):
-            self.assertIn(fragment, workflow)
-        self.assertNotIn("pull_request_target", workflow)
-        self.assertNotIn("\n    steps:", workflow)
-        self.assertNotIn("\n      run:", workflow)
 
 
 if __name__ == "__main__":

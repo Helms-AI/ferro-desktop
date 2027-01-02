@@ -31,7 +31,14 @@ pub fn cache_root() -> str {
     if size < 2u64 || size > directory.len() { return "" }
     let root: str = Ptr.to_str(directory.as_cstr())
     if fragment(root, 0u64, 5u64) == "/var/" { root = "/private${root}" }
-    fragment(root, 0u64, root.len() - 1u64)
+    private_folder(fragment(root, 0u64, root.len() - 1u64))
+}
+
+// A preview keeps its own sessions, so it never changes those of the normal program.
+priv fn private_folder(root: str) -> str {
+    if build_channel() != "preview" || root == "" { return root }
+    let own: str = "${root}/${build_data_folder()}"
+    if private_trace_directory(own) { own } else { "" }
 }
 
 pub fn open_private_db(filename: str, create: bool, timeout: i32) -> Ptr {

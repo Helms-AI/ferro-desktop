@@ -24,11 +24,7 @@ class LinuxDesktop(unittest.TestCase):
         cls.bin = Path(stage.name)/"ferro-desktop"
         cls.fixture = Path(stage.name)/"FerroLinuxFixture"
         shutil.copy(sys.executable,cls.fixture)
-        installed = os.environ.get("FERRO_TEST_RUNTIME")
-        if installed:
-            cls.bin = Path(installed).resolve()
-        else:
-            subprocess.run(["sh","ci/build-linux.sh",cls.bin],check=True,timeout=40)
+        cls.bin = Path(os.environ["FERRO_TEST_RUNTIME"]).resolve()
 
     def setUp(self) -> None:
         flags = ["--form"] if self._testMethodName.startswith("test_form") else []
@@ -2263,7 +2259,7 @@ class LinuxDesktop(unittest.TestCase):
             self.assertEqual(snap.returncode,0)
             field = "@"+json.loads(snap.stdout)["data"]["snapshot_id"]+":e3"
             self.assertEqual(run("set-value",field,"sensitive marker").returncode,0)
-            records = list(Path(home).glob("ferro-desktop/*.json"))
+            records = list(Path(home).glob(os.environ["FERRO_DATA_FOLDER"]+"/*.json"))
             self.assertEqual(len(records),1)
             record, = records
             self.assertEqual(record.stat().st_mode & 0o777,0o600)
